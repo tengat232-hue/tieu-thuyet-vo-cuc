@@ -246,4 +246,4 @@ Admin design rule: dense, fast, minimal motion. Tables at `body-sm`, row height 
 | 410 | "Nội dung không còn khả dụng" (moderated/deleted) |
 | 429 | "Bạn thao tác quá nhanh, vui lòng thử lại sau X giây" (shown for edge/API limits) |
 | 500 | "Đã có lỗi xảy ra" + Thử lại + request ID |
-| Maintenance | static page served by Caddy when the app is down |
+| Maintenance | static page served by nginx when the app is down |
