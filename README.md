@@ -56,6 +56,8 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 - [docs/BACKEND.md](docs/BACKEND.md) — Rust workspace, module template, request pipeline, jobs, configuration.
 - [docs/FRONTEND-ARCHITECTURE.md](docs/FRONTEND-ARCHITECTURE.md) — Next.js structure, rendering, data access, state, auth.
 - [docs/SECURITY.md](docs/SECURITY.md) — threats, controls, privacy.
+- [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) — owner requirements (what).
+- [docs/DESIGN-DIRECTION.md](docs/DESIGN-DIRECTION.md) — approved Infinity Orbit design and screens (`prototypes/`).
 - [docs/ROADMAP.md](docs/ROADMAP.md) — build order: walking skeleton (M0), MVP scope (Release 1), later releases.
 - [docs/FRONTEND-PLAN.md](docs/FRONTEND-PLAN.md) — design language, skill map, per-screen technique/animation plan, render logic.
 - [docs/frontend/](docs/frontend/) — detailed frontend design specs: tokens, components, screens & wireframes, chapter reader, Vietnamese copy & states.

@@ -28,9 +28,10 @@ Dependency direction (allowed calls): `catalog → identity`; `library, communit
 | Guest | not logged in | — (read public content, send read beacons) |
 | Reader | registered | `reader` (writing actions need a verified email) |
 | Author | reader who created an author profile | `author` |
-| Moderator | staff | `moderator` |
-| Admin | staff with policy powers | `admin` |
-| Owner | project owner | `owner` — created only by CLI, cannot be edited or removed through the UI |
+| Staff | team member with limited powers | `staff` + one or more capability bundles granted by an admin (seeded: `staff-moderation`, `staff-support`) |
+| Admin | full platform control | `admin` |
+
+Exactly four product roles (REQUIREMENTS §2, ADR-030). The project **owner** is an `admin` with `is_owner = true`: created only by CLI, cannot be demoted, sanctioned or deleted through the UI.
 
 ## 3. Lifecycles
 
@@ -52,7 +53,8 @@ draft ──submit──▶ pending_review ──approve──▶ approved ─�
   └──edit──── rejected ◀┘ (reason required)
 any state ──delete──▶ deleted (soft, 30 days) ──purge job──▶ gone
 ```
-- **Trusted authors** (at least one approved story, no active sanction) skip review: `submit` goes straight to `approved`.
+- Pre-review follows the admin setting `moderation.prereview` (ADR-031): `untrusted` (default) — authors without an approved story wait for review, **trusted authors** (at least one approved story, no active sanction) go straight to `approved`; `all` — every new story waits; `none` — no pre-review, post-moderation by reports.
+- Rejection returns the story to the author as `rejected` with the reason shown in Studio.
 - A story is **publicly visible** only when `approved` **and** it has at least one published chapter.
 - Separate field `progress`: `ongoing` · `completed` · `hiatus` (author-controlled).
 
@@ -80,29 +82,32 @@ open ──claim (5-min soft lock)──▶ in_review ──decide──▶ reso
 
 ## 4. Capabilities
 
-| Capability | reader | author | moderator | admin | owner |
+| Capability | reader | author | staff-moderation | staff-support | admin |
 |---|---|---|---|---|---|
-| `library.manage` (bookshelf, progress, follows) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `library.manage` (bookshelf, progress, bookmarks, follows) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `comment.create`, `rating.create`, `report.create` ¹ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `author.profile.create` ¹ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `story.create`, `story.manage.own`, `chapter.manage.own`, `media.upload` | | ✓ | ✓ | ✓ | ✓ |
-| `comment.hide.own_story` (hide comments on own stories) | | ✓ | ✓ | ✓ | ✓ |
-| `moderation.queue.view`, `story.review` | | | ✓ | ✓ | ✓ |
-| `story.hide.any`, `chapter.hide.any`, `comment.hide.any` | | | ✓ | ✓ | ✓ |
-| `user.suspend` (≤ 30 days) | | | ✓ | ✓ | ✓ |
-| `user.ban`, `user.roles.assign` | | | | ✓ | ✓ |
-| `role.manage` (edit bundles, except `owner`) | | | | ✓ | ✓ |
-| `settings.manage`, `flags.manage`, `ranking.manage` | | | | ✓ | ✓ |
-| `audit.view`, `admin.dashboard.view` | | | | ✓ | ✓ |
-| `owner.transfer` | | | | | ✓ |
+| `story.create`, `story.manage.own`, `chapter.manage.own`, `media.upload` | | ✓ | | | ✓ |
+| `comment.hide.own_story`, `comment.reply.as_author` | | ✓ | | | ✓ |
+| `moderation.queue.view`, `story.review`, `chapter.review` | | | ✓ | | ✓ |
+| `story.hide.any`, `chapter.hide.any`, `comment.hide.any` | | | ✓ | | ✓ |
+| `user.view`, `user.suspend` (≤ 30 days) | | | ✓ | ✓ | ✓ |
+| `content.takedown` (copyright) | | | | | ✓ |
+| `user.ban`, `user.roles.assign` | | | | | ✓ |
+| `role.manage` (edit bundles) | | | | | ✓ |
+| `settings.manage`, `flags.manage`, `ranking.manage`, `announcement.manage` | | | | | ✓ |
+| `audit.view`, `admin.dashboard.view` | | | | | ✓ |
+| `owner.transfer` | only the owner (admin with `is_owner`) |||||
+
+Staff accounts hold the `staff` role plus the bundles an admin grants; admins can create further bundles. Staff with `admin.dashboard.view` see the same control room with only the panels their capabilities allow.
 
 ¹ requires a verified email.
 
 Rules:
 - Capabilities are checked in the backend on every request; the frontend only hides buttons (`CapabilityGate`).
 - **Ownership** is checked in addition to capabilities (`*.own` capabilities apply only to the actor's own stories and chapters).
-- Nobody can change their own roles, sanction themselves, or remove the last owner. Admins cannot assign `owner`.
-- Holding any capability from the moderator column or above requires 2FA (ADR-024).
+- Nobody can change their own roles or sanction themselves. The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
+- Every `staff` and `admin` account requires 2FA (ADR-024); every staff and admin action is audit-logged.
 
 ## 5. Business rules and limits
 
@@ -121,6 +126,20 @@ Limits are stored in `settings` (admin-editable); the values below are the defau
 | Uploads | 20 per day per author; author storage quota 200 MB |
 | Scheduled publishing | up to 90 days ahead, 5-minute granularity, Vietnam time |
 | Soft delete | 30 days, then purged by a job |
+
+## 5a. Features added by REQUIREMENTS (2026-12-19)
+
+| Feature | Module | Rules |
+|---|---|---|
+| Follow authors | community | following an author notifies on new chapters of all their visible stories; story and author follows are de-duplicated in notification fan-out |
+| Bookmarks | library | a reader saves chapter + paragraph (+ optional note, ≤ 200 characters); up to 500 per reader |
+| Story thread milestones ("Mạch truyện") | catalog | the author marks published chapters as milestones with a short title (≤ 60 characters, ≤ 50 per story); readers see milestones and their own progress on the thread |
+| Rankings with movement | discovery | weekly, monthly, all-time by deduplicated reads, plus hot (trending); each entry shows movement against the previous snapshot of the same kind |
+| Per-chapter reader heat | stats | reads per chapter and re-reads (logged-in readers reading a chapter they had already read on an earlier day) |
+| Author replies | community | replies by the story's author carry an author badge; Studio lists new comments on own stories |
+| Announcement banner | governance | one active announcement (text ≤ 200 characters, optional link, start/end time) |
+| Copyright takedown | moderation | public request form (claimant, work, URLs, statement) creates a `copyright` case; admin `takedown` hides the content with a legal reason, notifies the author, keeps the record; author counter-notice through support |
+| Readers online | stats | distinct viewers active in the last 5 minutes (ADR-032) |
 
 ## 6. Future context: monetization (not built in v1)
 

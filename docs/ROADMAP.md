@@ -56,39 +56,40 @@ Results go to `reports/M0-walking-skeleton.md`, with an action for any failed ba
 
 ## 3. Release 1 — MVP scope
 
-The MVP is the smallest release that is a real, safe reading and publishing site. Everything else stays designed and comes in Release 2+.
+The MVP is the smallest release that is a real, safe reading and publishing site **and** delivers every feature in REQUIREMENTS.md §§3–5 plus the approved screens (DESIGN-DIRECTION). Updated 2026-12-19 from the owner's requirements (report 01); everything else stays designed and comes in Release 2+.
 
 ### 3.1 Backend modules and features
 
 | Module | In MVP | Deferred (Release 2+) |
 |---|---|---|
-| `identity` | register, login, logout, email verification, password reset, CSRF, sessions, owner bootstrap CLI, **2FA for staff** (security-critical), account deletion | session management UI, 2FA for readers/authors, Turnstile only if abuse appears (flag ready) |
-| `catalog` | public story/chapter reads, author profile, Studio story CRUD + submit, chapter CRUD + **publish now**, revisions with paragraph IDs, genres, tags | scheduled publishing, volumes, draft reordering UI |
+| `identity` | register, login, logout, email verification, password reset, CSRF, sessions, owner bootstrap CLI, four roles + staff capability bundles (ADR-030), **2FA for staff and admin**, account deletion | session management UI, 2FA for readers/authors, Turnstile only if abuse appears (flag ready) |
+| `catalog` | public story/chapter reads, author profile, Studio story CRUD + submit, chapter CRUD + autosave + **publish now**, revisions with paragraph IDs, two-level genres, free tags, **story thread milestones** | scheduled publishing (REQUIREMENTS: "a plus"), volumes, draft reordering UI |
 | `media` | cover upload + processing | avatars (initials fallback is designed) |
-| `library` | bookshelf (reading, favorites, history), progress sync, read markers, guest progress + merge on login | — |
-| `community` | story, chapter and **paragraph comments** (replies, hide, delete), ratings (score only), story follows | comment likes, written reviews, spoiler toggle |
-| `stats` | read beacons, dedupe, daily stats, counters | retention charts |
-| `discovery` | search + suggestions, rankings: hot, weekly, new | monthly and top-rated rankings, recommendations, admin weight tuning |
-| `notify` | in-app "new chapter" notifications for followers | reply/like notifications, email digests, preferences UI |
-| `moderation` | reports, moderation queue (first-story review, content reports), decisions with reasons, suspend/ban | soft-lock UI polish, author history panel |
-| `governance` | audit log (mandatory), feature flags as kill switches | settings UI (defaults come from config), admin KPIs |
+| `library` | living shelf (5 recent) + full library with server-side search/sort, progress sync, read markers, **bookmarks**, guest progress + merge on login | — |
+| `community` | story, chapter and **paragraph comments** (replies, hide, delete, **author replies with badge**), ratings (score only), story **and author** follows | comment likes, written reviews, spoiler toggle |
+| `stats` | read beacons, dedupe, daily stats, counters, **per-chapter reads + re-reads (reader heat)**, readers-online presence | retention drop-off chart |
+| `discovery` | diacritic-insensitive search + suggestions, rankings: hot, weekly, **monthly, all-time with movement**, new | top-rated ranking, recommendations ("related stories" uses same-genre fallback in MVP), admin weight tuning |
+| `notify` | in-app "new chapter" notifications for story and author followers | reply/like notifications, email digests, preferences UI |
+| `moderation` | reports, moderation queue with in-place approve/reject, pre-review policy (ADR-031), decisions with reasons, suspend/ban, **copyright takedown** | soft-lock UI polish, author history panel |
+| `governance` | audit log (mandatory), feature flags, **announcement banner**, `moderation.prereview` setting, **control-room KPIs, 24 h chart, activity feed** (ADR-032) | other settings screens (defaults from config) |
 
 ### 3.2 Screens
 
 | Area | In MVP | Deferred |
 |---|---|---|
-| Reader | home, genre browse, tag browse, story detail, chapter reader (settings, progress, paragraph comments), search, rankings, auth pages, bookshelf, notifications, profile (basic) | latest-updates page (covered by home), author public page polish |
-| Studio | story list, story form, chapter manager, chapter editor, basic stats (totals + 30-day reads) | full stats page, comments inbox |
-| Staff | moderation queue | — |
-| Admin | users (search, sanction, roles), audit log, feature flags | KPI dashboard, roles editor UI (seeded roles suffice), settings, ranking config |
+| Reader | home (Infinity Orbit), genre constellation, tag browse, story detail (story thread), chapter reader (infinity thread, Giấy/Vàng/Đêm, font size, paragraph comments, bookmark), search, rankings, auth pages, living bookshelf, notifications, profile (basic), copyright request form, legal pages | latest-updates page (covered by home), author public page polish |
+| Studio | living writing desk: story list, story form, chapter manager, chapter editor (word goal, autosave, publish), stats (reads today + trend, new followers, comments, reader heat), comments inbox with replies, milestones | full stats page with retention |
+| Staff | control room limited to their capabilities, moderation queue | — |
+| Admin | control room (KPIs, 24 h chart, activity feed, queue), users (search, sanction, roles and staff bundles), audit log, feature flags, announcement | roles editor UI (seeded bundles suffice), other settings, ranking config |
 
 ### 3.3 Exit criteria for Release 1
 
-1. All MVP flows pass end-to-end tests: sign up → verify → read → comment on a paragraph; author publishes → moderator approves first story → story visible; moderator hides a comment → audit entry exists.
+1. All MVP flows pass end-to-end tests: sign up → verify → read → comment on a paragraph; author publishes → staff approves first story → story visible → followers notified; staff hides a comment → audit entry exists; copyright takedown hides content and notifies the author.
 2. Load test: origin-only (test site) passes L1; with Cloudflare on the production domain, 1,000 concurrent readers pass the ARCHITECTURE §6 bar.
 3. Backups to R2 working and one restore drill completed.
 4. Security checklist (SECURITY.md) reviewed for every MVP endpoint.
-5. Privacy policy and terms published (SECURITY.md §8). Personal data export is handled on request by an admin until the self-service export ships in Release 2.
+5. Privacy policy and terms published (SECURITY.md §8), consistent with Decree 13/2023.
+6. Every approved screen passes the owner's anti-imitation review and the motion checks (ADR-029); Vietnamese text renders in the chosen fonts with no fallback glyphs. Personal data export is handled on request by an admin until the self-service export ships in Release 2.
 
 ## 4. After Release 1
 

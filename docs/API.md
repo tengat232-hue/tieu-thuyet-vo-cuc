@@ -76,14 +76,15 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `POST /studio/author-profile` | verified, cap:author.profile.create | write | priv | grants `author` role |
 | `GET /studio/stories` · `POST /studio/stories` | cap:story.create | studio | priv | |
 | `GET /studio/stories/{id}` · `PATCH /studio/stories/{id}` · `DELETE /studio/stories/{id}` | cap:story.manage.own, own | studio | priv | ETag/If-Match |
-| `POST /studio/stories/{id}/submit` | cap:story.manage.own, own | studio | priv | → pending_review or approved (trusted) |
+| `POST /studio/stories/{id}/submit` | cap:story.manage.own, own | studio | priv | → pending_review or approved, per `moderation.prereview` (ADR-031) |
 | `GET /studio/stories/{id}/chapters` · `POST /studio/stories/{id}/chapters` | cap:chapter.manage.own, own | studio | priv | |
 | `PUT /studio/stories/{id}/chapters/order` | cap:chapter.manage.own, own | studio | priv | drafts only |
 | `GET /studio/chapters/{id}` · `PATCH /studio/chapters/{id}` | cap:chapter.manage.own, own | studio | priv | autosave; block document validated; ETag |
-| `POST /studio/chapters/{id}/publish` | cap:chapter.manage.own, own | studio | priv | `{at?}` now or scheduled (Vietnam time in UI, UTC here) |
+| `POST /studio/chapters/{id}/publish` | cap:chapter.manage.own, own | studio | priv | `{at?}` now or scheduled (Vietnam time in UI, UTC here); goes to review instead when `moderation.prereview` requires it (ADR-031) |
 | `POST /studio/chapters/{id}/unschedule` · `DELETE /studio/chapters/{id}` | cap:chapter.manage.own, own | studio | priv | |
 | `GET /studio/stats` | cap:story.create | studio | priv | `?storyId&range=7d\|30d\|90d` |
-| `GET /studio/comments` | cap:story.create | studio | priv | comments on own stories |
+| `GET /studio/comments` | cap:story.create | studio | priv | new comments on own stories; replies use `POST /comments` (author badge set by server) |
+| `PUT /studio/stories/{id}/milestones` | cap:story.manage.own, own | studio | priv | full list `[{chapterId, title}]` ≤ 50, published chapters only |
 
 ### media
 | Method & path | Access | Rate | Cache | Notes |
@@ -99,6 +100,8 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `PUT /me/progress/{storyId}` | session | beacon | priv | `{chapterNumber, paragraphId}`; at most every 60 s per reader (04-READER §4) |
 | `POST /me/progress/merge` | session | write | priv | merges guest progress after login (newest wins) |
 | `GET /me/story-state/{storyId}` | session | read | priv | **the one personal call per story page**: shelf flags, follow, my rating, progress, read bitmap (ARCHITECTURE §6.1 rule 4) |
+| `GET /me/library?q&sort=recent\|nearly_finished\|title&cursor` | session | read | priv | full library grid, server-side search/sort; `GET /me/library/recent` = living shelf (5) |
+| `GET /me/bookmarks` · `POST /me/bookmarks` · `DELETE /me/bookmarks/{id}` | session | write | priv | `{chapterId, paragraphId?, note?}` |
 
 ### community
 | Method & path | Access | Rate | Cache | Notes |
@@ -115,19 +118,24 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `GET /stories/{slug}/reviews` | public | read | pub-60 | |
 | `PUT /stories/{id}/rating` · `DELETE /stories/{id}/rating` | verified, cap:rating.create | write | priv | review text requires ≥ 3 chapters read |
 | `PUT /stories/{id}/follow` · `DELETE /stories/{id}/follow` | session | write | priv | |
+| `PUT /authors/{id}/follow` · `DELETE /authors/{id}/follow` | session | write | priv | |
 | `POST /reports` | verified, cap:report.create | write | priv | `{targetType, targetId, reason, details}` → attaches to case |
 
 ### stats
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
 | `POST /reads` | public | beacon | priv | `{chapterId, ms, scrollPct}`; sent with `sendBeacon`; 204 always (never reveals dedupe) |
+| `POST /presence` | public | beacon | priv | heartbeat every 60 s while a chapter is visible; 204 (ADR-032) |
 
 ### discovery
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
 | `GET /search` | public | read | pub-30 | `?q&genre&progress&sort&cursor`; trigram fallback returns `didYouMean` |
 | `GET /search/suggest` | public | read | pub-30 | top 8 stories + authors, `q` ≥ 2 chars |
-| `GET /rankings/{kind}` | public | read | pub-60 | hot, weekly, monthly, top_rated, new |
+| `GET /rankings/{kind}` | public | read | pub-60 | hot, weekly, monthly, all_time, top_rated, new; each entry has `movement` (+n / −n / new) |
+| `GET /stories/{slug}/thread` | public | read | pub-60 | "Mạch truyện": chapter count, milestones; personal progress comes from `story-state` |
+| `GET /announcement` | public | read | pub-60 | active banner or 204 |
+| `POST /takedown-requests` | public + Captcha | auth | priv | copyright form → moderation case `copyright` |
 | `GET /stories/{slug}/recommendations` | public | read | pub-60 | |
 
 ### notify
@@ -148,11 +156,14 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 ### admin
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
-| `GET /admin/kpis` | cap:admin.dashboard.view, 2fa | staff | priv | |
+| `GET /admin/kpis` | cap:admin.dashboard.view, 2fa | staff | priv | readers online, reads today, new chapters today, pending cases; polled every 15 s (ADR-032) |
+| `GET /admin/reads-24h` · `GET /admin/activity?after=` | cap:admin.dashboard.view, 2fa | staff | priv | chart series; activity feed from audit + domain events |
+| `PUT /admin/announcement` · `DELETE /admin/announcement` | cap:announcement.manage, 2fa | staff | priv | A |
+| `POST /admin/takedowns` | cap:content.takedown, 2fa | staff | priv | `{caseId, targetType, targetId, legalReason}` — A |
 | `GET /admin/users` · `GET /admin/users/{id}` | cap:user.suspend, 2fa | staff | priv | search by handle/email |
 | `POST /admin/users/{id}/sanctions` · `DELETE /admin/sanctions/{id}` | cap:user.suspend (≤ 30 days) / cap:user.ban, 2fa | staff | priv | A |
-| `PUT /admin/users/{id}/roles` | cap:user.roles.assign, 2fa | staff | priv | A; cannot assign owner or self |
-| `GET /admin/roles` · `PUT /admin/roles/{key}` | cap:role.manage, 2fa | staff | priv | A; owner role read-only |
+| `PUT /admin/users/{id}/roles` | cap:user.roles.assign, 2fa | staff | priv | A; roles + staff bundles; never self, never the owner |
+| `GET /admin/roles` · `PUT /admin/roles/{key}` | cap:role.manage, 2fa | staff | priv | A; system roles' core capabilities read-only |
 | `GET /admin/settings` · `PUT /admin/settings/{key}` | cap:settings.manage, 2fa | staff | priv | A |
 | `POST /admin/rankings/preview` | cap:ranking.manage, 2fa | staff | priv | top 10 with proposed weights |
 | `GET /admin/flags` · `PUT /admin/flags/{key}` | cap:flags.manage, 2fa | staff | priv | A |

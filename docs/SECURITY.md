@@ -76,6 +76,10 @@ Vietnam regulates personal data processing (Decree 13/2023/ND-CP and the Persona
 - IP addresses stored only as prefixes (/24, /48) for abuse handling; raw IPs only in short-lived nginx logs (rotated, 14 days).
 - Personal data stays on the VPS and the backup storage; any new processor (email provider, CDN) is listed in the privacy policy.
 
+## 8a. Copyright takedown (REQUIREMENTS §6)
+
+Public form `POST /takedown-requests` (Captcha, auth-class rate limit) → moderation case `copyright` at high priority. Admin `takedown` hides the content with a legal reason (not deleted, so it can be restored after a valid counter-notice), notifies the author and writes an audit entry. Claimant contact data is personal data: kept for 2 years after the case closes, then deleted.
+
 ## 9. Security roadmap
 
 | When | Items |

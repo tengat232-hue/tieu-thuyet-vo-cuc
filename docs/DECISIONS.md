@@ -33,6 +33,12 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 025 | Build a smaller first release (MVP) before the full design | Proposed |
 | 026 | Walking skeleton with an early load test before module work | Proposed |
 | 027 | Redis is a planned future component; v1 code stays Redis-ready | Proposed |
+| 028 | Approved "Infinity Orbit" design system replaces the earlier tokens, with accessibility corrections | Accepted (owner, 2026-12-19) |
+| 029 | Engineering rules for signature motion | Proposed |
+| 030 | Four product roles; owner is a protected admin, not a fifth role | Proposed |
+| 031 | Pre-moderation policy is an admin setting (default: untrusted authors) | Accepted (owner, 2026-12-19) |
+| 032 | Live control room by polling and in-process presence, no WebSockets in v1 | Proposed |
+| 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
 
 ---
 
@@ -236,4 +242,44 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Product choice when it is added.** Redis 8 (AGPL option, fine for running it unmodified as a separate server) or Valkey (BSD-licensed fork, protocol-compatible). The adapter speaks the protocol, so the choice can be made then; the decision will be a new ADR.
 
 **Deployment when added.** One container on the project network, no published ports, `maxmemory` 256–512 MB with `volatile-lru`, persistence off (contents are rebuildable), password from env. Fits the memory margin on the shared host (DEPLOYMENT §4: ≈ 4.3 GB left).
+
+## ADR-028 — Infinity Orbit design system
+
+**Decision.** The owner-approved direction in `docs/DESIGN-DIRECTION.md` and `prototypes/` is the visual reference for production; it supersedes the palette and typography of `docs/frontend/01-TOKENS.md`. Accessibility corrections apply (report 01 §3): text gold on paper `#785C17`, muted text `#6A655A`, `#8A6D1F` only for large text, `#B98A2E` decoration only. Fonts are self-hosted with Vietnamese subsets. The display serif must include a `vietnamese` subset — Instrument Serif does not, so it is replaced by **Noto Serif Display** (regular + italic, Vietnamese subset; decided by owner 2026-12-19).
+
+**Consequences.** Production components re-implement the prototypes' ideas with the design tokens; prototype files stay as references, never as production code.
+
+## ADR-029 — Motion engineering rules
+
+**Decision.** Signature motion (orbit hero, story thread, infinity-thread rail, constellation, living shelf, writing desk, control room) is built as isolated, lazily loaded client components following: transform/opacity only; loops pause off-screen (IntersectionObserver) and on hidden tabs (`visibilitychange`); `prefers-reduced-motion` turns off orbit, grain and travelling lights; grain is a static or ≤ 12 fps stepped texture; `backdrop-filter` only on small fixed bars; no layout reads inside animation frames; each effect has a frame-time check in Playwright (no frame over 50 ms on a throttled mid-range profile).
+
+**Consequences.** The approved motion quality is kept without breaking the chapter-page JS budget or mid-range phones.
+
+## ADR-030 — Four product roles
+
+**Decision.** Product roles: `reader`, `author`, `staff`, `admin` (REQUIREMENTS §2). Staff power comes from capability bundles granted by admins (seeded: `staff-moderation`, `staff-support`). The project owner is an `admin` with `is_owner = true`: created only by CLI, cannot be demoted, sanctioned or deleted through the UI, and is required for `owner.transfer`. Supersedes the five-role table in earlier drafts of DOMAIN.md.
+
+## ADR-031 — Pre-moderation as a setting
+
+**Decision.** Admin setting `moderation.prereview`: `untrusted` (default — stories and chapters from authors without an approved story wait for review), `all` (every new story and chapter), `none` (post-moderation only: reports, AI pre-screen flag). Rejection returns content to the author with a reason.
+
+**Rejected.** Hard-coding "review every chapter": delays every publish, breaks one-action publishing and the new-chapter spike flow (ARCHITECTURE §6.1).
+
+**Default confirmed:** `untrusted` (decided by owner 2026-12-19).
+
+## ADR-032 — Live control room without WebSockets
+
+**Decision.** "Readers online" = distinct viewer keys that sent a read beacon or a light heartbeat (every 60 s while a chapter is visible) in the last 5 minutes, counted in-process through `CounterStore`. KPIs, the 24-hour chart, the moderation count and the activity feed (built from audit and domain events) are fetched by the control room every 15 seconds.
+
+**Rejected for v1.** WebSockets/SSE: long-lived connections, proxy configuration on the shared nginx and more failure modes for a screen used by a handful of staff.
+
+**Revisit** with Redis (ADR-027): `PubSub` enables server-sent events when live features multiply.
+
+## ADR-033 — Text novels only in v1
+
+**Decision.** v1 publishes text novels. Comics (image-based chapters) are a later release that requires Cloudflare R2 storage, the CDN, an image chapter reader and an upload pipeline for page sets. The chapter block format can add an `image` block type then without changing existing chapters.
+
+**Why.** One comic chapter is roughly 5–15 MB of images; the 136 GB shared disk and an origin without CDN cannot carry that, and the approved screens are text-reader designs.
+
+**Confirmed:** comics come after launch (decided by owner 2026-12-19).
 

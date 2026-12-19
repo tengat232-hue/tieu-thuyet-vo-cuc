@@ -3,6 +3,8 @@
 Status: DESIGN ONLY. No code until owner approves this plan + Figma screens.
 Inputs: Figma homepage (laptop+phone, approved direction), downloaded frontend skills, architecture doc.
 
+> **Update 2026-12-19:** the visual direction is now the owner-approved Infinity Orbit screen set — see [DESIGN-DIRECTION.md](DESIGN-DIRECTION.md) and ADR-028/029. Figma is replaced by coded prototypes in `prototypes/`. Structure, components, reader behaviour and copy in this plan still apply; palette, fonts and the homepage hero described below are superseded.
+
 **Detailed design specs** (this plan is the overview; details live in `docs/frontend/`):
 - [01-TOKENS.md](frontend/01-TOKENS.md) — colors with contrast checks, reader themes, type scale, spacing, grid, radius, shadow, motion
 - [02-COMPONENTS.md](frontend/02-COMPONENTS.md) — anatomy, variants, states and accessibility of every component

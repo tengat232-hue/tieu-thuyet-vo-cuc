@@ -31,7 +31,7 @@ symbol.
 - Colors: paper `#F3EFE6`, ink `#14181B`, sea teal `#0B5A68` (primary
   accent), gold `#B98A2E` / `#8A6D1F` (secondary accent, text-safe on paper),
   navy `#0B2230` for dark surfaces. Gold/white/sea-blue brand family.
-- Type: Instrument Serif (display, incl. italic accent line), Be Vietnam Pro
+- Type: **Noto Serif Display** (display, incl. italic accent line — replaces Instrument Serif, which has no Vietnamese glyphs; owner decision 2026-12-19, ADR-028), Be Vietnam Pro
   (UI/body, full Vietnamese diacritics), IBM Plex Mono (metadata labels).
   Self-host Vietnamese subsets in production.
 - Motion: CSS transitions + requestAnimationFrame, strong ease-out
