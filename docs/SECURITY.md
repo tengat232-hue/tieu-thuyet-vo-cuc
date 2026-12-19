@@ -70,7 +70,8 @@ Status: DRAFT for owner approval. Threats, controls and rules for v2. Related de
 ## 8. Privacy (Vietnamese personal data rules)
 
 Vietnam regulates personal data processing (Decree 13/2023/ND-CP and the Personal Data Protection Law taking effect in 2026). Design measures, to be confirmed against the legal text before launch:
-- Collect only what is needed: email, handle, password hash; no phone numbers, no real names required.
+- Collect only what is needed: email, handle, password hash, and — because Decree 147/2024 requires phone authentication before posting — a Vietnamese mobile number for accounts that post (ADR-036), encrypted at rest. Real names and birth dates only if legal counsel confirms they are required.
+- SMS OTP abuse (SMS pumping) limits: 3 codes per number per hour, 5 per account per day, 20 per IP prefix per day, Turnstile before sending, Vietnamese prefixes only.
 - Privacy policy and terms in Vietnamese, explicit consent at registration.
 - Users can export their own data (profile, comments, ratings, library) and delete their account (DOMAIN §3.1).
 - IP addresses stored only as prefixes (/24, /48) for abuse handling; raw IPs only in short-lived nginx logs (rotated, 14 days).

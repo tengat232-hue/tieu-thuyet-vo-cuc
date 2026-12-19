@@ -23,6 +23,8 @@ Conventions:
 | `role_capabilities` | `role_id`, `capability` text | pk both |
 | `user_roles` | `user_id`, `role_id`, `granted_by`, `granted_at` | pk both |
 
+`identity.phone_numbers`: `user_id` pk, `e164_encrypted`, `e164_hash` unique (one active account per number), `verified_at`; `identity.phone_codes`: `user_id`, `code_hash`, `expires_at`, `attempts` (ADR-036). Optional `users.full_name`, `users.birth_year` — added only if legal counsel requires them.
+
 `users.is_owner` bool (at most one true, partial unique index; set only by CLI or `owner.transfer`).
 
 ## 2. catalog

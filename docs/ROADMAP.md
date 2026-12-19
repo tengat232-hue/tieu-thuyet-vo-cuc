@@ -90,6 +90,8 @@ The MVP is the smallest release that is a real, safe reading and publishing site
 4. Security checklist (SECURITY.md) reviewed for every MVP endpoint.
 5. Privacy policy and terms published (SECURITY.md §8), consistent with Decree 13/2023.
 6. Every approved screen passes the owner's anti-imitation review and the motion checks (ADR-029); Vietnamese text renders in the chosen fonts with no fallback glyphs. Personal data export is handled on request by an admin until the self-service export ships in Release 2.
+7. **Legal gate (ADR-036):** a Vietnamese lawyer has confirmed the obligations under Decree 147/2024 (licence or registration, phone authentication, minors, data to keep) and the settings match the advice.
+8. Runbook written, alerts reach the owner, RTO/RPO proven by the restore drill (ADR-039).
 
 ## 4. After Release 1
 

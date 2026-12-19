@@ -85,7 +85,7 @@ open ──claim (5-min soft lock)──▶ in_review ──decide──▶ reso
 | Capability | reader | author | staff-moderation | staff-support | admin |
 |---|---|---|---|---|---|
 | `library.manage` (bookshelf, progress, bookmarks, follows) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `comment.create`, `rating.create`, `report.create` ¹ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `comment.create`, `rating.create`, `report.create` ¹ ² | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `author.profile.create` ¹ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `story.create`, `story.manage.own`, `chapter.manage.own`, `media.upload` | | ✓ | | | ✓ |
 | `comment.hide.own_story`, `comment.reply.as_author` | | ✓ | | | ✓ |
@@ -102,6 +102,7 @@ open ──claim (5-min soft lock)──▶ in_review ──decide──▶ reso
 Staff accounts hold the `staff` role plus the bundles an admin grants; admins can create further bundles. Staff with `admin.dashboard.view` see the same control room with only the panels their capabilities allow.
 
 ¹ requires a verified email.
+² also requires a verified Vietnamese phone number while `identity.posting_requires_phone` is on (Decree 147/2024, ADR-036); the same applies to `author.profile.create` and chapter publishing.
 
 Rules:
 - Capabilities are checked in the backend on every request; the frontend only hides buttons (`CapabilityGate`).

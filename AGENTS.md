@@ -76,8 +76,9 @@ A module is PASS only if **every** item below is true, with **real output** past
      - axe shows no serious violations;
      - `prefers-reduced-motion` is honoured.
 7. **The spec's own checks pass** (performance budgets, security checklist rows, migration up/down, and so on).
-8. **Scope is respected.** Only files inside the spec's File scope changed, plus tests and your report. Paste `git diff --stat origin/main`.
-9. **CI is green on the PR** for the exact commit named in the report.
+8. **Commands:** use the root `justfile` recipes (`just test`, `just check`, `just up`, `just e2e`) — the same ones CI runs (ADR-037). Before M0-25 exists, use the commands your spec gives.
+9. **Scope is respected.** Only files inside the spec's File scope changed, plus tests and your report. Paste `git diff --stat origin/main`.
+10. **CI is green on the PR** for the exact commit named in the report.
 
 Fixing rules: fix the code; never weaken a test to make it pass. If the spec itself is wrong, stop and report. After 3 fix rounds without a clear cause, stop and write a FAIL report with your analysis.
 
