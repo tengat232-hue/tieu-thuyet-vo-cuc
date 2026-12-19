@@ -112,7 +112,7 @@ Laptop                                          Phone
 ```
 **Phone:** cover (centered, 160px wide) over a blurred-cover background band → title, author, status, stats in one row → sticky bottom action bar: [♡] [🔔] [Đọc tiếp — chương 57] (primary, wide) → tabs → content. Sidebar sections move below the tabs.
 
-- **Data:** story meta, stats, volumes/chapters (metadata only, paginated for very long lists), rating summary, reviews (paginated), author card, related stories. **Islands (client):** bookshelf/follow state, user's rating, read markers, "Đọc tiếp" target.
+- **Data:** story meta, stats, volumes/chapters (metadata only, paginated for very long lists), rating summary, reviews (paginated), author card, related stories. **Islands (client):** bookshelf/follow state, user's rating, read markers, "Đọc tiếp" target — all from **one** personal request, made only when a session cookie exists (guests make no personal request). Rating summary and comment counts come from the cached page or a shared cacheable call (ARCHITECTURE §6.1 rule 4).
 - **Interactions:** cover morph from grid (View Transition, `duration-page`); bookshelf/follow optimistic with burst animation (signature moment 3); synopsis expand; tabs mirror `?tab=`.
 - **States:** story hidden by moderation → 410 page "Truyện không còn khả dụng"; unknown slug → 404 with search box.
 - **SEO:** `Book` structured data (name, author, genre, aggregateRating), canonical URL, Open Graph image = cover.

@@ -23,7 +23,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** â€
 - **Backend:** Rust (Axum + Tokio + SQLx), reusing the existing v1 backend after audit. OpenAPI `/api/v1`.
 - **Frontend:** Next.js + TypeScript + Tailwind, design system from Figma (gold / white / sea-blue), phone + laptop.
 - **Data:** PostgreSQL 16, Redis, S3-compatible object storage (local now â†’ Cloudflare R2 later, config-only).
-- **Deploy:** Docker Compose + Caddy (auto HTTPS), 100% environment-based config.
+- **Deploy:** Docker Compose + Caddy (auto HTTPS) behind Cloudflare CDN (free plan, from launch), 100% environment-based config.
 
 ## Restrictions (non-negotiable)
 
