@@ -19,7 +19,7 @@ Each module is one backend crate (ADR-002) and **owns** its tables. Other module
 | `notify` | in-app notifications, email dispatch, preferences | notifications |
 | `media` | uploads, image processing, variants | media |
 
-Dependency direction (allowed calls): `catalog → identity`; `library, community → catalog, identity`; `moderation → catalog, community, identity`; `discovery, stats → catalog`; `notify → identity`; every module → `governance` (audit) and `media` (references). No cycles.
+Dependency direction: the authoritative graph, facades and events are in [INTEGRATION.md](INTEGRATION.md) §2 (ADR-035). It adds a top-layer module **`console`** (admin control room, read-only aggregation of stats, moderation and audit data; no tables of its own). No cycles; Cargo enforces it.
 
 ## 2. Actors and roles
 

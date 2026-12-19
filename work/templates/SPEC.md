@@ -13,12 +13,13 @@ Keep it minimal: name sections, not whole documents. Target under ~15 KB in tota
 - `docs/<FILE>.md` §<n> — <why it is needed>
 - `<path/to/file>` — <why>
 
-## Interfaces you can use (copied from finished modules, so the agent opens no finished code)
+## Interfaces you can use (copied from docs/INTEGRATION.md §5–8 or finished modules' reports, so the agent opens no finished code)
 ```
 <exact signatures, endpoints, events, config variables provided by dependencies>
 ```
 
-## What to provide (becomes the report's Interface section)
+## What to provide (rows of docs/INTEGRATION.md this module implements; becomes the report's Interface section)
+Include: facade functions, events emitted (with golden file path), events consumed (handler must be idempotent), endpoints, error codes, cache tags.
 ```
 <public functions/types, endpoint, event, config variable, CLI command this module adds>
 ```

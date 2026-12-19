@@ -44,8 +44,8 @@ URLs follow 03-SCREENS §1 (Vietnamese, no diacritics).
 | Route group | Mode | Revalidation | Personal data |
 |---|---|---|---|
 | Home, genre, tag, rankings, latest | ISR | 60 s + tags | none in HTML; "Đọc tiếp" island for logged-in users |
-| Story detail | ISR | 300 s + tag `story:<slug>` | one island call: `GET /me/story-state/{id}` |
-| Chapter reader | ISR | on demand only (tag `chapter:<storyId>:<n>`) | progress, comment counts loaded after paint |
+| Story detail | ISR | 300 s + tag `story:{storyId}` | one island call: `GET /me/story-state/{id}` |
+| Chapter reader | ISR | on demand only (tags `chapter:{chapterId}`, `story-chapters:{storyId}`) | progress, comment counts loaded after paint |
 | Search | dynamic (server-rendered per query) | `pub-30` from API | none |
 | Auth pages | static shell + client form | — | — |
 | Account, Studio, Staff, Admin | client-rendered behind auth | — | all |
@@ -63,7 +63,7 @@ Sitemaps: `sitemap.ts` produces a sitemap index split by 10,000 stories; chapter
 
 - Both clients are thin wrappers over `fetch`, typed by the generated OpenAPI types; no hand-written response shapes.
 - Errors are mapped from `error.code` to the dictionary (`i18n/vi.ts`); unknown codes fall back to the generic message with the request ID.
-- `serverApi` tags every fetch (`story:<slug>`, `genre:<slug>`, `rankings`, …) so revalidation is precise.
+- `serverApi` tags every fetch with id-based tags from `src/lib/cache-tags.ts` (`story:{id}`, `genre:{id}`, `rankings:{kind}`, …), the list shared with the backend (INTEGRATION §8.3), so revalidation is precise and survives slug changes.
 
 ## 4. State management
 
