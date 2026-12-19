@@ -16,6 +16,7 @@ This is the overview. Details live in:
 | [FRONTEND-PLAN.md](FRONTEND-PLAN.md) + [frontend/](frontend/) | visual design, components, screens, reader, copy |
 | [SECURITY.md](SECURITY.md) | threats, controls, privacy |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | the real VPS, nginx, budgets, CI/CD, backups, test site |
+| [ROADMAP.md](ROADMAP.md) | build order: walking skeleton (M0), MVP scope (Release 1), later releases |
 | [WORKFLOW.md](WORKFLOW.md) | phases, gates, micro-module loop, tests, Git rules |
 
 ## 1. Goals and constraints
@@ -171,3 +172,5 @@ Rule: no direct calls to systems outside the database except through `platform` 
 | 3 | Email provider for verification and reset | any SMTP transactional provider with a free tier |
 | 4 | Cloudflare R2 account for backups | needed before launch |
 | 5 | FRONTEND-PLAN §8 design questions (hero particles, reader themes, placeholder covers) | — |
+| 6 | Approve the MVP scope and the walking skeleton (ROADMAP.md, ADR-025/026) | — |
+| 7 | Who produces screen designs: designer, coded prototypes, or a mix (ROADMAP.md §5) | mix if a designer is available for the reader, otherwise coded prototypes |

@@ -30,6 +30,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 022 | v1 code is reference only | Proposed |
 | 023 | No unused tables; monetization designed but not created | Proposed |
 | 024 | Two-factor authentication required for staff and admin from day one | Proposed |
+| 025 | Build a smaller first release (MVP) before the full design | Proposed |
+| 026 | Walking skeleton with an early load test before module work | Proposed |
 
 ---
 
@@ -186,3 +188,20 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Decision.** TOTP two-factor authentication is mandatory for any account holding a staff or admin capability, optional for authors and readers. Sensitive admin actions also require re-authentication within the last 10 minutes.
 
 **Consequences.** A stolen staff password alone cannot moderate, ban or change permissions.
+
+## ADR-025 — MVP first
+
+**Decision.** Release 1 contains only the features listed in ROADMAP.md §3: a safe, complete reading and publishing site (accounts, reading, bookshelf, paragraph comments, ratings, follows, search, basic rankings, Studio, moderation queue, audit log). Recommendations, email digests, scheduled publishing, volumes, comment likes, written reviews and advanced admin screens follow in Release 2+.
+
+**Rejected.** Building the whole design before launch: ~70 endpoints of micro-modules before any reader feedback.
+
+**Consequences.** The architecture is unchanged — deferred features already have their place in the module structure, schema and API, so adding them later needs no redesign. Tables for deferred features are created when those features are built (ADR-023).
+
+## ADR-026 — Walking skeleton and early load test
+
+**Decision.** Before Phase 4 module work, build milestone M0 (ROADMAP.md §2): one story page and one chapter page going through nginx → Next.js → API → PostgreSQL, the job queue and the read beacon, deployed on the test site with the real Compose limits, and load-tested from outside the server. Results are reported in `reports/M0-walking-skeleton.md` and reviewed by the owner.
+
+**Rejected.** Load testing only in Phase 5: capacity estimates (cache hit ratio, Next.js throughput, memory fit on the shared host) would be validated after most of the system is built.
+
+**Consequences.** Wrong estimates surface in the first weeks while they are cheap to fix; the skeleton code is kept as the base for later modules. M0 screens are unstyled and behind basic auth — an explicit, limited exception to "design before code".
+
