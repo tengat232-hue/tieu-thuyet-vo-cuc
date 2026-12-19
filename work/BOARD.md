@@ -14,7 +14,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | (a) workflow and agent protocol (AGENTS.md) | approved 2026-12-19 |
 | (c) M0 module list below | approved 2026-12-19 |
 | (d) start coding | **approved 2026-12-19** for M0 modules whose spec is approved |
-| integration contract (docs/INTEGRATION.md, ADR-035) | pending — specs from M0-02 on copy their interfaces from it |
+| integration contract (docs/INTEGRATION.md, ADR-035) | approved 2026-12-19 — specs from M0-02 on copy their interfaces from it |
 | server change: nginx block for the test site (M0-21) | not approved |
 
 ## Statuses

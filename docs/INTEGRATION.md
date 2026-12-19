@@ -1,6 +1,6 @@
 # Integration design: how modules fit together
 
-Status: DRAFT for owner approval (ADR-035). Design only.
+Status: APPROVED by the owner 2026-12-19 (ADR-035). Changes follow §10.
 
 This document is the **contract layer** between modules. Each module is built by a different agent that never reads the others' code (AGENTS.md §2), so every connection point must be written down here **before** either side is built: contract first, implementation second.
 
