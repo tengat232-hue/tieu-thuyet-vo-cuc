@@ -2,6 +2,8 @@
 
 Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** — this repository currently holds the design documents; code starts only after owner approval of each phase.
 
+> **AI agents: start with [AGENTS.md](AGENTS.md)**, then [work/BOARD.md](work/BOARD.md) for the current state and the next module.
+
 ## Goal
 
 - A fast, beautiful reading platform for Vietnamese novels, with publishing tools for authors.
@@ -76,7 +78,7 @@ Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Phase 0.5 — Walking skeleton (M0)**: one story + chapter page end-to-end on the test site, load-tested in the first weeks (in parallel with Phase 1)
 - **Phase 1** — Screen designs for the **MVP** (who produces them: open decision)
 - **Phase 2** — Screen ↔ API mapping
-- **Phase 3** — Split the MVP into micro-modules (`MODULES.md`)
+- **Phase 3** — Split the MVP into micro-modules ([work/BOARD.md](work/BOARD.md))
 - **Phase 4** — Build module by module: spec → test first → code → test → report → PASS
 - **Phase 5–6** — Integration + 1,000-concurrent load test → **Release 1 (MVP)** on the production domain
 - **Later** — Release 2+: deferred features, then monetization and mobile app
