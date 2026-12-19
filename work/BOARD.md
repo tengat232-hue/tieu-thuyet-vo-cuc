@@ -4,16 +4,16 @@ The only status file agents read. It holds the project state and the **open** mo
 
 ## Project state
 
-- **Phase:** design approved (Phase 0 done, screens approved as prototypes). Next: **M0, the walking skeleton** (docs/ROADMAP.md §2).
+- **Phase:** design approved; **M0 walking skeleton in progress** (docs/ROADMAP.md §2). Specs are still needed for M0-02 onward (coordinator or any agent: AGENTS.md §3).
 - **Updated:** 2026-12-19
 
 ## Gates (owner approval, see docs/WORKFLOW.md §1)
 
 | Gate | State |
 |---|---|
-| (a) workflow and agent protocol (AGENTS.md) | pending |
-| (c) M0 module list below | pending |
-| (d) start coding | **NOT APPROVED — no product code; only spec writing is allowed** |
+| (a) workflow and agent protocol (AGENTS.md) | approved 2026-12-19 |
+| (c) M0 module list below | approved 2026-12-19 |
+| (d) start coding | **approved 2026-12-19** for M0 modules whose spec is approved |
 | server change: nginx block for the test site (M0-21) | not approved |
 
 ## Statuses
@@ -25,7 +25,7 @@ The only status file agents read. It holds the project state and the **open** mo
 
 | ID | Title | Layer | Depends on | Status | Spec |
 |---|---|---|---|---|---|
-| M0-01 | Repository layout; v1 code moved to `legacy/` | ops | — | TODO (spec drafted, awaiting approval) | [M0-01](specs/M0-01.md) |
+| M0-01 | Repository layout; v1 code moved to `legacy/` | ops | — | READY | [M0-01](specs/M0-01.md) |
 | M0-02 | Rust workspace, `kernel` crate (IDs, errors, `Clock`), backend CI job | be | M0-01 | TODO | — |
 | M0-03 | `platform::config`: typed configuration from env, fail fast, `env.example` | be | M0-02 | TODO | — |
 | M0-04 | `platform::db`: pool, migration runner, `vocuc migrate` | be | M0-03 | TODO | — |

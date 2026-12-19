@@ -39,7 +39,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 031 | Pre-moderation policy is an admin setting (default: untrusted authors) | Accepted (owner, 2026-12-19) |
 | 032 | Live control room by polling and in-process presence, no WebSockets in v1 | Proposed |
 | 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
-| 034 | Agent hand-off protocol: AGENTS.md, work board, self-contained specs, evidence-based Definition of Done | Proposed |
+| 034 | Agent hand-off protocol: AGENTS.md, work board, self-contained specs, evidence-based Definition of Done | Accepted (owner, 2026-12-19) |
 
 ---
 
