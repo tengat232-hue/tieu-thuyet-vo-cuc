@@ -22,8 +22,8 @@
 ## 2. Phases
 
 ### Phase 0 — Audit the existing Rust backend
-- **Prerequisite:** the owner provides the location of the v1 backend repository (it is not in this repository).
-- List every crate, endpoint, table and existing test (the 40 smoke tests).
+- The v1 backend is in `backend/`. Architecture-level audit done: [reports/00-backend-audit.md](../reports/00-backend-audit.md). Remaining: code-level review one area at a time (report §7), each with owner approval.
+- List every crate, endpoint, table and existing test. Note: the repo has 4 unit tests; the 40 smoke tests mentioned earlier are not present and must be (re)written (report F2).
 - Compare against v2 needs (4 roles, staff + permissions, moderation, audit log) and against [ARCHITECTURE.md](ARCHITECTURE.md).
 - Output: report `reports/00-backend-audit.md` stating what to keep, fix, add and drop.
 - **Gate:** owner approves the keep/fix/add/drop list.
@@ -105,7 +105,7 @@ When a test fails:
 | Layer | Suggested tool | Required for |
 |---|---|---|
 | Backend unit tests | `cargo test` | Every logic function, validation, permission check |
-| API / contract tests | HTTP smoke tests against a real DB (like the existing 40 tests) | Every endpoint: correct status codes, JSON shape, role-based permissions |
+| API / contract tests | HTTP smoke tests against a real DB (to be written — see reports/00-backend-audit.md F2) | Every endpoint: correct status codes, JSON shape, role-based permissions |
 | Frontend unit tests | Vitest | Utility functions, state logic |
 | Component tests | Vitest + Testing Library | Components render correct data and empty/error/loading states |
 | Figma comparison | Screenshots compared with Figma frames | Every screen, laptop and phone |
@@ -185,7 +185,7 @@ How to assign work to an executor agent (do not hand over the solution):
 ## 9. Next steps (awaiting approval)
 
 1. Owner approves/adjusts this workflow.
-2. Owner provides the location of the v1 Rust backend.
-3. Phase 0: audit the Rust backend → keep/fix/add/drop report.
+2. ✅ v1 backend located in `backend/`; architecture-level audit in `reports/00-backend-audit.md`.
+3. Phase 0 (remaining): code-level review by area, then owner approves the keep/fix/add/drop list.
 4. Phase 1: design the remaining Figma screens (story detail, chapter reader, Author Studio, moderation, admin dashboard).
 5. Only after 0 and 1 are done: split into modules and request approval to start coding.

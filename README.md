@@ -49,10 +49,11 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** �
 - [docs/FRONTEND-PLAN.md](docs/FRONTEND-PLAN.md) — design language, skill map, per-screen technique/animation plan, render logic.
 - [docs/WORKFLOW.md](docs/WORKFLOW.md) — working rules for AI agents: phases, approval gates, micro-module loop, test strategy, report template, Git rules.
 - [docs/architecture-diagram.svg](docs/architecture-diagram.svg) — overall picture.
+- [reports/](reports/) — phase and module reports (start: [00-backend-audit.md](reports/00-backend-audit.md)).
 
 ## Roadmap
 
-0. Audit existing Rust backend (keep / fix / add / drop) — v1 backend code is in `backend/` (6 crates: common, domain, ports, adapters, app, api)
+0. Audit existing Rust backend (keep / fix / add / drop) — v1 backend code is in `backend/` (6 crates: common, domain, ports, adapters, app, api); architecture-level audit done: [reports/00-backend-audit.md](reports/00-backend-audit.md)
 1. Finish Figma designs (story detail, reader, studio, staff, admin)
 2. Frontend architecture + API contract
 3. Split into micro-modules (`MODULES.md`)
