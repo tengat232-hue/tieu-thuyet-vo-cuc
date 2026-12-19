@@ -13,7 +13,7 @@ This document describes the **actual** production machine and how the project de
 | RAM | 16 GB total, **≈ 6.3 GB already used** by other services; 4 GB swap file | **≈ 9.7 GB available** → project budget ≈ 6 GB (§4) |
 | Disk | 136 GB XFS root (111 GB free), Oracle block volume (network-attached) | Plenty of space; I/O is network storage → tune Postgres for it (§5.3) |
 | Reverse proxy | **Host nginx 1.20 on 80/443**, certbot certificates, serving 4 other domains plus a default server | No Caddy; the project plugs into nginx (§3) |
-| Existing site | `thuvienvocuc.duckdns.org` → `127.0.0.1:3000` (nothing listening today); its Let's Encrypt certificate **expired 2026-12-18** and no certbot renewal timer is installed | **Decided: becomes the test site (§13)**; renewal must be fixed first |
+| Existing site | `thuvienvocuc.duckdns.org` → `127.0.0.1:3000` (nothing listening today); certificate expired 2026-12-18 and was **renewed 2026-12-19** (valid to 2027-03-19) | **Decided: becomes the test site (§13)** |
 | Global nginx limits | `edge_general` 20 req/s per IP, `edge_conn` 40 connections per IP | Break behind Cloudflare unless the real IP is restored (§3.2) |
 | Docker | Engine 29, Compose v5, cgroup v2, `json-file` logs **without rotation**, no `daemon.json` | Set log limits per service in Compose (§5.1) |
 | Security | SELinux **enforcing**, firewalld active (22, 80, 443, 51820/udp open) | Volume labels needed (§5.1); no firewall change needed |
@@ -192,10 +192,10 @@ Longer term, production data should not share a host with experimental agents. I
 | Compose project / env | `vocuc-test`, `/srv/vocuc-test/.env` (mode 600) | `vocuc`, `/srv/vocuc/.env` |
 | Images | same images and tags as production (what is tested is what ships) | same |
 
-### 13.3 Required fixes before first use **[approval — changes the server]**
-1. **Renew the certificate.** The Let's Encrypt certificate for this name expired on 2026-12-18, so browsers currently refuse the site. Renew it with certbot using the nginx plugin (the other sites' certificates are valid until January–February 2027).
-2. **Install automatic renewal.** No `certbot-renew` timer or cron job exists on this machine, so **every** site's certificate will expire the same way (the next ones on 2027-01-19). Enable the certbot renewal timer once; it renews all certificates that are within 30 days of expiry and reloads nginx.
-3. Add `noindex` headers, `robots.txt` and basic auth to the existing `thuvienvocuc` server block; keep the `127.0.0.1:3000` upstream (the project's Next.js port).
+### 13.3 Server setup for the test site
+1. ✅ **Certificate renewed (2026-12-19, approved by the owner).** It had expired on 2026-12-18; renewed with certbot (nginx plugin), now valid until 2027-03-19.
+2. ✅ **Automatic renewal enabled for every site on the host (2026-12-19, approved by the owner).** The packaged `certbot-renew.timer` was installed but disabled; it is now enabled (runs twice a day, renews any certificate within 30 days of expiry). A deploy hook `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` reloads nginx after any renewal, because the one certificate using the `webroot` method does not reload nginx by itself. A dry run of all five certificates succeeded.
+3. **[approval]** Add `noindex` headers, `robots.txt` and basic auth to the existing `thuvienvocuc` server block; keep the `127.0.0.1:3000` upstream (the project's Next.js port).
 4. If the VM's public IP ever changes, update the DuckDNS record (the name currently points to this server).
 
 ### 13.4 Resources: test and production cannot run side by side at full size
