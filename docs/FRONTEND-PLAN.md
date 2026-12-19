@@ -34,7 +34,7 @@ Inputs: Figma homepage (laptop+phone, approved direction), downloaded frontend s
 | Home (Figma done) | Hero + genre chips + trending grid + ranking rail + latest updates + author banner | ISR page; primitives: CoverCard, RankingList, Chip | Hero: slow gold particle drift (canvas, desktop only, pauses off-screen); cards fade-up staggered on scroll (IntersectionObserver, once); cover hover lift+shadow (desktop) |
 | Genre / Tag browse | Filter bar (genre 2-level, status, sort) + cover grid | URL-driven filters (shareable), skeleton grid | Filter change: grid cross-fade, no layout jump |
 | Story detail | Cover left, meta, stats, chapter list, reviews | View Transition: cover morphs from grid into detail header | Cover morph (shared element); chapter list rows hover slide; rating stars fill on hover |
-| Chapter reader | Single column, max 720px, font/size/theme controls, paragraph comments | Theme: light/sepia/dark; progress bar; tap edges / swipe for next chapter (mobile) | **Almost none by design:** page turn = soft fade/slide 180ms; progress bar smooth; comment drawer slides in. Reading comfort > effects |
+| Chapter reader | Single column, max 720px, font/size/theme controls, paragraph comments | Theme: light/sepia/dark; progress bar; tap edges / swipe for next chapter (mobile); each paragraph rendered with its stable paragraph ID so comments anchor to it | **Almost none by design:** page turn = soft fade/slide 180ms; progress bar smooth; comment drawer slides in. Reading comfort > effects |
 | Bookshelf | Tabs: reading / favorites / history, progress bars | Client state synced to API | Item remove: collapse animation; progress bar animates on load |
 | Search | Instant results dropdown + full results page | Debounced, keyboard navigable | Dropdown fade+rise 150ms |
 | Profile / Auth | Clean forms, social login later | Inline validation | Field error shake (subtle), success check draw |
@@ -96,16 +96,16 @@ Principle: **render on server what Google + first paint need; render on client o
 |---|---|---|---|
 | Home, Genre, Ranking | ISR 60s | Same for everyone, SEO, fast | CDN/Caddy + Next ISR |
 | Story detail | ISR 300s + client islands (bookmark, follow, rating) | SEO + personal state | ISR; islands fetch per user |
-| Chapter reader | SSR + HTTP cache (immutable once published) | SEO, instant repeat reads | Long cache; purge on chapter edit |
+| Chapter reader | ISR, on-demand revalidation only | SEO, rendered once, served from cache | Re-rendered only on publish/edit (webhook); long `Cache-Control` for a future CDN |
 | Search results | SSR (query in URL) | Shareable, indexable | Short cache 30s |
 | Bookshelf, Profile | CSR behind auth | Personal, no SEO | No shared cache |
 | Author Studio, Staff, Admin | CSR behind auth + capability gate | Tools, dense interaction | No shared cache |
 
 Mechanics:
 - **Streaming SSR:** shell + skeleton first, slow sections (comments, recommendations) stream in — first paint never waits for the slowest query.
-- **Partial hydration / islands:** static HTML ships zero JS; only interactive components hydrate (like button, reader controls). Chapter page JS budget < 50 KB.
+- **Minimal client components:** server components render HTML and ship no component JS; only interactive parts are client components (like button, reader controls). Note the App Router always ships the React/Next.js runtime (typically ~80–100 KB gzipped), so pages are never zero-JS. Chapter page budget: **first-party JS < 50 KB gzipped on top of the runtime**, checked in CI with a bundle-size report.
 - **Data fetching:** server components call Rust API directly (internal network); client islands call `/api/v1` with typed client generated from OpenAPI. One contract, no hand-written fetch shapes.
-- **Cache invalidation:** chapter publish/edit → purge story + chapter + home ISR via revalidation webhook from API event bus. Rankings recomputed in Redis, read as data, not rendered per request.
-- **Images:** Next Image optimization → WebP, 3 sizes, lazy below fold, priority only hero/first row.
+- **Cache invalidation:** chapter publish/edit → the API's outbox dispatcher calls the Next.js revalidation webhook for the story, chapter and home pages. The webhook is authenticated with a shared secret from env. ISR cache is on local disk for one VPS; a shared cache handler (Redis) is required before running a second Next.js copy. Rankings recomputed in Redis, read as data, not rendered per request.
+- **Images:** covers are converted to WebP in 3 sizes once, at upload (background job). Next.js runtime image optimization is **off** (`unoptimized` / custom loader picking the right pre-made size) so the 1-CPU frontend never resizes images per request. Lazy below fold, priority only hero/first row.
 - **Fonts:** self-hosted, subset Vietnamese, `font-display: swap`, preload Playfair + Be Vietnam Pro only.
 - **Failure states:** every data section has skeleton → content / empty / error-with-retry. API down ≠ blank page: ISR serves last good version.

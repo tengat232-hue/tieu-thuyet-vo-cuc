@@ -1,189 +1,191 @@
-# Tiểu Thuyết Vô Cực v2 — Quy trình làm việc
+# Tiểu Thuyết Vô Cực v2 — Workflow
 
-> Tài liệu này là **luật chơi** cho mọi AI agent tham gia dự án. Chưa có dòng code nào được viết cho đến khi chủ dự án duyệt tài liệu này và nói rõ "bắt đầu".
-> Bối cảnh đã chốt: tái sử dụng backend Rust đã viết; frontend thiết kế lại trong Figma trước (vàng – trắng – xanh biển, điện thoại + laptop); miễn phí hoàn toàn, kiếm tiền sau; 4 vai trò: độc giả, tác giả, nhân viên, admin.
-> **Mục tiêu hạ tầng:** chạy trên Oracle VPS ARM 3 core / 12GB RAM / 100GB disk, phục vụ 1.000 người dùng đồng thời. Mọi quyết định kiến trúc phải vừa trong ngân sách này: ưu tiên cache (Redis, HTTP cache, CDN cho bìa/static), truy vấn DB có index + connection pool, SSR có cache, ảnh bìa nén + resize, giới hạn tài nguyên từng container trong Docker Compose.
-
----
-
-## 1. Nguyên tắc bất biến
-
-1. **Thiết kế trước, code sau.** Mọi màn hình phải có bản Figma được duyệt trước khi code. Code bám theo Figma, không tự chế giao diện.
-2. **Cổng duyệt của chủ dự án.** Các mốc sau bắt buộc dừng chờ duyệt: (a) quy trình này, (b) thiết kế Figma từng nhóm màn hình, (c) danh sách module, (d) bắt đầu code, (e) merge vào nhánh chính, (f) deploy. Không có duyệt = không làm bước tiếp theo.
-3. **Module siêu nhỏ.** Mỗi nhiệm vụ giao cho agent là **một** đơn vị nhỏ nhất có thể kiểm chứng độc lập: một hàm, một API endpoint, một component, một trang con. Nếu không mô tả được tiêu chí pass trong 5 dòng thì module còn quá to — chia nhỏ tiếp.
-4. **Không pass test = chưa xong.** Không có ngoại lệ "code xong rồi test sau". Module chỉ được đánh dấu hoàn thành khi toàn bộ test của nó xanh và đã ghi báo cáo.
-5. **Báo cáo bằng file .md.** Mọi kết quả nằm trong file, không nằm trong trí nhớ của agent. Agent sau đọc file là biết trạng thái thật.
-6. **Không tự mở rộng phạm vi.** Agent chỉ làm đúng module được giao. Thấy vấn đề ngoài phạm vi thì ghi vào báo cáo mục "Phát hiện ngoài phạm vi", không tự sửa.
-7. **Tiết kiệm token.** Báo cáo ngắn, đúng trọng tâm. Không gửi nội dung không được yêu cầu. Không lặp lại việc đã pass.
-8. **Ngôn ngữ.** Trao đổi, code, comment, commit, báo cáo: tiếng Anh. Giao diện và nội dung trang web: tiếng Việt.
+> This document is the **rulebook** for every AI agent working on the project. No code is written until the owner approves this document and explicitly says "start".
+> Settled context: reuse the existing Rust backend; redesign the frontend in Figma first (gold – white – sea-blue, phone + laptop); completely free, monetize later; 4 roles: reader, author, staff, admin.
+> **Infrastructure target:** an Oracle VPS ARM with 3 cores / 12 GB RAM / 100 GB disk, serving 1,000 concurrent users. Every architecture decision must fit this budget: cache first (Next.js ISR, Redis, CDN later for covers/static), indexed DB queries + connection pool, compressed and resized cover images, per-container resource limits in Docker Compose. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
-## 2. Các giai đoạn
+## 1. Fixed principles
 
-### Giai đoạn 0 — Kiểm kê backend Rust hiện có
-- Liệt kê toàn bộ crate, endpoint, bảng dữ liệu, test hiện có (40 smoke test).
-- Đối chiếu với nhu cầu v2 (4 vai trò, nhân viên + phân quyền, kiểm duyệt, nhật ký thao tác).
-- Kết quả: báo cáo `reports/00-kiem-ke-backend.md` gồm: giữ nguyên gì, sửa gì, viết thêm gì, bỏ gì.
-- **Cổng duyệt:** chủ dự án duyệt danh sách giữ/sửa/thêm/bỏ.
-
-### Giai đoạn 1 — Chốt thiết kế Figma
-- Thiết kế đủ các nhóm màn hình: độc giả (trang chủ, thể loại, chi tiết truyện, trang đọc, tủ sách, hồ sơ), tác giả (Author Studio), nhân viên (hàng đợi kiểm duyệt), admin (dashboard, phân quyền).
-- Mỗi màn hình có bản laptop + điện thoại.
-- Trích xuất design token từ Figma: màu, font, khoảng cách, bo góc, bóng đổ → `reports/01-design-tokens.md`.
-- **Cổng duyệt:** từng nhóm màn hình.
-
-### Giai đoạn 2 — Kiến trúc frontend & hợp đồng API
-- Chốt stack frontend (đề xuất Next.js), cấu trúc thư mục, cách gọi API, quản lý trạng thái, xác thực.
-- Lập bảng đối chiếu: mỗi màn hình cần endpoint nào; endpoint thiếu thì thành module backend riêng.
-- **Cổng duyệt:** kiến trúc + bảng đối chiếu.
-
-### Giai đoạn 3 — Chia module
-- Toàn bộ công việc chia thành danh sách module siêu nhỏ, mỗi module có mã số (ví dụ `FE-014`, `BE-007`), phụ thuộc lẫn nhau được ghi rõ, thứ tự thực hiện theo phụ thuộc.
-- Danh sách nằm ở `MODULES.md`, là nguồn sự thật duy nhất về trạng thái.
-- **Cổng duyệt:** danh sách module.
-
-### Giai đoạn 4 — Vòng lặp thực thi từng module
-Mỗi module chạy đúng vòng lặp ở mục 4. Nhiều module độc lập có thể chạy song song bởi nhiều agent, nhưng mỗi module một agent chịu trách nhiệm đến cùng.
-
-### Giai đoạn 5 — Tích hợp & kiểm thử tổng
-- Ghép các module, chạy kiểm thử đầu-cuối các luồng chính: đăng ký → đọc truyện → bình luận; tác giả đăng chương → nhân viên duyệt → hiển thị; admin phân quyền → nhân viên bị giới hạn đúng quyền.
-- Kiểm tra hiệu năng, bảo mật cơ bản, đối chiếu giao diện với Figma.
-- **Cổng duyệt:** kết quả kiểm thử tổng.
-
-### Giai đoạn 6 — Deploy
-- Docker Compose, cấu hình 100% qua biến môi trường, HTTPS, backup.
-- **Cổng duyệt:** trước khi deploy và sau khi kiểm tra bản chạy thật.
+1. **Design first, code second.** Every screen needs an approved Figma design before it is coded. Code follows Figma; no invented UI.
+2. **Owner approval gates.** Work must stop and wait for approval at: (a) this workflow, (b) the Figma design of each screen group, (c) the module list, (d) starting to code, (e) merging into the main branch, (f) deploying. No approval = no next step.
+3. **Micro-modules.** Each task given to an agent is **one** smallest independently verifiable unit: one function, one API endpoint, one component, one sub-page. If the pass criteria cannot be described in 5 lines, the module is too big — split it further.
+4. **No passing tests = not done.** No "code now, test later". A module is complete only when all its tests are green and its report is written.
+5. **Reports in `.md` files.** Every result lives in a file, not in an agent's memory. The next agent reads the files and knows the real state.
+6. **No scope creep.** An agent does only the module it was given. Problems outside scope go in the report's "Out-of-scope findings" section; the agent does not fix them.
+7. **Save tokens.** Reports are short and to the point. Do not send content nobody asked for. Do not redo work that already passed.
+8. **Language.** Communication, code, comments, commits, reports, file names: English. Website UI and content: Vietnamese.
 
 ---
 
-## 3. Định nghĩa một module
+## 2. Phases
 
-Một module hợp lệ phải thỏa **tất cả** các điều sau:
+### Phase 0 — Audit the existing Rust backend
+- **Prerequisite:** the owner provides the location of the v1 backend repository (it is not in this repository).
+- List every crate, endpoint, table and existing test (the 40 smoke tests).
+- Compare against v2 needs (4 roles, staff + permissions, moderation, audit log) and against [ARCHITECTURE.md](ARCHITECTURE.md).
+- Output: report `reports/00-backend-audit.md` stating what to keep, fix, add and drop.
+- **Gate:** owner approves the keep/fix/add/drop list.
 
-| Tiêu chí | Giới hạn |
+### Phase 1 — Finalize Figma designs
+- Design all screen groups: reader (home, genre, story detail, chapter reader, bookshelf, profile), author (Author Studio), staff (moderation queue), admin (dashboard, permissions).
+- Every screen has a laptop + phone version.
+- Extract design tokens from Figma: colors, fonts, spacing, radius, shadows → `reports/01-design-tokens.md`.
+- **Gate:** each screen group.
+
+### Phase 2 — Frontend architecture & API contract
+- The stack is already decided (Next.js App Router + TypeScript + Tailwind; see README). This phase settles folder structure, API calling, state management and authentication details.
+- Build a mapping table: which endpoints each screen needs; every missing endpoint becomes its own backend module.
+- **Gate:** architecture details + mapping table.
+
+### Phase 3 — Split into modules
+- All work is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`), dependencies stated explicitly, and order following the dependencies.
+- The list lives in `MODULES.md`, the single source of truth for status.
+- **Gate:** module list.
+
+### Phase 4 — Module execution loop
+Each module follows the loop in section 4 exactly. Independent modules may run in parallel with several agents, but each module has one agent responsible until it is finished.
+
+### Phase 5 — Integration & full testing
+- Combine modules and run end-to-end tests of the main flows: sign up → read a story → comment; author publishes a chapter → staff approves → it appears; admin assigns permissions → staff are limited to exactly those permissions.
+- Check performance (1,000-concurrent load test, pass bar in ARCHITECTURE §6), basic security, and visual match with Figma.
+- **Gate:** full test results.
+
+### Phase 6 — Deploy
+- Docker Compose, 100% environment-variable configuration, HTTPS, backups.
+- **Gate:** before deploying and after checking the live system.
+
+---
+
+## 3. Definition of a module
+
+A valid module must meet **all** of the following:
+
+| Criterion | Limit |
 |---|---|
-| Phạm vi | 1 hàm / 1 endpoint / 1 component / 1 trang con |
-| File chạm vào | Tối đa 3 file (không tính file test) |
-| Đầu vào – đầu ra | Mô tả được bằng văn bản ngắn, không mơ hồ |
-| Kiểm chứng | Có test tự động chạy được, kết quả rõ ràng pass/fail |
-| Phụ thuộc | Chỉ phụ thuộc module đã pass |
-| Thời lượng | Một agent làm xong trong một phiên làm việc |
+| Scope | 1 function / 1 endpoint / 1 component / 1 sub-page |
+| Files touched | At most **1 file per layer and at most 6 files** in total (test files not counted). A backend endpoint naturally spans layers (`api` route/DTO, `app` use-case, `ports` trait, `adapters` implementation, `domain` rule); a frontend component is usually 1–3 files. Needing more than 6 files means the module is too big |
+| Input – output | Describable in short, unambiguous text |
+| Verification | Has automated tests with a clear pass/fail result |
+| Dependencies | Depends only on modules that have passed |
+| Duration | One agent finishes it in one working session |
 
-Ví dụ module đúng cỡ:
-- `BE-012` — Endpoint `GET /api/v1/stories/{id}/chapters` trả danh sách chương phân trang.
-- `FE-021` — Component `CoverCard` hiển thị bìa, tên, tác giả, điểm đánh giá theo đúng Figma.
-- `FE-034` — Hàm `formatViews(128400)` trả `"128K"`.
+Examples of the right size:
+- `BE-012` — Endpoint `GET /api/v1/stories/{id}/chapters` returns a paginated chapter list.
+- `FE-021` — Component `CoverCard` shows cover, title, author and rating exactly as in Figma.
+- `FE-034` — Function `formatViews(128400)` returns `"128K"`.
 
-Ví dụ module quá to (phải chia): "Làm trang chủ", "Làm hệ thống auth", "Làm dashboard admin".
-
----
-
-## 4. Vòng lặp bắt buộc cho mỗi module
-
-```
-1. NHẬN SPEC      → Đọc spec module trong MODULES.md + thiết kế Figma liên quan
-2. VIẾT TEST      → Viết test trước, chạy để xác nhận test đỏ (chưa có code)
-3. CODE TỐI THIỂU → Chỉ code đủ để test xanh, không thêm tính năng ngoài spec
-4. CHẠY TEST      → Toàn bộ test của module + test hồi quy của module liên quan
-5. TỰ RÀ SOÁT     → Đối chiếu spec, Figma, quy tắc code; sửa nếu lệch
-6. BÁO CÁO        → Ghi reports/<mã-module>.md theo mẫu ở mục 6
-7. CẬP NHẬT       → Đổi trạng thái module trong MODULES.md thành PASS
-8. DỪNG           → Không tự lấy module tiếp theo khi chưa được giao
-```
-
-Quy tắc khi test fail:
-- Sửa code, không sửa test để cho qua — trừ khi spec sai, khi đó dừng lại và báo cáo để chủ dự án quyết.
-- Fail quá 3 vòng sửa mà không rõ nguyên nhân: dừng, ghi báo cáo trạng thái FAIL kèm phân tích, chờ chỉ đạo. Không đoán mò sửa tiếp.
-- Module FAIL không được merge, không module nào được phụ thuộc vào nó.
+Examples of modules that are too big (must be split): "Build the home page", "Build the auth system", "Build the admin dashboard".
 
 ---
 
-## 5. Chiến lược test theo tầng
+## 4. Mandatory loop for every module
 
-| Tầng | Công cụ đề xuất | Bắt buộc cho |
+```
+1. READ SPEC     → Read the module spec in MODULES.md + the related Figma design
+2. WRITE TESTS   → Write tests first; run them to confirm they fail (no code yet)
+3. MINIMAL CODE  → Write only enough code to turn the tests green; nothing beyond the spec
+4. RUN TESTS     → All tests of the module + regression tests of related modules
+5. SELF-REVIEW   → Check against spec, Figma and code rules; fix any deviation
+6. REPORT        → Write reports/<module-id>.md using the template in section 6
+7. UPDATE        → Set the module status in MODULES.md to PASS
+8. STOP          → Do not pick up the next module until it is assigned
+```
+
+When a test fails:
+- Fix the code, never the test to make it pass — unless the spec is wrong; then stop and report so the owner decides.
+- More than 3 fix rounds without a clear cause: stop, write a FAIL report with analysis, and wait for direction. No blind guessing.
+- A FAILED module is not merged, and no module may depend on it.
+
+---
+
+## 5. Test strategy by layer
+
+| Layer | Suggested tool | Required for |
 |---|---|---|
-| Unit test backend | `cargo test` | Mọi hàm logic, validation, phân quyền |
-| Test API / hợp đồng | Smoke test HTTP trên DB thật (như bộ 40 test cũ) | Mọi endpoint: đúng mã trạng thái, đúng cấu trúc JSON, đúng quyền theo vai trò |
-| Unit test frontend | Vitest | Hàm tiện ích, logic trạng thái |
-| Test component | Vitest + Testing Library | Component hiển thị đúng dữ liệu, đúng trạng thái rỗng/lỗi/tải |
-| Đối chiếu Figma | Ảnh chụp màn hình so với frame Figma | Mọi màn hình, cả laptop lẫn điện thoại |
-| Kiểm thử đầu-cuối | Playwright | Luồng chính của 4 vai trò (giai đoạn 5) |
-| Hiệu năng | Đo thời gian tải trang đọc, trang chủ | Mốc giai đoạn 5 |
-| Bảo mật | Rà soát phân quyền, đầu vào, token | Mọi endpoint ghi dữ liệu |
+| Backend unit tests | `cargo test` | Every logic function, validation, permission check |
+| API / contract tests | HTTP smoke tests against a real DB (like the existing 40 tests) | Every endpoint: correct status codes, JSON shape, role-based permissions |
+| Frontend unit tests | Vitest | Utility functions, state logic |
+| Component tests | Vitest + Testing Library | Components render correct data and empty/error/loading states |
+| Figma comparison | Screenshots compared with Figma frames | Every screen, laptop and phone |
+| End-to-end tests | Playwright | Main flows for all 4 roles (Phase 5) |
+| Performance | Page load timing for chapter reader and home; bundle-size report (chapter page first-party JS < 50 KB gzipped) | Phase 5 milestone; bundle size on every frontend PR |
+| Security | Review of permissions, input, tokens, CSRF | Every endpoint that writes data |
 
-Nguyên tắc test:
-- Mỗi module tối thiểu có: 1 test đường đúng (happy path), 1 test biên (dữ liệu rỗng/giới hạn), 1 test lỗi (sai quyền/không tồn tại) nếu áp dụng được.
-- Test phải chạy lại được bằng một lệnh duy nhất, ghi rõ lệnh đó trong báo cáo.
-- Không mock thứ có thể test thật (đặc biệt là database và phân quyền).
+Test rules:
+- Every module has at least: 1 happy-path test, 1 edge-case test (empty data / limits), and 1 error test (wrong permission / not found) where applicable.
+- Tests must be re-runnable with a single command, written in the report.
+- Do not mock what can be tested for real (especially the database and permissions).
 
 ---
 
-## 6. Báo cáo và theo dõi trạng thái
+## 6. Reports and status tracking
 
-### `MODULES.md` — bảng trạng thái tổng
-| Mã | Module | Phụ thuộc | Trạng thái | Báo cáo |
+### `MODULES.md` — overall status table
+| ID | Module | Depends on | Status | Report |
 |---|---|---|---|---|
-| BE-001 | … | — | CHƯA LÀM / ĐANG LÀM / PASS / FAIL | reports/BE-001.md |
+| BE-001 | … | — | TODO / IN PROGRESS / PASS / FAIL | reports/BE-001.md |
 
-### `reports/<mã-module>.md` — mẫu báo cáo bắt buộc
+### `reports/<module-id>.md` — mandatory report template
 ```markdown
-# <Mã> — <Tên module>
-- Trạng thái: PASS / FAIL
-- Agent thực hiện: <tên>
-- Ngày: <yyyy-mm-dd>
+# <ID> — <Module name>
+- Status: PASS / FAIL
+- Agent: <name>
+- Date: <yyyy-mm-dd>
 
-## Đã làm gì
-- (gạch đầu dòng ngắn, đúng phạm vi spec)
+## What was done
+- (short bullets, within spec scope)
 
-## Test đã chạy
-| Lệnh | Kết quả | Ghi chú |
+## Tests run
+| Command | Result | Notes |
 |---|---|---|
 | cargo test ... | 12/12 pass | |
 
-## Bằng chứng
-- (kết quả test, ảnh chụp đối chiếu Figma nếu là giao diện)
+## Evidence
+- (test output, Figma comparison screenshots for UI)
 
-## Phát hiện ngoài phạm vi
-- (vấn đề thấy được nhưng không tự sửa; để trống nếu không có)
+## Out-of-scope findings
+- (problems noticed but not fixed; leave empty if none)
 
-## Rủi ro còn lại
-- (điều chưa chắc chắn; để trống nếu không có)
+## Remaining risks
+- (anything uncertain; leave empty if none)
 ```
 
-Quy tắc báo cáo:
-- Báo cáo viết **sau khi** test chạy xong, số liệu lấy từ kết quả thật, không ước lượng.
-- Trạng thái trong `MODULES.md` chỉ đổi thành PASS khi file báo cáo đã tồn tại.
-- Báo cáo sai sự thật (chưa test mà ghi pass) là lỗi nghiêm trọng nhất của agent.
+Report rules:
+- Reports are written **after** tests have run, using real numbers, not estimates.
+- A status in `MODULES.md` changes to PASS only once the report file exists.
+- A false report (marking pass without testing) is the most serious agent error.
 
 ---
 
-## 7. Quy tắc Git / GitHub
+## 7. Git / GitHub rules
 
-- Mỗi module một nhánh: `module/<mã>-<tên-ngắn>` (ví dụ `module/fe-021-cover-card`).
-- Commit chỉ chứa thay đổi của module đó + test + báo cáo.
-- Thông điệp commit: `<mã>: <mô tả ngắn>` (ví dụ `FE-021: CoverCard theo Figma`).
-- Chỉ merge vào nhánh chính khi: test xanh, báo cáo đã ghi, và qua cổng duyệt merge.
-- Không commit secret, không hardcode domain/IP/key — cấu hình qua biến môi trường.
+- One branch per module: `module/<id>-<short-name>` (e.g. `module/fe-021-cover-card`).
+- A commit contains only that module's changes + tests + report.
+- Commit message: `<ID>: <short description>` (e.g. `FE-021: CoverCard matching Figma`).
+- Merge into the main branch only when: tests are green, the report is written, and the merge gate is approved.
+- Never commit secrets; never hardcode domains/IPs/keys — configure via environment variables.
 
 ---
 
-## 8. Vai trò và trách nhiệm
+## 8. Roles and responsibilities
 
-| Vai trò | Trách nhiệm |
+| Role | Responsibilities |
 |---|---|
-| Chủ dự án | Duyệt các cổng, chốt quyết định sản phẩm/thiết kế, quyết khi spec mâu thuẫn |
-| Agent điều phối (Muse) | Chia module, giao việc dạng đích đến + ràng buộc, kiểm tra báo cáo, tổng hợp trạng thái, không tự code thay khi đã giao |
-| Agent thực thi | Nhận một module, chạy đúng vòng lặp mục 4, báo cáo trung thực, dừng đúng lúc |
+| Owner | Approves gates, settles product/design decisions, decides when specs conflict |
+| Coordinator agent (Muse) | Splits modules, assigns work as goal + constraints, checks reports, summarizes status; does not code a module it has assigned |
+| Executor agent | Takes one module, follows the loop in section 4 exactly, reports honestly, stops at the right time |
 
-Cách giao việc cho agent thực thi (không mớm giải pháp):
-> **Đích đến:** module cần đạt được gì. **Vấn đề:** khó khăn kiến trúc/kỹ thuật cần giải quyết. **Ràng buộc không thương lượng:** spec, Figma, test bắt buộc, phạm vi file. Agent tự suy luận cách làm.
+How to assign work to an executor agent (do not hand over the solution):
+> **Goal:** what the module must achieve. **Problem:** the architectural/technical difficulty to solve. **Non-negotiable constraints:** spec, Figma, required tests, file scope. The agent works out the approach itself.
 
 ---
 
-## 9. Việc tiếp theo (chờ duyệt)
+## 9. Next steps (awaiting approval)
 
-1. Chủ dự án duyệt/chỉnh tài liệu quy trình này.
-2. Giai đoạn 0: kiểm kê backend Rust → báo cáo giữ/sửa/thêm/bỏ.
-3. Giai đoạn 1: thiết kế tiếp các màn hình Figma còn lại (chi tiết truyện, trang đọc, Author Studio, kiểm duyệt, dashboard admin).
-4. Sau khi 0 và 1 xong mới chia module và xin duyệt bắt đầu code.
+1. Owner approves/adjusts this workflow.
+2. Owner provides the location of the v1 Rust backend.
+3. Phase 0: audit the Rust backend → keep/fix/add/drop report.
+4. Phase 1: design the remaining Figma screens (story detail, chapter reader, Author Studio, moderation, admin dashboard).
+5. Only after 0 and 1 are done: split into modules and request approval to start coding.
