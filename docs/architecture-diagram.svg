@@ -43,15 +43,15 @@
   <text x="530" y="392" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">Caddy</text>
   <text x="530" y="422" font-size="13.5" fill="#D8EEF0" text-anchor="middle">HTTPS · TLS auto</text>
   <text x="530" y="444" font-size="13.5" fill="#D8EEF0" text-anchor="middle">reverse proxy</text>
-  <text x="530" y="466" font-size="13.5" fill="#D8EEF0" text-anchor="middle">static cache</text>
-  <text x="530" y="498" font-size="12" fill="#A8D4D9" text-anchor="middle">0.3 CPU · 256 MB</text>
+  <text x="530" y="466" font-size="13.5" fill="#D8EEF0" text-anchor="middle">static files · edge limits</text>
+  <text x="530" y="498" font-size="12" fill="#A8D4D9" text-anchor="middle">0.25 CPU · 256 MB</text>
 
   <!-- Next.js -->
   <rect x="700" y="215" width="230" height="150" rx="16" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2.5"/>
   <text x="815" y="262" font-size="21" font-weight="700" fill="#12303A" text-anchor="middle">Next.js Frontend</text>
   <text x="815" y="290" font-size="13.5" fill="#5A6B72" text-anchor="middle">SSR / ISR · SEO pages</text>
   <text x="815" y="312" font-size="13.5" fill="#5A6B72" text-anchor="middle">design system from Figma</text>
-  <text x="815" y="342" font-size="12" fill="#0E7C86" text-anchor="middle">1.0 CPU · 2 GB · stateless</text>
+  <text x="815" y="342" font-size="12" fill="#0E7C86" text-anchor="middle">0.9 CPU · 2 GB · ISR page cache</text>
 
   <!-- Rust API -->
   <rect x="700" y="430" width="230" height="170" rx="16" fill="url(#goldG)"/>
@@ -59,7 +59,7 @@
   <text x="815" y="506" font-size="13.5" fill="#5E4A12" text-anchor="middle">ports &amp; adapters</text>
   <text x="815" y="528" font-size="13.5" fill="#5E4A12" text-anchor="middle">capability RBAC · audit log</text>
   <text x="815" y="550" font-size="13.5" fill="#5E4A12" text-anchor="middle">OpenAPI /api/v1</text>
-  <text x="815" y="582" font-size="12" fill="#7A5F18" text-anchor="middle">0.8 CPU · 512 MB · stateless</text>
+  <text x="815" y="582" font-size="12" fill="#7A5F18" text-anchor="middle">0.7 CPU · 512 MB · stateless</text>
 
   <!-- Postgres -->
   <rect x="1000" y="215" width="200" height="130" rx="16" fill="#12303A"/>
@@ -71,8 +71,8 @@
   <!-- Redis -->
   <rect x="1000" y="385" width="200" height="110" rx="16" fill="#FFFFFF" stroke="#B5523C" stroke-width="2.5"/>
   <text x="1100" y="428" font-size="20" font-weight="700" fill="#12303A" text-anchor="middle">Redis</text>
-  <text x="1100" y="454" font-size="13" fill="#5A6B72" text-anchor="middle">rankings · cache · rate limit</text>
-  <text x="1100" y="478" font-size="12" fill="#B5523C" text-anchor="middle">0.2 CPU · 1 GB</text>
+  <text x="1100" y="454" font-size="13" fill="#5A6B72" text-anchor="middle">rankings · cache · rate limit (no auth data)</text>
+  <text x="1100" y="478" font-size="12" fill="#B5523C" text-anchor="middle">0.15 CPU · 1 GB</text>
 
   <!-- Object storage -->
   <rect x="1000" y="535" width="200" height="110" rx="16" fill="#FFFFFF" stroke="#C19A3D" stroke-width="2.5"/>
@@ -83,7 +83,7 @@
   <!-- Backup -->
   <rect x="430" y="660" width="500" height="96" rx="16" fill="#FAF3E0" stroke="#E8C766" stroke-width="2"/>
   <text x="680" y="700" font-size="17" font-weight="700" fill="#8A6D1F" text-anchor="middle">Backup cron -> off-site storage</text>
-  <text x="680" y="728" font-size="13" fill="#8A6D1F" text-anchor="middle">daily dump + WAL · restore drill before launch · headroom ~ 4.7 GB RAM</text>
+  <text x="680" y="728" font-size="13" fill="#8A6D1F" text-anchor="middle">daily dump + WAL · restore drill before launch · headroom ~ 4.7 GB RAM · 0.3 CPU</text>
 
   <!-- Arrows -->
   <path d="M270,425 L424,425" stroke="#0E7C86" stroke-width="3" marker-end="url(#arr)"/>

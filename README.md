@@ -28,7 +28,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** â€
 ## Restrictions (non-negotiable)
 
 1. **Design before code.** Every screen has an approved Figma design first. No code without owner approval at each gate.
-2. **Micro-modules.** Work is split into the smallest independently testable units (one function / endpoint / component, â‰¤3 files).
+2. **Micro-modules.** Work is split into the smallest independently testable units (one function / endpoint / component; at most 1 file per layer and 6 files total, tests excluded).
 3. **No test pass = not done.** Every module ships with automated tests and a `.md` report; no merge on red.
 4. **Ports & adapters.** No direct calls to external systems (DB, storage, cache, search, payment, AI) outside adapters. Replaceability is a requirement, not a nice-to-have.
 5. **Security by checklist.** Every endpoint declares auth, capability, rate-limit class, max payload, audit need. Anti-scraping and anti-abuse limits are built into v1.
@@ -39,7 +39,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** â€
 ## Demands / quality bar
 
 - Premium editorial frontend: one design language, tokens, disciplined motion (3 signature moments, reader page near-motionless), 60fps, reduced-motion respected.
-- SEO-first rendering (ISR/SSR), chapter page JS < 50 KB, p95 chapter load < 800 ms under load test.
+- SEO-first rendering (ISR/SSR), chapter page first-party JS < 50 KB gzipped on top of the Next.js runtime, p95 chapter load < 800 ms under load test.
 - Capability-based RBAC + full audit log for staff/admin.
 - Backups off-site with a restore drill before launch.
 
@@ -52,7 +52,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** â€
 
 ## Roadmap
 
-0. Audit existing Rust backend (keep / fix / add / drop)
+0. Audit existing Rust backend (keep / fix / add / drop) â€” the v1 backend is not in this repository; its location must be provided first
 1. Finish Figma designs (story detail, reader, studio, staff, admin)
 2. Frontend architecture + API contract
 3. Split into micro-modules (`MODULES.md`)

@@ -19,7 +19,7 @@ Language rule: project artifacts in English; website UI/content in Vietnamese.
 
 ```
                         ┌──────────────────────── Oracle VPS (Docker Compose) ───────────────────────┐
-  Reader/Author ──HTTPS─▶  Caddy (TLS, reverse proxy, static cache)
+  Reader/Author ──HTTPS─▶  Caddy (TLS, reverse proxy, static files, edge rate limits)
   Staff/Admin            │     ├──▶ Next.js frontend (SSR/ISR, port 3000)
                          │     ├──▶ Rust API (Axum, stateless, port 8080) ──▶ PostgreSQL 16
                          │     │         │                                      ▲
@@ -30,7 +30,9 @@ Language rule: project artifacts in English; website UI/content in Vietnamese.
   Future scale-out: CDN in front of Caddy · API replicas behind LB · PG read replica · Meilisearch
 ```
 
-Key property: **API and frontend are stateless** (sessions in JWT + Redis, files in object storage, data in Postgres). Scaling later = run more copies, not rewrite.
+Key property: **the API is stateless** (short-lived JWT access tokens, refresh tokens in Postgres, files in object storage, data in Postgres). The frontend is stateless except for the Next.js ISR page cache, which lives on local disk on one VPS and moves to a shared cache handler (Redis) before a second frontend copy is added (§9). Scaling later = run more copies, not rewrite.
+
+**Where caching happens:** Caddy does *not* cache responses (stock Caddy has no response cache; adding one needs a custom build with the cache-handler module, which we avoid). Page caching is done by Next.js ISR on the VPS and, later, by a CDN in front. The capacity plan in §6 depends on this.
 
 ## 3. Frontend architecture
 
@@ -38,12 +40,12 @@ Key property: **API and frontend are stateless** (sessions in JWT + Redis, files
 - Rendering strategy per page type:
   - Home / genre / ranking: ISR (regenerate every 60s) — near-static speed, fresh enough.
   - Story detail: ISR 300s + client fetch for user-specific bits (bookmark state).
-  - Chapter reader: SSR with HTTP cache headers; chapter text is immutable once published → long cache.
+  - Chapter reader: ISR with **on-demand revalidation only** (no timer). A page is rendered once, served from the ISR cache, and re-rendered only when the API's revalidation webhook fires on chapter publish/edit. Long `Cache-Control` headers so a future CDN can cache it too.
   - Author Studio / Staff / Admin: client-rendered behind auth, no SEO need.
 - **Design system first:** tokens extracted from Figma (color, type scale, spacing, radius, shadow) as CSS variables + Tailwind theme; primitive components (Button, Chip, CoverCard, RankingList…) built and tested before pages. Pages compose primitives, never hand-roll styles.
 - **Structure:** `app/` routes by role group `(reader) (author) (staff) (admin)`; `components/ui` primitives; `components/domain`; `lib/api` typed client generated from OpenAPI; `lib/auth`.
 - i18n-ready: UI strings in one dictionary file (Vietnamese now), no hardcoded strings scattered in components.
-- Performance budget: chapter page < 200 KB transferred (text-first), covers WebP resized (3 sizes), fonts subset for Vietnamese.
+- Performance budget: chapter page < 200 KB transferred (text-first); **first-party JS < 50 KB gzipped on top of the Next.js/React runtime** (the App Router always ships its runtime, typically ~80–100 KB gzipped, so a total under 50 KB is not achievable with Next.js); covers pre-generated as WebP in 3 sizes at upload; fonts subset for Vietnamese.
 
 ## 4. Backend architecture (Rust, reuse + extend)
 
@@ -63,7 +65,7 @@ Rules that make it inheritable/scalable:
 - **Ports & adapters:** every external system sits behind a trait. Swap Postgres→other DB, local disk→S3, stub AI→real provider without touching domain/app code.
 - **Capability-based RBAC**, not role hierarchy: permissions like `story.publish`, `chapter.moderate`, `user.ban`, `system.config`. Roles are bundles of capabilities; Admin edits staff bundles. New features add capabilities, not new role checks scattered in code.
 - **Audit log as a domain concept:** every staff/admin write records actor, action, target, before/after. Non-negotiable for staff trust.
-- **Event bus (in-process first):** domain events (`ChapterPublished`, `CommentReported`, `StoryApproved`) consumed by notification/ranking/cache-invalidation handlers. Later replaceable by a real queue (Redis Streams → NATS) behind the same port.
+- **Events via transactional outbox:** domain events (`ChapterPublished`, `CommentReported`, `StoryApproved`) are written to an `outbox` table **in the same database transaction** as the change that caused them. A dispatcher (inside the API process for now) claims rows with `SELECT … FOR UPDATE SKIP LOCKED`, runs the handlers (notification, ranking, cache revalidation) and marks them done. Events survive a crash and are processed once even with several API replicas. Handlers must be idempotent. Later the dispatcher can publish to a real queue (Redis Streams → NATS) behind the same port.
 - **Feature flags** in config/DB: monetization, AI moderation, comments, registration open/closed — ship dark, enable when ready.
 - **API versioning:** `/api/v1/...`, OpenAPI published at `/api-docs`; breaking changes go to v2, v1 keeps working for old clients (future mobile app).
 - **Idempotency + pagination standards:** cursor pagination for lists, idempotency keys on writes that can double-submit.
@@ -71,33 +73,36 @@ Rules that make it inheritable/scalable:
 ## 5. Data architecture
 
 PostgreSQL domains (one DB, clear table ownership):
-- Identity: users, sessions/refresh tokens, roles, capabilities, role_capabilities
-- Catalog: stories, chapters, genres (2-level), tags (free-form), story_tags
+- Identity: users, sessions/refresh tokens (**source of truth for refresh-token rotation and reuse detection**), roles, capabilities, role_capabilities
+- Catalog: stories, chapters, chapter_versions, genres (2-level), tags (free-form), story_tags. **Chapter text is versioned:** an edit creates a new version; every paragraph carries a stable ID that survives edits (new paragraphs get new IDs, deleted ones are marked removed), so paragraph comments stay attached.
 - Engagement: comments (incl. paragraph comments), likes, ratings, favorites, reading_progress, follows
 - Moderation: reports, moderation_queue, audit_log
+- Infrastructure: outbox (domain events), jobs (background work such as image resize and notifications — a Postgres queue, so jobs are never evicted)
 - Reserved for later (tables designed now, unused): wallets, coin_transactions, chapter_unlocks, subscriptions — monetization without migration pain.
 
-Redis: ranking sorted sets, hot-story cache, rate limiting, refresh-token denylist, job queue (image resize, notifications).
+Redis holds **only data we can afford to lose or rebuild**: ranking sorted sets (rebuildable from Postgres), hot-story cache, autocomplete cache, rate-limit counters. Eviction policy `volatile-lru`: only keys with an expiry are evicted, and every cache key gets an expiry. No auth or security state and no job queue in Redis — losing a key must never un-revoke a token or drop a job.
 
 Object storage: cover images + uploads via S3-compatible port (local volume on VPS now; Cloudflare R2/Oracle Object Storage later, same code).
 
-Search: PostgreSQL full-text (Vietnamese unaccent) first — zero extra RAM. Port defined so Meilisearch can replace it when catalog grows.
+Search: PostgreSQL full-text (`simple` config + `unaccent` + `pg_trgm`; Postgres has no built-in Vietnamese config) first — zero extra RAM. Port defined so Meilisearch can replace it when catalog grows.
 
 ## 6. Capacity plan — 1,000 concurrent on 3 cores / 12 GB
 
-Read-heavy math: 1,000 concurrent readers ≈ 50–150 req/s at peak (a chapter read every ~10–30s per user). With ISR/HTTP cache, most reads never reach the API; API sees mainly comments, progress saves, auth.
+Read-heavy math: 1,000 concurrent readers ≈ 50–150 req/s at peak (a chapter read every ~10–30s per user). Chapter, story and listing pages are served from the Next.js ISR cache, so most reads never reach the API or Postgres; the API sees mainly comments, progress saves, auth. (Caddy does not cache — see §2.)
 
 Container budget (Docker Compose limits):
 
 | Service | CPU | RAM | Notes |
 |---|---|---|---|
-| Caddy | 0.3 | 256 MB | TLS + proxy + static cache |
-| Next.js | 1.0 | 2 GB | SSR/ISR cache on disk |
-| Rust API | 0.8 | 512 MB | stateless, pool 20 conns |
+| Caddy | 0.25 | 256 MB | TLS + proxy + static files + edge rate limits |
+| Next.js | 0.9 | 2 GB | ISR page cache on disk |
+| Rust API | 0.7 | 512 MB | stateless, pool 20 conns, outbox dispatcher |
 | PostgreSQL | 0.6 | 3 GB | shared_buffers ~1.5 GB, indexes on hot paths |
-| Redis | 0.2 | 1 GB | cache + rate limit, LRU eviction |
+| Redis | 0.15 | 1 GB | cache + rate limit, `volatile-lru` |
 | Backup/misc | 0.1 | 512 MB | cron, log rotation |
-| Headroom | — | ~4.7 GB | OS + spikes + future services |
+| Headroom | 0.3 | ~4.7 GB | OS + spikes + future services |
+
+CPU limits total 2.7 of 3 cores so the OS, Docker and spikes always have room.
 
 Disk 100 GB: DB text is small (1M chapters ≈ a few GB); covers are the risk → WebP, max 3 sizes, object-storage port lets us move them off-disk later. Backups rotated, shipped off-site.
 
@@ -105,8 +110,9 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 ## 7. Security
 
-- Argon2 password hashing; JWT access (15 min) + rotating refresh tokens; Secure/HttpOnly cookies behind HTTPS only.
-- Rate limits per IP and per account on auth/write endpoints (Redis).
+- Argon2 password hashing; JWT access (15 min) + rotating refresh tokens stored in Postgres; Secure/HttpOnly cookies behind HTTPS only.
+- **CSRF protection** (auth is cookie-based): cookies set `SameSite=Lax` (refresh cookie `SameSite=Strict`, scoped to the refresh path), and every state-changing request must carry a CSRF token (double-submit) and pass an `Origin` check. GET requests never change state.
+- Rate limits per IP and per account on auth/write endpoints (Redis), plus edge limits at Caddy for page traffic (§12).
 - Input validation at API boundary; output encoding; CSP headers via Caddy.
 - Staff/admin: capability checks on every write + audit log; admin actions require re-auth for sensitive ops (role changes, config).
 - Secrets only via environment; `.env.example` documents every variable; no secrets in Git.
@@ -122,7 +128,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 ## 9. Scale-out path (future, no rewrite)
 
-1. **More traffic:** add CDN (Cloudflare) in front; raise ISR cache; API replicas ×N behind Caddy/LB (stateless already).
+1. **More traffic:** add CDN (Cloudflare) in front; API replicas ×N behind Caddy/LB (stateless already; outbox dispatch is replica-safe). Before running a second Next.js copy, switch ISR to a shared cache handler (Redis) so all copies serve and revalidate the same pages.
 2. **Bigger catalog:** Meilisearch behind search port; cover storage to R2; PG read replica for read queries.
 3. **Monetization:** enable feature flag; wallet/coin tables already designed; payment provider behind port (e.g. local VN gateways).
 4. **Mobile app:** same `/api/v1` + OpenAPI contract; push notifications via event bus consumer.
@@ -139,6 +145,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 | 4 | Cover storage start | Local volume via S3 port; move to R2 when disk > 60% |
 | 5 | Search start | Postgres FTS; Meilisearch later |
 | 6 | Backup target | Off-site (R2/other) — needs owner's account choice |
+| 7 | Location of the existing v1 Rust backend | Not in this repository. Owner to provide the repository/path before Phase 0 |
 
 Next step after approval: Phase 0 backend audit mapped against this architecture (keep/fix/add/drop per crate and endpoint).
 
@@ -149,7 +156,7 @@ Every external system is behind a **port** (Rust trait). The API/domain code onl
 | Component | Port | Now | Future options | Switch cost |
 |---|---|---|---|---|
 | File storage | `StoragePort` (S3 API) | Local volume (S3-compatible shim) | **Cloudflare R2**, Oracle Object Storage, MinIO, AWS S3 | **Config only** — R2 speaks S3 API; change endpoint + keys in env |
-| Database | Repository traits per aggregate | PostgreSQL (SQLx) | MySQL, SQLite, Cloudflare D1 | New adapter crate; domain/app/API untouched. SQL is the only rewritten part |
+| Database | Repository traits per aggregate | PostgreSQL (SQLx) | MySQL, SQLite, Cloudflare D1 | New adapter crate; domain/app/API untouched. All SQL rewritten, plus replacements for Postgres-only features (see below) |
 | Cache/queue | `CachePort`, `QueuePort` | Redis | Dragonfly, Upstash, NATS (queue) | Config or small adapter (Redis protocol compatible options) |
 | Search | `SearchPort` | Postgres FTS | Meilisearch, Typesense, OpenSearch | New adapter + reindex job |
 | Email | `MailerPort` | SMTP stub | Resend, SES, Mailgun | Config/adapter, small |
@@ -159,7 +166,7 @@ Every external system is behind a **port** (Rust trait). The API/domain code onl
 
 Honest limits:
 - **R2: yes, trivially.** R2 is S3-compatible; our storage port targets the S3 API from day 1, so moving covers to R2 = env change + file sync. Zero code change. Same for Oracle Object Storage.
-- **Other database: yes, with bounded work.** Repository traits isolate SQL in the adapters crate. Postgres-specific features we use (FTS, JSONB) would need equivalents in a new adapter; domain rules, use-cases, API, and tests above the port stay. Estimate: days, not a rewrite.
+- **Other database: possible, but weeks of work, not days.** Repository traits isolate SQL in the adapters crate, so domain rules, use-cases, API and tests above the port stay. But we deliberately use Postgres-only features — full-text search with `unaccent` and `pg_trgm`, JSONB, `SKIP LOCKED` for the outbox/job queue — and each needs a replacement (search would move to Meilisearch first). Not a rewrite, but not a config change either.
 - **Cloudflare D1/Workers: possible but not recommended as primary.** D1 is SQLite over HTTP (higher latency, no real transactions across requests); Workers cannot run our Axum binary natively. Better Cloudflare usage: CDN + R2 + DNS in front of the VPS. The architecture already supports that split.
 - Rule for all future code: **no direct calls to external systems outside adapters.** Enforced in module review; a module that bypasses a port fails review.
 
@@ -175,9 +182,12 @@ Honest limits:
 7. **Data loss** — disk failure, accidental deletion, ransomware.
 
 ### Tier 1 — built into v1 (cheap, high value)
-- **Rate limiting everywhere** (Redis token bucket): per IP + per account + per endpoint class. Indicative limits: auth 10/min/IP; chapter reads 120/min/account (human reading is far slower); comments 10/min; uploads 20/day/author. Over limit → 429 with Retry-After.
+- **Two layers of rate limiting.** Chapter pages are cached and public, so scrapers never touch the API and need no account — API limits alone cannot stop scraping.
+  - **Edge (Caddy now, Cloudflare later):** per-IP limits on page requests, applied before the cache. Limits are **generous per IP** (indicative 300 page views/min/IP) because Vietnamese mobile carriers put many users behind one shared IP (carrier-grade NAT); a tight per-IP limit would block real readers.
+  - **API (Redis token bucket):** per account + per endpoint class, stricter because an account is one person. Indicative: auth 10/min/IP and 5/min/account; comments 10/min/account; uploads 20/day/author. Over limit → 429 with Retry-After.
+  - **Search-engine crawlers are allowed** (SEO is a goal): Googlebot/Bingbot are verified by reverse DNS and exempted from scrape limits; anything that only *claims* to be a crawler gets normal limits.
 - **No bulk endpoints by design:** max page size 50, cursor pagination only, no "export all" API, chapter list returns metadata only (text only per-chapter). Scraping the catalog then requires millions of rate-limited requests.
-- **Scrape pattern detection:** sequential chapter fetching at machine speed across many stories → progressive slowdown (delay + stricter limit), then temporary block. Logged for staff review.
+- **Scrape pattern detection at the edge:** judged by behaviour, not IP alone — sequential chapter fetching at machine speed across many stories, no assets loaded, no cookies → progressive slowdown (delay + stricter limit), then temporary block. Logged for staff review.
 - **Upload limits:** request body cap (e.g. 2 MB API, cover image ≤ 5 MB), file type allowlist by content sniffing (not extension), image re-encode to WebP (kills embedded payloads), per-author storage quota.
 - **Auth:** Argon2, JWT 15 min + rotating refresh with reuse detection, login throttling + lockout backoff, password reset via signed expiring links.
 - **Authorization:** capability check on every write; ownership check on every author resource; staff actions audited (actor/action/target/before-after).
@@ -205,7 +215,7 @@ Honest limits:
 ## 13. Search & ranking algorithms
 
 ### Search (v1: PostgreSQL, behind SearchPort)
-- **Index:** `tsvector` on title + author + tags + synopsis, Vietnamese config + `unaccent` (search "vo cuc" finds "Vô Cực"). GIN index.
+- **Index:** `tsvector` on title + author + tags + synopsis using the `simple` config with `unaccent` (Postgres ships no Vietnamese config; `simple` suits Vietnamese because words are not inflected). Search "vo cuc" finds "Vô Cực". GIN index.
 - **Typo tolerance:** `pg_trgm` trigram similarity on title as fallback when FTS returns few results ("kiem ton" ~ "Kiếm Tôn").
 - **Ranking of results:** weighted score = text relevance (title > author > tag > synopsis) × popularity boost (log of reads/follows) × freshness (recently updated). Exact-title match always first.
 - **Autocomplete:** prefix search on title/author, top 8, cached in Redis, < 50 ms target.
