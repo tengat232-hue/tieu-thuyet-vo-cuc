@@ -221,7 +221,7 @@ Rule: no direct calls to systems outside the database except through `platform` 
 | 5 | FRONTEND-PLAN §8 design questions (hero particles, reader themes, placeholder covers) | — |
 | 6 | Approve the MVP scope and the walking skeleton (ROADMAP.md, ADR-025/026) | — |
 | 7 | ~~Who produces screen designs~~ | **decided 2026-12-19:** coded prototypes (DESIGN-DIRECTION) |
-| 8 | Comics (image chapters) after launch; v1 text only (ADR-033, report 01 C1) | yes — needs R2 + CDN first |
-| 9 | Default pre-moderation policy (ADR-031, report 01 C2) | `untrusted` |
-| 10 | Display font replacing Instrument Serif, which lacks Vietnamese (ADR-028, report 01 C4) | Noto Serif Display |
+| 8 | ~~Comics after launch~~ | **decided 2026-12-19:** yes, v1 text only (ADR-033) |
+| 9 | ~~Default pre-moderation policy~~ | **decided 2026-12-19:** `untrusted` (ADR-031) |
+| 10 | ~~Display font~~ | **decided 2026-12-19:** Noto Serif Display replaces Instrument Serif (ADR-028) |
 | 11 | Monetization timing (REQUIREMENTS §7) | after launch, behind the `monetization` flag |

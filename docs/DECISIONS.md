@@ -33,12 +33,12 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 025 | Build a smaller first release (MVP) before the full design | Proposed |
 | 026 | Walking skeleton with an early load test before module work | Proposed |
 | 027 | Redis is a planned future component; v1 code stays Redis-ready | Proposed |
-| 028 | Approved "Infinity Orbit" design system replaces the earlier tokens, with accessibility corrections | Proposed |
+| 028 | Approved "Infinity Orbit" design system replaces the earlier tokens, with accessibility corrections | Accepted (owner, 2026-12-19) |
 | 029 | Engineering rules for signature motion | Proposed |
 | 030 | Four product roles; owner is a protected admin, not a fifth role | Proposed |
-| 031 | Pre-moderation policy is an admin setting (default: untrusted authors) | Proposed — owner to confirm default |
+| 031 | Pre-moderation policy is an admin setting (default: untrusted authors) | Accepted (owner, 2026-12-19) |
 | 032 | Live control room by polling and in-process presence, no WebSockets in v1 | Proposed |
-| 033 | v1 publishes text novels only; comics are a later release | Proposed — owner to confirm |
+| 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
 
 ---
 
@@ -245,7 +245,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 ## ADR-028 — Infinity Orbit design system
 
-**Decision.** The owner-approved direction in `docs/DESIGN-DIRECTION.md` and `prototypes/` is the visual reference for production; it supersedes the palette and typography of `docs/frontend/01-TOKENS.md`. Accessibility corrections apply (report 01 §3): text gold on paper `#785C17`, muted text `#6A655A`, `#8A6D1F` only for large text, `#B98A2E` decoration only. Fonts are self-hosted with Vietnamese subsets. The display serif must include a `vietnamese` subset — Instrument Serif does not, so it is replaced (owner picks; Noto Serif Display recommended).
+**Decision.** The owner-approved direction in `docs/DESIGN-DIRECTION.md` and `prototypes/` is the visual reference for production; it supersedes the palette and typography of `docs/frontend/01-TOKENS.md`. Accessibility corrections apply (report 01 §3): text gold on paper `#785C17`, muted text `#6A655A`, `#8A6D1F` only for large text, `#B98A2E` decoration only. Fonts are self-hosted with Vietnamese subsets. The display serif must include a `vietnamese` subset — Instrument Serif does not, so it is replaced by **Noto Serif Display** (regular + italic, Vietnamese subset; decided by owner 2026-12-19).
 
 **Consequences.** Production components re-implement the prototypes' ideas with the design tokens; prototype files stay as references, never as production code.
 
@@ -265,7 +265,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Rejected.** Hard-coding "review every chapter": delays every publish, breaks one-action publishing and the new-chapter spike flow (ARCHITECTURE §6.1).
 
-**Owner decision pending:** confirm the default.
+**Default confirmed:** `untrusted` (decided by owner 2026-12-19).
 
 ## ADR-032 — Live control room without WebSockets
 
@@ -281,5 +281,5 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Why.** One comic chapter is roughly 5–15 MB of images; the 136 GB shared disk and an origin without CDN cannot carry that, and the approved screens are text-reader designs.
 
-**Owner decision pending:** confirm comics after launch.
+**Confirmed:** comics come after launch (decided by owner 2026-12-19).
 

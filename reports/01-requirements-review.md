@@ -53,7 +53,11 @@ The architecture holds. No requirement forces a change of stack or structure (mo
 
 The prototypes are vanilla CSS/JS with SVG and `requestAnimationFrame` — a good basis. Production rules so motion stays smooth on mid-range phones and within budgets: animate only `transform`/`opacity`; every animation loop pauses when off-screen or when the tab is hidden; `prefers-reduced-motion` disables orbit, grain and travelling lights; film grain is a static texture (or stepped ≤ 12 fps), never a full-screen filter; `backdrop-filter` only on small fixed bars, not on scrolling areas; each signature effect is its own lazily loaded client component, so the chapter page stays within its JS budget.
 
-## 6. Owner decisions requested
+## 6. Owner decisions
+
+**Answered 2026-12-19:** C1 yes (comics after launch), C2 yes (`untrusted`), C4 **Noto Serif Display**. Still open: real domain for the CDN; monetization timing.
+
+Original questions:
 
 1. **C1** — comics after launch (text-only v1)?
 2. **C2** — default `moderation.prereview = untrusted`?
