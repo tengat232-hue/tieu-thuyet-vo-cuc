@@ -16,6 +16,7 @@ This is the overview. Details live in:
 | [FRONTEND-PLAN.md](FRONTEND-PLAN.md) + [frontend/](frontend/) | visual design, components, screens, reader, copy |
 | [SECURITY.md](SECURITY.md) | threats, controls, privacy |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | the real VPS, nginx, budgets, CI/CD, backups, test site |
+| [ROADMAP.md](ROADMAP.md) | build order: walking skeleton (M0), MVP scope (Release 1), later releases |
 | [WORKFLOW.md](WORKFLOW.md) | phases, gates, micro-module loop, tests, Git rules |
 
 ## 1. Goals and constraints
@@ -137,8 +138,8 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 | Trigger | Step |
 |---|---|
-| CPU of `next` saturated at peak | raise Cloudflare hit ratio first; then a second Next.js copy with a shared ISR cache handler (requires Valkey, ADR-005 revisit) |
-| API CPU saturated | second `api` copy behind nginx; move rate limits and caches to Valkey (same interfaces) |
+| CPU of `next` saturated at peak | raise Cloudflare hit ratio first; then a second Next.js copy with a shared ISR cache handler (requires Redis, ADR-027) |
+| API CPU saturated | second `api` copy behind nginx; move rate limits and caches to Redis (same interfaces, ADR-027) |
 | Database reads dominate | PostgreSQL read replica for public catalog queries |
 | Catalog > 50,000 stories or search p95 > 200 ms | Meilisearch adapter + reindex job |
 | Disk > 60% | media to Cloudflare R2 (configuration change) |
@@ -152,7 +153,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 |---|---|---|---|---|
 | Object storage | `ObjectStore` | local disk | Cloudflare R2, any S3 | configuration + file sync |
 | Search | `SearchIndex` | PostgreSQL FTS | Meilisearch, Typesense | new adapter + reindex |
-| Cache / rate limits | `Cache`, `RateLimitStore` | in-process | Valkey | new adapter, no module changes |
+| Cache / rate limits / counters / pub-sub | `Cache`, `RateLimitStore`, `CounterStore`, `PubSub` | in-process | Redis 8 or Valkey (planned, ADR-027) | new adapter, no module changes |
 | Email | `Mailer` | SMTP | any provider API | configuration or small adapter |
 | Captcha | `Captcha` | Turnstile | hCaptcha | small adapter |
 | AI moderation | `ModerationAi` | stub | any LLM API, local model | new adapter |
@@ -171,3 +172,5 @@ Rule: no direct calls to systems outside the database except through `platform` 
 | 3 | Email provider for verification and reset | any SMTP transactional provider with a free tier |
 | 4 | Cloudflare R2 account for backups | needed before launch |
 | 5 | FRONTEND-PLAN §8 design questions (hero particles, reader themes, placeholder covers) | — |
+| 6 | Approve the MVP scope and the walking skeleton (ROADMAP.md, ADR-025/026) | — |
+| 7 | Who produces screen designs: designer, coded prototypes, or a mix (ROADMAP.md §5) | mix if a designer is available for the reader, otherwise coded prototypes |

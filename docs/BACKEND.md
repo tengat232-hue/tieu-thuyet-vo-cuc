@@ -28,8 +28,8 @@ IDs (UUIDv7 newtypes per entity), `AppError` + error codes, `Actor` (`Guest` | `
 | `config` | typed config loaded once from environment variables (§8); fails fast on missing values |
 | `db` | connection pools (`api` 20, `worker` 5), transaction helper, migration runner |
 | `jobs` | `enqueue(tx, Job)` API, worker loop (claim with `SKIP LOCKED`, retries with exponential backoff, dead-letter after `max_attempts`), periodic scheduler |
-| ports | `ObjectStore`, `Mailer`, `Captcha`, `ModerationAi`, `SearchIndex`, `RateLimitStore`, `Cache`, `PageRevalidator`, `CdnPurger` |
-| adapters | local-disk store, SMTP mailer, Turnstile captcha, stub AI, Postgres search, in-process rate limiter (GCRA) and cache, Next.js revalidation client, Cloudflare purge client (no-op when not configured) |
+| ports | `ObjectStore`, `Mailer`, `Captcha`, `ModerationAi`, `SearchIndex`, `RateLimitStore`, `Cache`, `CounterStore`, `PubSub`, `PageRevalidator`, `CdnPurger` |
+| adapters | local-disk store, SMTP mailer, Turnstile captcha, stub AI, Postgres search, in-process rate limiter (GCRA), cache, counters and pub/sub (Redis adapters later — ADR-027), Next.js revalidation client, Cloudflare purge client (no-op when not configured) |
 | `telemetry` | `tracing` JSON logs, request IDs, optional Prometheus metrics |
 
 Rule: **only `platform` adapters talk to systems outside the database**; modules use the ports.
@@ -129,6 +129,8 @@ Scheduler: runs inside the worker; each periodic job is enqueued with a `dedupe_
 | search suggestions | 60 s per query prefix | time only |
 
 Bounded by entry count (LRU), total ≤ 64 MB.
+
+**Redis-ready rules (ADR-027):** these caches, the read counters and rate limits are reached only through the `platform` interfaces; no module holds its own in-memory map; every entry has a TTL and a key named `vc:<module>:<entity>:<id>`; values are serializable; code falls back to the database when the cache is empty or unavailable. Moving them to Redis is then an adapter and a configuration change.
 
 ## 8. Configuration (environment variables)
 

@@ -30,6 +30,9 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 022 | v1 code is reference only | Proposed |
 | 023 | No unused tables; monetization designed but not created | Proposed |
 | 024 | Two-factor authentication required for staff and admin from day one | Proposed |
+| 025 | Build a smaller first release (MVP) before the full design | Proposed |
+| 026 | Walking skeleton with an early load test before module work | Proposed |
+| 027 | Redis is a planned future component; v1 code stays Redis-ready | Proposed |
 
 ---
 
@@ -71,7 +74,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Rejected.** Redis/Valkey from day one: saves nothing at one instance, costs ≈ 0.5 GB RAM, one more service to secure, back up and monitor, and it tempted earlier drafts to store security data in an evicting cache.
 
-**Revisit when** a second API instance is added or the in-process approach shows measurable problems → add Valkey (BSD-licensed, Redis-compatible) behind the existing `RateLimitStore` and `Cache` interfaces in `platform`. No module code changes.
+**Revisit when** a second API instance is added or the in-process approach shows measurable problems → add Redis (or Valkey) behind the existing `platform` interfaces. No module code changes. The plan, triggers and the rules that keep this cheap are in **ADR-027**.
 
 **Consequences.** Restarting the API loses at most one minute of uncommitted read counts and resets rate-limit buckets — both acceptable.
 
@@ -186,3 +189,51 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Decision.** TOTP two-factor authentication is mandatory for any account holding a staff or admin capability, optional for authors and readers. Sensitive admin actions also require re-authentication within the last 10 minutes.
 
 **Consequences.** A stolen staff password alone cannot moderate, ban or change permissions.
+
+## ADR-025 — MVP first
+
+**Decision.** Release 1 contains only the features listed in ROADMAP.md §3: a safe, complete reading and publishing site (accounts, reading, bookshelf, paragraph comments, ratings, follows, search, basic rankings, Studio, moderation queue, audit log). Recommendations, email digests, scheduled publishing, volumes, comment likes, written reviews and advanced admin screens follow in Release 2+.
+
+**Rejected.** Building the whole design before launch: ~70 endpoints of micro-modules before any reader feedback.
+
+**Consequences.** The architecture is unchanged — deferred features already have their place in the module structure, schema and API, so adding them later needs no redesign. Tables for deferred features are created when those features are built (ADR-023).
+
+## ADR-026 — Walking skeleton and early load test
+
+**Decision.** Before Phase 4 module work, build milestone M0 (ROADMAP.md §2): one story page and one chapter page going through nginx → Next.js → API → PostgreSQL, the job queue and the read beacon, deployed on the test site with the real Compose limits, and load-tested from outside the server. Results are reported in `reports/M0-walking-skeleton.md` and reviewed by the owner.
+
+**Rejected.** Load testing only in Phase 5: capacity estimates (cache hit ratio, Next.js throughput, memory fit on the shared host) would be validated after most of the system is built.
+
+**Consequences.** Wrong estimates surface in the first weeks while they are cheap to fix; the skeleton code is kept as the base for later modules. M0 screens are unstyled and behind basic auth — an explicit, limited exception to "design before code".
+
+## ADR-027 — Future Redis
+
+**Decision.** Redis is a **planned** component, not a rejected one. v1 runs without it (ADR-005); from the first line of code, every use that Redis would later take over goes through a `platform` interface, so adding it is one adapter plus configuration. Owner preference recorded on 2026-12-19: Redis will be added in the future.
+
+**Triggers** (any one): a second `api` instance; a second `next` instance (shared page cache); measured problems with in-process caches or limits (memory pressure, hit ratio, restart effects); real-time features that need fan-out (live notifications, presence).
+
+**What moves to Redis**
+
+| Use | v1 (in-process) | With Redis |
+|---|---|---|
+| Rate limits | `RateLimitStore` in memory | shared token buckets across instances |
+| Session-lookup cache | `Cache` 30 s in memory | shared cache; eviction on logout/ban reaches every instance |
+| Other short caches (settings, flags, genres, comment counts, suggestions) | `Cache` in memory | shared cache |
+| Read counters before flush | `CounterStore` in memory | `INCR`/HyperLogLog, flushed by the worker |
+| Live ranking lists | snapshots every 10 min | sorted sets updated from events; snapshots remain the fallback |
+| Cache invalidation between instances | not needed (one instance) | `PubSub` channel |
+| Next.js page cache | local disk | shared cache handler |
+
+**What never moves to Redis:** accounts, sessions (source of truth), the job queue, audit log, any data that cannot be rebuilt. Redis holds only data that is safe to lose; losing it must never un-revoke a session or drop a job.
+
+**Rules from day one (checked in review)**
+1. No module keeps its own in-memory map as a cache or counter — only `Cache`, `RateLimitStore`, `CounterStore` and `PubSub` from `platform`.
+2. Every cache entry has a TTL; cached values are serializable (serde) so they can cross a network.
+3. Key naming: `vc:<module>:<entity>:<id>[:<variant>]` (e.g. `vc:catalog:genre-tree`, `vc:identity:session:<hash>`), versioned with a suffix when the format changes.
+4. Code must work when the cache is empty or unavailable (fall back to the database), so Redis can restart without an outage.
+5. Tests run the same suite against the in-memory adapters and, once added, the Redis adapters.
+
+**Product choice when it is added.** Redis 8 (AGPL option, fine for running it unmodified as a separate server) or Valkey (BSD-licensed fork, protocol-compatible). The adapter speaks the protocol, so the choice can be made then; the decision will be a new ADR.
+
+**Deployment when added.** One container on the project network, no published ports, `maxmemory` 256–512 MB with `volatile-lru`, persistence off (contents are rebuildable), password from env. Fits the memory margin on the shared host (DEPLOYMENT §4: ≈ 4.3 GB left).
+

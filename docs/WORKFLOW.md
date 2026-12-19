@@ -26,8 +26,16 @@
 - Output: the architecture set — [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [DOMAIN.md](DOMAIN.md), [DATA-MODEL.md](DATA-MODEL.md), [API.md](API.md), [BACKEND.md](BACKEND.md), [FRONTEND-ARCHITECTURE.md](FRONTEND-ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Gate:** owner approves the architecture set. Changes after approval go through a new ADR.
 
+### Phase 0.5 — Walking skeleton (milestone M0)
+- Runs in parallel with Phase 1, right after the architecture is approved (ADR-026, [ROADMAP.md §2](ROADMAP.md)).
+- Thinnest end-to-end slice deployed on the test site with real resource limits, then load-tested from outside the server.
+- Unstyled screens behind basic auth: the only allowed exception to "design before code".
+- Output: `reports/M0-walking-skeleton.md` with measurements and actions for any failed bar.
+- **Gate:** owner reviews the M0 report before Phase 4 module work.
+
 ### Phase 1 — Finalize Figma designs
-- Design all screen groups: reader (home, genre, story detail, chapter reader, bookshelf, profile), author (Author Studio), staff (moderation queue), admin (dashboard, permissions).
+- Design the **MVP screens first** ([ROADMAP.md §3.2](ROADMAP.md)): reader (home, genre, story detail, chapter reader, search, bookshelf, profile), Studio, moderation queue, admin users/audit/flags. Release 2 screens follow later.
+- Who produces the designs is an open owner decision (ROADMAP.md §5: designer, coded prototypes approved in the browser, or a mix).
 - Every screen has a laptop + phone version.
 - Extract design tokens from Figma: colors, fonts, spacing, radius, shadows → `reports/01-design-tokens.md`.
 - **Gate:** each screen group.
@@ -38,8 +46,8 @@
 - **Gate:** mapping table.
 
 ### Phase 3 — Split into modules
-- All work is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`, `OPS-003`), dependencies stated explicitly, and order following the dependencies.
-- Suggested build order: (1) repo skeleton, CI, `deploy/` and local Compose; (2) `kernel` + `platform` (config, db, jobs, ports); (3) `identity`; (4) `catalog` + `media`; (5) reader pages; (6) `library`, `community`, `stats`; (7) `discovery`, `notify`; (8) Studio; (9) `moderation`, `governance`, Staff/Admin screens; (10) load tests and launch hardening.
+- All **MVP** work (ROADMAP.md §3) is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`, `OPS-003`), dependencies stated explicitly, and order following the dependencies. Release 2 modules are added to `MODULES.md` after the MVP ships.
+- Suggested build order: (1) extend the M0 skeleton: CI, `deploy/`, local Compose; (2) complete `kernel` + `platform` (config, db, jobs, ports); (3) `identity`; (4) `catalog` + `media`; (5) reader pages; (6) `library`, `community`, `stats`; (7) `discovery`, `notify`; (8) Studio; (9) `moderation`, `governance`, Staff/Admin screens; (10) load tests and launch hardening.
 - The list lives in `MODULES.md`, the single source of truth for status.
 - **Gate:** module list.
 
@@ -188,6 +196,7 @@ How to assign work to an executor agent (do not hand over the solution):
 ## 9. Next steps (awaiting approval)
 
 1. Owner approves/adjusts this workflow.
-2. Owner approves the Phase 0 architecture set (from scratch).
-3. Phase 1: design the remaining Figma screens (story detail, chapter reader, Author Studio, moderation, admin dashboard).
-4. Phase 2 mapping table, then Phase 3 module list (`MODULES.md`), then request approval to start coding.
+2. Owner approves the Phase 0 architecture set (from scratch), including ROADMAP.md (MVP scope + walking skeleton).
+3. Owner decides who produces the screen designs (ROADMAP.md §5).
+4. In parallel: M0 walking skeleton (Phase 0.5) and Phase 1 MVP screen designs.
+5. Owner reviews the M0 report; then Phase 2 mapping table, Phase 3 MVP module list (`MODULES.md`), and approval to start Phase 4.

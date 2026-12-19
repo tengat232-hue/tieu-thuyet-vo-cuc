@@ -25,7 +25,7 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 - **Architecture:** modular monolith — one Rust binary (`serve` / `worker` / `cli`) split into business modules, plus one Next.js app.
 - **Backend:** Rust (Axum + Tokio + SQLx), server-side sessions, capability-based permissions, OpenAPI contract at `/api/v1` (same origin).
 - **Frontend:** Next.js App Router + TypeScript + Tailwind, design system from Figma (gold / white / sea-blue), phone + laptop.
-- **Data:** PostgreSQL only (data, job queue, search, rankings) — no Redis in v1; media on disk behind a storage port (Cloudflare R2 later, config-only).
+- **Data:** PostgreSQL only (data, job queue, search, rankings) — no Redis in v1 (planned for later, ADR-027); media on disk behind a storage port (Cloudflare R2 later, config-only).
 - **Deploy:** Docker Compose behind the host's existing nginx and Cloudflare CDN (free plan, from launch; needs a real domain), ARM64 images built in CI, 100% environment-based config.
 
 ## Restrictions (non-negotiable)
@@ -56,6 +56,7 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 - [docs/BACKEND.md](docs/BACKEND.md) — Rust workspace, module template, request pipeline, jobs, configuration.
 - [docs/FRONTEND-ARCHITECTURE.md](docs/FRONTEND-ARCHITECTURE.md) — Next.js structure, rendering, data access, state, auth.
 - [docs/SECURITY.md](docs/SECURITY.md) — threats, controls, privacy.
+- [docs/ROADMAP.md](docs/ROADMAP.md) — build order: walking skeleton (M0), MVP scope (Release 1), later releases.
 - [docs/FRONTEND-PLAN.md](docs/FRONTEND-PLAN.md) — design language, skill map, per-screen technique/animation plan, render logic.
 - [docs/frontend/](docs/frontend/) — detailed frontend design specs: tokens, components, screens & wireframes, chapter reader, Vietnamese copy & states.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — the real production machine, nginx integration, resource budget, build/deploy pipeline, host tuning, backups, schedule, test site.
@@ -67,10 +68,13 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 
 ## Roadmap
 
-0. System architecture designed from scratch (this document set) — **awaiting owner approval**
-1. Finish Figma designs (story detail, reader, studio, staff, admin)
-2. Screen ↔ API mapping
-3. Split into micro-modules (`MODULES.md`)
-4. Build module by module: spec → test first → code → test → report → PASS
-5. Integration + 1,000-concurrent load test
-6. Deploy on the Oracle VPS (test site first, then production domain)
+Details: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+- **Phase 0** — System architecture designed from scratch — **awaiting owner approval**
+- **Phase 0.5 — Walking skeleton (M0)**: one story + chapter page end-to-end on the test site, load-tested in the first weeks (in parallel with Phase 1)
+- **Phase 1** — Screen designs for the **MVP** (who produces them: open decision)
+- **Phase 2** — Screen ↔ API mapping
+- **Phase 3** — Split the MVP into micro-modules (`MODULES.md`)
+- **Phase 4** — Build module by module: spec → test first → code → test → report → PASS
+- **Phase 5–6** — Integration + 1,000-concurrent load test → **Release 1 (MVP)** on the production domain
+- **Later** — Release 2+: deferred features, then monetization and mobile app
