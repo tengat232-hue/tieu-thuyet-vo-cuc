@@ -74,7 +74,7 @@ A valid module must meet **all** of the following:
 Examples of the right size:
 - `BE-012` — Endpoint `GET /api/v1/stories/{id}/chapters` returns a paginated chapter list.
 - `FE-021` — Component `CoverCard` shows cover, title, author and rating exactly as in Figma.
-- `FE-034` — Function `formatViews(128400)` returns `"128K"`.
+- `FE-034` — Function `formatViews(128400)` returns `"128,4N"` (Vietnamese number format, see `docs/frontend/05-COPY-AND-STATES.md`).
 
 Examples of modules that are too big (must be split): "Build the home page", "Build the auth system", "Build the admin dashboard".
 

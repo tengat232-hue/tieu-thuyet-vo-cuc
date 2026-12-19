@@ -3,9 +3,16 @@
 Status: DESIGN ONLY. No code until owner approves this plan + Figma screens.
 Inputs: Figma homepage (laptop+phone, approved direction), downloaded frontend skills, architecture doc.
 
+**Detailed design specs** (this plan is the overview; details live in `docs/frontend/`):
+- [01-TOKENS.md](frontend/01-TOKENS.md) — colors with contrast checks, reader themes, type scale, spacing, grid, radius, shadow, motion
+- [02-COMPONENTS.md](frontend/02-COMPONENTS.md) — anatomy, variants, states and accessibility of every component
+- [03-SCREENS.md](frontend/03-SCREENS.md) — routes, render modes and wireframes for every screen (reader, studio, staff, admin)
+- [04-READER.md](frontend/04-READER.md) — chapter reader: navigation, settings, progress, paragraph comments, performance
+- [05-COPY-AND-STATES.md](frontend/05-COPY-AND-STATES.md) — Vietnamese voice, number/date formats, UI dictionary, empty/error states, accessibility checklist
+
 ## 1. Design language
 
-- **Identity:** gold / white / sea-blue. White base, sea-blue `#0E7C86`/`#0B5A68` for navigation + actions, gold `#C19A3D`/`#E8C766` only as accent (logo, ranking numbers, author CTA). Navy `#0B2230` for text/footer.
+- **Identity:** gold / white / sea-blue. White base, sea-blue `#0E7C86`/`#0B5A68` for navigation + actions, gold `#C19A3D`/`#E8C766` only as accent (logo, ranking numbers, author CTA). Navy `#0B2230` for text/footer. **Gold text on white uses the darker `#8A6D1F`** — `#C19A3D` (2.6:1) and `#E8C766` (1.6:1) fail contrast on white; see [01-TOKENS.md](frontend/01-TOKENS.md).
 - **Type:** Playfair Display (display/headlines), Be Vietnam Pro (UI), Noto Serif (chapter reading). All subset for Vietnamese.
 - **Feel:** premium editorial, calm, book-like. Animation serves reading, never fights it. (Per frontend-design + taste-skill: one strong direction, no generic AI look, no purple gradients, no glassmorphism spam.)
 - **Tokens first** (design-system skill): color, type scale, spacing (4pt grid), radius, shadow, motion durations/easings defined once in Figma variables → CSS variables → Tailwind theme. No hard-coded values in components.

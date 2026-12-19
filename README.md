@@ -47,6 +47,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** �
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system architecture, capacity plan, replaceability matrix, security tiers, search & ranking algorithms, scale-out path.
 - [docs/FRONTEND-PLAN.md](docs/FRONTEND-PLAN.md) — design language, skill map, per-screen technique/animation plan, render logic.
+- [docs/frontend/](docs/frontend/) — detailed frontend design specs: tokens, components, screens & wireframes, chapter reader, Vietnamese copy & states.
 - [docs/WORKFLOW.md](docs/WORKFLOW.md) — working rules for AI agents: phases, approval gates, micro-module loop, test strategy, report template, Git rules.
 - [docs/architecture-diagram.svg](docs/architecture-diagram.svg) — overall picture.
 
