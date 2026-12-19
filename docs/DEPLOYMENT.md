@@ -167,7 +167,7 @@ Longer term, production data should not share a host with experimental agents. I
 | 4 | Apply host tuning (§7) | Yes, one item at a time, before the load test |
 | 5 | R2 account for backups | Needed before launch |
 | 6 | Separate VM for agents or staging (§8) | Check remaining Always Free capacity |
-| 7 | Location of the v1 Rust backend | Still not found on this machine or in this repository; needed for Phase 0 |
+| 7 | ~~Location of the v1 Rust backend~~ | **Resolved 2026-12-19:** in `backend/`; architecture-level audit in `reports/00-backend-audit.md` (PR #6) |
 
 ## 13. Test site — `thuvienvocuc.duckdns.org`
 
