@@ -13,7 +13,7 @@ This document describes the **actual** production machine and how the project de
 | RAM | 16 GB total, **≈ 6.3 GB already used** by other services; 4 GB swap file | **≈ 9.7 GB available** → project budget ≈ 6 GB (§4) |
 | Disk | 136 GB XFS root (111 GB free), Oracle block volume (network-attached) | Plenty of space; I/O is network storage → tune Postgres for it (§5.3) |
 | Reverse proxy | **Host nginx 1.20 on 80/443**, certbot certificates, serving 4 other domains plus a default server | No Caddy; the project plugs into nginx (§3) |
-| Existing site | `thuvienvocuc.duckdns.org` → `127.0.0.1:3000` (nothing listening today) | Port 3000 is free; owner decides whether v2 replaces this site |
+| Existing site | `thuvienvocuc.duckdns.org` → `127.0.0.1:3000` (nothing listening today); its Let's Encrypt certificate **expired 2026-12-18** and no certbot renewal timer is installed | **Decided: becomes the test site (§13)**; renewal must be fixed first |
 | Global nginx limits | `edge_general` 20 req/s per IP, `edge_conn` 40 connections per IP | Break behind Cloudflare unless the real IP is restored (§3.2) |
 | Docker | Engine 29, Compose v5, cgroup v2, `json-file` logs **without rotation**, no `daemon.json` | Set log limits per service in Compose (§5.1) |
 | Security | SELinux **enforcing**, firewalld active (22, 80, 443, 51820/udp open) | Volume labels needed (§5.1); no firewall change needed |
@@ -48,7 +48,7 @@ Design decisions:
 
 ### 3.1 Domain and TLS
 - **Blocker: a real domain is required.** DuckDNS subdomains cannot be added to Cloudflare (Cloudflare must control the whole zone), so the CDN design (ARCHITECTURE §6.1) needs the owner to register a domain (`.vn` or `.com`) and point its nameservers to Cloudflare. **[owner decision]**
-- Until the domain exists, the site can run on `thuvienvocuc.duckdns.org` **without** Cloudflare as a staging/soft-launch setup (origin-only capacity, ARCHITECTURE §6.1 rule 6).
+- Until the domain exists, the project runs on the test site `thuvienvocuc.duckdns.org` **without** Cloudflare (§13).
 - TLS between Cloudflare and nginx: Cloudflare SSL mode **Full (strict)** with a **Cloudflare Origin Certificate** on nginx (long-lived, no renewal job). Certbot continues to serve the other sites unchanged.
 
 ### 3.2 Real client IP and rate limits (critical)
@@ -162,9 +162,45 @@ Longer term, production data should not share a host with experimental agents. I
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | Register a domain for Cloudflare | Required for the CDN; `.vn` or `.com` |
-| 2 | Fate of the existing `thuvienvocuc.duckdns.org` site | Reuse it as staging until the real domain exists, then redirect |
+| 2 | ~~Fate of the existing `thuvienvocuc.duckdns.org` site~~ | **Decided 2026-12-19:** it is the test site (§13) |
 | 3 | Memory cap for the agent gateway container | Cap it (e.g. 3 GB) so it cannot crowd out the database |
 | 4 | Apply host tuning (§7) | Yes, one item at a time, before the load test |
 | 5 | R2 account for backups | Needed before launch |
 | 6 | Separate VM for agents or staging (§8) | Check remaining Always Free capacity |
 | 7 | Location of the v1 Rust backend | Still not found on this machine or in this repository; needed for Phase 0 |
+
+## 13. Test site — `thuvienvocuc.duckdns.org`
+
+**Decided by the owner (2026-12-19):** the existing DuckDNS name is the project's test (staging) site. Production moves to a real domain behind Cloudflare later (§3.1).
+
+### 13.1 Purpose
+- Owner review of each phase on a real URL (phone + laptop), integration testing (Phase 5 flows), and the **origin-only load test** (ARCHITECTURE §6.1 rule 6) — this site has no CDN, so it measures exactly what the VPS can do alone.
+- Not a public launch: no real users, no real author content.
+
+### 13.2 How it differs from production
+
+| Aspect | Test site | Production (later) |
+|---|---|---|
+| Domain | `thuvienvocuc.duckdns.org` | real domain (owner to register) |
+| CDN | none — direct to host nginx | Cloudflare (free plan) |
+| TLS | Let's Encrypt via certbot (existing nginx block) | Cloudflare Origin Certificate, SSL Full (strict) |
+| Real client IP | `$remote_addr` directly (no `CF-Connecting-IP`, no origin lock) | from Cloudflare header, origin lock on |
+| Rate limits | project zones on `$remote_addr` (§3.2 values) | same zones, real IP restored |
+| Search engines | **blocked**: `X-Robots-Tag: noindex, nofollow` on every response + `robots.txt` disallow all, so test content never competes with the real site in Google | indexed |
+| Access | HTTP basic auth in nginx while content is not ready for anyone but the owner (credentials in the server's env, never in the repo) | public |
+| Data | seeded test data only; **never a copy of production user data** | real data |
+| Compose project / env | `vocuc-test`, `/srv/vocuc-test/.env` (mode 600) | `vocuc`, `/srv/vocuc/.env` |
+| Images | same images and tags as production (what is tested is what ships) | same |
+
+### 13.3 Required fixes before first use **[approval — changes the server]**
+1. **Renew the certificate.** The Let's Encrypt certificate for this name expired on 2026-12-18, so browsers currently refuse the site. Renew it with certbot using the nginx plugin (the other sites' certificates are valid until January–February 2027).
+2. **Install automatic renewal.** No `certbot-renew` timer or cron job exists on this machine, so **every** site's certificate will expire the same way (the next ones on 2027-01-19). Enable the certbot renewal timer once; it renews all certificates that are within 30 days of expiry and reloads nginx.
+3. Add `noindex` headers, `robots.txt` and basic auth to the existing `thuvienvocuc` server block; keep the `127.0.0.1:3000` upstream (the project's Next.js port).
+4. If the VM's public IP ever changes, update the DuckDNS record (the name currently points to this server).
+
+### 13.4 Resources: test and production cannot run side by side at full size
+The project budget is ≈ 5.8 GB RAM (§4). Two full stacks would need ≈ 11.6 GB, more than the free memory on this shared host. Therefore:
+- **Until production launches:** the test site is the only environment and uses the full §4 limits and ports 3000/8080.
+- **After launch:** production takes ports 3000/8080 and the full budget. The test stack is **stopped by default** and started on demand with reduced limits (next 768 MB, api 256 MB, postgres 1 GB, redis 128 MB; ports 3100/8180), and never during Vietnamese peak hours (§10). If a second VM becomes available (§8), the test site moves there instead.
+- After the real domain exists, decide whether `thuvienvocuc.duckdns.org` stays as the test site or redirects (301) to the real domain.
+
