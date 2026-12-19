@@ -4,7 +4,7 @@ The only status file agents read. It holds the project state and the **open** mo
 
 ## Project state
 
-- **Phase:** design approved; **M0 walking skeleton in progress** (docs/ROADMAP.md §2). Specs are still needed for M0-02 onward (coordinator or any agent: AGENTS.md §3).
+- **Phase:** design approved; **M0 walking skeleton in progress** (docs/ROADMAP.md §2). All M0 specs written (37 modules incl. checkpoints); every row below can be claimed once its dependencies are in DONE.md.
 - **Updated:** 2026-12-19
 
 ## Gates (owner approval, see docs/WORKFLOW.md §1)
@@ -15,7 +15,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | (c) M0 module list below | approved 2026-12-19 |
 | (d) start coding | **approved 2026-12-19** for M0 modules whose spec is approved |
 | integration contract (docs/INTEGRATION.md, ADR-035) | approved 2026-12-19 — specs from M0-02 on copy their interfaces from it |
-| server change: nginx block for the test site (M0-21) | not approved |
+| server change: install nginx block + run containers on the test site (M0-22) | not yet — owner gives go-ahead when M0-22 starts |
 
 ## Statuses
 
@@ -27,34 +27,42 @@ The only status file agents read. It holds the project state and the **open** mo
 | ID | Title | Layer | Depends on | Status | Spec |
 |---|---|---|---|---|---|
 | M0-01 | Repository layout; v1 code moved to `legacy/` | ops | — | READY | [M0-01](specs/M0-01.md) |
-| M0-25 | Local dev stack (`compose.dev.yml`, PostgreSQL 18, Mailpit) + root `justfile` command contract (ADR-037) | ops | M0-01 | TODO | — |
-| M0-02 | Rust workspace, `kernel` crate (INTEGRATION §3), `rust-toolchain.toml`, backend CI job (ADR-038) | be | M0-01, M0-25 | TODO | — |
-| M0-03 | `platform::config`: typed configuration from env, fail fast, `env.example` | be | M0-02 | TODO | — |
-| M0-04 | `platform::db`: pool, migration runner, `vocuc migrate`, one schema per module | be | M0-03, M0-25 | TODO | — |
-| M0-05 | `platform::jobs`: queue (SKIP LOCKED, retry, back-off, dead) + `vocuc worker` loop | be | M0-04 | TODO | — |
-| M0-06 | `server`: `vocuc serve`, health/ready, request IDs, timeouts, graceful shutdown, OpenAPI generation | be | M0-03 | TODO | — |
-| M0-07 | `catalog` schema + chapter block document type with paragraph IDs and validation | be | M0-04 | TODO | — |
-| M0-08 | `GET /api/v1/stories/{slug}` | be | M0-06, M0-07 | TODO | — |
-| M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | TODO | — |
-| M0-10 | `vocuc publish` CLI → enqueue `chapter.published` | be | M0-05, M0-07 | TODO | — |
-| M0-11 | `vocuc seed --test-data` (500 stories × 100 chapters) | be | M0-07 | TODO | — |
-| M0-12 | `stats`: `POST /api/v1/reads`, in-memory aggregation, 60 s batch flush | be | M0-06, M0-07 | TODO | — |
-| M0-13 | Next.js app skeleton, `.node-version`, generated API client, frontend CI job | fe | M0-01, M0-06, M0-25 | TODO | — |
-| M0-14 | Chapter block renderer component | fe | M0-13 | TODO | — |
-| M0-15 | Story page (ISR) | fe | M0-08, M0-13 | TODO | — |
-| M0-16 | Chapter page (ISR) + read beacon | fe | M0-09, M0-12, M0-14 | TODO | — |
-| M0-17 | Revalidation route (secret-protected) | fe | M0-13 | TODO | — |
-| M0-18 | Worker handler `chapter.published` → revalidate + warm | be | M0-05, M0-17 | TODO | — |
-| M0-19 | Dockerfiles (arm64) + CI image build to GHCR | ops | M0-06, M0-13 | TODO | — |
-| M0-20 | Compose file: limits, health checks, log rotation, 127.0.0.1 ports | ops | M0-19 | TODO | — |
-| M0-21 | nginx server block for the test site (micro-cache, basic auth) | ops | M0-20 | BLOCKED: server change needs owner approval | — |
-| M0-22 | Deploy to the test site (pull + up + migrate + seed) | ops | M0-20, M0-21, M0-11 | TODO | — |
-| IC-1 | Checkpoint: seed → story and chapter through the API, shapes match OpenAPI | e2e | M0-08, M0-09, M0-11 | TODO | — |
-| IC-2 | Checkpoint: Next.js renders story/chapter from the API; repeat request served by ISR | e2e | IC-1, M0-15, M0-16 | TODO | — |
-| IC-3 | Checkpoint: publish → event → revalidate → warm → new chapter visible, exactly one render | e2e | IC-2, M0-10, M0-17, M0-18 | TODO | — |
-| IC-4 | Checkpoint: 1,000 beacons → 60 s flush → exact deduplicated counts | e2e | M0-12 | TODO | — |
-| M0-23 | k6 scripts for scenarios L1–L6 | load | M0-16 | TODO | — |
-| M0-24 | Run L1–L6 from outside the VPS; write `reports/M0-walking-skeleton.md` | load | M0-22, M0-23, IC-3, IC-4 | TODO | — |
+| M0-25 | Local dev stack (`compose.dev.yml`, PostgreSQL 18, Mailpit) + `justfile` command contract | ops | M0-01 | READY | [M0-25](specs/M0-25.md) |
+| M0-02 | Rust workspace, toolchain, backend CI, kernel ids/time/errors | be | M0-01, M0-25 | READY | [M0-02](specs/M0-02.md) |
+| M0-27 | Kernel: Actor, Capability, Ctx, pagination | be | M0-02 | READY | [M0-27](specs/M0-27.md) |
+| M0-28 | Kernel: Vietnamese text/slugs, CacheTag, Event trait | be | M0-02 | READY | [M0-28](specs/M0-28.md) |
+| M0-07 | Kernel: BlockDocument + validation | be | M0-02 | READY | [M0-07](specs/M0-07.md) |
+| M0-03 | platform: config from env + telemetry | be | M0-02 | READY | [M0-03](specs/M0-03.md) |
+| M0-04 | platform: DB pool, migrations, schema per module, test databases | be | M0-03, M0-25 | READY | [M0-04](specs/M0-04.md) |
+| M0-05 | platform: job queue, worker loop, scheduler | be | M0-04 | READY | [M0-05](specs/M0-05.md) |
+| M0-29 | platform: events fan-out, ModuleDef, AppState | be | M0-05, M0-27, M0-28 | READY | [M0-29](specs/M0-29.md) |
+| M0-30 | platform: PageRevalidator port + Next.js adapter + fake | be | M0-03, M0-28 | READY | [M0-30](specs/M0-30.md) |
+| M0-06 | server: `vocuc` binary, middleware, health/ready, OpenAPI | be | M0-04, M0-05, M0-29 | READY | [M0-06](specs/M0-06.md) |
+| M0-26 | catalog: M0 schema, repositories, read facades | be | M0-29, M0-07 | READY | [M0-26](specs/M0-26.md) |
+| M0-08 | `GET /api/v1/stories/{slug}` | be | M0-06, M0-26 | READY | [M0-08](specs/M0-08.md) |
+| M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | READY | [M0-09](specs/M0-09.md) |
+| M0-10 | `vocuc publish` + event `catalog.chapter_published.v1` | be | M0-26, M0-06 | READY | [M0-10](specs/M0-10.md) |
+| M0-11 | `vocuc seed --test-data` (500 × 100) | be | M0-26, M0-28 | READY | [M0-11](specs/M0-11.md) |
+| M0-12 | stats: schema, aggregator, 60 s flush, partitions | be | M0-26, M0-05 | READY | [M0-12](specs/M0-12.md) |
+| M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12, M0-06 | READY | [M0-31](specs/M0-31.md) |
+| M0-18 | catalog handler `revalidate_pages` (revalidate → warm) | be | M0-10, M0-30 | READY | [M0-18](specs/M0-18.md) |
+| M0-33 | Architecture tests (graph, public surface, schema ownership) | be | M0-26, M0-12 | READY | [M0-33](specs/M0-33.md) |
+| M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | READY | [M0-13](specs/M0-13.md) |
+| M0-32 | API client, generated types, cache tags, error codes | fe | M0-13, M0-09 | READY | [M0-32](specs/M0-32.md) |
+| M0-14 | Chapter block renderer | fe | M0-32 | READY | [M0-14](specs/M0-14.md) |
+| M0-15 | Story page (ISR) | fe | M0-32 | READY | [M0-15](specs/M0-15.md) |
+| M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-31, M0-32 | READY | [M0-16](specs/M0-16.md) |
+| M0-17 | Revalidation route `POST /api/revalidate` | fe | M0-32 | READY | [M0-17](specs/M0-17.md) |
+| M0-19 | Container images (arm64) + release workflow | ops | M0-06, M0-13 | READY | [M0-19](specs/M0-19.md) |
+| M0-20 | Compose stack: limits, health checks, log rotation | ops | M0-19 | READY | [M0-20](specs/M0-20.md) |
+| M0-21 | nginx server block for the test site (repo file, container-tested) | ops | M0-20 | READY | [M0-21](specs/M0-21.md) |
+| IC-1 | Checkpoint: seeded data through the API matches OpenAPI | e2e | M0-08, M0-09, M0-11 | READY | [IC-1](specs/IC-1.md) |
+| IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16 | READY | [IC-2](specs/IC-2.md) |
+| IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-10, M0-17, M0-18 | READY | [IC-3](specs/IC-3.md) |
+| IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | M0-31 | READY | [IC-4](specs/IC-4.md) |
+| M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11 | READY — execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |
+| M0-23 | k6 scripts for L1–L6 | load | M0-16 | READY | [M0-23](specs/M0-23.md) |
+| M0-24 | Run L1–L6 from outside the VPS; M0 report | load | M0-22, M0-23, IC-3, IC-4 | READY — needs owner go-ahead for the run window + GitHub secret | [M0-24](specs/M0-24.md) |
 
 ## Release 1 epics (split into modules just in time after IC-3, ADR-043)
 
