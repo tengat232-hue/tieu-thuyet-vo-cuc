@@ -158,7 +158,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 | 4 | Cover storage start | Local volume via S3 port; move to R2 when disk > 60% |
 | 5 | Search start | Postgres FTS; Meilisearch later |
 | 6 | Backup target | Off-site (R2/other) — needs owner's account choice |
-| 7 | Location of the existing v1 Rust backend | Not in this repository. Owner to provide the repository/path before Phase 0 |
+| 7 | ~~Location of the existing v1 Rust backend~~ | **Resolved 2026-12-19:** in `backend/`. Architecture-level audit: [reports/00-backend-audit.md](../reports/00-backend-audit.md) — verdict: reuse |
 
 Next step after approval: Phase 0 backend audit mapped against this architecture (keep/fix/add/drop per crate and endpoint).
 
