@@ -1,0 +1,129 @@
+# Data Model
+
+Status: DRAFT for owner approval. PostgreSQL schema for v2 (ADR-005: PostgreSQL is the only data store). Column lists show the important fields; exact types and constraints are finalized in each module's migration. Owners per table follow DOMAIN.md §1 — **only the owning module reads or writes a table**.
+
+Conventions:
+- Primary keys `uuid` v7 (`id`), except lookup tables (`smallint`) and append-heavy tables (`bigint` identity).
+- Timestamps `timestamptz` UTC; `created_at` and `updated_at` on mutable tables.
+- Soft delete with `deleted_at`; purged after 30 days by `purge.soft_deleted`.
+- Enums as PostgreSQL `enum` types owned by the module (added values only, never renamed).
+- Case-insensitive text (`citext`) for emails, handles, slugs.
+- Extensions: `citext`, `unaccent`, `pg_trgm`.
+- Every foreign key used in a filter has an index; listed indexes are the hot paths.
+
+## 1. identity
+
+| Table | Key columns | Notes / indexes |
+|---|---|---|
+| `users` | `id`, `handle` citext unique, `email` citext unique null, `email_verified_at`, `display_name`, `avatar_media_id`, `bio`, `status` (unverified, active, suspended, banned, deleted), `suspended_until`, `totp_secret_enc` null, `totp_enabled_at`, `created_at`, `updated_at`, `deleted_at` | |
+| `credentials` | `user_id` pk, `password_hash` (Argon2id PHC string), `password_changed_at` | separate table so user reads never load hashes |
+| `sessions` | `id`, `user_id`, `token_hash` bytea unique, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`, `ip_prefix` (/24 or /48), `user_agent` (truncated), `mfa_at` (last 2FA / re-auth time) | idx `user_id`; cleanup job deletes expired |
+| `email_tokens` | `token_hash` pk, `user_id`, `purpose` (verify_email, reset_password), `expires_at`, `used_at` | single use, 30 min (reset) / 48 h (verify) |
+| `roles` | `id` smallint, `key` unique, `name`, `is_system` | seeded: reader, author, moderator, admin, owner |
+| `role_capabilities` | `role_id`, `capability` text | pk both |
+| `user_roles` | `user_id`, `role_id`, `granted_by`, `granted_at` | pk both |
+
+## 2. catalog
+
+| Table | Key columns | Notes / indexes |
+|---|---|---|
+| `author_profiles` | `user_id` pk, `pen_name` citext unique, `bio`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
+| `genres` | `id` smallint, `parent_id` null, `slug` unique, `name`, `sort_order` | fixed tree, seeded |
+| `tags` | `id`, `slug` citext unique, `name`, `story_count` | |
+| `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `search` tsvector (generated: title A, pen name B, tags C, synopsis D, through `unaccent`), counters (§5), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search`; GIN trigram on `unaccent(title)`; idx `author_id` |
+| `story_slug_history` | `slug` pk, `story_id` | old slugs → 301 redirect |
+| `story_genres` | `story_id`, `genre_id` | pk both; idx `genre_id` |
+| `story_tags` | `story_id`, `tag_id` | pk both; idx `tag_id` |
+| `volumes` | `id`, `story_id`, `number`, `title` | unique `(story_id, number)` |
+| `chapters` | `id`, `story_id`, `volume_id` null, `number` int null (set at first publish), `draft_order`, `title`, `state` (draft, scheduled, published, hidden, deleted), `scheduled_at`, `published_at`, `current_revision_id`, `word_count`, `created_at`, `updated_at` | unique `(story_id, number)`; partial idx `(story_id, number) where state = 'published'`; partial idx `(scheduled_at) where state = 'scheduled'` |
+| `chapter_revisions` | `id`, `chapter_id`, `revision_no`, `content` jsonb (block document, ADR-008), `author_note`, `word_count`, `created_by`, `created_at` | immutable; unique `(chapter_id, revision_no)` |
+
+Visible story = `review_state = 'approved' and published_chapter_count > 0 and deleted_at is null`.
+
+## 3. library
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `library_entries` | `user_id`, `story_id`, `in_reading` bool, `is_favorite` bool, `added_at`, `last_read_at` | pk both; idx `(user_id, last_read_at desc)` |
+| `reading_progress` | `user_id`, `story_id`, `chapter_number`, `paragraph_id`, `updated_at` | pk both; history view = this table ordered by `updated_at` |
+| `story_reads` | `user_id`, `story_id`, `read_bitmap` bytea | pk both; bit *n* = chapter *n* read (read markers, "đã đọc"), compact for long stories |
+
+## 4. community
+
+| Table | Key columns | Notes / indexes |
+|---|---|---|
+| `comments` | `id`, `story_id`, `chapter_id` null, `paragraph_id` null, `parent_id` null, `user_id`, `body`, `is_spoiler`, `state` (visible, hidden, deleted), `like_count`, `reply_count`, `created_at`, `edited_at` | idx `(chapter_id, paragraph_id, created_at)`; idx `(story_id, created_at) where chapter_id is null`; idx `(parent_id, created_at)`; idx `(user_id, created_at)` |
+| `comment_likes` | `comment_id`, `user_id`, `created_at` | pk both |
+| `ratings` | `story_id`, `user_id`, `score` 1–5, `review` null, `created_at`, `updated_at` | pk both; idx `(story_id, updated_at desc) where review is not null` |
+| `story_follows` | `user_id`, `story_id`, `created_at` | pk both; idx `story_id` (notification fan-out) |
+
+## 5. stats
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `read_dedupe` | `day` date, `viewer_key` bytea (hash of user id, or device cookie + IP prefix), `chapter_id` | pk all three; **partitioned by day**, partitions older than 2 days dropped |
+| `story_stats_daily` | `story_id`, `day`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, day)`; Studio charts, ranking input |
+| `chapter_stats_daily` | `chapter_id`, `day`, `reads` | pk; retention chart (drop-off by chapter) |
+
+Denormalized counters on `stories` (written only by `stats`/`community` jobs, never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
+
+## 6. discovery
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `ranking_snapshots` | `kind` (hot, weekly, monthly, top_rated, new), `rank`, `story_id`, `score`, `computed_at` | pk `(kind, rank)`; replaced atomically per kind every 10 min |
+| `story_recommendations` | `story_id`, `rank`, `recommended_story_id`, `score` | pk `(story_id, rank)`; nightly from co-reading |
+
+Search uses `stories.search` (no extra table).
+
+## 7. moderation
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `moderation_cases` | `id`, `kind` (story_review, content_report, user_report), `target_type` (story, chapter, comment, user), `target_id`, `state` (open, in_review, resolved, dismissed), `priority`, `report_count`, `assigned_to`, `locked_until`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `created_at` | unique `(target_type, target_id) where state in (open, in_review)`; idx `(state, priority desc, created_at)` |
+| `reports` | `id`, `case_id`, `reporter_id`, `reason` (spam, harassment, copyright, adult, other), `details`, `created_at` | unique `(case_id, reporter_id)` — one report per person per case |
+| `sanctions` | `id`, `user_id`, `kind` (suspend, ban, comment_mute), `reason`, `starts_at`, `ends_at` null, `created_by`, `revoked_at`, `revoked_by` | idx `(user_id) where revoked_at is null` |
+
+## 8. governance
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `audit_log` | `id` bigint identity, `at`, `actor_id`, `actor_capabilities` (snapshot), `action`, `target_type`, `target_id`, `before` jsonb, `after` jsonb, `reason`, `request_id`, `ip_prefix` | **append-only**: the application role has INSERT/SELECT only; idx `(at desc)`, `(actor_id, at desc)`, `(target_type, target_id)` |
+| `settings` | `key` pk, `value` jsonb, `updated_by`, `updated_at` | limits (DOMAIN §5), ranking weights |
+| `feature_flags` | `key` pk, `enabled`, `description`, `updated_by`, `updated_at` | registration, comments, uploads, ai_moderation, monetization |
+
+## 9. notify
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `notifications` | `id`, `user_id`, `kind` (new_chapter, reply, comment_liked, moderation_result, system), `payload` jsonb, `group_key` (for batching "Lan và 12 người khác"), `read_at`, `created_at` | idx `(user_id, created_at desc)`; partial idx unread; deleted after 90 days |
+| `notification_prefs` | `user_id` pk, `new_chapter_inapp`, `new_chapter_email_digest`, `replies`, `likes` | |
+
+## 10. media
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `media` | `id`, `owner_id`, `purpose` (cover, avatar), `state` (uploaded, processing, ready, failed), `original_key`, `variants` jsonb (`{s,m,l}` keys + sizes), `bytes`, `width`, `height`, `created_at` | originals deleted after processing; orphan cleanup after 24 h |
+
+## 11. platform
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `jobs` | `id` bigint identity, `kind`, `payload` jsonb, `dedupe_key` null, `run_at`, `attempts`, `max_attempts`, `locked_by`, `locked_until`, `last_error`, `created_at`, `finished_at` | partial idx `(run_at) where finished_at is null`; unique `dedupe_key where finished_at is null`; finished jobs deleted after 7 days |
+| `idempotency_keys` | `key`, `user_id`, `request_hash`, `response_status`, `response_body`, `created_at` | pk `(user_id, key)`; 24 h retention |
+
+## 12. Database roles and migrations
+
+- Roles: `vocuc_migrator` (owns schema, used only by `vocuc migrate`), `vocuc_app` (DML on module tables, INSERT/SELECT only on `audit_log`), `vocuc_readonly` (backups verification, ad-hoc analysis).
+- Migrations: one ordered SQLx migrations directory, file names prefixed by module (`0007_catalog_chapters.sql`). Every migration is **backward compatible** with the previous release (expand → deploy → contract), run as a separate step before deploying (DEPLOYMENT.md §6).
+- Seeds: genres (29 Vietnamese genres, may reuse v1 seed data), system roles and capabilities, default settings and flags. Test data seeding is a separate command, never run in production.
+
+## 13. Size estimate (why one PostgreSQL is enough)
+
+| Data | Estimate at 10,000 stories / 1M chapters |
+|---|---|
+| Chapter revisions (≈ 3,000 words, ≈ 18 KB JSON each, TOAST-compressed) | ≈ 10–20 GB including old revisions |
+| Comments (5M × ≈ 300 B) | ≈ 2 GB with indexes |
+| Everything else | < 2 GB |
+
+Fits the disk budget (DEPLOYMENT.md §1) with room for backups to leave the machine. Revision pruning (keep the last 20 per chapter) is available if needed.

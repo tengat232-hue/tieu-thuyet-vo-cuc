@@ -2,7 +2,7 @@
 
 > This document is the **rulebook** for every AI agent working on the project. No code is written until the owner approves this document and explicitly says "start".
 > Settled context: reuse the existing Rust backend; redesign the frontend in Figma first (gold – white – sea-blue, phone + laptop); completely free, monetize later; 4 roles: reader, author, staff, admin.
-> **Infrastructure target:** a shared Oracle VPS ARM with 3 cores / 16 GB RAM / 136 GB disk (project budget ≈ 6 GB RAM, see [DEPLOYMENT.md](DEPLOYMENT.md)), serving 1,000 concurrent users. Every architecture decision must fit this budget: cache first (Cloudflare CDN for pages, covers and static files; Next.js ISR; Redis), indexed DB queries + connection pool, compressed and resized cover images, per-container resource limits in Docker Compose. See [ARCHITECTURE.md](ARCHITECTURE.md).
+> **Infrastructure target:** a shared Oracle VPS ARM with 3 cores / 16 GB RAM / 136 GB disk (project budget ≈ 6 GB RAM, see [DEPLOYMENT.md](DEPLOYMENT.md)), serving 1,000 concurrent users. Every architecture decision must fit this budget: cache first (Cloudflare CDN for pages, covers and static files; Next.js ISR; in-process API caches), indexed DB queries + connection pool, compressed and resized cover images, per-container resource limits in Docker Compose. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -21,12 +21,10 @@
 
 ## 2. Phases
 
-### Phase 0 — Audit the existing Rust backend
-- The v1 backend is in `backend/`. Architecture-level audit done: [reports/00-backend-audit.md](../reports/00-backend-audit.md). Remaining: code-level review one area at a time (report §7), each with owner approval.
-- List every crate, endpoint, table and existing test. Note: the repo has 4 unit tests; the 40 smoke tests mentioned earlier are not present and must be (re)written (report F2).
-- Compare against v2 needs (4 roles, staff + permissions, moderation, audit log) and against [ARCHITECTURE.md](ARCHITECTURE.md).
-- Output: report `reports/00-backend-audit.md` stating what to keep, fix, add and drop.
-- **Gate:** owner approves the keep/fix/add/drop list.
+### Phase 0 — System architecture (from scratch)
+- v2 is designed from scratch; the v1 code in `backend/` is reference only (DECISIONS ADR-022). Its architecture-level review is in [reports/00-backend-audit.md](../reports/00-backend-audit.md).
+- Output: the architecture set — [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [DOMAIN.md](DOMAIN.md), [DATA-MODEL.md](DATA-MODEL.md), [API.md](API.md), [BACKEND.md](BACKEND.md), [FRONTEND-ARCHITECTURE.md](FRONTEND-ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Gate:** owner approves the architecture set. Changes after approval go through a new ADR.
 
 ### Phase 1 — Finalize Figma designs
 - Design all screen groups: reader (home, genre, story detail, chapter reader, bookshelf, profile), author (Author Studio), staff (moderation queue), admin (dashboard, permissions).
@@ -34,13 +32,14 @@
 - Extract design tokens from Figma: colors, fonts, spacing, radius, shadows → `reports/01-design-tokens.md`.
 - **Gate:** each screen group.
 
-### Phase 2 — Frontend architecture & API contract
-- The stack is already decided (Next.js App Router + TypeScript + Tailwind; see README). This phase settles folder structure, API calling, state management and authentication details.
-- Build a mapping table: which endpoints each screen needs; every missing endpoint becomes its own backend module.
-- **Gate:** architecture details + mapping table.
+### Phase 2 — Screen ↔ API mapping
+- Frontend architecture and the API catalogue are already designed in Phase 0 (FRONTEND-ARCHITECTURE.md, API.md).
+- Build a mapping table from the approved Figma screens: which endpoints each screen calls; any gap becomes an ADR or an API.md change before modules are cut.
+- **Gate:** mapping table.
 
 ### Phase 3 — Split into modules
-- All work is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`), dependencies stated explicitly, and order following the dependencies.
+- All work is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`, `OPS-003`), dependencies stated explicitly, and order following the dependencies.
+- Suggested build order: (1) repo skeleton, CI, `deploy/` and local Compose; (2) `kernel` + `platform` (config, db, jobs, ports); (3) `identity`; (4) `catalog` + `media`; (5) reader pages; (6) `library`, `community`, `stats`; (7) `discovery`, `notify`; (8) Studio; (9) `moderation`, `governance`, Staff/Admin screens; (10) load tests and launch hardening.
 - The list lives in `MODULES.md`, the single source of truth for status.
 - **Gate:** module list.
 
@@ -66,7 +65,7 @@ A valid module must meet **all** of the following:
 | Criterion | Limit |
 |---|---|
 | Scope | 1 function / 1 endpoint / 1 component / 1 sub-page |
-| Files touched | At most **1 file per layer and at most 6 files** in total (test files not counted). A backend endpoint naturally spans layers (`api` route/DTO, `app` use-case, `ports` trait, `adapters` implementation, `domain` rule); a frontend component is usually 1–3 files. Needing more than 6 files means the module is too big |
+| Files touched | At most **6 files** in total (test files not counted), all inside **one backend module crate** or one frontend route group/component folder. A backend endpoint is typically `domain/`, `app/`, `infra/`, `http/` files of one module (BACKEND §2); a frontend component is usually 1–3 files. Needing more than 6 files, or two modules, means the module is too big |
 | Input – output | Describable in short, unambiguous text |
 | Verification | Has automated tests with a clear pass/fail result |
 | Dependencies | Depends only on modules that have passed |
@@ -105,14 +104,17 @@ When a test fails:
 
 | Layer | Suggested tool | Required for |
 |---|---|---|
-| Backend unit tests | `cargo test` | Every logic function, validation, permission check |
-| API / contract tests | HTTP smoke tests against a real DB (to be written — see reports/00-backend-audit.md F2) | Every endpoint: correct status codes, JSON shape, role-based permissions |
-| Frontend unit tests | Vitest | Utility functions, state logic |
+| Backend unit tests | `cargo test` | Every domain rule, validation, state transition, permission check |
+| Backend integration tests | `cargo test` against a real PostgreSQL (one database per test, created from a migrated template) | Every use case, including transactions, jobs enqueued and audit entries |
+| API contract tests | Schemathesis generated from `openapi.json`, plus hand-written HTTP smoke tests per endpoint | Every endpoint: status codes, JSON shape, access levels, CSRF, rate-limit class |
+| Contract drift | CI regenerates `openapi.json` and the frontend types | Every PR (fails on difference) |
+| Frontend unit tests | Vitest | Utility functions, formatters, block renderer, hooks |
 | Component tests | Vitest + Testing Library | Components render correct data and empty/error/loading states |
-| Figma comparison | Screenshots compared with Figma frames | Every screen, laptop and phone |
-| End-to-end tests | Playwright | Main flows for all 4 roles (Phase 5) |
-| Performance | Page load timing for chapter reader and home; bundle-size report (chapter page first-party JS < 50 KB gzipped) | Phase 5 milestone; bundle size on every frontend PR |
-| Security | Review of permissions, input, tokens, CSRF | Every endpoint that writes data |
+| Figma comparison | Playwright screenshots compared with Figma frames | Every screen, laptop and phone |
+| Accessibility | axe in Playwright | Every screen, no serious violations |
+| End-to-end tests | Playwright against the full local stack | Main flows for all roles (Phase 5) |
+| Performance | k6 load tests (ARCHITECTURE §6); bundle-size report (chapter page first-party JS < 50 KB gzipped) | Phase 5 milestone; bundle size on every frontend PR |
+| Security | `cargo audit`, `pnpm audit`, review against SECURITY.md (access level, rate class, body limit, cache policy, audit declared) | Every PR; every endpoint that writes data |
 
 Test rules:
 - Every module has at least: 1 happy-path test, 1 edge-case test (empty data / limits), and 1 error test (wrong permission / not found) where applicable.
@@ -186,7 +188,6 @@ How to assign work to an executor agent (do not hand over the solution):
 ## 9. Next steps (awaiting approval)
 
 1. Owner approves/adjusts this workflow.
-2. ✅ v1 backend located in `backend/`; architecture-level audit in `reports/00-backend-audit.md`.
-3. Phase 0 (remaining): code-level review by area, then owner approves the keep/fix/add/drop list.
-4. Phase 1: design the remaining Figma screens (story detail, chapter reader, Author Studio, moderation, admin dashboard).
-5. Only after 0 and 1 are done: split into modules and request approval to start coding.
+2. Owner approves the Phase 0 architecture set (from scratch).
+3. Phase 1: design the remaining Figma screens (story detail, chapter reader, Author Studio, moderation, admin dashboard).
+4. Phase 2 mapping table, then Phase 3 module list (`MODULES.md`), then request approval to start coding.

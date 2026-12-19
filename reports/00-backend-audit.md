@@ -1,9 +1,17 @@
 # 00 — Backend audit (Phase 0, architecture level)
 
-- Status: **PARTIAL** — architecture-level review complete; code-level review pending (§6)
+- Status: **SUPERSEDED IN PART** — architecture-level review complete; the owner decided on 2026-12-19 to design v2 **from scratch** (DECISIONS ADR-022)
 - Agent: Claude Code (Opus 5.5)
 - Date: 2026-12-19
 - Subject: `backend/` (v1 Rust workspace, commit `c615b4c`)
+
+## Update 2026-12-19 — decision changed
+
+The verdict below ("reuse v1") is **superseded**: the owner asked for a from-scratch design. The v2 architecture is now defined in `docs/ARCHITECTURE.md` and the documents it links. v1 is reference material only: when a v2 module is built, v1 code may be copied where it already matches the module spec (candidates: Argon2 hashing, error envelope, genre seed data). The code-level review list in §7 is therefore no longer required; individual v1 pieces are reviewed only when a module wants to reuse them.
+
+The findings remain useful as a checklist of what v2 does differently: admin bootstrap by CLI (F1), real test suite (F2), capabilities (F4), beacon-based read counting (F5), migrations as a deploy step (F6), cursor pagination (F7), real-IP rate limiting (F8), Swagger off in production (F9), Postgres-only (F10).
+
+> Section references below (`ARCHITECTURE §n`) point to the version of ARCHITECTURE.md at the time of this report (commit `767bb3b`); the from-scratch rewrite renumbered it.
 
 ## Scope and method
 
