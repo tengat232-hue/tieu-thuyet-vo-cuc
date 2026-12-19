@@ -18,21 +18,23 @@ Language rule: project artifacts in English; website UI/content in Vietnamese.
 ## 2. System overview
 
 ```
-                        ┌──────────────────────── Oracle VPS (Docker Compose) ───────────────────────┐
-  Reader/Author ──HTTPS─▶  Caddy (TLS, reverse proxy, static files, edge rate limits)
-  Staff/Admin            │     ├──▶ Next.js frontend (SSR/ISR, port 3000)
-                         │     ├──▶ Rust API (Axum, stateless, port 8080) ──▶ PostgreSQL 16
-                         │     │         │                                      ▲
-                         │     │         ├──▶ Redis (cache, rate limit, queues) │
-                         │     │         └──▶ Object storage (covers, uploads) │
-                         │     └──▶ Backup cron ──▶ off-site storage            │
-                         └───────────────────────────────────────────────────────┘
-  Future scale-out: CDN in front of Caddy · API replicas behind LB · PG read replica · Meilisearch
+  Reader/Author ─┐
+  Staff/Admin   ─┴─HTTPS─▶ Cloudflare CDN (free: page + asset cache, DDoS, bot filter)
+                                   │ cache misses + per-user calls only
+             ┌──────────────────── ▼ ── Oracle VPS (Docker Compose) ─────────────────────┐
+             │  Caddy (TLS, reverse proxy, static files, origin rate limits)            │
+             │     ├──▶ Next.js frontend (ISR page cache, port 3000)                    │
+             │     ├──▶ Rust API (Axum, stateless, port 8080) ──▶ PostgreSQL 16         │
+             │     │         ├──▶ Redis (cache, rate limits, counters)                  │
+             │     │         └──▶ Object storage (covers, uploads)                      │
+             │     └──▶ Backup cron ──▶ off-site storage                                │
+             └──────────────────────────────────────────────────────────────────────────┘
+  Future scale-out: API replicas behind LB · PG read replica · Meilisearch · paid Cloudflare WAF
 ```
 
 Key property: **the API is stateless** (short-lived JWT access tokens, refresh tokens in Postgres, files in object storage, data in Postgres). The frontend is stateless except for the Next.js ISR page cache, which lives on local disk on one VPS and moves to a shared cache handler (Redis) before a second frontend copy is added (§9). Scaling later = run more copies, not rewrite.
 
-**Where caching happens:** Caddy does *not* cache responses (stock Caddy has no response cache; adding one needs a custom build with the cache-handler module, which we avoid). Page caching is done by Next.js ISR on the VPS and, later, by a CDN in front. The capacity plan in §6 depends on this.
+**Where caching happens:** Caddy does *not* cache responses (stock Caddy has no response cache; adding one needs a custom build with the cache-handler module, which we avoid). Page caching happens in two layers: **Cloudflare CDN in front (from day one)** serves cached public pages and assets from its Vietnam locations, and **Next.js ISR** on the VPS serves whatever Cloudflare misses. The capacity plan in §6 depends on both.
 
 ## 3. Frontend architecture
 
@@ -80,7 +82,7 @@ PostgreSQL domains (one DB, clear table ownership):
 - Infrastructure: outbox (domain events), jobs (background work such as image resize and notifications — a Postgres queue, so jobs are never evicted)
 - Reserved for later (tables designed now, unused): wallets, coin_transactions, chapter_unlocks, subscriptions — monetization without migration pain.
 
-Redis holds **only data we can afford to lose or rebuild**: ranking sorted sets (rebuildable from Postgres), hot-story cache, autocomplete cache, rate-limit counters. Eviction policy `volatile-lru`: only keys with an expiry are evicted, and every cache key gets an expiry. No auth or security state and no job queue in Redis — losing a key must never un-revoke a token or drop a job.
+Redis holds **only data we can afford to lose or rebuild**: ranking sorted sets (rebuildable from Postgres), hot-story cache, autocomplete cache, rate-limit counters, shared per-chapter comment counts, and buffered read counts/ranking events (flushed to Postgres every 5 minutes; a crash loses at most a few minutes of view counts, which is acceptable). Eviction policy `volatile-lru`: only keys with an expiry are evicted, and every cache key gets an expiry. No auth or security state and no job queue in Redis — losing a key must never un-revoke a token or drop a job.
 
 Object storage: cover images + uploads via S3-compatible port (local volume on VPS now; Cloudflare R2/Oracle Object Storage later, same code).
 
@@ -88,7 +90,16 @@ Search: PostgreSQL full-text (`simple` config + `unaccent` + `pg_trgm`; Postgres
 
 ## 6. Capacity plan — 1,000 concurrent on 3 cores / 12 GB
 
-Read-heavy math: 1,000 concurrent readers ≈ 50–150 req/s at peak (a chapter read every ~10–30s per user). Chapter, story and listing pages are served from the Next.js ISR cache, so most reads never reach the API or Postgres; the API sees mainly comments, progress saves, auth. (Caddy does not cache — see §2.)
+Read-heavy math: 1,000 concurrent readers ≈ 50–150 page req/s at peak (a chapter read every ~10–30s per user). Public pages are cached at Cloudflare; at an indicative 90% hit ratio the VPS sees ~10–20 page req/s, served from the Next.js ISR cache, so most reads never reach the API or Postgres. The API sees mainly comments, progress saves, auth and per-user state. (Caddy does not cache — see §2.) The hit ratio is an estimate until measured in the Phase 5 load test.
+
+### 6.1 Peak-time rules (the real bottleneck is the single Next.js process, ~1 core)
+
+1. **CDN first.** Public pages (home, genre, ranking, story, chapter, search) and all static assets/covers are cacheable at Cloudflare. Pages that vary per user are never cached at the CDN; per-user data arrives through separate API calls (rule 4).
+2. **No automatic link prefetch on lists.** Next.js prefetches every link that scrolls into view by default; a home page with ~50 cover links can trigger ~50 background requests per visitor. Lists prefetch on hover/touch only. The reader keeps exactly one deliberate prefetch: the next chapter at 70% scroll.
+3. **New-chapter spike handling.** The real peak is a popular story releasing a chapter and its followers arriving within the same minute. The outbox `ChapterPublished` handler runs in this order: (a) revalidate the chapter, story and home pages; (b) **warm** them by requesting each once so the ISR cache and Cloudflare hold a ready copy; (c) only then send follower notifications, **spread over 1–2 minutes** in batches. Readers never hit an unbuilt page.
+4. **One personal request per page, none for guests.** A page needs at most one call for the user's own state (e.g. `me/story/{id}`: shelf, follow, rating, read markers, continue target). Requests without a session cookie skip it entirely — guests are the majority of traffic. Data that is the same for everyone (paragraph comment counts, ratings summary) is a **separate, publicly cacheable** call (Redis 30s + CDN 30s).
+5. **Write less.** Reading progress syncs at most once every 60s plus on page hide (≈ 17 writes/s at 1,000 logged-in readers instead of 67). Read counts and ranking events are buffered in Redis and flushed to Postgres in batches every 5 minutes — never one database write per read.
+6. **Origin must survive without the CDN.** The load test runs twice: through Cloudflare, and directly against the VPS. Direct-to-origin must still meet the pass bar at a reduced target (indicative 300 concurrent), so a Cloudflare problem degrades the site instead of taking it down.
 
 Container budget (Docker Compose limits):
 
@@ -106,7 +117,7 @@ CPU limits total 2.7 of 3 cores so the OS, Docker and spikes always have room.
 
 Disk 100 GB: DB text is small (1M chapters ≈ a few GB); covers are the risk → WebP, max 3 sizes, object-storage port lets us move them off-disk later. Backups rotated, shipped off-site.
 
-Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter page < 800 ms, error rate < 0.1%, no container OOM.
+Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter page < 800 ms, error rate < 0.1%, no container OOM. The test profile must be realistic: a new-chapter spike (most users opening the same new chapter within 60s of the notification), logged-in readers syncing progress, mobile-network latency, list browsing with hover prefetch, ~10% bot traffic, and the origin-only run from §6.1 rule 6.
 
 ## 7. Security
 
@@ -121,14 +132,15 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 ## 8. Deployment & operations
 
 - Docker Compose, multi-stage builds (ARM64 images), dev/prod profiles, per-service resource limits from §6.
-- Caddy automatic HTTPS (Let's Encrypt), HTTP/2, gzip/brotli, cache headers for static/covers.
+- Caddy automatic HTTPS (Let's Encrypt), HTTP/2 + HTTP/3, gzip/brotli, cache headers for static/covers.
+- **Cloudflare (free plan) from launch:** DNS + proxy; cache rules for public HTML pages and assets (respecting origin `Cache-Control`; bypass when a session cookie is present or for `/studio`, `/kiem-duyet`, `/quan-tri`, `/api/v1/me/*`); purge by URL from the outbox handler on publish/edit; Bot Fight Mode on. Caddy trusts only Cloudflare's IP ranges for the `CF-Connecting-IP` header, so rate limits see the real reader IP. The VPS firewall accepts web traffic only from Cloudflare ranges in normal operation (switchable for the origin-only test and for emergencies).
 - CI on GitHub: build + unit tests + API smoke tests on every PR; merge only when green (per workflow doc).
 - Observability: structured JSON logs, health endpoints (`/health` per service), simple uptime + disk/RAM alerts. No heavy monitoring stack eating the budget.
 - Config 100% environment-based; same images run local → VPS → future multi-node.
 
 ## 9. Scale-out path (future, no rewrite)
 
-1. **More traffic:** add CDN (Cloudflare) in front; API replicas ×N behind Caddy/LB (stateless already; outbox dispatch is replica-safe). Before running a second Next.js copy, switch ISR to a shared cache handler (Redis) so all copies serve and revalidate the same pages.
+1. **More traffic:** (CDN is already in place from launch) API replicas ×N behind Caddy/LB (stateless already; outbox dispatch is replica-safe). Before running a second Next.js copy, switch ISR to a shared cache handler (Redis) so all copies serve and revalidate the same pages.
 2. **Bigger catalog:** Meilisearch behind search port; cover storage to R2; PG read replica for read queries.
 3. **Monetization:** enable feature flag; wallet/coin tables already designed; payment provider behind port (e.g. local VN gateways).
 4. **Mobile app:** same `/api/v1` + OpenAPI contract; push notifications via event bus consumer.
@@ -183,7 +195,7 @@ Honest limits:
 
 ### Tier 1 — built into v1 (cheap, high value)
 - **Two layers of rate limiting.** Chapter pages are cached and public, so scrapers never touch the API and need no account — API limits alone cannot stop scraping.
-  - **Edge (Caddy now, Cloudflare later):** per-IP limits on page requests, applied before the cache. Limits are **generous per IP** (indicative 300 page views/min/IP) because Vietnamese mobile carriers put many users behind one shared IP (carrier-grade NAT); a tight per-IP limit would block real readers.
+  - **Edge (Cloudflare + Caddy):** Cloudflare sees every request and applies bot filtering plus its rate-limiting rule; Caddy applies per-IP limits to the requests that reach the origin (cache misses and dynamic calls). Limits are **generous per IP** (indicative 300 page views/min/IP) because Vietnamese mobile carriers put many users behind one shared IP (carrier-grade NAT); a tight per-IP limit would block real readers.
   - **API (Redis token bucket):** per account + per endpoint class, stricter because an account is one person. Indicative: auth 10/min/IP and 5/min/account; comments 10/min/account; uploads 20/day/author. Over limit → 429 with Retry-After.
   - **Search-engine crawlers are allowed** (SEO is a goal): Googlebot/Bingbot are verified by reverse DNS and exempted from scrape limits; anything that only *claims* to be a crawler gets normal limits.
 - **No bulk endpoints by design:** max page size 50, cursor pagination only, no "export all" API, chapter list returns metadata only (text only per-chapter). Scraping the catalog then requires millions of rate-limited requests.
@@ -197,7 +209,7 @@ Honest limits:
 - **Backups & recovery:** daily dump + WAL to off-site, restore drill pre-launch, soft-delete for stories/chapters/users (30-day recovery window).
 
 ### Tier 2 — after launch, when traffic justifies
-- Cloudflare in front: WAF rules, bot management, DDoS absorption, Turnstile CAPTCHA on auth/registration.
+- Paid Cloudflare features on top of the free setup from launch: WAF rules, advanced bot management, more rate-limiting rules; Turnstile CAPTCHA on auth/registration (Turnstile itself is free and can come earlier if signup abuse appears).
 - 2FA (TOTP) mandatory for admin, optional for staff/authors.
 - Anomaly alerts: traffic spikes, error-rate spikes, mass-report events → notify admin.
 - Dependency + container image scanning in CI; automated security updates.

@@ -3,9 +3,16 @@
 Status: DESIGN ONLY. No code until owner approves this plan + Figma screens.
 Inputs: Figma homepage (laptop+phone, approved direction), downloaded frontend skills, architecture doc.
 
+**Detailed design specs** (this plan is the overview; details live in `docs/frontend/`):
+- [01-TOKENS.md](frontend/01-TOKENS.md) — colors with contrast checks, reader themes, type scale, spacing, grid, radius, shadow, motion
+- [02-COMPONENTS.md](frontend/02-COMPONENTS.md) — anatomy, variants, states and accessibility of every component
+- [03-SCREENS.md](frontend/03-SCREENS.md) — routes, render modes and wireframes for every screen (reader, studio, staff, admin)
+- [04-READER.md](frontend/04-READER.md) — chapter reader: navigation, settings, progress, paragraph comments, performance
+- [05-COPY-AND-STATES.md](frontend/05-COPY-AND-STATES.md) — Vietnamese voice, number/date formats, UI dictionary, empty/error states, accessibility checklist
+
 ## 1. Design language
 
-- **Identity:** gold / white / sea-blue. White base, sea-blue `#0E7C86`/`#0B5A68` for navigation + actions, gold `#C19A3D`/`#E8C766` only as accent (logo, ranking numbers, author CTA). Navy `#0B2230` for text/footer.
+- **Identity:** gold / white / sea-blue. White base, sea-blue `#0E7C86`/`#0B5A68` for navigation + actions, gold `#C19A3D`/`#E8C766` only as accent (logo, ranking numbers, author CTA). Navy `#0B2230` for text/footer. **Gold text on white uses the darker `#8A6D1F`** — `#C19A3D` (2.6:1) and `#E8C766` (1.6:1) fail contrast on white; see [01-TOKENS.md](frontend/01-TOKENS.md).
 - **Type:** Playfair Display (display/headlines), Be Vietnam Pro (UI), Noto Serif (chapter reading). All subset for Vietnamese.
 - **Feel:** premium editorial, calm, book-like. Animation serves reading, never fights it. (Per frontend-design + taste-skill: one strong direction, no generic AI look, no purple gradients, no glassmorphism spam.)
 - **Tokens first** (design-system skill): color, type scale, spacing (4pt grid), radius, shadow, motion durations/easings defined once in Figma variables → CSS variables → Tailwind theme. No hard-coded values in components.
@@ -94,7 +101,7 @@ Principle: **render on server what Google + first paint need; render on client o
 
 | Page | Mode | Why | Cache |
 |---|---|---|---|
-| Home, Genre, Ranking | ISR 60s | Same for everyone, SEO, fast | CDN/Caddy + Next ISR |
+| Home, Genre, Ranking | ISR 60s | Same for everyone, SEO, fast | Cloudflare CDN + Next ISR |
 | Story detail | ISR 300s + client islands (bookmark, follow, rating) | SEO + personal state | ISR; islands fetch per user |
 | Chapter reader | ISR, on-demand revalidation only | SEO, rendered once, served from cache | Re-rendered only on publish/edit (webhook); long `Cache-Control` for a future CDN |
 | Search results | SSR (query in URL) | Shareable, indexable | Short cache 30s |
@@ -104,8 +111,9 @@ Principle: **render on server what Google + first paint need; render on client o
 Mechanics:
 - **Streaming SSR:** shell + skeleton first, slow sections (comments, recommendations) stream in — first paint never waits for the slowest query.
 - **Minimal client components:** server components render HTML and ship no component JS; only interactive parts are client components (like button, reader controls). Note the App Router always ships the React/Next.js runtime (typically ~80–100 KB gzipped), so pages are never zero-JS. Chapter page budget: **first-party JS < 50 KB gzipped on top of the runtime**, checked in CI with a bundle-size report.
-- **Data fetching:** server components call Rust API directly (internal network); client islands call `/api/v1` with typed client generated from OpenAPI. One contract, no hand-written fetch shapes.
-- **Cache invalidation:** chapter publish/edit → the API's outbox dispatcher calls the Next.js revalidation webhook for the story, chapter and home pages. The webhook is authenticated with a shared secret from env. ISR cache is on local disk for one VPS; a shared cache handler (Redis) is required before running a second Next.js copy. Rankings recomputed in Redis, read as data, not rendered per request.
+- **Data fetching:** server components call Rust API directly (internal network); client islands call `/api/v1` with typed client generated from OpenAPI. One contract, no hand-written fetch shapes. **At most one personal request per page**, skipped entirely for guests (no session cookie); shared data (comment counts, rating summary) uses separate publicly cacheable calls.
+- **Prefetch policy:** automatic link prefetch is **off** for lists and grids (cover cards, ranking rows, chapter lists); links prefetch on hover/touch start instead. The only automatic prefetch is the next chapter at 70% scroll in the reader. Reason: default viewport prefetch multiplies requests per visitor (ARCHITECTURE §6.1 rule 2).
+- **Cache invalidation:** chapter publish/edit → the API's outbox dispatcher calls the Next.js revalidation webhook for the story, chapter and home pages, purges the same URLs at Cloudflare, then warms them before follower notifications go out (ARCHITECTURE §6.1 rule 3). The webhook is authenticated with a shared secret from env. ISR cache is on local disk for one VPS; a shared cache handler (Redis) is required before running a second Next.js copy. Rankings recomputed in Redis, read as data, not rendered per request.
 - **Images:** covers are converted to WebP in 3 sizes once, at upload (background job). Next.js runtime image optimization is **off** (`unoptimized` / custom loader picking the right pre-made size) so the 1-CPU frontend never resizes images per request. Lazy below fold, priority only hero/first row.
 - **Fonts:** self-hosted, subset Vietnamese, `font-display: swap`, preload Playfair + Be Vietnam Pro only.
 - **Failure states:** every data section has skeleton → content / empty / error-with-retry. API down ≠ blank page: ISR serves last good version.
