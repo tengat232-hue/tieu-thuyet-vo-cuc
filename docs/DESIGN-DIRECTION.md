@@ -76,5 +76,5 @@ the owner's anti-imitation review rule. Reference files in `prototypes/`:
 ## Next
 
 Fold the approved system into `docs/frontend/` tokens/components, then
-Phase 3 module split (`MODULES.md`) and the M0 walking skeleton per
+Phase 3 module split (`work/BOARD.md`, ADR-034) and the M0 walking skeleton per
 `docs/ROADMAP.md`. No production code before those gates.

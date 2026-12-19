@@ -1,7 +1,7 @@
 # Tiểu Thuyết Vô Cực v2 — Workflow
 
-> This document is the **rulebook** for every AI agent working on the project. No code is written until the owner approves this document and explicitly says "start".
-> Settled context: reuse the existing Rust backend; redesign the frontend in Figma first (gold – white – sea-blue, phone + laptop); completely free, monetize later; 4 roles: reader, author, staff, admin.
+> This document is the **process reference** for the owner and coordinators. **Executor agents start from [`AGENTS.md`](../AGENTS.md)** at the repository root and the work board [`work/BOARD.md`](../work/BOARD.md); they read this file only if their spec points here. No code is written until the owner approves and explicitly says "start" (gate d).
+> Settled context: v2 is built from scratch, v1 code is reference only (ADR-022); approved design = Infinity Orbit coded prototypes (DESIGN-DIRECTION.md); completely free, monetize later; 4 roles: reader, author, staff, admin.
 > **Infrastructure target:** a shared Oracle VPS ARM with 3 cores / 16 GB RAM / 136 GB disk (project budget ≈ 6 GB RAM, see [DEPLOYMENT.md](DEPLOYMENT.md)), serving 1,000 concurrent users. Every architecture decision must fit this budget: cache first (Cloudflare CDN for pages, covers and static files; Next.js ISR; in-process API caches), indexed DB queries + connection pool, compressed and resized cover images, per-container resource limits in Docker Compose. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
@@ -48,7 +48,7 @@
 ### Phase 3 — Split into modules
 - All **MVP** work (ROADMAP.md §3) is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`, `OPS-003`), dependencies stated explicitly, and order following the dependencies. Release 2 modules are added to `MODULES.md` after the MVP ships.
 - Suggested build order: (1) extend the M0 skeleton: CI, `deploy/`, local Compose; (2) complete `kernel` + `platform` (config, db, jobs, ports); (3) `identity`; (4) `catalog` + `media`; (5) reader pages; (6) `library`, `community`, `stats`; (7) `discovery`, `notify`; (8) Studio; (9) `moderation`, `governance`, Staff/Admin screens; (10) load tests and launch hardening.
-- The list lives in `MODULES.md`, the single source of truth for status.
+- Open modules live in `work/BOARD.md`, finished ones in `work/DONE.md`; each has a spec in `work/specs/` (ADR-034).
 - **Gate:** module list.
 
 ### Phase 4 — Module execution loop
@@ -91,14 +91,16 @@ Examples of modules that are too big (must be split): "Build the home page", "Bu
 ## 4. Mandatory loop for every module
 
 ```
-1. READ SPEC     → Read the module spec in MODULES.md + the related Figma design
+0. ORIENT+CLAIM → work/BOARD.md, pick the first eligible READY module, claim it with a unique branch push (AGENTS.md §3–4)
+1. READ SPEC     → work/specs/<ID>.md + ONLY its Context pack (AGENTS.md §2 context budget)
 2. WRITE TESTS   → Write tests first; run them to confirm they fail (no code yet)
 3. MINIMAL CODE  → Write only enough code to turn the tests green; nothing beyond the spec
 4. RUN TESTS     → All tests of the module + regression tests of related modules
 5. SELF-REVIEW   → Check against spec, Figma and code rules; fix any deviation
-6. REPORT        → Write reports/<module-id>.md using the template in section 6
-7. UPDATE        → Set the module status in MODULES.md to PASS
-8. STOP          → Do not pick up the next module until it is assigned
+6. REPORT        → reports/<ID>.md from work/templates/REPORT.md, with the Interface section and real output for every Definition-of-Done item (AGENTS.md §5)
+7. UPDATE        → in the same PR: remove the row from work/BOARD.md, append one line to work/DONE.md
+8. VERIFY        → a fresh-context verifier re-runs everything (work/templates/VERIFY.md); the owner merges — merging = done
+9. STOP          → one module per session
 ```
 
 When a test fails:
@@ -133,10 +135,19 @@ Test rules:
 
 ## 6. Reports and status tracking
 
-### `MODULES.md` — overall status table
-| ID | Module | Depends on | Status | Report |
-|---|---|---|---|---|
-| BE-001 | … | — | TODO / IN PROGRESS / PASS / FAIL | reports/BE-001.md |
+### Status tracking (ADR-034)
+
+| File | Contents | Who reads it |
+|---|---|---|
+| `work/BOARD.md` | project state, gates, **open** modules only (TODO / READY / BLOCKED / FAILED) in priority order | every agent, every session |
+| `work/DONE.md` | one line per finished module with its report link and a one-line interface summary | only to check a dependency |
+| `work/specs/<ID>.md` | the module's goal, Context pack, interfaces it may use, File scope, acceptance criteria, required tests | the agent doing that module |
+| `reports/<ID>.md` | evidence + **Interface** section | verifier; later agents read only the Interface section |
+| remote branch `module/<id>-*` | the claim ("in progress") — atomic lock | agents picking work |
+
+`MODULES.md` from earlier drafts is replaced by `work/BOARD.md` + `work/DONE.md`.
+
+The report template below is kept as a summary; the authoritative template is `work/templates/REPORT.md`.
 
 ### `reports/<module-id>.md` — mandatory report template
 ```markdown
@@ -165,14 +176,14 @@ Test rules:
 
 Report rules:
 - Reports are written **after** tests have run, using real numbers, not estimates.
-- A status in `MODULES.md` changes to PASS only once the report file exists.
+- A module leaves `work/BOARD.md` for `work/DONE.md` only in its PR, which also contains the PASS report; merging after verification is what marks it done.
 - A false report (marking pass without testing) is the most serious agent error.
 
 ---
 
 ## 7. Git / GitHub rules
 
-- One branch per module: `module/<id>-<short-name>` (e.g. `module/fe-021-cover-card`).
+- One branch per module: `module/<id>-<short-name>` (e.g. `module/m0-08-get-story`); the first commit is the unique claim commit (AGENTS.md §4). Spec PRs use `spec/<id>`.
 - A commit contains only that module's changes + tests + report.
 - Commit message: `<ID>: <short description>` (e.g. `FE-021: CoverCard matching Figma`).
 - Merge into the main branch only when: tests are green, the report is written, and the merge gate is approved.
@@ -185,8 +196,9 @@ Report rules:
 | Role | Responsibilities |
 |---|---|
 | Owner | Approves gates, settles product/design decisions, decides when specs conflict |
-| Coordinator agent (Muse) | Splits modules, assigns work as goal + constraints, checks reports, summarizes status; does not code a module it has assigned |
-| Executor agent | Takes one module, follows the loop in section 4 exactly, reports honestly, stops at the right time |
+| Coordinator agent | Splits work into modules, writes specs (`work/templates/SPEC.md`) with a minimal Context pack and copied interfaces, keeps `work/BOARD.md` ordered, releases stale claims; does not code a module it specified |
+| Executor agent | Follows `AGENTS.md`: one module per session, context budget, Definition of Done, honest report, stop |
+| Verifier agent | Fresh context; re-runs the report with `work/templates/VERIFY.md`; approves or requests changes; never fixes the code itself |
 
 How to assign work to an executor agent (do not hand over the solution):
 > **Goal:** what the module must achieve. **Problem:** the architectural/technical difficulty to solve. **Non-negotiable constraints:** spec, Figma, required tests, file scope. The agent works out the approach itself.
@@ -199,4 +211,4 @@ How to assign work to an executor agent (do not hand over the solution):
 2. Owner approves the Phase 0 architecture set (from scratch), including ROADMAP.md (MVP scope + walking skeleton).
 3. Owner decides who produces the screen designs (ROADMAP.md §5).
 4. In parallel: M0 walking skeleton (Phase 0.5) and Phase 1 MVP screen designs.
-5. Owner reviews the M0 report; then Phase 2 mapping table, Phase 3 MVP module list (`MODULES.md`), and approval to start Phase 4.
+5. Owner reviews the M0 report; then Phase 2 mapping table, Phase 3 MVP module list (`work/BOARD.md`), and approval to start Phase 4.

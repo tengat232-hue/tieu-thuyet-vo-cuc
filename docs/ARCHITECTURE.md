@@ -9,7 +9,7 @@ This is the overview. Details live in:
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | owner requirements — **what** the product must do (input to everything below) |
 | [DESIGN-DIRECTION.md](DESIGN-DIRECTION.md) + `prototypes/` | approved visual direction and screen set (Infinity Orbit) |
-| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…033) |
+| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…034) |
 | [DOMAIN.md](DOMAIN.md) | business modules, lifecycles, capabilities, business rules |
 | [DATA-MODEL.md](DATA-MODEL.md) | PostgreSQL schema, ownership, indexes, roles, size estimate |
 | [API.md](API.md) | endpoint catalogue with access, rate limits, cache policy |
@@ -20,6 +20,7 @@ This is the overview. Details live in:
 | [DEPLOYMENT.md](DEPLOYMENT.md) | the real VPS, nginx, budgets, CI/CD, backups, test site |
 | [ROADMAP.md](ROADMAP.md) | build order: walking skeleton (M0), MVP scope (Release 1), later releases |
 | [WORKFLOW.md](WORKFLOW.md) | phases, gates, micro-module loop, tests, Git rules |
+| [../AGENTS.md](../AGENTS.md) + [../work/](../work/BOARD.md) | **agent entry point**, work board, done list, module specs, report/verify templates (ADR-034) |
 
 ## 1. Goals and constraints
 

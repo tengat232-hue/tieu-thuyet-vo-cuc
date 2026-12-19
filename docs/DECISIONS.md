@@ -39,6 +39,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 031 | Pre-moderation policy is an admin setting (default: untrusted authors) | Accepted (owner, 2026-12-19) |
 | 032 | Live control room by polling and in-process presence, no WebSockets in v1 | Proposed |
 | 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
+| 034 | Agent hand-off protocol: AGENTS.md, work board, self-contained specs, evidence-based Definition of Done | Accepted (owner, 2026-12-19) |
 
 ---
 
@@ -158,7 +159,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 ## ADR-017 — Monorepo
 
-**Decision.** One repository: `backend/` (Rust workspace), `frontend/` (Next.js, pnpm), `deploy/` (Compose, nginx template, env example), `docs/`, `reports/`, `MODULES.md`. CI on GitHub Actions with native ARM runners.
+**Decision.** One repository: `backend/` (Rust workspace), `frontend/` (Next.js, pnpm), `deploy/` (Compose, nginx template, env example), `docs/`, `reports/`, `work/` (board and specs, ADR-034), `legacy/` (v1 code, reference only), `AGENTS.md`. CI on GitHub Actions with native ARM runners.
 
 ## ADR-018 — API contract
 
@@ -282,4 +283,20 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Why.** One comic chapter is roughly 5–15 MB of images; the 136 GB shared disk and an origin without CDN cannot carry that, and the approved screens are text-reader designs.
 
 **Confirmed:** comics come after launch (decided by owner 2026-12-19).
+
+## ADR-034 — Agent hand-off protocol
+
+**Problem.** Any AI agent must be able to clone the repository, know the project state, take one small module, finish it and report — without spending tokens on finished work, and without ever reporting unverified work as done.
+
+**Decision.**
+1. **One entry point:** `AGENTS.md` (read by most agent tools; `CLAUDE.md` imports it). It defines the five-step session, the context budget, claiming, the Definition of Done and reporting.
+2. **State lives in small files, split by audience:** `work/BOARD.md` holds only open modules (read every session); `work/DONE.md` is the archive (not read); finished modules disappear from the board in the PR that completes them.
+3. **Self-contained specs:** each `work/specs/<ID>.md` carries a minimal Context pack (named doc sections, target < 15 KB) and the exact interfaces of its dependencies, copied from their reports. The executor never opens finished code.
+4. **Interface sections as the hand-off contract:** every report ends with what the module provides; specs of later modules copy from there.
+5. **Atomic claims without shared-file edits:** a unique claim commit pushed to a new remote branch `module/<id>-*`; a rejected push means the module is taken. No lock files, no races on the board.
+6. **Evidence-based Definition of Done** (AGENTS.md §5): tests seen failing first, criteria mapped to tests, real PostgreSQL, full regression, static and contract checks, run for real (images, local stack, UI screenshots and axe), scope diff, green CI. Then a fresh-context verifier re-runs the report before the owner merges; merge = done.
+
+**Rejected.** A single growing `MODULES.md` with details of every module (every agent pays for finished work); agents self-declaring PASS (no independent check); lock files committed to `main` (race conditions, noise).
+
+**Consequences.** Coordinators spend effort writing good specs; executors stay focused and cheap. The board and DONE list must be kept accurate — the verifier checks the two lines a PR changes.
 
