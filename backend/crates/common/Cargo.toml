@@ -1,0 +1,9 @@
+[package]
+name = "ttvc-common"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }

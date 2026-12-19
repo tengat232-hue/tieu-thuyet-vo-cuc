@@ -23,7 +23,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** �
 - **Backend:** Rust (Axum + Tokio + SQLx), reusing the existing v1 backend after audit. OpenAPI `/api/v1`.
 - **Frontend:** Next.js + TypeScript + Tailwind, design system from Figma (gold / white / sea-blue), phone + laptop.
 - **Data:** PostgreSQL 16, Redis, S3-compatible object storage (local now → Cloudflare R2 later, config-only).
-- **Deploy:** Docker Compose + Caddy (auto HTTPS) behind Cloudflare CDN (free plan, from launch), 100% environment-based config.
+- **Deploy:** Docker Compose + Caddy (auto HTTPS), 100% environment-based config.
 
 ## Restrictions (non-negotiable)
 
@@ -47,13 +47,12 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** �
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system architecture, capacity plan, replaceability matrix, security tiers, search & ranking algorithms, scale-out path.
 - [docs/FRONTEND-PLAN.md](docs/FRONTEND-PLAN.md) — design language, skill map, per-screen technique/animation plan, render logic.
-- [docs/frontend/](docs/frontend/) — detailed frontend design specs: tokens, components, screens & wireframes, chapter reader, Vietnamese copy & states.
 - [docs/WORKFLOW.md](docs/WORKFLOW.md) — working rules for AI agents: phases, approval gates, micro-module loop, test strategy, report template, Git rules.
 - [docs/architecture-diagram.svg](docs/architecture-diagram.svg) — overall picture.
 
 ## Roadmap
 
-0. Audit existing Rust backend (keep / fix / add / drop) — the v1 backend is not in this repository; its location must be provided first
+0. Audit existing Rust backend (keep / fix / add / drop) — v1 backend code is in `backend/` (6 crates: common, domain, ports, adapters, app, api)
 1. Finish Figma designs (story detail, reader, studio, staff, admin)
 2. Frontend architecture + API contract
 3. Split into micro-modules (`MODULES.md`)
