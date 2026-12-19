@@ -72,7 +72,7 @@ Free today ≈ 9.7 GB RAM; other services keep their share plus room to grow.
 | api | 0.7 | 512 MB | DB pool 20 |
 | postgres | 0.7 | 3 GB | see §5.3; `oom_score_adj` lowered so the kernel kills other processes before Postgres |
 | worker | 0.3 | 384 MB | jobs, scheduler, libvips image processing (bounded to 2 images at once), backup trigger (WAL-G runs inside the postgres container) |
-| **Project total** | **2.7** | **≈ 5.4 GB** | nginx is shared and already running; no Redis (ADR-005) |
+| **Project total** | **2.7** | **≈ 5.4 GB** | nginx is shared and already running; no Redis in v1 (ADR-005) — when added later (ADR-027) it takes 256–512 MB from the margin |
 
 Remaining ≈ 4.3 GB is the margin for the other services and spikes. **Main risk:** the agent gateway container has no memory limit (≈ 3.9 GB today). If it grows, the kernel's out-of-memory killer may pick a project container. Mitigations: lowered `oom_score_adj` for Postgres (above), and the owner may cap the gateway's memory **[owner decision; not part of this project]**.
 

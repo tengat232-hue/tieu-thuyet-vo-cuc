@@ -25,7 +25,7 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 - **Architecture:** modular monolith — one Rust binary (`serve` / `worker` / `cli`) split into business modules, plus one Next.js app.
 - **Backend:** Rust (Axum + Tokio + SQLx), server-side sessions, capability-based permissions, OpenAPI contract at `/api/v1` (same origin).
 - **Frontend:** Next.js App Router + TypeScript + Tailwind, design system from Figma (gold / white / sea-blue), phone + laptop.
-- **Data:** PostgreSQL only (data, job queue, search, rankings) — no Redis in v1; media on disk behind a storage port (Cloudflare R2 later, config-only).
+- **Data:** PostgreSQL only (data, job queue, search, rankings) — no Redis in v1 (planned for later, ADR-027); media on disk behind a storage port (Cloudflare R2 later, config-only).
 - **Deploy:** Docker Compose behind the host's existing nginx and Cloudflare CDN (free plan, from launch; needs a real domain), ARM64 images built in CI, 100% environment-based config.
 
 ## Restrictions (non-negotiable)

@@ -97,6 +97,16 @@ The MVP is the smallest release that is a real, safe reading and publishing site
 | Release 2 | everything deferred above, ordered by reader and author feedback |
 | Release 3+ | monetization (DOMAIN §6), mobile app on the same API, Meilisearch / R2 / second instance when the scale-out triggers in ARCHITECTURE §9 fire |
 
+### 4.1 Future Redis (ADR-027)
+
+Redis is planned, not rejected. It is added when the first trigger fires: a second API or Next.js instance, measured problems with in-process caches, or real-time features. Until then the code follows the Redis-ready rules in ADR-027, so adding it is:
+
+1. Choose Redis 8 or Valkey (new ADR).
+2. Build the Redis adapters for `Cache`, `RateLimitStore`, `CounterStore`, `PubSub` and run the existing adapter test suite against them.
+3. Add the container to Compose (256–512 MB, no published ports, persistence off) — owner approval, as it uses memory on the shared host.
+4. Switch adapters by configuration on the test site, load-test, then production.
+5. Optional follow-ups: shared Next.js page cache, live ranking sorted sets.
+
 ## 5. Open question: who produces the Figma designs?
 
 WORKFLOW requires approved Figma designs before screens are coded. If no designer is available, Phase 1 blocks everything after M0. Options for the owner:

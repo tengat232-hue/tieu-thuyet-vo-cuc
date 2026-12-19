@@ -138,8 +138,8 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 | Trigger | Step |
 |---|---|
-| CPU of `next` saturated at peak | raise Cloudflare hit ratio first; then a second Next.js copy with a shared ISR cache handler (requires Valkey, ADR-005 revisit) |
-| API CPU saturated | second `api` copy behind nginx; move rate limits and caches to Valkey (same interfaces) |
+| CPU of `next` saturated at peak | raise Cloudflare hit ratio first; then a second Next.js copy with a shared ISR cache handler (requires Redis, ADR-027) |
+| API CPU saturated | second `api` copy behind nginx; move rate limits and caches to Redis (same interfaces, ADR-027) |
 | Database reads dominate | PostgreSQL read replica for public catalog queries |
 | Catalog > 50,000 stories or search p95 > 200 ms | Meilisearch adapter + reindex job |
 | Disk > 60% | media to Cloudflare R2 (configuration change) |
@@ -153,7 +153,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 |---|---|---|---|---|
 | Object storage | `ObjectStore` | local disk | Cloudflare R2, any S3 | configuration + file sync |
 | Search | `SearchIndex` | PostgreSQL FTS | Meilisearch, Typesense | new adapter + reindex |
-| Cache / rate limits | `Cache`, `RateLimitStore` | in-process | Valkey | new adapter, no module changes |
+| Cache / rate limits / counters / pub-sub | `Cache`, `RateLimitStore`, `CounterStore`, `PubSub` | in-process | Redis 8 or Valkey (planned, ADR-027) | new adapter, no module changes |
 | Email | `Mailer` | SMTP | any provider API | configuration or small adapter |
 | Captcha | `Captcha` | Turnstile | hCaptcha | small adapter |
 | AI moderation | `ModerationAi` | stub | any LLM API, local model | new adapter |
