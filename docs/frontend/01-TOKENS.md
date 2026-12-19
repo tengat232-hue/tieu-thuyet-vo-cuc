@@ -4,6 +4,8 @@ Status: DRAFT for owner approval. Source of truth after approval: Figma variable
 
 Contrast ratios below are calculated (WCAG 2.x). AA requires 4.5:1 for normal text, 3:1 for large text (≥ 24px regular or ≥ 18.66px bold) and for UI parts (borders, icons, focus rings).
 
+> **Superseded in part (2026-12-19, ADR-028):** the approved Infinity Orbit direction ([DESIGN-DIRECTION.md](../DESIGN-DIRECTION.md), `prototypes/`) replaces the palette and typography below. Production tokens = prototype values with the accessibility corrections in [report 01 §3](../../reports/01-requirements-review.md). Spacing, radius, elevation and motion-duration scales here remain the base unless a prototype contradicts them.
+
 ## 1. Color
 
 ### 1.1 Primitives

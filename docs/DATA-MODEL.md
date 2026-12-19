@@ -19,9 +19,11 @@ Conventions:
 | `credentials` | `user_id` pk, `password_hash` (Argon2id PHC string), `password_changed_at` | separate table so user reads never load hashes |
 | `sessions` | `id`, `user_id`, `token_hash` bytea unique, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`, `ip_prefix` (/24 or /48), `user_agent` (truncated), `mfa_at` (last 2FA / re-auth time) | idx `user_id`; cleanup job deletes expired |
 | `email_tokens` | `token_hash` pk, `user_id`, `purpose` (verify_email, reset_password), `expires_at`, `used_at` | single use, 30 min (reset) / 48 h (verify) |
-| `roles` | `id` smallint, `key` unique, `name`, `is_system` | seeded: reader, author, moderator, admin, owner |
+| `roles` | `id` smallint, `key` unique, `name`, `is_system` | seeded: reader, author, staff, admin (ADR-030) + capability bundles `staff-moderation`, `staff-support` (`is_system = false`, editable) |
 | `role_capabilities` | `role_id`, `capability` text | pk both |
 | `user_roles` | `user_id`, `role_id`, `granted_by`, `granted_at` | pk both |
+
+`users.is_owner` bool (at most one true, partial unique index; set only by CLI or `owner.transfer`).
 
 ## 2. catalog
 
@@ -40,6 +42,8 @@ Conventions:
 
 Visible story = `review_state = 'approved' and published_chapter_count > 0 and deleted_at is null`.
 
+`story_milestones`: `story_id`, `chapter_id`, `title` (≤ 60), `position` — pk `(story_id, chapter_id)`; ≤ 50 per story; drives the "Mạch truyện" thread.
+
 ## 3. library
 
 | Table | Key columns | Notes |
@@ -47,6 +51,9 @@ Visible story = `review_state = 'approved' and published_chapter_count > 0 and d
 | `library_entries` | `user_id`, `story_id`, `in_reading` bool, `is_favorite` bool, `added_at`, `last_read_at` | pk both; idx `(user_id, last_read_at desc)` |
 | `reading_progress` | `user_id`, `story_id`, `chapter_number`, `paragraph_id`, `updated_at` | pk both; history view = this table ordered by `updated_at` |
 | `story_reads` | `user_id`, `story_id`, `read_bitmap` bytea | pk both; bit *n* = chapter *n* read (read markers, "đã đọc"), compact for long stories |
+| `bookmarks` | `id`, `user_id`, `chapter_id`, `paragraph_id` null, `note` null (≤ 200), `created_at` | idx `(user_id, created_at desc)`; ≤ 500 per reader |
+
+Bookshelf with 100+ books: `GET /me/library` searches and sorts in SQL (title trigram, `last_read_at`, progress ratio) with cursor pagination; the living shelf reads the 5 newest rows of the same index.
 
 ## 4. community
 
@@ -56,6 +63,9 @@ Visible story = `review_state = 'approved' and published_chapter_count > 0 and d
 | `comment_likes` | `comment_id`, `user_id`, `created_at` | pk both |
 | `ratings` | `story_id`, `user_id`, `score` 1–5, `review` null, `created_at`, `updated_at` | pk both; idx `(story_id, updated_at desc) where review is not null` |
 | `story_follows` | `user_id`, `story_id`, `created_at` | pk both; idx `story_id` (notification fan-out) |
+| `author_follows` | `user_id`, `author_id`, `created_at` | pk both; idx `author_id`; fan-out unions story and author followers, de-duplicated |
+
+`comments.is_author_reply` bool (set when the commenter owns the story; shown as a badge).
 
 ## 5. stats
 
@@ -63,7 +73,9 @@ Visible story = `review_state = 'approved' and published_chapter_count > 0 and d
 |---|---|---|
 | `read_dedupe` | `day` date, `viewer_key` bytea (hash of user id, or device cookie + IP prefix), `chapter_id` | pk all three; **partitioned by day**, partitions older than 2 days dropped |
 | `story_stats_daily` | `story_id`, `day`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, day)`; Studio charts, ranking input |
-| `chapter_stats_daily` | `chapter_id`, `day`, `reads` | pk; retention chart (drop-off by chapter) |
+| `chapter_stats_daily` | `chapter_id`, `day`, `reads`, `rereads` | pk; retention chart and reader heat (`rereads` = logged-in readers whose read bitmap already had the chapter on an earlier day) |
+
+Readers online: in-process `CounterStore` (ADR-032), not stored; `readers_online` sampled every 5 min into `governance.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
 
 Denormalized counters on `stories` (written only by `stats`/`community` jobs, never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
 
@@ -71,7 +83,7 @@ Denormalized counters on `stories` (written only by `stats`/`community` jobs, ne
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `ranking_snapshots` | `kind` (hot, weekly, monthly, top_rated, new), `rank`, `story_id`, `score`, `computed_at` | pk `(kind, rank)`; replaced atomically per kind every 10 min |
+| `ranking_snapshots` | `kind` (hot, weekly, monthly, all_time, top_rated, new), `rank`, `story_id`, `score`, `previous_rank` null, `computed_at` | pk `(kind, rank)`; replaced atomically per kind (hot every 10 min, others hourly); `previous_rank` gives movement ▲▼ against the previous snapshot of the same kind |
 | `story_recommendations` | `story_id`, `rank`, `recommended_story_id`, `score` | pk `(story_id, rank)`; nightly from co-reading |
 
 Search uses `stories.search` (no extra table).
@@ -82,6 +94,7 @@ Search uses `stories.search` (no extra table).
 |---|---|---|
 | `moderation_cases` | `id`, `kind` (story_review, content_report, user_report), `target_type` (story, chapter, comment, user), `target_id`, `state` (open, in_review, resolved, dismissed), `priority`, `report_count`, `assigned_to`, `locked_until`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `created_at` | unique `(target_type, target_id) where state in (open, in_review)`; idx `(state, priority desc, created_at)` |
 | `reports` | `id`, `case_id`, `reporter_id`, `reason` (spam, harassment, copyright, adult, other), `details`, `created_at` | unique `(case_id, reporter_id)` — one report per person per case |
+| `takedown_requests` | `id`, `claimant_name`, `claimant_email`, `work_title`, `urls` text[], `statement`, `case_id`, `created_at` | public copyright form (Captcha, rate-limited); contact data deleted 2 years after the case closes |
 | `sanctions` | `id`, `user_id`, `kind` (suspend, ban, comment_mute), `reason`, `starts_at`, `ends_at` null, `created_by`, `revoked_at`, `revoked_by` | idx `(user_id) where revoked_at is null` |
 
 ## 8. governance
@@ -91,6 +104,9 @@ Search uses `stories.search` (no extra table).
 | `audit_log` | `id` bigint identity, `at`, `actor_id`, `actor_capabilities` (snapshot), `action`, `target_type`, `target_id`, `before` jsonb, `after` jsonb, `reason`, `request_id`, `ip_prefix` | **append-only**: the application role has INSERT/SELECT only; idx `(at desc)`, `(actor_id, at desc)`, `(target_type, target_id)` |
 | `settings` | `key` pk, `value` jsonb, `updated_by`, `updated_at` | limits (DOMAIN §5), ranking weights |
 | `feature_flags` | `key` pk, `enabled`, `description`, `updated_by`, `updated_at` | registration, comments, uploads, ai_moderation, monetization |
+| `announcements` | `id`, `text` (≤ 200), `link` null, `starts_at`, `ends_at`, `created_by` | at most one active; served cached |
+
+`settings` gains `moderation.prereview` (`untrusted` \| `all` \| `none`, ADR-031).
 
 ## 9. notify
 

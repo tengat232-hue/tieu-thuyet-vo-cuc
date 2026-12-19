@@ -7,13 +7,15 @@ This is the overview. Details live in:
 
 | Document | Contents |
 |---|---|
-| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…024) |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | owner requirements — **what** the product must do (input to everything below) |
+| [DESIGN-DIRECTION.md](DESIGN-DIRECTION.md) + `prototypes/` | approved visual direction and screen set (Infinity Orbit) |
+| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…033) |
 | [DOMAIN.md](DOMAIN.md) | business modules, lifecycles, capabilities, business rules |
 | [DATA-MODEL.md](DATA-MODEL.md) | PostgreSQL schema, ownership, indexes, roles, size estimate |
 | [API.md](API.md) | endpoint catalogue with access, rate limits, cache policy |
 | [BACKEND.md](BACKEND.md) | Rust workspace, module template, request pipeline, jobs, config |
 | [FRONTEND-ARCHITECTURE.md](FRONTEND-ARCHITECTURE.md) | Next.js structure, rendering, data access, state, auth |
-| [FRONTEND-PLAN.md](FRONTEND-PLAN.md) + [frontend/](frontend/) | visual design, components, screens, reader, copy |
+| [FRONTEND-PLAN.md](FRONTEND-PLAN.md) + [frontend/](frontend/) | components, screens, reader, copy (palette/type superseded by DESIGN-DIRECTION, ADR-028) |
 | [SECURITY.md](SECURITY.md) | threats, controls, privacy |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | the real VPS, nginx, budgets, CI/CD, backups, test site |
 | [ROADMAP.md](ROADMAP.md) | build order: walking skeleton (M0), MVP scope (Release 1), later releases |
@@ -24,11 +26,54 @@ This is the overview. Details live in:
 | Item | Decision |
 |---|---|
 | Product | Vietnamese novel reading and publishing platform; free first, monetize later |
-| Roles | Reader, Author, Moderator, Admin, Owner (DOMAIN §2) |
+| Roles | Reader, Author, Staff (capability bundles), Admin; the owner is a protected admin (DOMAIN §2, ADR-030) |
 | Load target | 1,000 concurrent users at peak, read-heavy (≈ 50–150 page views/s) |
 | Hosting | one shared Oracle VPS ARM: 3 cores / 16 GB (≈ 9.7 GB free; project budget ≈ 6 GB) / 136 GB disk |
 | Performance | p95 chapter page < 800 ms under load; chapter first-party JS < 50 KB gzipped on top of the runtime |
-| Qualities | inheritable (agents take over mechanically), replaceable parts, grows beyond one VPS without a rewrite |
+| Qualities | **security, stability, evolvability** — each with mechanisms and automatic checks in §1.1 |
+
+### 1.1 Quality goals — how the architecture guarantees them
+
+The owner's three non-negotiable qualities. Each is delivered by structure (so it does not depend on developers remembering) and verified by an automatic check in CI or in production.
+
+**Security**
+
+| Mechanism | Where | Automatic check |
+|---|---|---|
+| Deny by default: every endpoint declares its access (public / session / capability / 2FA) in the route table; a route without a declaration does not compile | `server` router, `kernel::Actor` | test enumerates all routes from OpenAPI and asserts each has an access rule; per-endpoint 403 tests |
+| Capabilities + ownership checked in the backend application layer, never in the UI | each module's `app` layer | capability matrix test generated from DOMAIN §4 |
+| Opaque server sessions (`__Host-` cookie, HttpOnly, SameSite=Lax), CSRF double-submit, 2FA for all staff/admin, re-auth for sensitive actions | `identity` | integration tests; session revocation test (ban → next request 401) |
+| No stored HTML: chapters and comments are structured text rendered by React → no stored XSS path; strict CSP with nonces, no third-party scripts or fonts | `catalog`, frontend | CSP header test; lint bans `dangerouslySetInnerHTML` outside one audited component |
+| Uploads: size/type sniffing, re-encode with metadata stripped, random names, served with `nosniff` | `media` | malicious-file test corpus |
+| Least privilege in the database: separate DB roles for app, worker, migrations; audit log is insert-only for the app | DATA-MODEL §12 | migration test asserts grants |
+| Every staff/admin write is audit-logged in the same transaction as the change | `governance::audit` called from `app` layer | test: each A-marked endpoint (API.md) produces exactly one audit row |
+| Rate limits per IP-prefix **and** per account, generous for CGNAT | `platform::RateLimitStore` | load scenario with many users behind one IP |
+| Secrets only from environment, never in the repo; dependency audit | config, CI | `gitleaks`, `cargo audit`/`cargo deny`, `npm audit` block the merge |
+
+**Stability**
+
+| Mechanism | Where | Automatic check |
+|---|---|---|
+| Cached-first reading: chapters and story pages are served from CDN / nginx micro-cache / ISR, so a slow or restarting API does not take reading down (stale-if-error) | ARCHITECTURE §7 | M0 load scenario L6 (restart under load) |
+| Hard resource limits per container; PostgreSQL connection pool caps; request timeouts and body-size limits everywhere | DEPLOYMENT §4, `platform::db` | Compose config test; timeout tests |
+| Reader writes never touch hot rows: reads/presence buffered in memory and flushed in batches; counters updated by jobs | `stats` | L5 beacon load scenario |
+| Background work in a durable Postgres job queue with retries, back-off, idempotent handlers and a dead-letter state | `platform::jobs` | each job handler has a "run twice" test |
+| Graceful degradation: Redis-less fallbacks (ADR-027 rule 4), feature flags as kill switches for comments, uploads, registration | `governance` | flag-off tests per feature |
+| Health/readiness endpoints, graceful shutdown, zero-downtime deploy with automatic rollback when health fails | `server`, DEPLOYMENT §6 | deploy script dry-run in CI |
+| Backups nightly + WAL to off-site storage, restore drill before launch and quarterly | DEPLOYMENT §11 | restore drill report |
+| Observability: structured logs with request IDs, metrics, alerts on error rate, p95, disk, memory | `platform::telemetry` | alert test in staging |
+
+**Evolvability (inheritance and change)**
+
+| Mechanism | Where | Automatic check |
+|---|---|---|
+| Vertical business modules with one public API each; no module reads another module's tables | `crates/modules/*` | `cargo deny`/architecture test on the crate graph; DB grants per schema |
+| Modules talk by calling public facades or by emitting domain events through the transactional outbox (jobs inserted in the same transaction, ADR on jobs) — new features subscribe to events instead of editing existing modules (e.g. notifications, stats, future monetization) | `platform::jobs`, module facades | each event type has a typed payload in `kernel` and a documented schema; handlers idempotent |
+| Every external system behind a port (§10); swapping storage, search, cache, mail or CDN is an adapter + config | `platform` | review rule; adapter contract test suite shared by all adapters |
+| Contract-first API: OpenAPI generated from the code, TypeScript client generated from OpenAPI, versioned under `/api/v1`, additive changes only within a version | `server`, frontend | CI fails if the generated client differs from the committed one; breaking-change diff check |
+| Expand → migrate → contract database migrations; every migration reversible or explicitly marked | `migrations/` | migration up/down test on a copy of seed data |
+| Extension points reserved now: chapter block types (future `image` for comics), feature flags (monetization), capability bundles (new staff roles), notification channels (email/push), ranking kinds | DOMAIN, DATA-MODEL | — |
+| Decisions recorded (ADR), module specs + test reports per micro-module; any agent or developer can take over from the docs alone | `docs/`, `reports/` | WORKFLOW gates |
 
 ## 2. Architecture at a glance
 
@@ -67,7 +112,9 @@ Four containers (`next`, `api`, `worker`, `postgres`) plus the host's nginx. **N
 5. **Same-origin API** under `/api/v1`, contract generated as OpenAPI, TypeScript types generated from it (ADR-007, 018).
 6. **Structured chapter content** with stable paragraph IDs; no HTML stored anywhere (ADR-008).
 7. **Cached-first reading**: Cloudflare → nginx micro-cache → Next.js ISR → API; reads counted by beacon (ADR-011).
-8. **Capabilities, not role ladders**; owner created only by CLI (ADR-019).
+8. **Capabilities, not role ladders**; four roles, staff bundles, owner is a protected admin created by CLI (ADR-019, 030).
+9. **Approved Infinity Orbit design** with accessibility corrections; signature motion isolated and lazily loaded (ADR-028, 029).
+10. **MVP = REQUIREMENTS §§3–5**, text novels only, live control room by polling (ADR-025, 031–033).
 
 ## 4. Components
 
@@ -95,7 +142,7 @@ Four containers (`next`, `api`, `worker`, `postgres`) plus the host's nginx. **N
 
 **Reader comments on a paragraph**: `POST /comments` (verified, CSRF, `write` limit) → insert + counters job → the paragraph count updates within 30 s for everyone (shared cache TTL).
 
-**Moderator handles a report**: `POST /reports` attaches to an open case → moderator claims (soft lock) → decides with a reason → target state changes, audit entry, notification to the author, revalidation if visibility changed.
+**Staff handles a report**: `POST /reports` attaches to an open case → staff member (`staff-moderation`) claims (soft lock) → decides with a reason → target state changes, audit entry, notification to the author, revalidation if visibility changed.
 
 ## 6. Capacity plan and peak rules
 
@@ -173,4 +220,8 @@ Rule: no direct calls to systems outside the database except through `platform` 
 | 4 | Cloudflare R2 account for backups | needed before launch |
 | 5 | FRONTEND-PLAN §8 design questions (hero particles, reader themes, placeholder covers) | — |
 | 6 | Approve the MVP scope and the walking skeleton (ROADMAP.md, ADR-025/026) | — |
-| 7 | Who produces screen designs: designer, coded prototypes, or a mix (ROADMAP.md §5) | mix if a designer is available for the reader, otherwise coded prototypes |
+| 7 | ~~Who produces screen designs~~ | **decided 2026-12-19:** coded prototypes (DESIGN-DIRECTION) |
+| 8 | Comics (image chapters) after launch; v1 text only (ADR-033, report 01 C1) | yes — needs R2 + CDN first |
+| 9 | Default pre-moderation policy (ADR-031, report 01 C2) | `untrusted` |
+| 10 | Display font replacing Instrument Serif, which lacks Vietnamese (ADR-028, report 01 C4) | Noto Serif Display |
+| 11 | Monetization timing (REQUIREMENTS §7) | after launch, behind the `monetization` flag |
