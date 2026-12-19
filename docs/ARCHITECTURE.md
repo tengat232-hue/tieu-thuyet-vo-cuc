@@ -9,7 +9,7 @@ This is the overview. Details live in:
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | owner requirements — **what** the product must do (input to everything below) |
 | [DESIGN-DIRECTION.md](DESIGN-DIRECTION.md) + `prototypes/` | approved visual direction and screen set (Infinity Orbit) |
-| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…035) |
+| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…043) |
 | [DOMAIN.md](DOMAIN.md) | business modules, lifecycles, capabilities, business rules |
 | [DATA-MODEL.md](DATA-MODEL.md) | PostgreSQL schema, ownership, indexes, roles, size estimate |
 | [API.md](API.md) | endpoint catalogue with access, rate limits, cache policy |
@@ -205,6 +205,8 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 | Cache / rate limits / counters / pub-sub | `Cache`, `RateLimitStore`, `CounterStore`, `PubSub` | in-process | Redis 8 or Valkey (planned, ADR-027) | new adapter, no module changes |
 | Email | `Mailer` | SMTP | any provider API | configuration or small adapter |
 | Captcha | `Captcha` | Turnstile | hCaptcha | small adapter |
+| SMS one-time codes (deferred) | `SmsSender` | not built in Release 1 | Vietnamese SMS/OTP provider | new port + adapter when ADR-036 is activated |
+| Alerts | `Alerter` | Telegram bot | email, other chat | small adapter (ADR-039) |
 | AI moderation | `ModerationAi` | stub | any LLM API, local model | new adapter |
 | CDN purge | `CdnPurger` | Cloudflare / no-op | other CDN | small adapter |
 | Payments (future) | `PaymentProvider` | none | Vietnamese gateways, Stripe | new adapter when monetizing |
@@ -227,3 +229,8 @@ Rule: no direct calls to systems outside the database except through `platform` 
 | 9 | ~~Default pre-moderation policy~~ | **decided 2026-12-19:** `untrusted` (ADR-031) |
 | 10 | ~~Display font~~ | **decided 2026-12-19:** Noto Serif Display replaces Instrument Serif (ADR-028) |
 | 11 | Monetization timing (REQUIREMENTS §7) | after launch, behind the `monetization` flag |
+| 12 | ~~Decree 147/2024 obligations~~ | **decided 2026-12-19:** deferred until the project becomes a company (ADR-036) |
+| 13 | Branch protection on `main` once CI exists (ADR-038) | enable at M0-02 |
+| 14 | ~~Alert channel~~ | **decided 2026-12-19:** Telegram bot (ADR-039) |
+| 15 | Cloudflare Web Analytics on production (ADR-042) | optional |
+| 16 | ~~v1 data migration~~ | **decided 2026-12-19:** no migration; v1 data is ignored |

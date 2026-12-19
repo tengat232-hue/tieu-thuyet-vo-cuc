@@ -28,7 +28,7 @@ IDs (UUIDv7 newtypes per entity), `AppError` + error codes, `Actor` (`Guest` | `
 | `config` | typed config loaded once from environment variables (§8); fails fast on missing values |
 | `db` | connection pools (`api` 20, `worker` 5), transaction helper, migration runner |
 | `jobs` | `enqueue(tx, Job)` API, `events::emit(tx, &Event)` with fan-out to subscribers (INTEGRATION §6), worker loop (claim with `SKIP LOCKED`, retries with exponential backoff, dead-letter after `max_attempts`), periodic scheduler |
-| ports | `ObjectStore`, `Mailer`, `Captcha`, `ModerationAi`, `SearchIndex`, `RateLimitStore`, `Cache`, `CounterStore`, `PubSub`, `PageRevalidator`, `CdnPurger` |
+| ports | `ObjectStore`, `Mailer`, `Alerter`, `Captcha`, `ModerationAi`, `SearchIndex`, `RateLimitStore`, `Cache`, `CounterStore`, `PubSub`, `PageRevalidator`, `CdnPurger` |
 | adapters | local-disk store, SMTP mailer, Turnstile captcha, stub AI, Postgres search, in-process rate limiter (GCRA), cache, counters and pub/sub (Redis adapters later — ADR-027), Next.js revalidation client, Cloudflare purge client (no-op when not configured) |
 | `telemetry` | `tracing` JSON logs, request IDs, optional Prometheus metrics |
 

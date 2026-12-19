@@ -29,8 +29,9 @@
 | 5 | Static checks + contract drift | `<cmd>` | clean / no diff |
 | 6 | Run for real | `<cmd>` | `<observed output, trimmed>` |
 | 7 | Spec-specific checks | `<cmd>` | |
-| 8 | Scope | `git diff --stat origin/main` | `<paste>` |
-| 9 | CI green | <link> | green @ `<sha>` |
+| 8 | Commands via `just` recipes | `just test` / `just check` | same recipes as CI |
+| 9 | Scope | `git diff --stat origin/main` | `<paste>` |
+| 10 | CI green | <link> | green @ `<sha>` |
 
 ## Out-of-scope findings
 - (noticed, not fixed; empty if none)

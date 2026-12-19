@@ -138,6 +138,7 @@ Longer term, production data should not share a host with experimental agents. I
 - **Services:** Docker health status; `/health` on `api` and `next`; structured JSON logs (rotated as in §5.1).
 - **External:** a free uptime monitor checking the home page and one chapter page every minute, from outside Oracle's network.
 - **Cloudflare analytics** for cache hit ratio (target ≥ 90%, ARCHITECTURE §6).
+- **Alert delivery:** every alert above goes through the `Alerter` port to the owner's Telegram (email as second channel), throttled per alert kind; procedures in `docs/RUNBOOK.md` (written in epic E15). Targets: RPO ≤ 1 h, RTO ≤ 4 h (ADR-039).
 
 ## 10. Scheduling (server clock is UTC; Vietnam is UTC+7)
 

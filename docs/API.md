@@ -46,6 +46,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `POST /auth/login` | public | auth | priv | email + password (+ Turnstile after 3 failures); returns `{mfaRequired}` for 2FA accounts |
 | `POST /auth/login/2fa` | public | auth | priv | TOTP code completes a pending login |
 | `POST /auth/logout` | session | write | priv | deletes the session |
+| ~~`POST /me/phone` · `POST /me/phone/verify`~~ | — | — | — | **deferred** (ADR-036): phone OTP, added when the owner forms a company |
 | `GET /auth/csrf` | public | read | priv | sets/refreshes the CSRF cookie |
 | `POST /auth/verify-email` | public | auth | priv | `{token}` |
 | `POST /auth/verify-email/resend` | session | auth | priv | |

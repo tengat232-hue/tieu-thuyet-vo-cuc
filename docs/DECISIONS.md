@@ -41,6 +41,14 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
 | 034 | Agent hand-off protocol: AGENTS.md, work board, self-contained specs, evidence-based Definition of Done | Accepted (owner, 2026-12-19) |
 | 035 | Contract-first integration: four channels, enforced dependency graph, facades, versioned events, schema per module | Accepted (owner, 2026-12-19) |
+| 036 | Phone verification before posting (Decree 147/2024): **deferred** until the owner forms a company; extension point kept | Deferred (owner, 2026-12-19) |
+| 037 | `just` command contract, local dev stack, pinned toolchains, PostgreSQL 18 | Proposed |
+| 038 | CI workflows, required checks, branch protection, dependency updates | Proposed |
+| 039 | Alerts via `Alerter` port (Telegram), runbook, RPO 1 h / RTO 4 h | Accepted (owner, 2026-12-19) |
+| 040 | Browser and device support matrix incl. Zalo/Facebook in-app browsers; WCAG 2.2 AA | Proposed |
+| 041 | SEO and link sharing: canonical, Open Graph, JSON-LD, pre-generated OG images | Proposed |
+| 042 | No third-party trackers; first-party product analytics | Proposed |
+| 043 | Release 1 organised in epics, split into modules just in time after IC-3 | Proposed |
 
 ---
 
@@ -323,4 +331,78 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - Studio statistics are served by stats.
 
 **Rejected.** Shared database access across modules (hidden coupling). Mock-based contract testing between modules: in a monolith the real provider is cheap to run. Synchronous calls for side effects (couples availability and ordering).
+
+## ADR-036 — Phone verification before posting
+
+**Context.** Decree 147/2024/ND-CP requires social-network accounts to be authenticated with a Vietnamese mobile number before posting or commenting (report 02 G1). This replaces SECURITY §8 "no phone numbers".
+
+**Decision.**
+- **Reading never requires an account or a phone number.**
+- **Posting capabilities** (comment, rating, report, author profile, publish) require `phone_verified` while the setting `identity.posting_requires_phone` is on. It is on by default in production and off on the test site.
+- **Verification:** SMS one-time code through a new `SmsSender` port, with strict anti-pumping limits, one active account per number.
+- **Storage:** the number is encrypted at rest, with a hash used for uniqueness.
+- **Reserved behind flags, pending legal advice:** an ID-number fallback, optional full name and birth date, and a flow for minors.
+- ~~Launch gate: a lawyer confirms the licensing and data obligations before public launch.~~
+
+**Status — deferred (owner decision 2026-12-19).** The owner accepts the risk for now and will add phone verification and any licensing when the project becomes a company. Release 1 does **not** build phone verification, the `SmsSender` port or the phone tables, and posting needs only a verified email. What stays so it can be added later without redesign: posting capabilities are checked in one place (`identity` capability evaluation), so one more requirement (`phone_verified`) can be added there behind the setting `identity.posting_requires_phone`; the design above remains the plan.
+
+## ADR-037 — Command contract and developer environment
+
+**Decision.**
+- **A root `justfile` is the single command contract** for agents and CI: `setup`, `up`, `down`, `db-reset`, `test` (whole repository), `check` (all static, drift and architecture checks), `e2e`, `seed-test-data`.
+- **Local stack:** `compose.dev.yml` with PostgreSQL 18, api, worker, next, Mailpit and a log-only SMS adapter.
+- **Pinned toolchains:** `rust-toolchain.toml`, `.node-version` (active LTS), pnpm via `packageManager`, PostgreSQL 18 everywhere. Upgrades go one PR at a time.
+- **Recipes grow with the code:** a module that adds a component extends the recipes in the same PR.
+
+## ADR-038 — CI and repository governance
+
+**Decision.**
+- **`ci.yml` on every PR** with jobs `check`, `test-backend` (PostgreSQL 18 service), `test-frontend`, `e2e` (path-filtered) and `build-images` (arm64, no push).
+- **`release.yml`** pushes SHA-tagged images to GHCR on merge.
+- **Dependabot** sends weekly grouped updates.
+- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02).
+- **PR template** contains the Definition-of-Done checklist. CI target: under 15 minutes.
+
+## ADR-039 — Alerts, runbook and recovery targets
+
+**Decision.**
+- **New `Alerter` port:** Telegram bot adapter first, email second. Throttled to one message per alert kind per 30 minutes.
+- **Alert sources:** host checks, the uptime monitor, application error rate and p95, dead-letter jobs, backup failures, certificate expiry and disk usage.
+- **`docs/RUNBOOK.md`** is written in epic E15.
+- **Targets:** RPO ≤ 1 h; RTO ≤ 4 h for a full rebuild and ≤ 15 min for a bad release. Proven by the pre-launch restore drill.
+
+## ADR-040 — Browser and device support
+
+**Decision.**
+- **Supported:**
+  - iOS Safari 16+;
+  - Chrome Android (last 2 versions, including low-end 4 GB phones);
+  - desktop Chrome, Edge, Firefox and Safari (last 2 versions);
+  - Zalo and Facebook in-app browsers.
+- **Playwright profiles:** iPhone 13 WebKit, Pixel 7 Chromium (4× CPU throttle, Fast 3G), laptop 1440 px. In-app browsers are checked on real phones at screen approval.
+- **Progressive enhancement only.** Chapter text is readable without JavaScript.
+- **Accessibility target:** WCAG 2.2 AA.
+
+## ADR-041 — SEO and link sharing
+
+**Decision.**
+- **Every public page has:** canonical URL from config, `hreflang="vi"`, Open Graph/Twitter metadata and JSON-LD (`Book`, `Chapter`, `BreadcrumbList`).
+- **OG images:** 1200×630, pre-generated by `media.process` from the cover. No runtime image generation on the 1-core Next.js budget.
+- **Redirects:** slug changes answer 301 from slug history.
+- **Robots:** `robots.txt` is chosen per environment.
+- **Checks:** Playwright assertions per page type.
+
+## ADR-042 — First-party analytics only
+
+**Decision.**
+- **No third-party trackers, pixels or ad scripts in v1.**
+- **Product metrics come from first-party data** (stats module, control room). Funnels are computed nightly from domain tables.
+- **Optional:** cookie-less Cloudflare Web Analytics on production, at the owner's choice.
+
+## ADR-043 — Release 1 epics, split just in time
+
+**Decision.**
+- **Release 1 is organised in 16 epics** (board, report 02 G5), ordered by the dependency graph.
+- **Splitting:** the coordinator (Claude, as chief engineer) splits each epic into micro-modules and specs after M0 passes IC-3, so lessons from the walking skeleton shape the split.
+- **Spec readiness:** specs are written at least one epic ahead of execution, so agents always have `READY` work.
 
