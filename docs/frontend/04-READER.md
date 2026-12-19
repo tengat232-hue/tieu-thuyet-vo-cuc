@@ -78,7 +78,7 @@ Laptop
 - On opening a chapter with saved progress: scroll to that paragraph and show a small toast "Tiếp tục từ chỗ bạn đọc dở" with "Về đầu chương".
 - Story-level progress (for bookshelf and "Đọc tiếp"): highest chapter reached + position in it.
 - Progress bar (2px, `reader/accent`) at the very top shows the position within the current chapter (transform: scaleX, no layout).
-- A chapter counts as **read** (for the read marker and ranking read count) when the reader reaches 80% or spends ≥ 30s per 1,000 words — whichever first. Counted at most once per chapter per day — per account for logged-in readers, per device + IP for guests — following the read-deduplication rule in ARCHITECTURE §13.
+- A chapter counts as **read** (for the read marker and ranking read count) when the reader reaches 80% or spends ≥ 30s per 1,000 words — whichever first. Counted at most once per chapter per day — per account for logged-in readers, per device + IP for guests — following the read-deduplication rule in ARCHITECTURE §8.
 
 ## 5. End-of-chapter block
 
@@ -98,7 +98,7 @@ Chapter-level comments load only when opened (keeps the page light and cacheable
 ## 6. Paragraph comments
 
 - Each paragraph with comments shows a count bubble at its end (`reader/comment-badge`, `body-sm`). Paragraphs without comments show nothing — on hover (laptop) or long-press (phone) a faint "+" appears to start the first comment.
-- Counts are loaded in **one small request per chapter** after first paint (a map of paragraph ID → count), so the cached HTML stays the same for everyone. The counts are the same for every reader, so this request is publicly cacheable (Redis 30s + Cloudflare 30s) and works for guests too (ARCHITECTURE §6.1 rule 4).
+- Counts are loaded in **one small request per chapter** after first paint (a map of paragraph ID → count), so the cached HTML stays the same for everyone. The counts are the same for every reader, so this request is publicly cacheable (API in-process cache 30s + Cloudflare 30s) and works for guests too (ARCHITECTURE §6.1 rule 4).
 - Tap bubble → comment drawer (right on laptop, bottom sheet ≈ 70% height on phone) showing the paragraph quoted at the top, then comments (sort: Hay nhất / Mới nhất), reply (one level), like, report.
 - Writing requires login; guest tap on "Viết bình luận" → login sheet, returns to the same paragraph.
 - Spoiler toggle: commenter can mark "Có tiết lộ nội dung" → text blurred until tapped.

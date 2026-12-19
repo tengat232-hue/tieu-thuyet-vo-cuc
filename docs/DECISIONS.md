@@ -1,0 +1,188 @@
+# Architecture Decision Record (ADR log)
+
+Status: DRAFT for owner approval. v2 is designed **from scratch**: the v1 backend in `backend/` is reference material only (ADR-022). Each decision lists what was chosen, what was rejected and why, so future developers and agents can change a decision deliberately instead of by accident.
+
+To change a decision: add a new ADR that supersedes the old one; never edit history silently.
+
+| # | Decision | Status |
+|---|---|---|
+| 001 | Modular monolith: one Rust backend binary + one Next.js app | Proposed |
+| 002 | Backend split by business module (vertical slices), not by technical layer | Proposed |
+| 003 | Rust + Axum + SQLx + Tokio for the backend | Proposed |
+| 004 | Next.js (App Router) + TypeScript + Tailwind for the frontend | Proposed |
+| 005 | PostgreSQL is the only data store in v1 — no Redis/Valkey | Proposed |
+| 006 | Server-side sessions with opaque cookies, not JWT | Proposed |
+| 007 | Same-origin API behind one domain | Proposed |
+| 008 | Chapter text stored as a structured block document, never HTML | Proposed |
+| 009 | Background work through a transactional job queue in PostgreSQL | Proposed |
+| 010 | UUIDv7 internal IDs; human-readable public identifiers | Proposed |
+| 011 | Read counting by client beacon, aggregated in memory, deduplicated in batches | Proposed |
+| 012 | Rankings and recommendations precomputed by jobs | Proposed |
+| 013 | Search with PostgreSQL full-text + trigram behind a search port | Proposed |
+| 014 | Media on the local disk behind a storage port, processed by the worker | Proposed |
+| 015 | Email through an SMTP port; verified email required to write | Proposed |
+| 016 | Abuse protection: Cloudflare + Turnstile + in-process rate limits | Proposed |
+| 017 | Monorepo with backend, frontend, deploy, docs | Proposed |
+| 018 | OpenAPI generated from the backend is the API contract | Proposed |
+| 019 | Capability-based permissions; owner bootstrapped by CLI | Proposed |
+| 020 | Store UTC, display Vietnam time | Proposed |
+| 021 | Test pyramid with real PostgreSQL, generated contract tests and load tests | Proposed |
+| 022 | v1 code is reference only | Proposed |
+| 023 | No unused tables; monetization designed but not created | Proposed |
+| 024 | Two-factor authentication required for staff and admin from day one | Proposed |
+
+---
+
+## ADR-001 — Modular monolith
+
+**Decision.** One Rust backend binary with three run modes (`serve`, `worker`, `cli`) and one Next.js application. Modules inside the backend have strict boundaries (ADR-002), so a module could later be extracted into a service if ever needed.
+
+**Rejected.** Microservices: each service costs RAM, deploy steps, network hops and failure modes; on a shared 3-core VPS with a ≈ 6 GB budget (DEPLOYMENT.md §4) they are pure overhead. Serverless: cannot run on the VPS and would split data across providers.
+
+**Consequences.** One deploy unit per side; in-process calls between modules; scaling = more copies of the same binary (ARCHITECTURE §9).
+
+## ADR-002 — Vertical modules instead of horizontal layer crates
+
+**Decision.** The backend workspace has one crate per **business module** (`identity`, `catalog`, `library`, `community`, `moderation`, `governance`, `stats`, `discovery`, `notify`, `media`), plus `kernel` (shared types), `platform` (infrastructure and external-system adapters) and `server` (the binary). Inside each module: `domain` (pure rules), `app` (use cases), `infra` (SQL), `http` (routes and DTOs), `jobs`.
+
+**Rejected.** v1's horizontal crates (`domain`, `ports`, `adapters`, `app`, `api`): one feature touches five crates, which made the "≤ 3 files per module" rule impossible and spreads ownership thin.
+
+**Consequences.** A feature lives in one crate, so a micro-module fits in ≤ 6 files (WORKFLOW §3). Modules talk to each other only through another module's public `app` functions or through jobs (ADR-009) — never through another module's tables. Ports & adapters remain for **external systems** (storage, mail, captcha, AI moderation, search engine).
+
+## ADR-003 — Rust, Axum, SQLx, Tokio
+
+**Decision.** Rust stable (2024 edition), Axum 0.8, SQLx 0.8 with compile-time checked queries (offline `.sqlx` data committed for CI), Tokio.
+
+**Rejected.** Node.js (higher RAM per request and a second runtime next to Next.js on 1–2 cores), Go (good fit too, but Rust gives lower memory and the team already has Rust experience from v1).
+
+**Consequences.** API fits in 512 MB; slower compile times are handled by building in CI, never on the server (DEPLOYMENT.md §6).
+
+## ADR-004 — Next.js App Router
+
+**Decision.** Next.js (App Router) + TypeScript (strict) + Tailwind CSS 4, React 19, Node.js LTS. Exact versions pinned at the start of Phase 4 to the latest stable releases.
+
+**Rejected.** Astro (best zero-JS reader, but Studio/Staff/Admin are app-like and would need a second framework); SvelteKit (smaller ecosystem and fewer agent-friendly examples).
+
+**Consequences.** The React runtime is always shipped (the reader JS budget counts first-party code on top of it — FRONTEND-PLAN §9); Cloudflare + ISR keep Node.js CPU low.
+
+## ADR-005 — PostgreSQL only, no Redis in v1
+
+**Decision.** PostgreSQL (current major release, pinned) holds all data, the job queue, search indexes and precomputed rankings. Rate limits, short-lived caches and read counters live **in the API process** (there is exactly one API instance in v1).
+
+**Rejected.** Redis/Valkey from day one: saves nothing at one instance, costs ≈ 0.5 GB RAM, one more service to secure, back up and monitor, and it tempted earlier drafts to store security data in an evicting cache.
+
+**Revisit when** a second API instance is added or the in-process approach shows measurable problems → add Valkey (BSD-licensed, Redis-compatible) behind the existing `RateLimitStore` and `Cache` interfaces in `platform`. No module code changes.
+
+**Consequences.** Restarting the API loses at most one minute of uncommitted read counts and resets rate-limit buckets — both acceptable.
+
+## ADR-006 — Server-side sessions
+
+**Decision.** Login creates a random 256-bit token; the cookie `__Host-vc_session` (HttpOnly, Secure, SameSite=Lax, Path=/) carries it; PostgreSQL stores only its SHA-256 hash with expiry (30 days idle, 90 days absolute). Lookups are cached in-process for 30 seconds. Logout, password change, ban and "log out other devices" delete rows and evict the cache immediately. A non-secret cookie `vc_li=1` tells frontend JavaScript that a session exists (the real cookie is invisible to JS).
+
+**Rejected.** JWT access + refresh tokens: needs rotation, reuse detection and a denylist to revoke — more moving parts than a session table, and the stateless benefit is irrelevant with one API instance. A session lookup is one primary-key query (cached).
+
+**Consequences.** Instant revocation; simpler auth code; CSRF protection required because auth is cookie-based (ADR-016, SECURITY.md §4).
+
+## ADR-007 — Same-origin API
+
+**Decision.** The browser talks to `https://<domain>/api/v1/...`; nginx routes `/api/` to the API and everything else to Next.js. Next.js server code calls the API over the internal Docker network.
+
+**Rejected.** A separate `api.` subdomain: needs CORS, complicates cookies and doubles TLS/CDN configuration.
+
+**Consequences.** No CORS in production; cookies are first-party; one Cloudflare zone.
+
+## ADR-008 — Structured chapter content
+
+**Decision.** A chapter revision is a JSON document: an ordered list of blocks `{id, type, text, marks}` with types `paragraph`, `heading`, `quote`, `scene_break` and inline marks `bold`, `italic`. Every block has a stable short `id` that survives edits. The server validates the schema; Next.js renders blocks to HTML on the server. Comments are plain text.
+
+**Rejected.** Storing sanitized HTML: needs a sanitizer forever, paragraph identity is fragile, and every rendering path must stay safe.
+
+**Consequences.** Stored XSS is impossible by construction for chapter text and comments; paragraph comments stay attached across edits; the editor (Tiptap) is restricted to this schema.
+
+## ADR-009 — Transactional job queue in PostgreSQL
+
+**Decision.** A `jobs` table; use cases insert jobs **in the same transaction** as the change that causes them (this is the outbox). A separate `worker` container (same image, `worker` mode) claims jobs with `FOR UPDATE SKIP LOCKED`, retries with backoff, and runs a small scheduler for periodic jobs. Handlers are idempotent.
+
+**Rejected.** Redis queues (ADR-005), external brokers (NATS, RabbitMQ — another service), in-process events (lost on crash).
+
+**Consequences.** No lost events; works with several API/worker copies; queue depth visible with SQL.
+
+## ADR-010 — Identifiers
+
+**Decision.** UUIDv7 (time-ordered, index-friendly) primary keys. Public identifiers: story `slug` (old slugs redirect), chapter `number` within a story (immutable once published), user `handle`. Internal UUIDs appear only in authenticated APIs (Studio, Staff, Admin).
+
+**Consequences.** Clean Vietnamese URLs (`/truyen/kiem-ton-vo-cuc/chuong-58`) and stable links.
+
+## ADR-011 — Read counting
+
+**Decision.** The reader page sends a beacon (`POST /api/v1/reads`) when a chapter counts as read (80% scrolled or 30 s per 1,000 words — 04-READER §4). The API aggregates in memory and every 60 s writes one batch: dedupe keys into a day-partitioned table with `ON CONFLICT DO NOTHING`, counting only new rows into daily stats.
+
+**Rejected.** One database write per page view (v1); counting on page render (pages are cached, so the server never sees most views).
+
+**Consequences.** Correct counts with cached pages; dedupe per account, or per device cookie + IP prefix for guests; at most one minute of counts at risk on a crash.
+
+## ADR-012 — Precomputed rankings and recommendations
+
+**Decision.** The worker recomputes rankings (hot, weekly, monthly, top-rated, new) every 10 minutes into `ranking_snapshots`, and "readers also read" recommendations nightly. Pages read snapshots; nothing is computed per request.
+
+**Consequences.** Constant-time ranking reads; admin weight changes apply at the next run (preview available).
+
+## ADR-013 — Search
+
+**Decision.** PostgreSQL full-text search (`simple` configuration + `unaccent`) on a generated column, plus `pg_trgm` similarity for typos, behind a `SearchIndex` port.
+
+**Revisit when** the catalog passes ~50,000 stories or search p95 exceeds 200 ms → Meilisearch adapter.
+
+## ADR-014 — Media
+
+**Decision.** Uploads go to a local disk directory behind an S3-style `ObjectStore` port. The worker re-encodes images with libvips into WebP in 3 sizes and strips metadata. The API's static-file handler serves `/media/` with immutable cache headers; nginx and Cloudflare cache it (host nginx cannot read container volumes under SELinux without a custom policy — DEPLOYMENT.md §2).
+
+**Revisit when** disk use passes 60% → Cloudflare R2 adapter (configuration change).
+
+## ADR-015 — Email
+
+**Decision.** An SMTP `Mailer` port (any transactional provider). Verified email is required to comment, rate, report or publish. Emails: verification, password reset, optional new-chapter digest.
+
+## ADR-016 — Abuse protection
+
+**Decision.** Cloudflare in front (production), Cloudflare Turnstile (free) on registration, password reset and login after repeated failures, in-process rate limits per IP and per account (GCRA algorithm), CSRF tokens on every state-changing request. Details in SECURITY.md.
+
+## ADR-017 — Monorepo
+
+**Decision.** One repository: `backend/` (Rust workspace), `frontend/` (Next.js, pnpm), `deploy/` (Compose, nginx template, env example), `docs/`, `reports/`, `MODULES.md`. CI on GitHub Actions with native ARM runners.
+
+## ADR-018 — API contract
+
+**Decision.** The backend generates OpenAPI from code (utoipa); the generated `openapi.json` is committed; the frontend generates TypeScript types from it (openapi-typescript). CI fails if the committed contract and the code differ, and runs generated contract tests (Schemathesis) against it.
+
+**Consequences.** One source of truth; frontend and backend cannot silently disagree.
+
+## ADR-019 — Capability-based permissions
+
+**Decision.** Permissions are capabilities (`story.review`, `comment.hide.any`, ...). Roles are bundles of capabilities stored in the database; system roles are seeded; admins edit bundles (except the owner role). The first owner is created by a CLI command on the server — **registration never grants privileges**. Full list in DOMAIN.md §4.
+
+**Rejected.** A fixed role ladder (v1 "mod+"): every new feature needs code changes to permission checks.
+
+## ADR-020 — Time
+
+**Decision.** All timestamps are `timestamptz` in UTC; the server clock stays UTC; the UI shows Asia/Ho_Chi_Minh; scheduled publishing is entered in Vietnam time and stored in UTC.
+
+## ADR-021 — Testing
+
+**Decision.** Unit tests for domain rules; integration tests for use cases against a real PostgreSQL (one database per test from a template); HTTP contract tests generated from OpenAPI; Playwright end-to-end tests for the main flows; k6 load tests for the 1,000-user target. Details in WORKFLOW §5.
+
+## ADR-022 — v1 code is reference only
+
+**Decision.** v2 follows these documents, not v1. When a module is built, v1 code may be copied **only** where it already matches the module spec (candidates: Argon2 hashing, error envelope, Vietnamese genre seed data). The architecture-level review of v1 is in `reports/00-backend-audit.md`.
+
+## ADR-023 — No unused tables
+
+**Decision.** Only tables that v1 features use are created. Monetization (wallets, coins, chapter unlocks, subscriptions) is designed in DOMAIN.md §6 and created by migration when the feature is built, behind a feature flag.
+
+**Rejected.** Creating empty future tables now: they rot, mislead and still need migrations later.
+
+## ADR-024 — Two-factor authentication for staff
+
+**Decision.** TOTP two-factor authentication is mandatory for any account holding a staff or admin capability, optional for authors and readers. Sensitive admin actions also require re-authentication within the last 10 minutes.
+
+**Consequences.** A stolen staff password alone cannot moderate, ban or change permissions.
