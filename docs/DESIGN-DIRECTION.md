@@ -47,9 +47,34 @@ aura, and three editorial-magazine variants inspired by studying
 bxh.lightnovel.vn's techniques (arc carousel, masked reveals, grain).
 The owner rejected imitation and chose the original infinity-orbit concept.
 
+## Approved screens (2026-12-19, owner-reviewed one by one)
+
+Each screen carries one original idea derived from the brand/product —
+the owner's anti-imitation review rule. Reference files in `prototypes/`:
+
+- `homepage-p-vong-vo-cuc.html` — Infinity Orbit hero (above).
+- `story-detail.html` — "Mạch truyện" (story thread): 842 chapters on an
+  infinity curve with plot milestones, gold progress segment, a light pulse
+  traveling the thread; 3D tilt cover with shine sweep; count-up stats.
+- `reader.html` — "Sợi chỉ vô cực" (infinity thread): reading progress as a
+  curved thread rail with a traveling light dot; paragraph comments;
+  Giấy/Vàng/Đêm themes; font-size controls; drop cap.
+- `genre.html` — "Chòm sao thể loại" (genre constellation): genres as stars
+  sized by story count, linked by constellation lines, click to filter.
+- `bookshelf.html` — "Kệ sách sống" (living bookshelf): only the 5 most
+  recently read books on the shelf, spines fill gold by reading progress,
+  hover pulls a book out (static slot wrapper prevents hover flicker);
+  the rest of the library (100-book demo) is a searchable/sortable grid.
+- `author-studio.html` — "Bàn viết sống" (living writing desk): editor with
+  live word count vs 2,000-word goal, autosave state, per-chapter reader
+  heat chart, publish toast.
+- `admin.html` — "Phòng điều hành" (control room): count-up KPIs, 24h reads
+  chart drawn in, moderation queue with in-place approve/reject (staff use
+  the same queue with limited capabilities, fully audited), live activity
+  feed.
+
 ## Next
 
-Prototype the remaining screens in this language — story detail, reader,
-genre browse, bookshelf, author studio, staff moderation, admin dashboard —
-for owner approval, then fold the approved system into
-`docs/frontend/` tokens/components before Phase 4 build.
+Fold the approved system into `docs/frontend/` tokens/components, then
+Phase 3 module split (`MODULES.md`) and the M0 walking skeleton per
+`docs/ROADMAP.md`. No production code before those gates.
