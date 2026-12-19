@@ -102,7 +102,7 @@ open ──claim (5-min soft lock)──▶ in_review ──decide──▶ reso
 Staff accounts hold the `staff` role plus the bundles an admin grants; admins can create further bundles. Staff with `admin.dashboard.view` see the same control room with only the panels their capabilities allow.
 
 ¹ requires a verified email.
-² also requires a verified Vietnamese phone number while `identity.posting_requires_phone` is on (Decree 147/2024, ADR-036); the same applies to `author.profile.create` and chapter publishing.
+² reserved: a verified Vietnamese phone number will also be required once phone verification is added (Decree 147/2024, ADR-036 — deferred by the owner; not in Release 1).
 
 Rules:
 - Capabilities are checked in the backend on every request; the frontend only hides buttons (`CapabilityGate`).

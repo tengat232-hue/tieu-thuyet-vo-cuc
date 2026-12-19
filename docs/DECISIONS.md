@@ -41,10 +41,10 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
 | 034 | Agent hand-off protocol: AGENTS.md, work board, self-contained specs, evidence-based Definition of Done | Accepted (owner, 2026-12-19) |
 | 035 | Contract-first integration: four channels, enforced dependency graph, facades, versioned events, schema per module | Accepted (owner, 2026-12-19) |
-| 036 | Phone verification before posting (Decree 147/2024), configurable; legal launch gate | Proposed — legal confirmation pending |
+| 036 | Phone verification before posting (Decree 147/2024): **deferred** until the owner forms a company; extension point kept | Deferred (owner, 2026-12-19) |
 | 037 | `just` command contract, local dev stack, pinned toolchains, PostgreSQL 18 | Proposed |
 | 038 | CI workflows, required checks, branch protection, dependency updates | Proposed |
-| 039 | Alerts via `Alerter` port (Telegram), runbook, RPO 1 h / RTO 4 h | Proposed |
+| 039 | Alerts via `Alerter` port (Telegram), runbook, RPO 1 h / RTO 4 h | Accepted (owner, 2026-12-19) |
 | 040 | Browser and device support matrix incl. Zalo/Facebook in-app browsers; WCAG 2.2 AA | Proposed |
 | 041 | SEO and link sharing: canonical, Open Graph, JSON-LD, pre-generated OG images | Proposed |
 | 042 | No third-party trackers; first-party product analytics | Proposed |
@@ -342,7 +342,9 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Verification:** SMS one-time code through a new `SmsSender` port, with strict anti-pumping limits, one active account per number.
 - **Storage:** the number is encrypted at rest, with a hash used for uniqueness.
 - **Reserved behind flags, pending legal advice:** an ID-number fallback, optional full name and birth date, and a flow for minors.
-- **Launch gate:** a lawyer confirms the licensing and data obligations before public launch.
+- ~~Launch gate: a lawyer confirms the licensing and data obligations before public launch.~~
+
+**Status — deferred (owner decision 2026-12-19).** The owner accepts the risk for now and will add phone verification and any licensing when the project becomes a company. Release 1 does **not** build phone verification, the `SmsSender` port or the phone tables, and posting needs only a verified email. What stays so it can be added later without redesign: posting capabilities are checked in one place (`identity` capability evaluation), so one more requirement (`phone_verified`) can be added there behind the setting `identity.posting_requires_phone`; the design above remains the plan.
 
 ## ADR-037 — Command contract and developer environment
 

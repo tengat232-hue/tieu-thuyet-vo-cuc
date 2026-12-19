@@ -111,7 +111,7 @@ All have a proposed decision below. Two older items remain the owner's to decide
 |---|---|---|---|
 | E1 Kernel and platform completion | `PL-` | M0 | sessions store, rate-limit store, cache, counters, events fan-out, ports and adapters |
 | E2 Governance | `GV-` | E1 | audit, settings, flags, announcement |
-| E3 Identity | `ID-` | E2 | register/login/logout, email verify, reset, sessions, CSRF, roles and bundles, 2FA, **phone verification (ADR-036)**, sanctions, deletion |
+| E3 Identity | `ID-` | E2 | register/login/logout, email verify, reset, sessions, CSRF, roles and bundles, 2FA, sanctions, deletion (phone verification deferred, ADR-036) |
 | E4 Media | `MD-` | E3 | upload, processing, variants, OG image variant |
 | E5 Catalog | `CT-` | E3, E4 | genres, tags, author profile, Studio story/chapter CRUD, autosave, publish, milestones, search, listings |
 | E6 Library | `LB-` | E5 | shelf, progress sync, read markers, bookmarks, guest merge |
@@ -174,7 +174,11 @@ All have a proposed decision below. Two older items remain the owner's to decide
 - **Areas:** the module boundaries and dependency graph; facades, events and transactions; the data model and indexes; the API catalogue; the security controls; sessions and 2FA; caching and capacity; Redis-ready rules; deployment on the shared host; staging vs production on one machine (DEPLOYMENT §13.4); backups (pending the R2 account); zero-downtime deploy and rollback; the agent workflow.
 - **Data migration from v1:** none planned. If the old site holds real data worth keeping, the owner should say so; an import module would then be added to E15.
 
-## 4. Owner decisions requested
+## 4. Owner decisions
+
+**Answered 2026-12-19:** G1 — Decree 147 deferred until the project becomes a company (ADR-036 kept as the plan, nothing built in Release 1); G6 — Telegram accepted; v1 data — ignored, no migration. Still open: branch protection (at M0-02), Cloudflare Web Analytics, production domain, email provider, R2 account, monetization timing.
+
+Original questions:
 
 1. **G1:** lawyer consultation (licence, phone verification, minors, data to keep) before launch, and the choice of SMS OTP provider.
 2. **G4:** approve branch protection on `main` when the first CI job exists.
