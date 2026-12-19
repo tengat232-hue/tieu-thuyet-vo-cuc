@@ -1,0 +1,170 @@
+# Tiểu Thuyết Vô Cực v2 — Deployment on the Production VPS
+
+Status: DRAFT for owner approval (workflow gate (f)). Design only: nothing on the server is changed until the owner approves each step marked **[approval]**.
+
+This document describes the **actual** production machine and how the project deploys onto it. It overrides the generic assumptions elsewhere where they differ (the machine is shared, nginx already owns ports 80/443, and there is more RAM and disk than first assumed but less of it free).
+
+## 1. Machine snapshot (inspected 2026-12-19, read-only)
+
+| Item | Value | Consequence |
+|---|---|---|
+| Host | Oracle Cloud VM, Oracle Linux 9.8, kernel 6.12 UEK, aarch64 | All images must be `linux/arm64` |
+| CPU | 3 × Ampere (Neoverse-N1) cores, load ≈ 0.05 | Mostly idle today; never compile on this machine (§6) |
+| RAM | 16 GB total, **≈ 6.3 GB already used** by other services; 4 GB swap file | **≈ 9.7 GB available** → project budget ≈ 6 GB (§4) |
+| Disk | 136 GB XFS root (111 GB free), Oracle block volume (network-attached) | Plenty of space; I/O is network storage → tune Postgres for it (§5.3) |
+| Reverse proxy | **Host nginx 1.20 on 80/443**, certbot certificates, serving 4 other domains plus a default server | No Caddy; the project plugs into nginx (§3) |
+| Existing site | `thuvienvocuc.duckdns.org` → `127.0.0.1:3000` (nothing listening today) | Port 3000 is free; owner decides whether v2 replaces this site |
+| Global nginx limits | `edge_general` 20 req/s per IP, `edge_conn` 40 connections per IP | Break behind Cloudflare unless the real IP is restored (§3.2) |
+| Docker | Engine 29, Compose v5, cgroup v2, `json-file` logs **without rotation**, no `daemon.json` | Set log limits per service in Compose (§5.1) |
+| Security | SELinux **enforcing**, firewalld active (22, 80, 443, 51820/udp open) | Volume labels needed (§5.1); no firewall change needed |
+| Kernel | THP `always`, swappiness 60, overcommit 0 | Tune for Postgres/Redis (§7) **[approval]** |
+| Clock | UTC, NTP synchronized | Keep UTC on the server; the app displays Asia/Ho_Chi_Minh |
+| Other workloads | AI-agent services (an agent gateway in Docker using ≈ 3.9 GB with no memory limit, fleet agent/hub, an API proxy, others), some running as root | Noisy-neighbour and data-access risk (§8) |
+| Monitoring | Performance Co-Pilot (`pmcd`, `pmlogger`) already running | Reuse it; add no monitoring stack (§9) |
+
+Ports in use on the host: 22, 80, 443 (public); 4330, 8877, 8899, 18789, 44321 and several ephemeral ports (localhost). **Project ports: 3000 (Next.js) and 8080 (API), both free, both bound to 127.0.0.1 only.** Postgres and Redis publish no ports at all.
+
+## 2. Target layout on this machine
+
+```
+Internet ─▶ Cloudflare (free) ─▶ host nginx :443 (shared with the other sites)
+                                    │ server block: <project domain>
+                                    ├─ /          ─▶ 127.0.0.1:3000  next (container)
+                                    └─ /api/v1/   ─▶ 127.0.0.1:8080  api  (container)
+Docker Compose project "vocuc" (own bridge network, no public ports):
+  next ── api ── postgres
+             └── redis
+  backup (scheduled job container)
+Host: /srv/vocuc/{compose.yaml, .env (600, root), deploy notes}
+Named volumes: vocuc_pg, vocuc_redis (optional), vocuc_isr, vocuc_media
+```
+
+Design decisions:
+- **Host nginx is the origin proxy** (replaces Caddy from earlier drafts). One proxy for the whole machine; certbot keeps working for every site.
+- Containers reach nothing public; the host reaches `next` and `api` through ports published on `127.0.0.1` only. Docker-published ports bypass firewalld, so **never** publish on `0.0.0.0`.
+- Object storage starts as a named volume (`vocuc_media`) behind the S3-compatible port, served to readers through nginx + Cloudflare; moving it to R2 later is config-only (ARCHITECTURE §11).
+
+## 3. nginx (host) — new server block for the project
+
+### 3.1 Domain and TLS
+- **Blocker: a real domain is required.** DuckDNS subdomains cannot be added to Cloudflare (Cloudflare must control the whole zone), so the CDN design (ARCHITECTURE §6.1) needs the owner to register a domain (`.vn` or `.com`) and point its nameservers to Cloudflare. **[owner decision]**
+- Until the domain exists, the site can run on `thuvienvocuc.duckdns.org` **without** Cloudflare as a staging/soft-launch setup (origin-only capacity, ARCHITECTURE §6.1 rule 6).
+- TLS between Cloudflare and nginx: Cloudflare SSL mode **Full (strict)** with a **Cloudflare Origin Certificate** on nginx (long-lived, no renewal job). Certbot continues to serve the other sites unchanged.
+
+### 3.2 Real client IP and rate limits (critical)
+Behind Cloudflare every request arrives from a Cloudflare address. With the global per-IP limits (20 req/s, 40 connections), **all readers would share one bucket and the site would return 429 at peak.** In the project's server block only (other sites unaffected):
+- `set_real_ip_from` for each Cloudflare IPv4/IPv6 range + `real_ip_header CF-Connecting-IP`, so `$remote_addr` is the reader's IP. The range list is kept in a separate include file refreshed by a weekly job from Cloudflare's published list.
+- Own limit zones for the project instead of `edge_general`/`edge_conn`: page traffic generous per IP (mobile carriers put many Vietnamese users behind one IP — ARCHITECTURE §12), stricter zones for `/api/v1/auth/*` and write endpoints. Indicative: pages 10 req/s burst 60; API writes 5 req/s burst 10; connections 100 per IP.
+- **Origin lock without the firewall:** ports 80/443 must stay open to everyone because other sites share them, so the "firewall to Cloudflare only" idea in ARCHITECTURE §8 cannot be applied on this host. Instead the project's server block returns 403 when the *connecting* address (`$realip_remote_addr`) is not a Cloudflare range (a `geo` map), switchable off for the origin-only load test and emergencies.
+
+### 3.3 Proxying, caching and resilience
+- `/` → `next`, `/api/v1/` → `api`, `/media/` → served by nginx directly from the media volume path (long cache headers, hotlink check), keepalive upstreams, HTTP/2, gzip (Cloudflare adds Brotli at the edge).
+- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, TTL 30s, bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_502 http_503` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. Cost: published edits can take up to 30s longer to appear (acceptable; new chapter URLs are not affected). Cache size cap 1 GB on disk.
+- Maintenance page: static HTML served by nginx when both `next` and the micro-cache have nothing (`error_page 502 503 504`).
+- Security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`) set in this server block (they were assigned to Caddy before).
+
+## 4. Resource budget on this shared machine
+
+Free today ≈ 9.7 GB RAM; other services keep their share plus room to grow.
+
+| Service | CPU limit | Memory limit | Settings |
+|---|---|---|---|
+| next | 1.0 | 1.5 GB | Next.js standalone output; Node heap cap ≈ 1 GB; ISR cache on `vocuc_isr` volume so restarts keep it |
+| api | 0.7 | 512 MB | DB pool 20 |
+| postgres | 0.7 | 3 GB | see §5.3; `oom_score_adj` lowered so the kernel kills other processes before Postgres |
+| redis | 0.2 | 512 MB | `maxmemory 384mb`, `volatile-lru`; persistence off (contents are rebuildable or acceptable to lose — ARCHITECTURE §5) |
+| backup | 0.1 | 256 MB | runs only on schedule |
+| **Project total** | **2.7** | **≈ 5.8 GB** | nginx is shared and already running |
+
+Remaining ≈ 3.9 GB is the margin for the other services and spikes. **Main risk:** the agent gateway container has no memory limit (≈ 3.9 GB today). If it grows, the kernel's out-of-memory killer may pick a project container. Mitigations: lowered `oom_score_adj` for Postgres (above), and the owner may cap the gateway's memory **[owner decision; not part of this project]**.
+
+CPU limits sum to 2.7 of 3 cores; other services are mostly idle today, but they are not under the project's control — revisit after the Phase 5 load test.
+
+## 5. Docker Compose design
+
+### 5.1 Rules for every service
+- Images pulled from GitHub Container Registry (`ghcr.io/<owner>/vocuc-*`), pinned by version tag + digest, `linux/arm64`.
+- `restart: unless-stopped`, a `healthcheck`, and `depends_on: condition: service_healthy` (api waits for postgres/redis; next waits for api).
+- **Log rotation per service**: `json-file` with `max-size: 10m`, `max-file: 3`. Set in Compose, not in `/etc/docker/daemon.json`: changing the daemon config would require restarting Docker and therefore the other workloads.
+- **SELinux:** prefer named volumes; any bind mount gets the `:Z` (private) label, otherwise containers get "permission denied" under enforcing mode.
+- Secrets only via `/srv/vocuc/.env` (owner root, mode 600), never in the image or the repo; `.env.example` documents every variable.
+- Run containers as non-root users inside the images; read-only root filesystem where possible (`api`, `next`), `no-new-privileges`.
+- One project network; `postgres` and `redis` attached only to it, no `ports:` entries.
+
+### 5.2 Startup on boot
+Docker is enabled at boot and `restart: unless-stopped` brings the stack back after a reboot. No extra systemd unit is needed.
+
+### 5.3 PostgreSQL settings for a 3 GB container on network block storage
+`shared_buffers 1GB` · `effective_cache_size 2GB` · `work_mem 8MB` · `maintenance_work_mem 128MB` · `max_connections 50` · `random_page_cost 1.1` · `effective_io_concurrency 100` · `wal_compression on` · `checkpoint_timeout 15min` · `max_wal_size 2GB` · `statement_timeout 5s` for the API role · `idle_in_transaction_session_timeout 30s`. No connection pooler needed at this size (API pool 20 + jobs).
+
+## 6. Build and deploy pipeline
+
+**Never build on the server.** Compiling Rust and building Next.js would use all 3 cores and several GB of RAM for minutes, starving the live site and the other workloads.
+
+1. **CI (GitHub Actions):** on merge to `main`, build `linux/arm64` images on GitHub's ARM runners (free for public repositories; native ARM, no emulation), run tests, push to GHCR with the commit SHA as tag.
+2. **Release (owner approval, gate (f)):** the owner (or an agent with approval) runs the deploy procedure on the server. CI never holds SSH keys to the server — the server pulls, nothing pushes in.
+3. **Deploy procedure** (scripted later as one module):
+   1. `pull` the new images (no downtime).
+   2. Take a quick database dump if the release has migrations.
+   3. Run migrations as a one-off `api` container. Migrations must be **backward compatible** (expand → deploy → contract in a later release) so the old version keeps working while the new one starts.
+   4. Recreate `api`, wait for healthy; then recreate `next`, wait for healthy. During the few seconds `next` restarts, nginx serves stale pages from the micro-cache and Cloudflare serves its cached copies.
+   5. Warm the home page and top stories; check `/health` endpoints and error rate for 10 minutes.
+   6. **Rollback:** re-deploy the previous image tag (kept for 5 releases). Database rollbacks are avoided by the expand/contract rule.
+4. **When:** outside Vietnamese peak hours (§10).
+
+## 7. Host tuning **[approval — each item changes the whole machine]**
+
+| Setting | Now | Proposed | Why |
+|---|---|---|---|
+| Transparent huge pages | `always` | `madvise` (via a `tuned` profile so it survives reboots) | `always` causes latency spikes and memory bloat in Postgres and Redis |
+| `vm.swappiness` | 60 | 10 | Keep database pages in RAM; swap only under real pressure |
+| `vm.overcommit_memory` | 0 | 1 | Recommended by Redis so background saves/forks don't fail |
+| `net.core.somaxconn` | 4096 | keep | Already adequate |
+| File descriptors | 524288 | keep | Already adequate |
+
+These are low-risk for the other services but still machine-wide, so each needs the owner's approval before applying.
+
+## 8. Isolation on a shared host
+
+The machine also runs AI-agent services, some as root. Anything running as root (and anything in the `docker` group, which is root-equivalent) can read the project's database volume and secrets. Minimum measures:
+- `/srv/vocuc/.env` root-owned, mode 600; no secrets in shell history, logs or the repo.
+- Postgres and Redis reachable only on the project's Docker network; separate DB roles for the API (least privilege) and for migrations.
+- Backups encrypted before leaving the machine (§11).
+- Do not give agents on this machine standing access to production secrets; the deploy step is run with explicit owner approval.
+
+Longer term, production data should not share a host with experimental agents. If the Oracle account is on the Always Free tier (4 Ampere cores / 24 GB in total), there may be 1 core / 8 GB left for a second small VM — candidates: staging, or moving the agents off the production host. **[owner decision]**
+
+## 9. Monitoring and alerts (light, budget-friendly)
+
+- **Host:** reuse Performance Co-Pilot (`pmlogger` already records CPU, memory, disk, network); add simple alert rules for RAM available < 1.5 GB, disk > 80%, load > 3 for 10 minutes.
+- **Services:** Docker health status; `/health` on `api` and `next`; structured JSON logs (rotated as in §5.1).
+- **External:** a free uptime monitor checking the home page and one chapter page every minute, from outside Oracle's network.
+- **Cloudflare analytics** for cache hit ratio (target ≥ 90%, ARCHITECTURE §6).
+
+## 10. Scheduling (server clock is UTC; Vietnam is UTC+7)
+
+| Window (Vietnam) | Window (UTC) | Use |
+|---|---|---|
+| 20:00–23:00 | 13:00–16:00 | **Peak reading — no deploys, no heavy jobs** |
+| 02:00–04:00 | 19:00–21:00 | Backups, deploys, ranking/recommendation batch jobs, `VACUUM ANALYZE` checks |
+| Weekly, Sunday 03:00 | Saturday 20:00 | Restore drill check (automated restore of last dump into a temporary container) |
+
+## 11. Backups and recovery
+
+- **Database:** continuous WAL archiving + daily base backup with WAL-G (S3 API) to **Cloudflare R2** (free tier 10 GB), encrypted; retention 7 daily + 4 weekly. Target RPO ≤ 1 hour initially (ARCHITECTURE §7), achievable with WAL archiving.
+- **Media volume:** daily sync to R2 (covers are small WebP files).
+- **Configuration:** `/srv/vocuc/compose.yaml` comes from the repo; `.env` backed up encrypted to R2 separately.
+- **Machine level:** enable Oracle's block-volume backup policy for the boot volume (weekly) as a second, independent copy.
+- **Restore drill** before launch and weekly automated restore test (§10). A backup that has not been restored is not a backup.
+
+## 12. Open decisions for the owner
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Register a domain for Cloudflare | Required for the CDN; `.vn` or `.com` |
+| 2 | Fate of the existing `thuvienvocuc.duckdns.org` site | Reuse it as staging until the real domain exists, then redirect |
+| 3 | Memory cap for the agent gateway container | Cap it (e.g. 3 GB) so it cannot crowd out the database |
+| 4 | Apply host tuning (§7) | Yes, one item at a time, before the load test |
+| 5 | R2 account for backups | Needed before launch |
+| 6 | Separate VM for agents or staging (§8) | Check remaining Always Free capacity |
+| 7 | Location of the v1 Rust backend | Still not found on this machine or in this repository; needed for Phase 0 |

@@ -2,7 +2,7 @@
 
 > This document is the **rulebook** for every AI agent working on the project. No code is written until the owner approves this document and explicitly says "start".
 > Settled context: reuse the existing Rust backend; redesign the frontend in Figma first (gold – white – sea-blue, phone + laptop); completely free, monetize later; 4 roles: reader, author, staff, admin.
-> **Infrastructure target:** an Oracle VPS ARM with 3 cores / 12 GB RAM / 100 GB disk, serving 1,000 concurrent users. Every architecture decision must fit this budget: cache first (Next.js ISR, Redis, CDN later for covers/static), indexed DB queries + connection pool, compressed and resized cover images, per-container resource limits in Docker Compose. See [ARCHITECTURE.md](ARCHITECTURE.md).
+> **Infrastructure target:** a shared Oracle VPS ARM with 3 cores / 16 GB RAM / 136 GB disk (project budget ≈ 6 GB RAM, see [DEPLOYMENT.md](DEPLOYMENT.md)), serving 1,000 concurrent users. Every architecture decision must fit this budget: cache first (Cloudflare CDN for pages, covers and static files; Next.js ISR; Redis), indexed DB queries + connection pool, compressed and resized cover images, per-container resource limits in Docker Compose. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
@@ -53,7 +53,8 @@ Each module follows the loop in section 4 exactly. Independent modules may run i
 - **Gate:** full test results.
 
 ### Phase 6 — Deploy
-- Docker Compose, 100% environment-variable configuration, HTTPS, backups.
+- Follow [DEPLOYMENT.md](DEPLOYMENT.md): ARM64 images from CI (never build on the server), Docker Compose behind the host nginx, 100% environment-variable configuration, HTTPS, backups.
+- Host-wide changes (kernel tuning, nginx config, other workloads) each need explicit owner approval — the machine is shared with other sites and services.
 - **Gate:** before deploying and after checking the live system.
 
 ---
