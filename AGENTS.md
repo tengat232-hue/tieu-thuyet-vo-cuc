@@ -95,6 +95,7 @@ Fixing rules: fix the code; never weaken a test to make it pass. If the spec its
 | Situation | What to do |
 |---|---|
 | Gap or contradiction in the spec | report `BLOCKED: spec gap`, leave the PR as a draft, say exactly what is missing |
+| The contract (facade, event, API shape) your spec gives is not enough | report `BLOCKED: contract`; never change another module's facade or event yourself (docs/INTEGRATION.md §10) |
 | A dependency behaves differently from its documented Interface | report `BLOCKED: dependency <ID>`; do not patch the other module |
 | Tests still fail after 3 rounds | report `FAIL` with your analysis; the PR stays a draft |
 | A problem outside your scope | list it under "Out-of-scope findings"; do not fix it |
@@ -104,6 +105,7 @@ Fixing rules: fix the code; never weaken a test to make it pass. If the spec its
 
 - No secrets in the repo. All configuration comes from environment variables (`deploy/env.example` documents them). Never write the server's IP address into the repo.
 - Architecture decisions live in `docs/DECISIONS.md` (ADRs). Do not contradict an ADR; if your module needs a different decision, stop and report.
+- Modules connect only through the four channels in `docs/INTEGRATION.md` §1: facade, event, HTTP API, port. Never read or write another module's tables or internals.
 - Commit messages: `<ID>: <what changed>`. One module per branch and per PR.
 - The owner's approval gates are listed in `work/BOARD.md`. Never skip one.
 
@@ -111,6 +113,7 @@ Fixing rules: fix the code; never weaken a test to make it pass. If the spec its
 
 - `docs/ARCHITECTURE.md`: overview; quality goals in §1.1.
 - Decisions and domain: `docs/DECISIONS.md`, `docs/DOMAIN.md`, `docs/DATA-MODEL.md`, `docs/API.md`.
+- How modules connect (facades, events, dependency graph, cache tags): `docs/INTEGRATION.md`. Spec writers copy from it; executors read only what their spec copied.
 - Implementation guides: `docs/BACKEND.md`, `docs/FRONTEND-ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/DEPLOYMENT.md`.
 - Planning and process: `docs/ROADMAP.md`; `docs/WORKFLOW.md` (process details for coordinators).
 - Product and design: `docs/REQUIREMENTS.md`, `docs/DESIGN-DIRECTION.md`, `prototypes/`.

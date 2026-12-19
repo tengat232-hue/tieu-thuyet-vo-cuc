@@ -57,6 +57,7 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 - [docs/API.md](docs/API.md) — endpoint catalogue with access, rate limits, cache policy.
 - [docs/BACKEND.md](docs/BACKEND.md) — Rust workspace, module template, request pipeline, jobs, configuration.
 - [docs/FRONTEND-ARCHITECTURE.md](docs/FRONTEND-ARCHITECTURE.md) — Next.js structure, rendering, data access, state, auth.
+- [docs/INTEGRATION.md](docs/INTEGRATION.md) — how modules connect: facades, events, contracts, integration tests.
 - [docs/SECURITY.md](docs/SECURITY.md) — threats, controls, privacy.
 - [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) — owner requirements (what).
 - [docs/DESIGN-DIRECTION.md](docs/DESIGN-DIRECTION.md) — approved Infinity Orbit design and screens (`prototypes/`).

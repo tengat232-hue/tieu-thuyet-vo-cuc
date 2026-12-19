@@ -9,10 +9,11 @@ This is the overview. Details live in:
 |---|---|
 | [REQUIREMENTS.md](REQUIREMENTS.md) | owner requirements — **what** the product must do (input to everything below) |
 | [DESIGN-DIRECTION.md](DESIGN-DIRECTION.md) + `prototypes/` | approved visual direction and screen set (Infinity Orbit) |
-| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…034) |
+| [DECISIONS.md](DECISIONS.md) | every architecture decision with alternatives and reasons (ADR-001…035) |
 | [DOMAIN.md](DOMAIN.md) | business modules, lifecycles, capabilities, business rules |
 | [DATA-MODEL.md](DATA-MODEL.md) | PostgreSQL schema, ownership, indexes, roles, size estimate |
 | [API.md](API.md) | endpoint catalogue with access, rate limits, cache policy |
+| [INTEGRATION.md](INTEGRATION.md) | **how modules connect**: channels, dependency graph, kernel, facades, events, transactions, frontend–backend contract, integration tests |
 | [BACKEND.md](BACKEND.md) | Rust workspace, module template, request pipeline, jobs, config |
 | [FRONTEND-ARCHITECTURE.md](FRONTEND-ARCHITECTURE.md) | Next.js structure, rendering, data access, state, auth |
 | [FRONTEND-PLAN.md](FRONTEND-PLAN.md) + [frontend/](frontend/) | components, screens, reader, copy (palette/type superseded by DESIGN-DIRECTION, ADR-028) |

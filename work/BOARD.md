@@ -14,6 +14,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | (a) workflow and agent protocol (AGENTS.md) | approved 2026-12-19 |
 | (c) M0 module list below | approved 2026-12-19 |
 | (d) start coding | **approved 2026-12-19** for M0 modules whose spec is approved |
+| integration contract (docs/INTEGRATION.md, ADR-035) | pending — specs from M0-02 on copy their interfaces from it |
 | server change: nginx block for the test site (M0-21) | not approved |
 
 ## Statuses
@@ -47,7 +48,11 @@ The only status file agents read. It holds the project state and the **open** mo
 | M0-20 | Compose file: limits, health checks, log rotation, 127.0.0.1 ports | ops | M0-19 | TODO | — |
 | M0-21 | nginx server block for the test site (micro-cache, basic auth) | ops | M0-20 | BLOCKED: server change needs owner approval | — |
 | M0-22 | Deploy to the test site (pull + up + migrate + seed) | ops | M0-20, M0-21, M0-11 | TODO | — |
+| IC-1 | Checkpoint: seed → story and chapter through the API, shapes match OpenAPI | e2e | M0-08, M0-09, M0-11 | TODO | — |
+| IC-2 | Checkpoint: Next.js renders story/chapter from the API; repeat request served by ISR | e2e | IC-1, M0-15, M0-16 | TODO | — |
+| IC-3 | Checkpoint: publish → event → revalidate → warm → new chapter visible, exactly one render | e2e | IC-2, M0-10, M0-17, M0-18 | TODO | — |
+| IC-4 | Checkpoint: 1,000 beacons → 60 s flush → exact deduplicated counts | e2e | M0-12 | TODO | — |
 | M0-23 | k6 scripts for scenarios L1–L6 | load | M0-16 | TODO | — |
-| M0-24 | Run L1–L6 from outside the VPS; write `reports/M0-walking-skeleton.md` | load | M0-22, M0-23 | TODO | — |
+| M0-24 | Run L1–L6 from outside the VPS; write `reports/M0-walking-skeleton.md` | load | M0-22, M0-23, IC-3, IC-4 | TODO | — |
 
 After M0 and the owner's review, the coordinator adds the Release 1 (MVP) modules here, from docs/ROADMAP.md §3.

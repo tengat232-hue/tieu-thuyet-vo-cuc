@@ -40,6 +40,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 032 | Live control room by polling and in-process presence, no WebSockets in v1 | Proposed |
 | 033 | v1 publishes text novels only; comics are a later release | Accepted (owner, 2026-12-19) |
 | 034 | Agent hand-off protocol: AGENTS.md, work board, self-contained specs, evidence-based Definition of Done | Accepted (owner, 2026-12-19) |
+| 035 | Contract-first integration: four channels, enforced dependency graph, facades, versioned events, schema per module | Proposed |
 
 ---
 
@@ -299,4 +300,27 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Rejected.** A single growing `MODULES.md` with details of every module (every agent pays for finished work); agents self-declaring PASS (no independent check); lock files committed to `main` (race conditions, noise).
 
 **Consequences.** Coordinators spend effort writing good specs; executors stay focused and cheap. The board and DONE list must be kept accurate — the verifier checks the two lines a PR changes.
+
+## ADR-035 — Contract-first integration
+
+**Problem.** Modules are built by different agents that never read each other's code (ADR-034). Without written contracts, each side guesses the other's interface and integration breaks late.
+
+**Decision.** `docs/INTEGRATION.md` is the contract layer, written and approved before the modules on either side are built.
+1. **Exactly four connection channels:** facade calls, domain events via the outbox, the HTTP API, and ports.
+2. **One authoritative dependency graph,** enforced by Cargo (no cycles possible) and a CI architecture test. It adds a top-layer `console` module for the control room.
+3. **Facade conventions.** The caller's connection or transaction is passed in, so facades never commit. Facades use their own DTOs, re-check capabilities, and change additively only.
+4. **Events are past-tense facts** emitted in the same transaction, fanned out per subscriber, delivered at least once to idempotent handlers. They are versioned with `.vN` and checked against golden JSON files.
+5. **One PostgreSQL schema per module,** with a CI check that each module's SQL touches only its own schema.
+6. **Cross-side contracts** are checked in CI: generated OpenAPI and TypeScript client, the error-code dictionary, and id-based cache tags.
+7. **Integration checkpoints** (IC-n) are their own board modules, proving real multi-module flows end to end.
+8. **Contract changes** go through `contract` PRs; breaking changes follow expand → migrate → contract.
+
+**Resolved inconsistencies.**
+- Story counters are written through a catalog command.
+- The search query lives in catalog.
+- Notify reads followers through the community facade.
+- Cache tags use ids instead of slugs.
+- Studio statistics are served by stats.
+
+**Rejected.** Shared database access across modules (hidden coupling). Mock-based contract testing between modules: in a monolith the real provider is cheap to run. Synchronous calls for side effects (couples availability and ordering).
 

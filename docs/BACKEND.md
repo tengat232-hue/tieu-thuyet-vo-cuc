@@ -27,7 +27,7 @@ IDs (UUIDv7 newtypes per entity), `AppError` + error codes, `Actor` (`Guest` | `
 |---|---|
 | `config` | typed config loaded once from environment variables (§8); fails fast on missing values |
 | `db` | connection pools (`api` 20, `worker` 5), transaction helper, migration runner |
-| `jobs` | `enqueue(tx, Job)` API, worker loop (claim with `SKIP LOCKED`, retries with exponential backoff, dead-letter after `max_attempts`), periodic scheduler |
+| `jobs` | `enqueue(tx, Job)` API, `events::emit(tx, &Event)` with fan-out to subscribers (INTEGRATION §6), worker loop (claim with `SKIP LOCKED`, retries with exponential backoff, dead-letter after `max_attempts`), periodic scheduler |
 | ports | `ObjectStore`, `Mailer`, `Captcha`, `ModerationAi`, `SearchIndex`, `RateLimitStore`, `Cache`, `CounterStore`, `PubSub`, `PageRevalidator`, `CdnPurger` |
 | adapters | local-disk store, SMTP mailer, Turnstile captcha, stub AI, Postgres search, in-process rate limiter (GCRA), cache, counters and pub/sub (Redis adapters later — ADR-027), Next.js revalidation client, Cloudflare purge client (no-op when not configured) |
 | `telemetry` | `tracing` JSON logs, request IDs, optional Prometheus metrics |
@@ -42,7 +42,8 @@ Every module crate has the same shape, so agents can navigate any module the sam
 modules/catalog/
 ├── Cargo.toml
 └── src/
-    ├── lib.rs          public facade: use-case functions other modules may call, route registration, job registration
+    ├── lib.rs          exports only `api` and `module()` (INTEGRATION §4)
+    ├── api/            facade functions + DTOs, event payload types (the module's contract, INTEGRATION §5–6)
     ├── domain/         entities, value objects, state machines, invariants (pure, unit-tested)
     ├── app/            use cases: one file per command/query family
     ├── infra/          SQL repositories (SQLx compile-checked queries) for this module's tables only
@@ -52,7 +53,7 @@ modules/catalog/
 
 Rules:
 1. `domain` imports only `kernel`. `app` imports `domain`, `kernel`, `platform` ports and other modules' **facades**. `infra` and `http` are private to the module.
-2. A module never queries another module's tables (DATA-MODEL ownership). Cross-module reads go through the other module's facade; cross-module side effects go through jobs.
+2. A module never queries another module's tables (DATA-MODEL ownership, one schema per module). Cross-module reads and atomic commands go through the other module's facade; other side effects go through domain events. Full contract: [INTEGRATION.md](INTEGRATION.md).
 3. A use case owns its transaction: it opens it, calls repositories, enqueues jobs, writes audit entries, commits.
 4. Handlers stay thin: extract → validate DTO → call one use case → map result.
 

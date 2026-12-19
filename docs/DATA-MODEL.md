@@ -75,9 +75,9 @@ Bookshelf with 100+ books: `GET /me/library` searches and sorts in SQL (title tr
 | `story_stats_daily` | `story_id`, `day`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, day)`; Studio charts, ranking input |
 | `chapter_stats_daily` | `chapter_id`, `day`, `reads`, `rereads` | pk; retention chart and reader heat (`rereads` = logged-in readers whose read bitmap already had the chapter on an earlier day) |
 
-Readers online: in-process `CounterStore` (ADR-032), not stored; `readers_online` sampled every 5 min into `governance.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
+Readers online: in-process `CounterStore` (ADR-032), not stored; `readers_online` sampled every 5 min into `stats.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
 
-Denormalized counters on `stories` (written only by `stats`/`community` jobs, never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
+Denormalized counters on `stories` (owned by catalog; stats and community change them only through `catalog::api::apply_counter_deltas`, in batches — INTEGRATION §5.3; never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
 
 ## 6. discovery
 
@@ -86,7 +86,7 @@ Denormalized counters on `stories` (written only by `stats`/`community` jobs, ne
 | `ranking_snapshots` | `kind` (hot, weekly, monthly, all_time, top_rated, new), `rank`, `story_id`, `score`, `previous_rank` null, `computed_at` | pk `(kind, rank)`; replaced atomically per kind (hot every 10 min, others hourly); `previous_rank` gives movement ▲▼ against the previous snapshot of the same kind |
 | `story_recommendations` | `story_id`, `rank`, `recommended_story_id`, `score` | pk `(story_id, rank)`; nightly from co-reading |
 
-Search uses `stories.search` (no extra table).
+Search uses `stories.search` (no extra table); the query runs inside catalog (`catalog::api::search`), discovery calls it (INTEGRATION §5.3).
 
 ## 7. moderation
 
@@ -130,6 +130,7 @@ Search uses `stories.search` (no extra table).
 
 ## 12. Database roles and migrations
 
+- Schemas: **one PostgreSQL schema per module** (`identity`, `catalog`, `library`, `community`, `stats`, `discovery`, `moderation`, `governance`, `notify`, `media`, `platform`); tables in this document live in their module's schema (e.g. `catalog.stories`). CI checks that each module's SQL references only its own schema (INTEGRATION §9).
 - Roles: `vocuc_migrator` (owns schema, used only by `vocuc migrate`), `vocuc_app` (DML on module tables, INSERT/SELECT only on `audit_log`), `vocuc_readonly` (backups verification, ad-hoc analysis).
 - Migrations: one ordered SQLx migrations directory, file names prefixed by module (`0007_catalog_chapters.sql`). Every migration is **backward compatible** with the previous release (expand → deploy → contract), run as a separate step before deploying (DEPLOYMENT.md §6).
 - Seeds: genres (29 Vietnamese genres, may reuse v1 seed data), system roles and capabilities, default settings and flags. Test data seeding is a separate command, never run in production.
