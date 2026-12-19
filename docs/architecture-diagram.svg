@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1020" width="1600" height="1020" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0E7C86"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#C19A3D"/>
+    </marker>
+    <linearGradient id="tealG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1193A5"/><stop offset="1" stop-color="#0B5A68"/>
+    </linearGradient>
+    <linearGradient id="goldG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8C766"/><stop offset="1" stop-color="#C19A3D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="1020" fill="#FFFFFF"/>
+  <text x="60" y="62" font-size="34" font-weight="700" fill="#12303A">Tiểu Thuyết Vô Cực v2 — System Architecture</text>
+  <text x="60" y="94" font-size="17" fill="#5A6B72">Oracle VPS ARM · 3 cores / 12 GB RAM / 100 GB disk · 1,000 concurrent users · free first, monetize later</text>
+
+  <!-- Users -->
+  <g>
+    <rect x="60" y="190" width="210" height="470" rx="18" fill="#F7FAFA" stroke="#E3ECEE" stroke-width="2"/>
+    <text x="165" y="228" font-size="16" font-weight="700" fill="#12303A" text-anchor="middle">USERS</text>
+    <g font-size="16" font-weight="600" fill="#16303A" text-anchor="middle">
+      <rect x="85" y="252" width="160" height="78" rx="14" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
+      <text x="165" y="286">Reader</text><text x="165" y="310" font-size="12.5" fill="#5A6B72" font-weight="400">read · comment · shelf</text>
+      <rect x="85" y="352" width="160" height="78" rx="14" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
+      <text x="165" y="386">Author</text><text x="165" y="410" font-size="12.5" fill="#5A6B72" font-weight="400">publish · stats</text>
+      <rect x="85" y="452" width="160" height="78" rx="14" fill="#FFFFFF" stroke="#C19A3D" stroke-width="2"/>
+      <text x="165" y="486">Staff</text><text x="165" y="510" font-size="12.5" fill="#5A6B72" font-weight="400">moderate · audited</text>
+      <rect x="85" y="552" width="160" height="78" rx="14" fill="#FFFFFF" stroke="#C19A3D" stroke-width="2"/>
+      <text x="165" y="586">Admin</text><text x="165" y="610" font-size="12.5" fill="#5A6B72" font-weight="400">policy · dashboard</text>
+    </g>
+  </g>
+
+  <!-- VPS boundary -->
+  <rect x="380" y="140" width="850" height="660" rx="24" fill="#FBFDFD" stroke="#0E7C86" stroke-width="2.5" stroke-dasharray="10 7"/>
+  <text x="412" y="182" font-size="18" font-weight="700" fill="#0B5A68">ORACLE VPS — Docker Compose (per-service CPU/RAM limits)</text>
+
+  <!-- Caddy -->
+  <rect x="430" y="330" width="200" height="190" rx="16" fill="url(#tealG)"/>
+  <text x="530" y="392" font-size="22" font-weight="700" fill="#FFFFFF" text-anchor="middle">Caddy</text>
+  <text x="530" y="422" font-size="13.5" fill="#D8EEF0" text-anchor="middle">HTTPS · TLS auto</text>
+  <text x="530" y="444" font-size="13.5" fill="#D8EEF0" text-anchor="middle">reverse proxy</text>
+  <text x="530" y="466" font-size="13.5" fill="#D8EEF0" text-anchor="middle">static cache</text>
+  <text x="530" y="498" font-size="12" fill="#A8D4D9" text-anchor="middle">0.3 CPU · 256 MB</text>
+
+  <!-- Next.js -->
+  <rect x="700" y="215" width="230" height="150" rx="16" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2.5"/>
+  <text x="815" y="262" font-size="21" font-weight="700" fill="#12303A" text-anchor="middle">Next.js Frontend</text>
+  <text x="815" y="290" font-size="13.5" fill="#5A6B72" text-anchor="middle">SSR / ISR · SEO pages</text>
+  <text x="815" y="312" font-size="13.5" fill="#5A6B72" text-anchor="middle">design system from Figma</text>
+  <text x="815" y="342" font-size="12" fill="#0E7C86" text-anchor="middle">1.0 CPU · 2 GB · stateless</text>
+
+  <!-- Rust API -->
+  <rect x="700" y="430" width="230" height="170" rx="16" fill="url(#goldG)"/>
+  <text x="815" y="478" font-size="21" font-weight="700" fill="#3A2C07" text-anchor="middle">Rust API (Axum)</text>
+  <text x="815" y="506" font-size="13.5" fill="#5E4A12" text-anchor="middle">ports &amp; adapters</text>
+  <text x="815" y="528" font-size="13.5" fill="#5E4A12" text-anchor="middle">capability RBAC · audit log</text>
+  <text x="815" y="550" font-size="13.5" fill="#5E4A12" text-anchor="middle">OpenAPI /api/v1</text>
+  <text x="815" y="582" font-size="12" fill="#7A5F18" text-anchor="middle">0.8 CPU · 512 MB · stateless</text>
+
+  <!-- Postgres -->
+  <rect x="1000" y="215" width="200" height="130" rx="16" fill="#12303A"/>
+  <text x="1100" y="262" font-size="20" font-weight="700" fill="#FFFFFF" text-anchor="middle">PostgreSQL 16</text>
+  <text x="1100" y="290" font-size="13" fill="#B9CDD3" text-anchor="middle">users · stories · chapters</text>
+  <text x="1100" y="310" font-size="13" fill="#B9CDD3" text-anchor="middle">comments · audit · FTS</text>
+  <text x="1100" y="332" font-size="12" fill="#8FB0B9" text-anchor="middle">0.6 CPU · 3 GB</text>
+
+  <!-- Redis -->
+  <rect x="1000" y="385" width="200" height="110" rx="16" fill="#FFFFFF" stroke="#B5523C" stroke-width="2.5"/>
+  <text x="1100" y="428" font-size="20" font-weight="700" fill="#12303A" text-anchor="middle">Redis</text>
+  <text x="1100" y="454" font-size="13" fill="#5A6B72" text-anchor="middle">rankings · cache · rate limit</text>
+  <text x="1100" y="478" font-size="12" fill="#B5523C" text-anchor="middle">0.2 CPU · 1 GB</text>
+
+  <!-- Object storage -->
+  <rect x="1000" y="535" width="200" height="110" rx="16" fill="#FFFFFF" stroke="#C19A3D" stroke-width="2.5"/>
+  <text x="1100" y="578" font-size="19" font-weight="700" fill="#12303A" text-anchor="middle">Object Storage</text>
+  <text x="1100" y="604" font-size="13" fill="#5A6B72" text-anchor="middle">covers · uploads (S3 port)</text>
+  <text x="1100" y="628" font-size="12" fill="#C19A3D" text-anchor="middle">local now -> R2 later</text>
+
+  <!-- Backup -->
+  <rect x="430" y="660" width="500" height="96" rx="16" fill="#FAF3E0" stroke="#E8C766" stroke-width="2"/>
+  <text x="680" y="700" font-size="17" font-weight="700" fill="#8A6D1F" text-anchor="middle">Backup cron -> off-site storage</text>
+  <text x="680" y="728" font-size="13" fill="#8A6D1F" text-anchor="middle">daily dump + WAL · restore drill before launch · headroom ~ 4.7 GB RAM</text>
+
+  <!-- Arrows -->
+  <path d="M270,425 L424,425" stroke="#0E7C86" stroke-width="3" marker-end="url(#arr)"/>
+  <text x="347" y="408" font-size="13" font-weight="700" fill="#0B5A68" text-anchor="middle">HTTPS</text>
+  <path d="M630,380 C665,350 665,320 694,300" stroke="#0E7C86" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+  <path d="M630,470 L694,500" stroke="#0E7C86" stroke-width="3" marker-end="url(#arr)"/>
+  <text x="662" y="462" font-size="12" fill="#5A6B72">pages</text>
+  <text x="640" y="512" font-size="12" fill="#5A6B72">API</text>
+  <path d="M815,430 L815,371" stroke="#C19A3D" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arrG)"/>
+  <text x="828" y="405" font-size="12" fill="#8A6D1F">SSR fetch</text>
+  <path d="M930,480 C965,450 965,330 994,295" stroke="#0E7C86" stroke-width="3" fill="none" marker-end="url(#arr)"/>
+  <text x="952" y="392" font-size="12" fill="#5A6B72">SQL</text>
+  <path d="M930,520 L994,470" stroke="#B5523C" stroke-width="2.5" marker-end="url(#arr)"/>
+  <path d="M930,560 L994,580" stroke="#C19A3D" stroke-width="2.5" marker-end="url(#arrG)"/>
+  <path d="M1100,345 L1100,700 L936,700" stroke="#C19A3D" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrG)"/>
+
+  <!-- Scale-out -->
+  <rect x="60" y="850" width="1480" height="120" rx="20" fill="#F7FAFA" stroke="#C9D8DB" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="92" y="890" font-size="17" font-weight="700" fill="#12303A">SCALE-OUT PATH — future, no rewrite (stateless services + ports)</text>
+  <g font-size="15" font-weight="600" fill="#0B5A68" text-anchor="middle">
+    <rect x="92" y="908" width="200" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
+    <text x="192" y="936">CDN in front</text>
+    <rect x="322" y="908" width="220" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
+    <text x="432" y="936">API replicas ×N</text>
+    <rect x="572" y="908" width="240" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
+    <text x="692" y="936">Postgres read replica</text>
+    <rect x="842" y="908" width="210" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
+    <text x="947" y="936">Meilisearch</text>
+    <rect x="1082" y="908" width="220" height="44" rx="22" fill="#FFFFFF" stroke="#C19A3D" stroke-width="2"/>
+    <text x="1192" y="936">Coins / VIP (flag on)</text>
+    <rect x="1332" y="908" width="176" height="44" rx="22" fill="#FFFFFF" stroke="#C19A3D" stroke-width="2"/>
+    <text x="1420" y="936">Mobile app</text>
+  </g>
+</svg>
