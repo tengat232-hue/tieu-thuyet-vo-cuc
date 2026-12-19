@@ -88,6 +88,7 @@
   <!-- Arrows -->
   <path d="M270,425 L424,425" stroke="#0E7C86" stroke-width="3" marker-end="url(#arr)"/>
   <text x="347" y="408" font-size="13" font-weight="700" fill="#0B5A68" text-anchor="middle">HTTPS</text>
+  <text x="347" y="448" font-size="11.5" font-weight="600" fill="#0B5A68" text-anchor="middle">via Cloudflare CDN</text>
   <path d="M630,380 C665,350 665,320 694,300" stroke="#0E7C86" stroke-width="3" fill="none" marker-end="url(#arr)"/>
   <path d="M630,470 L694,500" stroke="#0E7C86" stroke-width="3" marker-end="url(#arr)"/>
   <text x="662" y="462" font-size="12" fill="#5A6B72">pages</text>
@@ -105,7 +106,7 @@
   <text x="92" y="890" font-size="17" font-weight="700" fill="#12303A">SCALE-OUT PATH — future, no rewrite (stateless services + ports)</text>
   <g font-size="15" font-weight="600" fill="#0B5A68" text-anchor="middle">
     <rect x="92" y="908" width="200" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
-    <text x="192" y="936">CDN in front</text>
+    <text x="192" y="936">Paid WAF</text>
     <rect x="322" y="908" width="220" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>
     <text x="432" y="936">API replicas ×N</text>
     <rect x="572" y="908" width="240" height="44" rx="22" fill="#FFFFFF" stroke="#0E7C86" stroke-width="2"/>

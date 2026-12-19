@@ -101,7 +101,7 @@ Principle: **render on server what Google + first paint need; render on client o
 
 | Page | Mode | Why | Cache |
 |---|---|---|---|
-| Home, Genre, Ranking | ISR 60s | Same for everyone, SEO, fast | CDN/Caddy + Next ISR |
+| Home, Genre, Ranking | ISR 60s | Same for everyone, SEO, fast | Cloudflare CDN + Next ISR |
 | Story detail | ISR 300s + client islands (bookmark, follow, rating) | SEO + personal state | ISR; islands fetch per user |
 | Chapter reader | ISR, on-demand revalidation only | SEO, rendered once, served from cache | Re-rendered only on publish/edit (webhook); long `Cache-Control` for a future CDN |
 | Search results | SSR (query in URL) | Shareable, indexable | Short cache 30s |
@@ -111,8 +111,9 @@ Principle: **render on server what Google + first paint need; render on client o
 Mechanics:
 - **Streaming SSR:** shell + skeleton first, slow sections (comments, recommendations) stream in — first paint never waits for the slowest query.
 - **Minimal client components:** server components render HTML and ship no component JS; only interactive parts are client components (like button, reader controls). Note the App Router always ships the React/Next.js runtime (typically ~80–100 KB gzipped), so pages are never zero-JS. Chapter page budget: **first-party JS < 50 KB gzipped on top of the runtime**, checked in CI with a bundle-size report.
-- **Data fetching:** server components call Rust API directly (internal network); client islands call `/api/v1` with typed client generated from OpenAPI. One contract, no hand-written fetch shapes.
-- **Cache invalidation:** chapter publish/edit → the API's outbox dispatcher calls the Next.js revalidation webhook for the story, chapter and home pages. The webhook is authenticated with a shared secret from env. ISR cache is on local disk for one VPS; a shared cache handler (Redis) is required before running a second Next.js copy. Rankings recomputed in Redis, read as data, not rendered per request.
+- **Data fetching:** server components call Rust API directly (internal network); client islands call `/api/v1` with typed client generated from OpenAPI. One contract, no hand-written fetch shapes. **At most one personal request per page**, skipped entirely for guests (no session cookie); shared data (comment counts, rating summary) uses separate publicly cacheable calls.
+- **Prefetch policy:** automatic link prefetch is **off** for lists and grids (cover cards, ranking rows, chapter lists); links prefetch on hover/touch start instead. The only automatic prefetch is the next chapter at 70% scroll in the reader. Reason: default viewport prefetch multiplies requests per visitor (ARCHITECTURE §6.1 rule 2).
+- **Cache invalidation:** chapter publish/edit → the API's outbox dispatcher calls the Next.js revalidation webhook for the story, chapter and home pages, purges the same URLs at Cloudflare, then warms them before follower notifications go out (ARCHITECTURE §6.1 rule 3). The webhook is authenticated with a shared secret from env. ISR cache is on local disk for one VPS; a shared cache handler (Redis) is required before running a second Next.js copy. Rankings recomputed in Redis, read as data, not rendered per request.
 - **Images:** covers are converted to WebP in 3 sizes once, at upload (background job). Next.js runtime image optimization is **off** (`unoptimized` / custom loader picking the right pre-made size) so the 1-CPU frontend never resizes images per request. Lazy below fold, priority only hero/first row.
 - **Fonts:** self-hosted, subset Vietnamese, `font-display: swap`, preload Playfair + Be Vietnam Pro only.
 - **Failure states:** every data section has skeleton → content / empty / error-with-retry. API down ≠ blank page: ISR serves last good version.

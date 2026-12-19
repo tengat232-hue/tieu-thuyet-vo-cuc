@@ -49,7 +49,7 @@ Each module follows the loop in section 4 exactly. Independent modules may run i
 
 ### Phase 5 — Integration & full testing
 - Combine modules and run end-to-end tests of the main flows: sign up → read a story → comment; author publishes a chapter → staff approves → it appears; admin assigns permissions → staff are limited to exactly those permissions.
-- Check performance (1,000-concurrent load test, pass bar in ARCHITECTURE §6), basic security, and visual match with Figma.
+- Check performance (1,000-concurrent load test with the realistic peak profile and the origin-only run, pass bar in ARCHITECTURE §6 and §6.1), basic security, and visual match with Figma.
 - **Gate:** full test results.
 
 ### Phase 6 — Deploy
