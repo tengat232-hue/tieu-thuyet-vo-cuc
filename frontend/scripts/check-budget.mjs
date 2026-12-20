@@ -125,9 +125,15 @@ function routeJsSizes(nextDir) {
       }
     }
   }
-  console.error("DIAG: buildManifest keys:", Object.keys(buildManifest));
-  console.error("DIAG: frameworkFiles:", [...frameworkFiles]);
-
+  console.error("DIAG: buildManifest:", JSON.stringify(buildManifest, null, 2));
+  console.error("DIAG: appPaths:", JSON.stringify(appPaths));
+  console.error("DIAG: appRoutes:", JSON.stringify(appRoutes));
+  const indexHtmlPath = join(nextDir, "server", "app", "index.html");
+  if (existsSync(indexHtmlPath)) {
+    const html = readFileSync(indexHtmlPath, "utf8");
+    const scripts = html.match(/\/_next\/static\/[^"'\s]+\.js/g) ?? [];
+    console.error("DIAG: index.html scripts:", JSON.stringify([...new Set(scripts)]));
+  }
   for (const [publicRoute, info] of routeMap.entries()) {
     const jsFiles = new Set();
     if (info.serverFile) {
@@ -138,6 +144,7 @@ function routeJsSizes(nextDir) {
       );
       if (existsSync(crmPath)) {
         const text = readFileSync(crmPath, "utf8");
+        console.error(`DIAG: crm(${publicRoute}) len=${text.length} sample=${text.slice(0, 400)}`);
         const matches = text.match(/\/_next\/static\/[^"'\s]+\.js|static\/chunks\/[^"'\s]+\.js/g);
         if (matches) {
           for (const m of matches) {
