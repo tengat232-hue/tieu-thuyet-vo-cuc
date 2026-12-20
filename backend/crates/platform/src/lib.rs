@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod db;
+pub mod jobs;
 pub mod telemetry;
 #[cfg(feature = "testing")]
 pub mod testing;
