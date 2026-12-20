@@ -384,7 +384,7 @@ fn cron_field_matches(field: &str, value: u32) -> bool {
             let v = range.parse().unwrap_or(u32::MAX);
             (v, v)
         };
-        value >= lo && value <= hi && (value - lo) % step == 0
+        value >= lo && value <= hi && (value - lo).is_multiple_of(step)
     })
 }
 
@@ -394,8 +394,8 @@ fn cron_matches(expr: &str, unix_secs: i64) -> bool {
     if fields.len() != 5 {
         return false;
     }
-    let minute = ((unix_secs / 60) % 60) as u32;
-    let hour = ((unix_secs / 3600) % 24) as u32;
+    let minute = u32::try_from((unix_secs / 60).rem_euclid(60)).unwrap_or(0);
+    let hour = u32::try_from((unix_secs / 3600).rem_euclid(24)).unwrap_or(0);
     let days = unix_secs.div_euclid(86_400);
     // Civil date from days (Howard Hinnant's algorithm).
     let z = days + 719_468;
@@ -404,9 +404,9 @@ fn cron_matches(expr: &str, unix_secs: i64) -> bool {
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
-    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    let dow = (days + 4).rem_euclid(7) as u32; // 1970-01-01 = Thursday
+    let day = u32::try_from(doy - (153 * mp + 2) / 5 + 1).unwrap_or(0);
+    let month = u32::try_from(if mp < 10 { mp + 3 } else { mp - 9 }).unwrap_or(0);
+    let dow = u32::try_from((days + 4).rem_euclid(7)).unwrap_or(0); // 1970-01-01 = Thursday
     cron_field_matches(fields[0], minute)
         && cron_field_matches(fields[1], hour)
         && cron_field_matches(fields[2], day)
