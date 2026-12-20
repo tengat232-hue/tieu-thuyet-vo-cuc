@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::jobs::{NewJob, enqueue};
 use crate::module::Registry;
 
-/// Emit with a fresh UUIDv7 event id.
+/// Emit with a fresh `UUIDv7` event id.
 ///
 /// # Errors
 /// Propagates database and serialization errors.
