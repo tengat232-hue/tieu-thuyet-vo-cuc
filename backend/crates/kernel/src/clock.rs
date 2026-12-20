@@ -1,0 +1,37 @@
+//! Clock port: production uses `SystemClock`, tests use `FixedClock`.
+
+use crate::Timestamp;
+use std::sync::Mutex;
+use std::time::Duration;
+
+pub trait Clock: Send + Sync {
+    fn now(&self) -> Timestamp;
+}
+
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
+    }
+}
+
+pub struct FixedClock(Mutex<Timestamp>);
+
+impl FixedClock {
+    #[must_use]
+    pub const fn new(at: Timestamp) -> Self {
+        Self(Mutex::new(at))
+    }
+
+    pub fn advance(&self, d: Duration) {
+        let mut guard = self.0.lock().expect("fixed clock poisoned");
+        *guard = guard.add(d);
+    }
+}
+
+impl Clock for FixedClock {
+    fn now(&self) -> Timestamp {
+        *self.0.lock().expect("fixed clock poisoned")
+    }
+}

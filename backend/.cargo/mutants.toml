@@ -1,0 +1,11 @@
+# Mutation exclusions (docs/TESTING.md section 3.2)
+exclude_globs = [
+    "crates/*/src/**/generated/**",
+]
+exclude_re = [
+    "impl .*Display",
+    "impl .*Debug",
+    "fn fmt",
+    "tracing::",
+    "fn main",
+]
