@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kernel"]
+members = ["crates/kernel", "crates/platform"]
 
 [workspace.package]
 edition = "2024"
@@ -22,7 +22,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "time"] }
 time = { version = "0.3", features = ["serde", "parsing", "formatting", "macros"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util", "sync", "time"] }
 uuid = { version = "1", features = ["v7", "serde"] }
 unicode-normalization = "0.1"
 proptest = "1"
+async-trait = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+url = "2"
+wiremock = "0.6"
