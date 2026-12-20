@@ -27,7 +27,6 @@ The only status file agents read. It holds the project state and the **open** mo
 
 | ID | Title | Layer | Depends on | Status | Spec |
 |---|---|---|---|---|---|
-| M0-07 | Kernel: BlockDocument + validation | be | M0-02 | READY | [M0-07](specs/M0-07.md) |
 | M0-03 | platform: config from env + telemetry | be | M0-02 | READY | [M0-03](specs/M0-03.md) |
 | M0-04 | platform: DB pool, migrations, schema per module, test databases | be | M0-03, M0-25 | READY | [M0-04](specs/M0-04.md) |
 | M0-05 | platform: job queue, worker loop, scheduler | be | M0-04 | TESTS | [M0-05](specs/M0-05.md) |

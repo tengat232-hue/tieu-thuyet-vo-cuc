@@ -13,3 +13,4 @@ M0-25 | Local dev stack + just command contract | PR #21 | reports/M0-25.md | pr
 M0-02 | Rust workspace, toolchain, backend CI, kernel core types | PR #22 | reports/M0-02.md | provides: kernel ids (UUIDv7 x8, serde/sqlx), Timestamp UTC-Z, Clock/SystemClock/FixedClock, AppError; CI check-backend (PG18, VOCUC_TEST_DATABASE_URL) + mutation-backend
 M0-27 | Kernel: Actor, Capability, Ctx, pagination | PR #23 | reports/M0-27.md | provides: Capability x30 (DOMAIN §4) + CapabilitySet, Actor require 401/403, Ctx/RequestId, Cursor/PageRequest/Page
 M0-28 | Kernel: validation/slugs, CacheTag, Event trait | PR #24 | reports/M0-28.md | provides: normalize_vi, slugify, char_len_between, CacheTag+RankingKind, Event/is_valid_event_kind
+M0-07 | Kernel BlockDocument + validation | PR #34 | reports/M0-07.md | provides: kernel BlockDocument/Block/BlockType/Mark/MarkSpan/ParagraphId, validate/word_count/from_plain_text
