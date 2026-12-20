@@ -15,7 +15,7 @@ fn b64_encode(data: &[u8]) -> String {
             *chunk.get(1).unwrap_or(&0),
             *chunk.get(2).unwrap_or(&0),
         ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        let n = (u32::from(b[0]) << 16) + (u32::from(b[1]) << 8) + u32::from(b[2]);
         for i in 0..=chunk.len() {
             out.push(B64[(n >> (18 - 6 * i)) as usize & 63] as char);
         }
@@ -35,7 +35,7 @@ fn b64_decode(s: &str) -> Option<Vec<u8>> {
         }
         let mut n = 0_u32;
         for (i, v) in chunk.iter().enumerate() {
-            n |= v << (18 - 6 * i);
+            n += v << (18 - 6 * i);
         }
         out.push(u8::try_from((n >> 16) & 0xff).expect("masked"));
         if chunk.len() > 2 {
