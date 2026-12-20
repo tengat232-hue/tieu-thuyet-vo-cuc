@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/check-docs.py
 
   vectors:
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 testdata/vectors/generate.py
       - run: git diff --exit-code -- testdata/vectors
 
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: shellcheck deploy/agent/*.sh
       - name: compose config
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: just
@@ -87,19 +87,64 @@ jobs:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
       HEAD_REF: ${{ github.head_ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: the packs themselves are rustfmt-clean
         run: |
           shopt -s nullglob
           files=(acceptance/packs/*/*.rs)
           [ ${#files[@]} -eq 0 ] || (cd backend && rustfmt --edition 2024 --check "${files[@]/#/../}")
-      - name: install and run every acceptance pack that must pass
+      - name: select acceptance packs
+        id: packs
         run: |
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "packs: ${ids:-none}"
+          python3 - "$ids" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          from pathlib import Path
+          ids = sys.argv[1].split()
+          runners = set()
+          for mid in ids:
+              p = Path("acceptance/packs") / mid / "pack.json"
+              if p.is_file():
+                  for s in json.loads(p.read_text(encoding="utf-8")).get("suites", []):
+                      runners.add(s.get("runner"))
+          has_fe_files = (
+              Path("frontend/package.json").is_file()
+              and Path("frontend/.node-version").is_file()
+              and Path("frontend/pnpm-lock.yaml").is_file()
+          )
+          needs_fe = bool(runners & {"vitest", "playwright"}) and has_fe_files
+          needs_pw = ("playwright" in runners) and has_fe_files
+          print(f"fe={'true' if needs_fe else 'false'}")
+          print(f"pw={'true' if needs_pw else 'false'}")
+          PY
+      - uses: pnpm/action-setup@v6
+        if: steps.packs.outputs.fe == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        if: steps.packs.outputs.fe == 'true'
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        if: steps.packs.outputs.fe == 'true'
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium webkit
+        if: steps.packs.outputs.pw == 'true'
+        working-directory: frontend
+      - run: pnpm build
+        if: steps.packs.outputs.fe == 'true'
+        working-directory: frontend
+      - name: install and run every acceptance pack that must pass
+        env:
+          PACK_IDS: ${{ steps.packs.outputs.ids }}
+        run: |
           # packs.py overwrites the installed files with the pack copies, so
           # an edited copy on the branch is never what runs.
-          python3 scripts/acceptance/packs.py run $ids
+          python3 scripts/acceptance/packs.py run $PACK_IDS
 
   check-backend:
     name: backend (fmt, clippy, deny, tests)
@@ -120,7 +165,7 @@ jobs:
     env:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: just,cargo-deny
@@ -149,7 +194,7 @@ jobs:
     env:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: skip when no Rust changed
@@ -182,9 +227,214 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.diff.outputs.rust == 'true'
         with:
           name: mutants-out
           path: backend/mutants.out/
+          if-no-files-found: ignore
+
+  check-frontend:
+    name: frontend (lint, typecheck, audit, build, budget, tests)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: check if frontend exists
+        id: fe
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "skip: frontend/package.json not present"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.fe.outputs.exists == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        if: steps.fe.outputs.exists == 'true'
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: taiki-e/install-action@v2
+        if: steps.fe.outputs.exists == 'true'
+        with:
+          tool: just
+      - run: pnpm install --frozen-lockfile
+        if: steps.fe.outputs.exists == 'true'
+        working-directory: frontend
+      - name: just check-fe + test-fe
+        if: steps.fe.outputs.exists == 'true'
+        run: |
+          just check-fe
+          just test-fe
+
+  e2e:
+    name: e2e (playwright profiles)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: skip while no e2e tests exist
+        id: check
+        run: |
+          shopt -s nullglob globstar
+          specs=(frontend/e2e/**/*.spec.ts frontend/e2e/**/*.spec.tsx e2e/**/*.spec.ts e2e/**/*.spec.tsx)
+          if [ -f frontend/package.json ] && [ ${#specs[@]} -gt 0 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "skip: no e2e specs present"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.check.outputs.run == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        if: steps.check.outputs.run == 'true'
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: taiki-e/install-action@v2
+        if: steps.check.outputs.run == 'true'
+        with:
+          tool: just
+      - run: pnpm install --frozen-lockfile
+        if: steps.check.outputs.run == 'true'
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium webkit
+        if: steps.check.outputs.run == 'true'
+        working-directory: frontend
+      - run: pnpm build
+        if: steps.check.outputs.run == 'true'
+        working-directory: frontend
+      - run: just e2e
+        if: steps.check.outputs.run == 'true'
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.check.outputs.run == 'true'
+        with:
+          name: playwright-results
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+            e2e/test-results/
+          if-no-files-found: ignore
+
+  mutation-frontend:
+    name: mutation (changed TypeScript)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: skip when no TypeScript changed
+        id: diff
+        run: |
+          if [ ! -f frontend/package.json ]; then
+            echo "ts=false" >> "$GITHUB_OUTPUT"
+            echo "skip: frontend/package.json not present"
+            exit 0
+          fi
+          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src \
+            | grep -E '\.tsx?$' \
+            | grep -vE '\.(test|spec)\.tsx?$|\.d\.ts$|\.generated\.tsx?$' \
+            || true)
+          {
+            echo "files<<EOF_FILES"
+            echo "$files"
+            echo "EOF_FILES"
+          } >> "$GITHUB_OUTPUT"
+          if [ -n "$files" ]; then
+            echo "ts=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ts=false" >> "$GITHUB_OUTPUT"
+            echo "skip: no changed TypeScript files under frontend/src/"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.diff.outputs.ts == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        if: steps.diff.outputs.ts == 'true'
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        if: steps.diff.outputs.ts == 'true'
+        working-directory: frontend
+      - name: install acceptance packs for mutation run
+        if: steps.diff.outputs.ts == 'true'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
+      - name: stryker on changed files
+        if: steps.diff.outputs.ts == 'true'
+        working-directory: frontend
+        env:
+          CHANGED_FILES: ${{ steps.diff.outputs.files }}
+          HEAD_REF: ${{ github.head_ref }}
+          VOCUC_REPO_ROOT: ${{ github.workspace }}
+        run: |
+          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||' | paste -sd, -)
+          echo "mutating: $mutate"
+          pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
+          python3 - "$HEAD_REF" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path("..") / "scripts" / "acceptance"))
+          from packs import PACKS, branch_module
+          branch = sys.argv[1]
+          mid = branch_module(re.sub(r"^verify/", "module/", branch))
+          critical = False
+          if mid:
+              pj = PACKS / mid / "pack.json"
+              if pj.is_file():
+                  critical = bool(json.loads(pj.read_text(encoding="utf-8")).get("critical", False))
+          report = Path("reports/mutation/mutation.json")
+          if not report.is_file():
+              print("warning: reports/mutation/mutation.json not found; relying on stryker exit code")
+              sys.exit(0)
+          data = json.loads(report.read_text(encoding="utf-8"))
+          killed = survived = timeout = nocov = 0
+          survivors = []
+          for fname, fdata in data.get("files", {}).items():
+              for m in fdata.get("mutants", []):
+                  st = m.get("status")
+                  if st == "Killed":
+                      killed += 1
+                  elif st == "Timeout":
+                      timeout += 1
+                  elif st == "Survived":
+                      survived += 1
+                      loc = m.get("location", {}).get("start", {})
+                      survivors.append(f"{fname}:{loc.get('line')}:{loc.get('column')} {m.get('mutatorName')} ({m.get('replacement')!r})")
+                  elif st == "NoCoverage":
+                      nocov += 1
+                      loc = m.get("location", {}).get("start", {})
+                      survivors.append(f"{fname}:{loc.get('line')}:{loc.get('column')} [NoCoverage] {m.get('mutatorName')}")
+          total = killed + timeout + survived + nocov
+          score = 100.0 if total == 0 else 100.0 * (killed + timeout) / total
+          need = 100.0 if critical else 85.0
+          print(f"frontend mutation: module={mid or '(none)'} critical={critical} killed={killed} timeout={timeout} survived={survived} nocov={nocov} score={score:.1f}% (needs {need:.0f}%)")
+          if survivors:
+              print("Surviving / uncovered mutants:")
+              for s in survivors:
+                  print("  -", s)
+          if score + 1e-9 < need:
+              sys.exit(1)
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.diff.outputs.ts == 'true'
+        with:
+          name: stryker-report
+          path: frontend/reports/mutation/
           if-no-files-found: ignore
