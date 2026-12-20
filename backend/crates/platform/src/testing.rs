@@ -1,8 +1,14 @@
 //! Fast isolated test databases (WORKFLOW §5): one database per test,
 //! cloned from the migrated template `vocuc_template`, dropped on Drop.
+//!
+//! Lesson from the M0-05 pack hang (2026-12-20): every wait here has a
+//! deadline, and Drop never closes the pool — closing waits for tasks
+//! that may need the very runtime thread Drop is blocking (deadlock in
+//! a current-thread runtime). `DROP DATABASE ... WITH (FORCE)` lets
+//! PostgreSQL terminate the pool's connections instead.
 
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, PgConnection};
@@ -28,9 +34,11 @@ fn url_with_database(base: &str, database: &str) -> PgConnectOptions {
 async fn ensure_template(admin: &str) {
     TEMPLATE_READY
         .get_or_init(|| async {
-            let mut conn = PgConnection::connect(admin)
-                .await
-                .expect("connect to test database server");
+            let mut conn =
+                tokio::time::timeout(Duration::from_secs(10), PgConnection::connect(admin))
+                    .await
+                    .expect("connect to test database server: timed out")
+                    .expect("connect to test database server");
             let exists: bool =
                 sqlx::query_scalar("select exists(select 1 from pg_database where datname = $1)")
                     .bind(TEMPLATE)
@@ -49,8 +57,9 @@ async fn ensure_template(admin: &str) {
                 url.set_path(&format!("/{TEMPLATE}"));
                 url.to_string()
             };
-            migrate(&template_url)
+            tokio::time::timeout(Duration::from_secs(15), migrate(&template_url))
                 .await
+                .expect("migrate template database: timed out")
                 .expect("migrate template database");
         })
         .await;
@@ -72,13 +81,17 @@ impl TestDb {
         ensure_template(&admin).await;
         let unique = COUNTER.fetch_add(1, Ordering::Relaxed);
         let name = format!("vocuc_test_{}_{unique}", std::process::id());
-        let mut conn = PgConnection::connect(&admin)
+        let mut conn = tokio::time::timeout(Duration::from_secs(10), PgConnection::connect(&admin))
             .await
+            .expect("connect to test database server: timed out")
             .expect("connect to test database server");
-        sqlx::query(&format!("create database {name} template {TEMPLATE}"))
-            .execute(&mut conn)
-            .await
-            .expect("create test database from template");
+        tokio::time::timeout(
+            Duration::from_secs(10),
+            sqlx::query(&format!("create database {name} template {TEMPLATE}")).execute(&mut conn),
+        )
+        .await
+        .expect("create test database from template: timed out")
+        .expect("create test database from template");
         drop(conn);
         let db = Db::connect_with(url_with_database(&admin, &name), 5)
             .await
@@ -132,5 +145,3 @@ impl Drop for TestDb {
         let _ = handle.join();
     }
 }
-
-static _UNUSED: OnceLock<()> = OnceLock::new();
