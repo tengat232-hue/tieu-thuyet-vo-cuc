@@ -119,21 +119,21 @@ impl Config {
 
         let bind = match get("VOCUC_BIND") {
             None => "0.0.0.0:8080".parse().expect("static default"),
-            Some(v) => match v.parse::<SocketAddr>() {
-                Ok(addr) => addr,
-                Err(_) => {
+            Some(v) => {
+                if let Ok(addr) = v.parse::<SocketAddr>() {
+                    addr
+                } else {
                     problem("VOCUC_BIND", "must be a socket address");
                     "0.0.0.0:8080".parse().expect("static default")
                 }
-            },
+            }
         };
 
-        let database_url = match get("VOCUC_DATABASE_URL") {
-            Some(v) => Secret::new(v.to_owned()),
-            None => {
-                problem("VOCUC_DATABASE_URL", "is required");
-                Secret::new(String::new())
-            }
+        let database_url = if let Some(v) = get("VOCUC_DATABASE_URL") {
+            Secret::new(v.to_owned())
+        } else {
+            problem("VOCUC_DATABASE_URL", "is required");
+            Secret::new(String::new())
         };
         let database_migrator_url =
             get("VOCUC_DATABASE_MIGRATOR_URL").map(|v| Secret::new(v.to_owned()));
@@ -149,32 +149,18 @@ impl Config {
             &mut problem,
         );
 
-        let public_origin = match get("VOCUC_PUBLIC_ORIGIN") {
-            None => {
-                problem("VOCUC_PUBLIC_ORIGIN", "is required");
-                Url::parse("http://localhost").expect("static default")
-            }
-            Some(v) => match parse_origin(v) {
-                Some(url) => url,
-                None => {
-                    problem(
-                        "VOCUC_PUBLIC_ORIGIN",
-                        "must be an absolute http(s) origin without user info, path, query or fragment",
-                    );
-                    Url::parse("http://localhost").expect("static default")
-                }
-            },
-        };
+        let public_origin = parse_public_origin(get("VOCUC_PUBLIC_ORIGIN"), &mut problem);
 
         let trusted_proxy = match get("VOCUC_TRUSTED_PROXY") {
             None => None,
-            Some(v) => match v.parse::<IpAddr>() {
-                Ok(ip) => Some(ip),
-                Err(_) => {
+            Some(v) => {
+                if let Ok(ip) = v.parse::<IpAddr>() {
+                    Some(ip)
+                } else {
                     problem("VOCUC_TRUSTED_PROXY", "must be an IP address");
                     None
                 }
-            },
+            }
         };
 
         let revalidate_url = parse_service_url(
@@ -284,5 +270,33 @@ fn parse_service_url(
             problem(name, "must be an absolute http(s) URL");
             None
         }
+    }
+}
+
+fn parse_bind(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> SocketAddr {
+    let default: SocketAddr = "0.0.0.0:8080".parse().expect("static default");
+    match value {
+        None => default,
+        Some(v) => v.parse().unwrap_or_else(|_| {
+            problem("VOCUC_BIND", "must be a socket address");
+            default
+        }),
+    }
+}
+
+fn parse_public_origin(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> Url {
+    let default = Url::parse("http://localhost").expect("static default");
+    match value {
+        None => {
+            problem("VOCUC_PUBLIC_ORIGIN", "is required");
+            default
+        }
+        Some(v) => parse_origin(v).unwrap_or_else(|| {
+            problem(
+                "VOCUC_PUBLIC_ORIGIN",
+                "must be an absolute http(s) origin without user info, path, query or fragment",
+            );
+            default
+        }),
     }
 }
