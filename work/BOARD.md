@@ -44,7 +44,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12, M0-06 | TESTS | [M0-31](specs/M0-31.md) |
 | M0-18 | catalog handler `revalidate_pages` (revalidate → warm) | be | M0-10, M0-30 | TESTS | [M0-18](specs/M0-18.md) |
 | M0-33 | Architecture tests (graph, public surface, schema ownership) | be | M0-26, M0-12 | TESTS | [M0-33](specs/M0-33.md) |
-| M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | TESTS | [M0-13](specs/M0-13.md) |
+| M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | READY | [M0-13](specs/M0-13.md) |
 | M0-32 | API client, generated types, cache tags, error codes | fe | M0-13, M0-09 | TESTS | [M0-32](specs/M0-32.md) |
 | M0-14 | Chapter block renderer | fe | M0-32 | TESTS | [M0-14](specs/M0-14.md) |
 | M0-15 | Story page (ISR) | fe | M0-32 | TESTS | [M0-15](specs/M0-15.md) |
