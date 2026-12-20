@@ -20,7 +20,7 @@ The only status file agents read. It holds the project state and the **open** mo
 
 ## Statuses
 
-`TODO` = needs a spec · `TESTS` = spec approved, waiting for the chief engineer's acceptance pack (ADR-048), **cannot be claimed** · `READY` = spec approved and pack on `main`, can be claimed · `BLOCKED` = see note · `FAILED` = see report.
+`TODO` = needs a spec · `TESTS` = spec approved, waiting for its acceptance pack (ADR-048). **A coder cannot claim it; a test author can** (docs/TEST-AUTHOR-GUIDE.md) · `READY` = spec approved and pack on `main`, can be claimed · `BLOCKED` = see note · `FAILED` = see report.
 "In progress" is not written here: a remote branch `module/<id>-*` means claimed (AGENTS.md §4).
 
 ## Open modules (order = priority; take the first eligible row)
