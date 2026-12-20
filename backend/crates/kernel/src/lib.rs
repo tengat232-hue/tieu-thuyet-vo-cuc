@@ -3,6 +3,7 @@
 //! `BlockDocument` in M0-07. No I/O in this crate.
 
 pub mod actor;
+pub mod blocks;
 pub mod capability;
 pub mod clock;
 pub mod ctx;
@@ -12,6 +13,7 @@ pub mod page;
 pub mod time;
 
 pub use actor::{Actor, DeviceKey, RoleKey};
+pub use blocks::{Block, BlockDocument, BlockType, Mark, MarkSpan, ParagraphId};
 pub use capability::{Capability, CapabilitySet};
 pub use clock::{Clock, FixedClock, SystemClock};
 pub use ctx::{Ctx, RequestId};
