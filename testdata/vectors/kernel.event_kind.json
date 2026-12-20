@@ -1,0 +1,21 @@
+{
+  "rule": "^[a-z_]+\\.[a-z_]+\\.v[0-9]+$",
+  "consumers": [
+    "M0-28 event::vectors_kind"
+  ],
+  "valid": [
+    "catalog.chapter_published.v1",
+    "stats.read_counted.v12",
+    "a.b.v0"
+  ],
+  "invalid": [
+    "ChapterPublished",
+    "catalog.x",
+    "catalog.chapter_published",
+    "catalog.chapter-published.v1",
+    "Catalog.chapter_published.v1",
+    "catalog.chapter_published.v",
+    "catalog..v1",
+    ""
+  ]
+}

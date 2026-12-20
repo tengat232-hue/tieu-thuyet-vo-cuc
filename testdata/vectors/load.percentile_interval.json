@@ -1,0 +1,48 @@
+{
+  "rule": "95% distribution-free interval for the p-quantile: 1-based ranks floor(np − 1.96√(np(1−p))) and ceil(np + 1.96√(np(1−p))), clamped to [1, n] (outer rounding is conservative)",
+  "consumers": [
+    "M0-23 verdict.vectors_percentile_interval"
+  ],
+  "cases": [
+    {
+      "n": 100,
+      "p": 0.95,
+      "expected_ranks": [
+        90,
+        100
+      ]
+    },
+    {
+      "n": 500,
+      "p": 0.95,
+      "expected_ranks": [
+        465,
+        485
+      ]
+    },
+    {
+      "n": 2000,
+      "p": 0.95,
+      "expected_ranks": [
+        1880,
+        1920
+      ]
+    },
+    {
+      "n": 10000,
+      "p": 0.95,
+      "expected_ranks": [
+        9457,
+        9543
+      ]
+    },
+    {
+      "n": 60000,
+      "p": 0.95,
+      "expected_ranks": [
+        56895,
+        57105
+      ]
+    }
+  ]
+}

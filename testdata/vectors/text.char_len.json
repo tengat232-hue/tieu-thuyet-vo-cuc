@@ -1,0 +1,93 @@
+{
+  "rule": "number of Unicode scalar values after NFC",
+  "consumers": [
+    "M0-28 text::vectors_char_len"
+  ],
+  "cases": [
+    {
+      "name": "title",
+      "input": "Tiểu Thuyết Vô Cực",
+      "expected": 18
+    },
+    {
+      "name": "d_stroke",
+      "input": "Đấu Phá Thương Khung!!",
+      "expected": 22
+    },
+    {
+      "name": "lowercase_d",
+      "input": "đường đời",
+      "expected": 9
+    },
+    {
+      "name": "horn_u_o",
+      "input": "Người Ơi",
+      "expected": 8
+    },
+    {
+      "name": "stacked_tones",
+      "input": "Kiếm Hiệp Kỳ Duyên – Hồi Ức",
+      "expected": 27
+    },
+    {
+      "name": "all_tone_marks",
+      "input": "a à á ả ã ạ ă ằ ắ ẳ ẵ ặ â ầ ấ ẩ ẫ ậ",
+      "expected": 35
+    },
+    {
+      "name": "decomposed_input",
+      "input": "Tiểu Thuyết Vô Cực",
+      "expected": 18
+    },
+    {
+      "name": "digits",
+      "input": "Chương 123: Trở Về",
+      "expected": 18
+    },
+    {
+      "name": "emoji",
+      "input": "Truyện hay 😀🔥 nhất",
+      "expected": 18
+    },
+    {
+      "name": "extra_spaces",
+      "input": "  Vô   Cực \t Thiên\nĐạo  ",
+      "expected": 24
+    },
+    {
+      "name": "punctuation_only",
+      "input": "!!! ??? ...",
+      "expected": 11
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expected": 0
+    },
+    {
+      "name": "ascii",
+      "input": "Hello World 2026",
+      "expected": 16
+    },
+    {
+      "name": "mixed_case_vowels",
+      "input": "ÔNG LÃO ĐÁNH CÁ",
+      "expected": 15
+    },
+    {
+      "name": "long_title",
+      "input": "Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Kết Thúc",
+      "expected": 168
+    },
+    {
+      "name": "astral_emoji",
+      "input": "😀",
+      "expected": 1
+    },
+    {
+      "name": "combining_only_decomposed",
+      "input": "ế",
+      "expected": 1
+    }
+  ]
+}

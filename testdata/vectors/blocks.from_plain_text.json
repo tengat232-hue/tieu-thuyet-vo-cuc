@@ -1,0 +1,86 @@
+{
+  "rule": "normalise CRLF/CR → split on runs of blank (whitespace-only) lines → join a paragraph's lines with one space → collapse spaces; ids from a counter p1, p2, …",
+  "consumers": [
+    "M0-07 blocks::vectors_from_plain_text",
+    "M0-11 seed"
+  ],
+  "cases": [
+    {
+      "name": "two_paragraphs",
+      "input": "Đoạn một.\n\nĐoạn hai.",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "Đoạn một.",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "Đoạn hai.",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "single_newlines_join",
+      "input": "dòng a\ndòng b\n\ndòng c",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "dòng a dòng b",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "dòng c",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "crlf_and_blank_lines",
+      "input": "a\r\n\r\n\r\n  b  \r\n",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "b",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "whitespace_only_lines",
+      "input": "x\n   \n\t\ny",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "x",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "y",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expected_blocks": []
+    }
+  ]
+}

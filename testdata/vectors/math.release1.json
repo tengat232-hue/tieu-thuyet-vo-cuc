@@ -1,0 +1,366 @@
+{
+  "source": "docs/ALGORITHMS-MATH.md; consumed by the Release 1 specs that implement each formula",
+  "tolerance_relative": 1e-09,
+  "wilson_lower_bound_z1_96": [
+    {
+      "likes": 0,
+      "votes": 1,
+      "expected": 0.0
+    },
+    {
+      "likes": 1,
+      "votes": 1,
+      "expected": 0.20654329147389294
+    },
+    {
+      "likes": 3,
+      "votes": 3,
+      "expected": 0.4384939195509822
+    },
+    {
+      "likes": 95,
+      "votes": 100,
+      "expected": 0.8882480347279117
+    },
+    {
+      "likes": 50,
+      "votes": 100,
+      "expected": 0.40382982859014716
+    },
+    {
+      "likes": 0,
+      "votes": 10,
+      "expected": -2.0052288475052677e-17
+    },
+    {
+      "likes": 999,
+      "votes": 1000,
+      "expected": 0.9943572970398397
+    }
+  ],
+  "bayes_posterior_mean": [
+    {
+      "sum": 10,
+      "n": 2,
+      "m": 4.5,
+      "C": 3,
+      "expected": 4.7
+    },
+    {
+      "sum": 2400,
+      "n": 500,
+      "m": 4.5,
+      "C": 3,
+      "expected": 4.798210735586481
+    },
+    {
+      "sum": 10,
+      "n": 2,
+      "m": 4.5,
+      "C": 50,
+      "expected": 4.519230769230769
+    },
+    {
+      "sum": 0,
+      "n": 0,
+      "m": 4.5,
+      "C": 10,
+      "expected": 4.5
+    }
+  ],
+  "empirical_bayes_C": {
+    "stories_ratings": [
+      [
+        5,
+        5,
+        4,
+        5,
+        5,
+        4,
+        5
+      ],
+      [
+        3,
+        4,
+        3,
+        2,
+        3,
+        4,
+        3,
+        3
+      ],
+      [
+        4,
+        4,
+        5,
+        4,
+        3,
+        4
+      ],
+      [
+        2,
+        1,
+        2,
+        3,
+        2,
+        2
+      ],
+      [
+        5,
+        4,
+        5,
+        5,
+        5,
+        5,
+        4,
+        5,
+        5
+      ],
+      [
+        4
+      ]
+    ],
+    "expected_sigma2": 0.31803635432667693,
+    "expected_tau2": 1.3292586090589162,
+    "expected_C": 3.0,
+    "rule": "σ² pooled within-story over n≥2; τ² = sample var of means − mean(σ²/n), stories n≥5; C = clamp(σ²/τ², 3, 50), 50 if τ² ≤ 0"
+  },
+  "hot_log2_sum_H12": [
+    {
+      "events_hours_weight": [
+        [
+          0,
+          1
+        ]
+      ],
+      "expected_L": 0.0
+    },
+    {
+      "events_hours_weight": [
+        [
+          0,
+          1
+        ],
+        [
+          12,
+          1
+        ]
+      ],
+      "expected_L": 1.584962500721156
+    },
+    {
+      "events_hours_weight": [
+        [
+          0,
+          5
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          30,
+          3
+        ]
+      ],
+      "expected_L": 4.547497723482978
+    },
+    {
+      "events_hours_weight": [
+        [
+          1000,
+          1
+        ],
+        [
+          1000.5,
+          2
+        ]
+      ],
+      "expected_L": 84.94620688863701
+    }
+  ],
+  "chapter_spam_bound": {
+    "interval_hours": 6,
+    "H": 12,
+    "expected_bound_factor": 3.414213562373096
+  },
+  "gcra": [
+    {
+      "rate_per_s": 1,
+      "burst": 3,
+      "arrivals_s": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected_accept": [
+        true,
+        true,
+        true,
+        false
+      ]
+    },
+    {
+      "rate_per_s": 1,
+      "burst": 3,
+      "arrivals_s": [
+        0,
+        0.5,
+        1,
+        1.5,
+        2,
+        2.5,
+        3
+      ],
+      "expected_accept": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "rate_per_s": 1,
+      "burst": 3,
+      "arrivals_s": [
+        0,
+        0,
+        0,
+        10,
+        10,
+        10,
+        10
+      ],
+      "expected_accept": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false
+      ]
+    }
+  ],
+  "trigram_threshold": [
+    {
+      "n": 2,
+      "expected": 0.25
+    },
+    {
+      "n": 3,
+      "expected": 0.25
+    },
+    {
+      "n": 4,
+      "expected": 0.25
+    },
+    {
+      "n": 5,
+      "expected": 0.2833333333333333
+    },
+    {
+      "n": 6,
+      "expected": 0.35000000000000003
+    },
+    {
+      "n": 7,
+      "expected": 0.40454545454545454
+    },
+    {
+      "n": 8,
+      "expected": 0.45
+    },
+    {
+      "n": 9,
+      "expected": 0.48846153846153845
+    },
+    {
+      "n": 10,
+      "expected": 0.5214285714285714
+    },
+    {
+      "n": 11,
+      "expected": 0.5499999999999999
+    },
+    {
+      "n": 12,
+      "expected": 0.575
+    }
+  ],
+  "llr_g2": [
+    {
+      "k11": 2,
+      "ra": 3,
+      "rb": 3,
+      "U": 100000,
+      "expected": 39.6409231191501
+    },
+    {
+      "k11": 9000,
+      "ra": 30000,
+      "rb": 30000,
+      "U": 100000,
+      "expected": 0.0
+    },
+    {
+      "k11": 9300,
+      "ra": 30000,
+      "rb": 30000,
+      "U": 100000,
+      "expected": 20.336241162382066
+    },
+    {
+      "k11": 200,
+      "ra": 300,
+      "rb": 300,
+      "U": 100000,
+      "expected": 2121.8265723199584
+    }
+  ],
+  "anscombe_flag_threshold_z4": [
+    {
+      "mu": 4,
+      "expected_x": 17
+    },
+    {
+      "mu": 25,
+      "expected_x": 50
+    },
+    {
+      "mu": 100,
+      "expected_x": 145
+    },
+    {
+      "mu": 1000,
+      "expected_x": 1131
+    }
+  ],
+  "lsh_candidate_probability_b20_r5": [
+    {
+      "s": 0.3,
+      "expected": 0.04749425912497118
+    },
+    {
+      "s": 0.5,
+      "expected": 0.4700507153168765
+    },
+    {
+      "s": 0.7,
+      "expected": 0.9747805441880405
+    },
+    {
+      "s": 0.8,
+      "expected": 0.9996439421094793
+    },
+    {
+      "s": 0.9,
+      "expected": 0.9999999824090121
+    }
+  ],
+  "phash_random_match_d8": 2.781336121159862e-10
+}
