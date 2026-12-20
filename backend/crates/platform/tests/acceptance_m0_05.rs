@@ -114,12 +114,15 @@ fn fast_worker_opts(concurrency: usize) -> WorkerOptions {
     }
 }
 
-fn gates() -> &'static Mutex<HashMap<String, (Arc<Notify>, Arc<Notify>)>> {
-    static GATES: OnceLock<Mutex<HashMap<String, (Arc<Notify>, Arc<Notify>)>>> = OnceLock::new();
+type GatePair = (Arc<Notify>, Arc<Notify>);
+type GateMap = HashMap<String, GatePair>;
+
+fn gates() -> &'static Mutex<GateMap> {
+    static GATES: OnceLock<Mutex<GateMap>> = OnceLock::new();
     GATES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn register_gate(token: &str) -> (Arc<Notify>, Arc<Notify>) {
+fn register_gate(token: &str) -> GatePair {
     let started = Arc::new(Notify::new());
     let release = Arc::new(Notify::new());
     gates()
@@ -129,7 +132,7 @@ fn register_gate(token: &str) -> (Arc<Notify>, Arc<Notify>) {
     (started, release)
 }
 
-fn get_gate(token: &str) -> (Arc<Notify>, Arc<Notify>) {
+fn get_gate(token: &str) -> GatePair {
     gates()
         .lock()
         .unwrap()
@@ -535,8 +538,9 @@ mod jobs {
         let t = TestDb::new().await;
         init_runs_table(&t.db).await;
 
-        // Multi-byte Vietnamese error exceeding 2,048 bytes to verify UTF-8 safe truncation.
-        let long_msg = "lỗi tiếng Việt ".repeat(250);
+        // Byte 2048 lands mid-character inside a 3-byte Vietnamese 'ệ'
+        // ("lỗi " = 6 bytes; 6 + 680 * 3 = 2046, 6 + 681 * 3 = 2049).
+        let long_msg = format!("lỗi {}", "ệ".repeat(1000));
         assert!(long_msg.len() > MAX_ERROR_BYTES);
 
         let id = enqueue_one(
@@ -576,10 +580,10 @@ mod jobs {
         assert_eq!(row.attempts, 1, "permanent error must not be retried");
         assert!(row.is_dead && row.is_finished && !row.is_locked);
         let err_text = row.last_error.expect("last_error recorded");
-        assert!(err_text.starts_with("lỗi tiếng Việt"));
+        assert!(err_text.starts_with("lỗi "));
         assert!(
-            err_text.len() <= MAX_ERROR_BYTES,
-            "last_error must be truncated to <= {MAX_ERROR_BYTES} bytes, got {}",
+            (2046..=MAX_ERROR_BYTES).contains(&err_text.len()),
+            "last_error must truncate on a UTF-8 boundary near {MAX_ERROR_BYTES} bytes, got {}",
             err_text.len()
         );
 
@@ -933,7 +937,8 @@ mod jobs {
     #[tokio::test]
     async fn scheduler_one_per_slot_two_instances() {
         let t = TestDb::new().await;
-        let clock = Arc::new(FixedClock::new(ts("2026-12-20T10:00:00Z")));
+        let t0 = ts("2030-06-15T10:00:00Z");
+        let clock = Arc::new(FixedClock::new(t0));
         let schedules = || {
             vec![
                 ScheduleDef {
@@ -1002,21 +1007,36 @@ mod jobs {
         stop_task(&shutdown, s1).await;
         stop_task(&shutdown, s2).await;
 
-        let keys: Vec<Option<String>> =
-            sqlx::query_scalar("select dedupe_key from platform.jobs where kind = 'acc.tick'")
-                .fetch_all(t.db.pool())
-                .await
-                .unwrap();
-        assert_eq!(keys.len(), 2);
-        assert!(keys.iter().all(Option::is_some));
-        let unique: HashSet<&str> = keys.iter().filter_map(Option::as_deref).collect();
+        let rows: Vec<(Option<String>, Value, i64)> = sqlx::query_as(
+            "select dedupe_key, payload, extract(epoch from run_at)::bigint
+             from platform.jobs
+             where kind = 'acc.tick'
+             order by id",
+        )
+        .fetch_all(t.db.pool())
+        .await
+        .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|(k, _, _)| k.is_some()));
+        let unique: HashSet<&str> = rows.iter().filter_map(|(k, _, _)| k.as_deref()).collect();
         assert_eq!(unique.len(), 2, "each slot must have its own dedupe_key");
+        assert!(
+            rows.iter().all(|(_, p, _)| *p == json!({})),
+            "scheduled jobs must enqueue empty JSON object payload"
+        );
+        let slot1_epoch = t0.as_offset().unix_timestamp();
+        assert_eq!(rows[0].2, slot1_epoch, "slot 1 run_at must use clock.now()");
+        assert_eq!(
+            rows[1].2,
+            slot1_epoch + 600,
+            "slot 2 run_at must use clock.now()"
+        );
     }
 
     #[tokio::test]
     async fn scheduler_cron_utc_one_per_slot() {
         let t = TestDb::new().await;
-        let clock = Arc::new(FixedClock::new(ts("2026-12-20T19:59:00Z")));
+        let clock = Arc::new(FixedClock::new(ts("2030-06-15T19:59:00Z")));
         let schedules = || {
             vec![
                 ScheduleDef {
