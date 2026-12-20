@@ -23,13 +23,10 @@ use anyhow::anyhow;
 use axum::Router;
 use axum::routing::get;
 use kernel::{AppError, ErrorCode, Event, FixedClock, Timestamp};
-use platform::jobs::{
-    JobContext, JobError, JobHandlerDef, ScheduleDef, WorkerOptions, run_worker,
-};
+use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef, WorkerOptions, run_worker};
 use platform::testing::TestDb;
 use platform::{
-    AppState, Config, Db, ModuleDef, Ports, Registry, SubscriptionDef, emit, emit_with_id,
-    with_tx,
+    AppState, Config, Db, ModuleDef, Ports, Registry, SubscriptionDef, emit, emit_with_id, with_tx,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -121,8 +118,7 @@ where
 }
 
 fn ts(rfc3339: &str) -> Timestamp {
-    serde_json::from_value(Value::String(rfc3339.to_owned()))
-        .expect("valid RFC3339 timestamp")
+    serde_json::from_value(Value::String(rfc3339.to_owned())).expect("valid RFC3339 timestamp")
 }
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -178,18 +174,14 @@ fn sample_event() -> SampleChapterPublished {
 fn noop_handler(
     _ctx: JobContext,
     _payload: Value,
-) -> std::pin::Pin<
-    Box<dyn std::future::Future<Output = Result<(), JobError>> + Send + 'static>,
-> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), JobError>> + Send + 'static>> {
     Box::pin(async { Ok(()) })
 }
 
 fn crash_after_commit_handler(
     ctx: JobContext,
     payload: Value,
-) -> std::pin::Pin<
-    Box<dyn std::future::Future<Output = Result<(), JobError>> + Send + 'static>,
-> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), JobError>> + Send + 'static>> {
     Box::pin(async move {
         let event_id = payload["eventId"]
             .as_str()
@@ -554,56 +546,80 @@ mod events {
             .execute(t.db.pool())
             .await
             .unwrap();
-            wait_until(
-                Duration::from_secs(5),
-                "attempt 2 finishes job",
-                || async {
-                    let row: (i32, bool, bool) = sqlx::query_as(
-                        "select attempts::int, (finished_at is not null), (dead_at is not null)
+            wait_until(Duration::from_secs(5), "attempt 2 finishes job", || async {
+                let row: (i32, bool, bool) = sqlx::query_as(
+                    "select attempts::int, (finished_at is not null), (dead_at is not null)
                          from platform.jobs where kind = 'acc.once_handler'",
-                    )
-                    .fetch_one(t.db.pool())
-                    .await
-                    .unwrap();
-                    (
-                        row.1,
-                        format!(
-                            "attempts={}, finished={}, dead={}",
-                            row.0, row.1, row.2
-                        ),
-                    )
-                },
-            )
+                )
+                .fetch_one(t.db.pool())
+                .await
+                .unwrap();
+                (
+                    row.1,
+                    format!("attempts={}, finished={}, dead={}", row.0, row.1, row.2),
+                )
+            })
             .await;
 
             // Redelivering the exact same event_id after completion is also a no-op.
+            // (The redelivered row is a fresh job, so its attempt 1 also simulates a crash.)
             let mut conn2 = t.db.pool().acquire().await.unwrap();
             emit_with_id(&mut conn2, &registry, &clock, fixed_id, &sample_event())
                 .await
                 .unwrap();
-            wait_until(
-                Duration::from_secs(5),
-                "redelivery job finishes",
-                || async {
-                    let done: i64 = sqlx::query_scalar(
-                        "select count(*) from platform.jobs
-                         where kind = 'acc.once_handler' and finished_at is not null",
-                    )
-                    .fetch_one(t.db.pool())
-                    .await
-                    .unwrap();
-                    (done == 2, format!("finished_jobs={done}/2"))
-                },
-            )
-            .await;
-            guard.stop().await;
-
-            let counter: i32 = sqlx::query_scalar(
-                "select val from platform.acc_effect_counter where id = 1",
+            let redelivery_id: i64 = sqlx::query_scalar(
+                "select id from platform.jobs
+                 where kind = 'acc.once_handler'
+                 order by id desc
+                 limit 1",
             )
             .fetch_one(t.db.pool())
             .await
             .unwrap();
+            wait_until(
+                Duration::from_secs(5),
+                "redelivery attempt 1 releases lock",
+                || async {
+                    let row: (i32, bool) = sqlx::query_as(
+                        "select attempts::int, (locked_until is not null)
+                         from platform.jobs where id = $1",
+                    )
+                    .bind(redelivery_id)
+                    .fetch_one(t.db.pool())
+                    .await
+                    .unwrap();
+                    (
+                        row.0 == 1 && !row.1,
+                        format!("attempts={}, locked={}", row.0, row.1),
+                    )
+                },
+            )
+            .await;
+            sqlx::query(
+                "update platform.jobs set run_at = now() - interval '1 second' where id = $1",
+            )
+            .bind(redelivery_id)
+            .execute(t.db.pool())
+            .await
+            .unwrap();
+            wait_until(Duration::from_secs(5), "redelivery job finishes", || async {
+                let done: i64 = sqlx::query_scalar(
+                    "select count(*) from platform.jobs
+                     where kind = 'acc.once_handler' and finished_at is not null",
+                )
+                .fetch_one(t.db.pool())
+                .await
+                .unwrap();
+                (done == 2, format!("finished_jobs={done}/2"))
+            })
+            .await;
+            guard.stop().await;
+
+            let counter: i32 =
+                sqlx::query_scalar("select val from platform.acc_effect_counter where id = 1")
+                    .fetch_one(t.db.pool())
+                    .await
+                    .unwrap();
             assert_eq!(
                 counter, 1,
                 "effect must be applied exactly once across crash + retry + redelivery"
@@ -627,8 +643,7 @@ mod events {
 
             let jobs = fetch_jobs(&t.db).await;
             assert_eq!(jobs.len(), 2);
-            let keys: HashSet<String> =
-                jobs.into_iter().filter_map(|(_, k, _)| k).collect();
+            let keys: HashSet<String> = jobs.into_iter().filter_map(|(_, k, _)| k).collect();
             assert_eq!(keys.len(), 2);
         })
         .await;
@@ -821,22 +836,22 @@ mod module {
     async fn registry_collects_all_metadata() {
         run_with_timeout("module::registry_collects_all_metadata", async {
             let t = TestDb::new().await;
-            let registry =
-                Arc::new(Registry::build(&[alpha_module(), beta_module()]).unwrap());
+            let registry = Arc::new(Registry::build(&[alpha_module(), beta_module()]).unwrap());
 
-            let job_kinds: HashSet<&str> =
-                registry.job_handlers().into_iter().map(|h| h.kind).collect();
+            let job_kinds: HashSet<&str> = registry
+                .job_handlers()
+                .into_iter()
+                .map(|h| h.kind)
+                .collect();
             assert_eq!(
                 job_kinds,
                 HashSet::from(["alpha.handle", "beta.handle", "beta.other"])
             );
 
-            let sched_kinds: Vec<&str> =
-                registry.schedules().into_iter().map(|s| s.kind).collect();
+            let sched_kinds: Vec<&str> = registry.schedules().into_iter().map(|s| s.kind).collect();
             assert_eq!(sched_kinds, vec!["alpha.handle"]);
 
-            let err_codes: HashSet<&str> =
-                registry.error_codes().into_iter().collect();
+            let err_codes: HashSet<&str> = registry.error_codes().into_iter().collect();
             assert_eq!(
                 err_codes,
                 HashSet::from(["alpha.not_found", "beta.conflict"])
