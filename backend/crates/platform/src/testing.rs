@@ -26,13 +26,11 @@ fn url_for(db_name: &str) -> String {
 async fn ensure_template() {
     TEMPLATE
         .get_or_init(|| async {
-            let mut admin = tokio::time::timeout(
-                Duration::from_secs(10),
-                PgConnection::connect(&admin_url()),
-            )
-            .await
-            .expect("admin connect timeout")
-            .expect("admin connect");
+            let mut admin =
+                tokio::time::timeout(Duration::from_secs(10), PgConnection::connect(&admin_url()))
+                    .await
+                    .expect("admin connect timeout")
+                    .expect("admin connect");
             let exists: i64 = tokio::time::timeout(
                 Duration::from_secs(10),
                 sqlx::query_scalar("select count(*) from pg_database where datname = $1")
@@ -90,13 +88,11 @@ impl TestDb {
         ensure_template().await;
         let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
         let name = format!("vocuc_test_{}_{seq}", std::process::id());
-        let mut admin = tokio::time::timeout(
-            Duration::from_secs(10),
-            PgConnection::connect(&admin_url()),
-        )
-        .await
-        .expect("admin connect timeout")
-        .expect("admin connect");
+        let mut admin =
+            tokio::time::timeout(Duration::from_secs(10), PgConnection::connect(&admin_url()))
+                .await
+                .expect("admin connect timeout")
+                .expect("admin connect");
         tokio::time::timeout(
             Duration::from_secs(10),
             sqlx::query(&format!(
