@@ -71,6 +71,12 @@ fn error_constructors_set_status() {
     assert_eq!(AppError::forbidden("auth.forbidden").status, 403);
     assert_eq!(AppError::conflict("story.conflict").status, 409);
     assert_eq!(AppError::internal(anyhow::anyhow!("x")).status, 500);
+    let mut fields = std::collections::BTreeMap::new();
+    fields.insert("title".to_string(), "required");
+    let err = AppError::invalid("story.invalid", fields);
+    assert_eq!(err.fields.unwrap().get("title"), Some(&"required"));
+    assert!(AppError::internal(anyhow::anyhow!("x")).source.is_some());
+    assert!(AppError::not_found("story.not_found").source.is_none());
 }
 
 #[tokio::test]
