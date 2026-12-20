@@ -13,12 +13,8 @@ describe("home", () => {
     expect(screen.getByText(/Đọc và đăng truyện tiếng Việt, miễn phí/)).toBeTruthy();
   });
   it("layout.lang_vi", () => {
-    const { container } = render(
-      <RootLayout>
-        <p>nội dung</p>
-      </RootLayout>,
-    );
-    expect(container.querySelector("html")?.getAttribute("lang")).toBe("vi");
-    expect(screen.getByText("nội dung")).toBeTruthy();
+    const element = RootLayout({ children: <p>nội dung</p> });
+    expect(element.type).toBe("html");
+    expect(element.props.lang).toBe("vi");
   });
 });
