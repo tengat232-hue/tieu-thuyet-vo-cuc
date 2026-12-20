@@ -83,7 +83,7 @@ fn text_vectors_slugify() {
 #[test]
 fn text_vectors_char_len() {
     for case in vectors("text.char_len")["cases"].as_array().unwrap() {
-        let n = case["expected"].usize::try_from(case["expected"].as_u64().unwrap()).unwrap();
+        let n = usize::try_from(case["expected"].as_u64().unwrap()).unwrap();
         let input = case["input"].as_str().unwrap();
         assert!(char_len_between(input, n, n), "case {}", case["name"]);
         assert!(
