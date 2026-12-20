@@ -1,37 +1,54 @@
 name: guard
 
-# Test-integrity guard (ADR-048). pull_request_target runs THIS file and the
-# guard script as they are on main, so a pull request cannot change the rules
-# that judge it. The PR's commits are fetched as data only: nothing from the
-# PR is checked out into the working tree or executed.
+# Test-integrity guard (ADR-048).
+# workflow_run always runs THIS file and the guard script as they are on
+# main (the default branch), so a pull request cannot change the rules that
+# judge it. (pull_request_target is blocked by default in public repos since
+# 2026-12-02.) The PR's commit is fetched as data only: nothing from the PR is
+# checked out into the working tree or executed. The result is posted as the
+# commit status "test-integrity guard (ADR-048)", which branch protection
+# requires from the GitHub Actions app only.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, edited]
+  workflow_run:
+    workflows: [ci]
+    types: [requested]
 
 permissions:
   contents: read
+  statuses: write
 
 concurrency:
-  group: guard-${{ github.event.pull_request.number }}
+  group: guard-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
 jobs:
   guard:
     name: test-integrity guard (ADR-048)
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      CONTEXT: test-integrity guard (ADR-048)
     steps:
+      - name: mark pending
+        run: gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=pending -f context="$CONTEXT" -f description="running" -f target_url="$RUN_URL" >/dev/null
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: fetch the PR head as data
-        env:
-          PR: ${{ github.event.pull_request.number }}
-        run: git fetch --no-tags origin "pull/${PR}/head:refs/guard/pr-head"
-      - name: check the PR against the rules on main
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: python3 scripts/acceptance/guard.py --base "$BASE" --head refs/guard/pr-head --branch "$HEAD_REF"
+      - name: fetch the PR commit as data
+        run: git fetch --no-tags "https://github.com/$REPO.git" "$HEAD_SHA"
+      - name: check the PR against the rules on main and post the result
+        run: |
+          set +e
+          python3 scripts/acceptance/guard.py --base origin/main --head "$HEAD_SHA" --branch "$HEAD_BRANCH"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then state=success; desc="guard ok"; else state=failure; desc="test-integrity violations: open Details"; fi
+          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state="$state" -f context="$CONTEXT" -f description="$desc" -f target_url="$RUN_URL" >/dev/null
+          exit "$rc"
