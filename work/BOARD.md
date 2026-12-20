@@ -26,7 +26,6 @@ The only status file agents read. It holds the project state and the **open** mo
 
 | ID | Title | Layer | Depends on | Status | Spec |
 |---|---|---|---|---|---|
-| M0-25 | Local dev stack (`compose.dev.yml`, PostgreSQL 18, Mailpit) + `justfile` command contract | ops | M0-01 | READY | [M0-25](specs/M0-25.md) |
 | M0-02 | Rust workspace, toolchain, backend CI, kernel ids/time/errors | be | M0-01, M0-25 | READY | [M0-02](specs/M0-02.md) |
 | M0-27 | Kernel: Actor, Capability, Ctx, pagination | be | M0-02 | READY | [M0-27](specs/M0-27.md) |
 | M0-28 | Kernel: Vietnamese text/slugs, CacheTag, Event trait | be | M0-02 | READY | [M0-28](specs/M0-28.md) |
