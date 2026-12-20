@@ -130,8 +130,13 @@ jobs:
           tool: cargo-mutants
       - name: cargo mutants --in-diff
         if: steps.diff.outputs.rust == 'true'
-        working-directory: backend
-        run: cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
+        run: |
+          # cargo-mutants copies only backend/; materialize the vectors
+          # symlink so include_str! resolves inside the copy.
+          rm backend/testdata
+          cp -r testdata backend/testdata
+          cd backend
+          cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
       - uses: actions/upload-artifact@v4
         if: always() && steps.diff.outputs.rust == 'true'
         with:
