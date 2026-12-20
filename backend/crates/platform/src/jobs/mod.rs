@@ -470,6 +470,8 @@ mod tests {
         assert!(!cron_matches("40-50 12 * * *", unix));
         assert!(cron_matches("0,34,59 12 * * *", unix));
         assert!(!cron_matches("0,59 12 * * *", unix));
+        assert!(cron_field_matches("1-10/3", 4));
+        assert!(!cron_field_matches("1-10/3", 5));
         assert!(!cron_matches("* * * *", unix));
         assert!(!cron_matches("34 12 * * * *", unix));
     }
