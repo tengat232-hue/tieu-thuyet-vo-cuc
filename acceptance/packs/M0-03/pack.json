@@ -30,6 +30,7 @@
     "config::env_example_matches_fields",
     "telemetry::emits_json_line",
     "telemetry::span_fields_included",
+    "telemetry::init_installs_global_subscriber",
     "telemetry::level_filters"
   ],
   "coder_must_add": [

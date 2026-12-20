@@ -488,6 +488,16 @@ mod telemetry {
     }
 
     #[test]
+    fn init_installs_global_subscriber() {
+        platform::init_telemetry("info");
+        assert!(
+            tracing::dispatcher::has_been_set(),
+            "a global subscriber is installed"
+        );
+        platform::init_telemetry("debug"); // a second call must not panic
+    }
+
+    #[test]
     fn level_filters() {
         let lines = capture("warn", || {
             tracing::info!(target: "acc_m0_03", "dropped");

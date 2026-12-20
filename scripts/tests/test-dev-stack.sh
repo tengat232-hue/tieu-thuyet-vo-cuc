@@ -6,13 +6,15 @@ cd "$(dirname "$0")/../.."
 pass() { echo "PASS: $1"; }
 fail() { echo "FAIL: $1"; exit 1; }
 
-# skip_rules: missing parts print skip lines, exit 0
-out="$(just test)"
-echo "$out"
+# skip_rules: a missing part prints a skip line and exits 0. Only the missing
+# parts are run here: the real backend/frontend suites need PostgreSQL and run
+# in the CI jobs backend, acceptance and frontend (ADR-048).
 if [ ! -f backend/Cargo.toml ]; then
+  out="$(just test-be)"; echo "$out"
   grep -q "skip: backend not present" <<<"$out" || fail "skip_rules backend"
 fi
 if [ ! -f frontend/package.json ]; then
+  out="$(just test-fe)"; echo "$out"
   grep -q "skip: frontend not present" <<<"$out" || fail "skip_rules frontend"
 fi
 pass "skip_rules"

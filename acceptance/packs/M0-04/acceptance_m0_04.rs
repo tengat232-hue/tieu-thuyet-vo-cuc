@@ -281,6 +281,29 @@ mod db {
         assert!(started.elapsed() < Duration::from_secs(15));
     }
 
+    #[tokio::test]
+    async fn ping_detects_lost_database() {
+        let name = unique("acc_m0_04_ping");
+        let mut a = admin().await;
+        sqlx::query(&format!("create database \"{name}\""))
+            .execute(&mut a)
+            .await
+            .unwrap();
+        let url = url_for(&name);
+        let db = Db::connect(&config(&[("VOCUC_DATABASE_URL", url.as_str())]))
+            .await
+            .unwrap();
+        db.ping().await.expect("ping while the database exists");
+        sqlx::query(&format!("drop database \"{name}\" with (force)"))
+            .execute(&mut a)
+            .await
+            .unwrap();
+        let r = tokio::time::timeout(Duration::from_secs(15), db.ping())
+            .await
+            .expect("ping must not hang");
+        assert!(r.is_err(), "ping must report a lost database");
+    }
+
     /// Resource budget: the pool never exceeds the configured size
     /// (ALGORITHMS §2: 10 serve / 4 worker).
     #[tokio::test]

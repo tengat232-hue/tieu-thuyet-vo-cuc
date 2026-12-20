@@ -22,6 +22,7 @@
     "db::migrate_idempotent",
     "db::schemas_created",
     "db::app_pool_uses_app_url",
+    "db::ping_detects_lost_database",
     "db::pool_size_from_config",
     "testing::parallel_isolated",
     "testing::dropped_after_use",
