@@ -412,7 +412,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Context.** The project shares a 3-core machine (2.7 CPU budget). Traffic is read-mostly (≥ 10,000 reads per write) and Zipf-distributed.
 
 **Decision.**
-- **Every hot-path algorithm is recorded in [ALGORITHMS.md](ALGORITHMS.md)** with its cost on this machine and the threshold for changing it.
+- **Every hot-path algorithm is recorded in [ALGORITHMS.md](ALGORITHMS.md)** with its cost on this machine and the threshold for changing it; proofs and parameter estimation are in [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md), and each result has a named property test.
 - **Reader requests only read precomputed data**; aggregation, sorting of large sets and external calls run in jobs.
 - **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; hourly stats for hot ranking; Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
 - **Corrections** to DATA-MODEL, BACKEND, M0-03, M0-21 and M0-26 are listed in ALGORITHMS §14.

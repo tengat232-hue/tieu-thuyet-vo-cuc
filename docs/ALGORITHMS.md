@@ -1,6 +1,6 @@
 # Algorithms and data structures
 
-Status: proposed (ADR-044). Owner: chief engineer. Read the section for your module only.
+Status: proposed (ADR-044). Owner: chief engineer. Read the section for your module only. Proofs, derivations and parameter estimation: [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md).
 
 This project runs on a shared machine with a budget of 2.7 CPU and about 5.4 GB of RAM (DEPLOYMENT.md). Every hot path is therefore chosen by its cost, not by habit. Each choice below states the situation, the algorithm, its cost in O-notation **and in real numbers for this machine**, and the threshold at which to change it. A module spec that touches one of these situations cites the section here, and its tests check the stated property.
 
@@ -39,7 +39,7 @@ Contents:
 ## 2. Capacity math
 
 **Little's law** (L = λ·W) sizes every pool. The number of requests in flight equals the arrival rate times the time each one takes.
-- Origin at 30 views/s, with nginx serving 90% from its micro-cache (h = 0.9), leaves λ = 3 renders/s. At W = 60 ms per render, L = 0.18. One Next.js core is about 20% busy.
+- Origin at 30 views/s: with the cache classes of ALGORITHMS-MATH §1, nginx serves about 70–85% of requests; the rest (≈ 5–9 requests/s) are served by Next.js **from its ISR cache** (a file read, a few ms). Renders happen only after a change, in the background. At 9 requests/s × 5 ms plus about 1 render/s × 60 ms, L ≈ 0.1: one Next.js core is about 10% busy.
 - API behind it: 3 requests/s × 15 ms gives 0.05 connections in flight. With bursts, autocomplete and logged-in traffic, plan for 10 times that, about 0.5.
 
 **Queueing headroom (M/M/1).** Waiting time is W = S / (1 − ρ), where S is the service time and ρ the utilisation.
@@ -59,10 +59,7 @@ At ρ = 0.9, latency is ten times the service time. **Every CPU-bound component 
 
 This replaces the default of 20 in M0-03 (§14).
 
-**nginx micro-cache hit ratio.** With Zipf s = 1 over N objects and a cache holding the C most popular, the hit ratio is h ≈ ln C / ln N.
-- At N = 50,000 pages, a 30-second cache holding the top 2,000 gives h ≈ ln 2000 / ln 50000 ≈ 0.70.
-- `proxy_cache_lock` merges simultaneous misses into one upstream request, which brings the ratio for the hottest pages close to 1.
-- Next.js keeps every rendered page on disk (§11), so a micro-cache miss is still a file read, not a render.
+**nginx cache hit ratio.** Derived exactly in ALGORITHMS-MATH §1 (TTL cache theorem): a 30-second TTL serves only 20–43% under Zipf traffic. Hence long TTLs with event-driven refresh for chapter and story pages. `proxy_cache_lock` merges simultaneous misses, and Next.js keeps every rendered page on disk (§11), so a miss is a file read, not a render.
 
 ## 3. Text and Unicode
 
@@ -156,15 +153,11 @@ Cost: GIN lookup O(k log n). At 50,000 stories, the full query is under 10 ms.
 
 All rankings are computed by the worker every 10 minutes into `ranking_snapshots`. They are never computed on a reader's request.
 
-**Hot** (ARCHITECTURE §8, unchanged): `(reads_24h + 5·follows_24h + 3·comments_24h + 4·ratings_24h) / (hours_since_last_chapter + 2)^1.2`
-- Input comes from **`stats.story_stats_hourly`** (new): one row per (story, hour), only for active stories, partitioned by day, kept 8 days.
-- A sliding 24-hour window is then a sum over at most 24 rows per story.
-- At about 2,000 active stories, that is about 48,000 rows a day, and the whole computation takes under 50 ms.
-- The daily table cannot give "last 24 hours" without a half-day error at midnight.
+**Hot:** an exponentially decayed score with a 12-hour half-life, stored as five log-domain sums per story and updated in O(1) at each flush. The order changes only when events arrive, and weights apply at query time. Derivation, bounds and tests: ALGORITHMS-MATH §3. No hourly table is needed.
 
 **Weekly / monthly:** sums over `story_stats_daily`, using the same weights as hot.
 
-**Top-rated (Bayesian average):** `score = (C·m + Σratings) / (C + n)`, where m is the site-wide mean rating and C = 10.
+**Top-rated (Bayesian average):** `score = (C·m + Σratings) / (C + n)`, where m is the site-wide mean rating and C is estimated nightly by empirical Bayes, clamped to [3, 50] (ALGORITHMS-MATH §4).
 - A story with 2 five-star ratings does not outrank one with 500 ratings averaging 4.8.
 - It is computed in O(1) from `rating_sum` and `rating_count`.
 
@@ -245,7 +238,7 @@ Cost at 100,000 readers ≈ 10⁸ hash operations at worst, about 1–2 minutes 
 |---|---|---|
 | Rate limits per key (ADR-009) | **GCRA** (generic cell rate algorithm, `governor` crate) | one 8-byte "theoretical arrival time" per key instead of the two fields of a token bucket; O(1) per check; exact burst semantics |
 | Rate-limit key table | bounded map with TinyLFU eviction, at most 100,000 keys (≈ 3 MB) | an attack spreading over many IPs cannot exhaust memory |
-| Job retries | `min(2^attempt × 5 s, 1 h)` + jitter (M0-05) | after a shared outage, jitter spreads the retries out instead of sending them all at once |
+| Job retries | full jitter: uniform on `[0, min(2^attempt × 5 s, 1 h)]` (M0-05, ALGORITHMS-MATH §11) | after a shared outage, jitter spreads the retries out instead of sending them all at once |
 | Scheduled heavy jobs | rankings every 10 min at a random offset, recommendations at 03:00, partitions at 00:05 Vietnam time | heavy jobs never overlap each other or peak reading hours (19:00–24:00) |
 | Password hashing | Argon2id, at most 4 at once (BACKEND §3) | about 19 MiB each → at most 76 MiB; login bursts queue instead of exhausting memory |
 
@@ -268,7 +261,7 @@ Paragraph comments (Release 1) point to a `ParagraphId` and character offsets in
 | DATA-MODEL `stories` | `search` tsvector generated through `unaccent`, from pen name and tags | `search_doc` tsvector + `title_norm`, written by catalog from Rust `normalize_vi` | a generated column cannot read other tables, and `unaccent` is not IMMUTABLE, so the original migration would not run (§7) |
 | DATA-MODEL `stories` | counters on the stories row | `catalog.story_counters`, a narrow table with fillfactor 80 | HOT updates; no rewrite of the wide row (§4) |
 | DATA-MODEL `chapter_revisions.content` | jsonb | jsonb `COMPRESSION lz4` | faster decompression on the read path (§4) |
-| DATA-MODEL stats | daily tables only | + `story_stats_hourly` (8 days) | exact sliding 24-hour window for hot (§8) |
+| DATA-MODEL `story_counters` | — | + decayed hot sums (`hot_l_*`, f64) and `rating_sq_sum` | O(1) hot ranking and empirical Bayes (ALGORITHMS-MATH §3, §4) |
 | BACKEND §7 | in-process LRU | W-TinyLFU (moka) + single-flight + TTL jitter | §10 |
 | M0-03 | `VOCUC_DB_POOL` default 20 | default 10 (serve) / 4 (worker) | §2 |
 | M0-26 | content jsonb, plain indexes | `COMPRESSION lz4`; table-of-contents index with `INCLUDE` | §4, §5 |
@@ -284,7 +277,7 @@ Hot paths in one table:
 | Story page | same | — |
 | Autocomplete | O(log n) binary search in API memory | index rebuilt every 5 min |
 | Search | GIN lookup, < 10 ms | document normalised at write time |
-| Rankings page | read one snapshot row set | computed every 10 min from the hourly table |
+| Rankings page | read one snapshot row set | computed every 10 min from the decayed sums |
 | Read beacon | O(1) in-memory insert | one batched, sorted statement every 60 s |
 | Recommendations | read 10 precomputed rows | nightly sparse co-occurrence |
 
