@@ -19,7 +19,7 @@ done
 
 if [ "${1:-}" = "--initial" ]; then
   for d in backend frontend; do
-    extra=$(find "$d" -type f ! -name README.md)
+    extra=$(find "$d" -type f ! -path "$d/README.md")
     [ -z "$extra" ] || { err "$d must hold only README.md initially:"; echo "$extra"; }
     [ -f "$d/README.md" ] || err "missing $d/README.md"
   done
