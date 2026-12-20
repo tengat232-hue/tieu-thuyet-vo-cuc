@@ -59,9 +59,10 @@ def ids(branch: str | None) -> list[str]:
         # verify/<id>-...: the chief engineer checks a new pack against a
         # candidate implementation before the module becomes READY.
         mid = branch_module(re.sub(r"^verify/", "module/", branch))
-        if mid and mid not in out:
+        verify_all = branch.startswith("verify/") and not (mid and (PACKS / mid / "pack.json").is_file())
+        if mid and mid not in out and not verify_all:
             out.append(mid)
-        elif mid is None and branch.startswith("verify/"):
+        elif verify_all:
             # verify/<name> without a module id: check every pack.
             out += [p.parent.name for p in sorted(PACKS.glob("*/pack.json")) if p.parent.name not in out]
     return out
