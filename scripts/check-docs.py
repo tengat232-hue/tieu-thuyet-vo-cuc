@@ -30,7 +30,18 @@ def board_mismatches():
             out.append(f"{mid}: spec {deps} != board {rows[mid]}")
     return out
 
-problems = broken_links() + board_mismatches()
+def done_files():
+    out = []
+    for f in glob.glob("work/done/*.md"):
+        mid = os.path.basename(f)[:-3]
+        lines = [l for l in open(f, encoding="utf-8").read().splitlines() if l.strip()]
+        if len(lines) != 1 or not re.match(rf"^{re.escape(mid)} \| .+ \| PR #\d+ \| reports/{re.escape(mid)}\.md \| provides: .+", lines[0]):
+            out.append(f"{f}: must be one line '<ID> | <title> | PR #<n> | reports/<ID>.md | provides: ...'")
+        if not os.path.exists(f"reports/{mid}.md"):
+            out.append(f"{f}: reports/{mid}.md does not exist")
+    return out
+
+problems = broken_links() + board_mismatches() + done_files()
 for p in problems:
     print("FAIL", p)
 print("docs ok" if not problems else f"{len(problems)} problem(s)")

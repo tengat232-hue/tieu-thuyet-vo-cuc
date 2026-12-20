@@ -16,7 +16,9 @@ A module branch (module/<id>-...) may NOT:
   5. loosen lints or test discovery in Cargo.toml ([[test]], autotests,
      harness, [lints] without workspace = true, [workspace.lints] edits);
   6. add a build script, or make product code read testdata/ or acceptance/.
-It must also have an acceptance pack on main (the module is READY).
+It must also have an acceptance pack on main (the module is READY), and every
+module in its spec's "Depends on" must be done on main (work/done/<ID>.md).
+Its only status change is adding its own work/done/<ID>.md.
 Exceptions per module are listed in its pack.json `allowed_protected_paths`,
 written by the chief engineer.
 """
@@ -40,7 +42,7 @@ from packs import PACKS, ROOT, branch_module  # noqa: E402
 PROTECTED = [
     ".github/**", "acceptance/**", "testdata/**", "scripts/acceptance/**",
     "scripts/tests/**", "scripts/check-docs.py", "scripts/check-layout.sh",
-    "docs/**", "work/specs/**", "AGENTS.md", "CLAUDE.md", "justfile",
+    "docs/**", "work/specs/**", "work/BOARD.md", "work/DONE.md", "work/done/**", "AGENTS.md", "CLAUDE.md", "justfile",
     "backend/.cargo/**", "backend/.config/**", "backend/deny.toml",
     "backend/rust-toolchain.toml", "backend/clippy.toml", "backend/rustfmt.toml",
     "backend/.rustfmt.toml", "backend/.clippy.toml",
@@ -125,7 +127,16 @@ def main() -> int:
     if pack is None:
         v.append(f"{mid} has no acceptance pack on main (acceptance/packs/{mid}/): the module is not READY yet")
         pack = {"files": [], "allowed_protected_paths": []}
-    allowed = pack.get("allowed_protected_paths", [])
+    allowed = [*pack.get("allowed_protected_paths", []), f"work/done/{mid}.md"]
+
+    # dependencies must already be merged: building on an unmerged branch is
+    # what makes pull requests carry each other's files and conflict.
+    spec = ROOT / "work" / "specs" / f"{mid}.md"
+    dep_line = re.search(r"^- Depends on: (.*)$", spec.read_text(encoding="utf-8"), re.M) if spec.is_file() else None
+    for dep in [d.strip() for d in dep_line.group(1).split(",")] if dep_line else []:
+        if re.fullmatch(r"[A-Z]+[0-9]*-[0-9]+[a-z]?", dep) and not (ROOT / "work" / "done" / f"{dep}.md").is_file():
+            v.append(f"dependency {dep} is not done on main yet (work/done/{dep}.md is missing): "
+                     f"wait until its PR is merged, then merge origin/main into this branch")
 
     mb = git("merge-base", a.base, a.head).strip()
     changes = []

@@ -1,16 +1,9 @@
-# Done modules (archive)
+# Done modules
 
-Agents do **not** read this file in full. Use it only to check that a dependency ID is done and to find its report, then read only that report's **Interface** section.
-
-A line is added by the PR that completes a module; merging that PR is what marks it done. Format, one line per module, newest last:
+Finished modules are recorded **one file per module** in [`work/done/`](done/), so no two pull requests edit the same line. Each file `work/done/<ID>.md` holds one line:
 
 `<ID> | <title> | PR #<n> | reports/<ID>.md | provides: <one-line summary of the interface>`
 
----
+The module's own PR adds that file; merging the PR is what marks the module done. To see every status at once, run `python3 scripts/board.py`.
 
-M0-01 | Repository layout; v1 code moved to `legacy/` | PR #16 | reports/M0-01.md | provides: backend/ frontend/ deploy/ homes, legacy/v1-backend (history kept), tag v1-backend-final, scripts/check-layout.sh, .gitignore/.editorconfig
-M0-25 | Local dev stack + just command contract | PR #21 | reports/M0-25.md | provides: just setup|up|down|db-reset|test|check|e2e|seed-test-data; PostgreSQL 18 at 127.0.0.1:55432 (VOCUC_DATABASE_URL in .env.dev.example); Mailpit 127.0.0.1:58025/51025; CI script-tests runs scripts/tests/test-*.sh
-M0-02 | Rust workspace, toolchain, backend CI, kernel core types | PR #22 | reports/M0-02.md | provides: kernel ids (UUIDv7 x8, serde/sqlx), Timestamp UTC-Z, Clock/SystemClock/FixedClock, AppError; CI check-backend (PG18, VOCUC_TEST_DATABASE_URL) + mutation-backend
-M0-27 | Kernel: Actor, Capability, Ctx, pagination | PR #23 | reports/M0-27.md | provides: Capability x30 (DOMAIN §4) + CapabilitySet, Actor require 401/403, Ctx/RequestId, Cursor/PageRequest/Page
-M0-28 | Kernel: validation/slugs, CacheTag, Event trait | PR #24 | reports/M0-28.md | provides: normalize_vi, slugify, char_len_between, CacheTag+RankingKind, Event/is_valid_event_kind
-M0-07 | Kernel BlockDocument + validation | PR #34 | reports/M0-07.md | provides: kernel BlockDocument/Block/BlockType/Mark/MarkSpan/ParagraphId, validate/word_count/from_plain_text
+Agents do **not** read all of these files. Open only the files of your dependencies, then read only the **Interface** section of their reports.
