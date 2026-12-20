@@ -188,3 +188,96 @@ jobs:
           name: mutants-out
           path: backend/mutants.out/
           if-no-files-found: ignore
+
+  check-frontend:
+    name: frontend (lint, typecheck, audit, build, budget, tests)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: just check-fe && just test-fe
+
+  e2e:
+    name: e2e (playwright profiles)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium webkit
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: just e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results
+          path: frontend/test-results/
+          if-no-files-found: ignore
+
+  mutation-frontend:
+    name: mutation (changed TypeScript)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: skip when no TypeScript changed
+        id: diff
+        run: |
+          files=$(git diff --name-only origin/main...HEAD -- frontend/src | grep -E '\.tsx?$' | grep -v '\.test\.' || true)
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          if [ -n "$files" ]; then echo "ts=true" >> "$GITHUB_OUTPUT"; else echo "ts=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.diff.outputs.ts == 'true'
+        with:
+          version: 10.15.0
+      - uses: actions/setup-node@v4
+        if: steps.diff.outputs.ts == 'true'
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        if: steps.diff.outputs.ts == 'true'
+        working-directory: frontend
+      - name: stryker on changed files
+        if: steps.diff.outputs.ts == 'true'
+        working-directory: frontend
+        run: |
+          mutate=$(echo "${{ steps.diff.outputs.files }}" | sed 's|^frontend/||' | paste -sd, -)
+          pnpm exec stryker run --mutate "$mutate"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.diff.outputs.ts == 'true'
+        with:
+          name: stryker-report
+          path: frontend/reports/mutation/
+          if-no-files-found: ignore

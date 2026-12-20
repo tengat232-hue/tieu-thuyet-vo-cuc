@@ -1,13 +1,13 @@
 import next from "eslint-config-next";
-import tseslint from "typescript-eslint";
 
+// eslint-config-next already bundles @typescript-eslint; adding
+// typescript-eslint strict on top redefines the plugin (flat config error).
 export default [
   ...next,
-  ...tseslint.configs.strict,
   {
     rules: {
       "react/no-danger": "error",
     },
   },
-  { ignores: [".next/**", "node_modules/**"] },
+  { ignores: [".next/**", "node_modules/**", "scripts/fixtures/**"] },
 ];
