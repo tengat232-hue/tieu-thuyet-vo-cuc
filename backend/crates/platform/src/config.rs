@@ -1,0 +1,288 @@
+//! 100% environment-based configuration: loaded once, fails fast with
+//! every problem listed, values never printed (SECURITY §7).
+
+use std::collections::HashMap;
+use std::fmt;
+use std::net::{IpAddr, SocketAddr};
+
+use url::Url;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Serve,
+    Worker,
+    Cli,
+}
+
+pub struct Secret<T>(T);
+
+impl<T> Secret<T> {
+    pub fn new(value: T) -> Self {
+        Self(value)
+    }
+
+    #[must_use]
+    pub fn expose(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T> fmt::Debug for Secret<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("***")
+    }
+}
+
+impl<T> fmt::Display for Secret<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("***")
+    }
+}
+
+#[derive(Debug)]
+pub struct Config {
+    pub mode: Mode,
+    pub bind: SocketAddr,
+    pub database_url: Secret<String>,
+    pub database_migrator_url: Option<Secret<String>>,
+    pub db_pool_size: u32,
+    pub public_origin: Url,
+    pub trusted_proxy: Option<IpAddr>,
+    pub revalidate_url: Option<Url>,
+    pub revalidate_secret: Option<Secret<String>>,
+    pub warm_base_url: Option<Url>,
+    pub stats_flush_secs: u64,
+    pub log_level: String,
+    pub swagger_ui: bool,
+}
+
+#[derive(Debug)]
+pub struct ConfigError {
+    pub problems: Vec<String>,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid configuration: {}", self.problems.join("; "))
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+impl Config {
+    pub const VARIABLES: [&str; 13] = [
+        "VOCUC_MODE",
+        "VOCUC_BIND",
+        "VOCUC_DATABASE_URL",
+        "VOCUC_DATABASE_MIGRATOR_URL",
+        "VOCUC_DB_POOL",
+        "VOCUC_PUBLIC_ORIGIN",
+        "VOCUC_TRUSTED_PROXY",
+        "VOCUC_REVALIDATE_URL",
+        "VOCUC_REVALIDATE_SECRET",
+        "VOCUC_WARM_BASE_URL",
+        "VOCUC_STATS_FLUSH_SECS",
+        "VOCUC_LOG_LEVEL",
+        "VOCUC_SWAGGER_UI",
+    ];
+
+    /// # Errors
+    /// Lists every missing/invalid variable; values are never printed.
+    pub fn from_env() -> Result<Self, ConfigError> {
+        let map: HashMap<String, String> = Self::VARIABLES
+            .iter()
+            .filter_map(|name| std::env::var(name).ok().map(|v| ((*name).to_owned(), v)))
+            .collect();
+        Self::from_map(&map)
+    }
+
+    /// # Errors
+    /// Lists every missing/invalid variable; values are never printed.
+    pub fn from_map(map: &HashMap<String, String>) -> Result<Self, ConfigError> {
+        let get = |name: &str| -> Option<&str> {
+            map.get(name).map(String::as_str).filter(|v| !v.is_empty())
+        };
+        let mut problems: Vec<String> = Vec::new();
+        let mut problem = |name: &str, what: &str| {
+            problems.push(format!("{name}: {what}"));
+        };
+
+        let mode = match get("VOCUC_MODE") {
+            None | Some("serve") => Mode::Serve,
+            Some("worker") => Mode::Worker,
+            Some("cli") => Mode::Cli,
+            Some(_) => {
+                problem("VOCUC_MODE", "must be serve|worker|cli");
+                Mode::Serve
+            }
+        };
+
+        let bind = match get("VOCUC_BIND") {
+            None => "0.0.0.0:8080".parse().expect("static default"),
+            Some(v) => match v.parse::<SocketAddr>() {
+                Ok(addr) => addr,
+                Err(_) => {
+                    problem("VOCUC_BIND", "must be a socket address");
+                    "0.0.0.0:8080".parse().expect("static default")
+                }
+            },
+        };
+
+        let database_url = match get("VOCUC_DATABASE_URL") {
+            Some(v) => Secret::new(v.to_owned()),
+            None => {
+                problem("VOCUC_DATABASE_URL", "is required");
+                Secret::new(String::new())
+            }
+        };
+        let database_migrator_url =
+            get("VOCUC_DATABASE_MIGRATOR_URL").map(|v| Secret::new(v.to_owned()));
+
+        let default_pool = match mode {
+            Mode::Worker => 4,
+            Mode::Serve | Mode::Cli => 10,
+        };
+        let db_pool_size = parse_int_at_least_1(
+            get("VOCUC_DB_POOL"),
+            "VOCUC_DB_POOL",
+            default_pool,
+            &mut problem,
+        );
+
+        let public_origin = match get("VOCUC_PUBLIC_ORIGIN") {
+            None => {
+                problem("VOCUC_PUBLIC_ORIGIN", "is required");
+                Url::parse("http://localhost").expect("static default")
+            }
+            Some(v) => match parse_origin(v) {
+                Some(url) => url,
+                None => {
+                    problem(
+                        "VOCUC_PUBLIC_ORIGIN",
+                        "must be an absolute http(s) origin without user info, path, query or fragment",
+                    );
+                    Url::parse("http://localhost").expect("static default")
+                }
+            },
+        };
+
+        let trusted_proxy = match get("VOCUC_TRUSTED_PROXY") {
+            None => None,
+            Some(v) => match v.parse::<IpAddr>() {
+                Ok(ip) => Some(ip),
+                Err(_) => {
+                    problem("VOCUC_TRUSTED_PROXY", "must be an IP address");
+                    None
+                }
+            },
+        };
+
+        let revalidate_url = parse_service_url(
+            get("VOCUC_REVALIDATE_URL"),
+            "VOCUC_REVALIDATE_URL",
+            &mut problem,
+        );
+        let revalidate_secret = get("VOCUC_REVALIDATE_SECRET").map(|v| Secret::new(v.to_owned()));
+        let warm_base_url = parse_service_url(
+            get("VOCUC_WARM_BASE_URL"),
+            "VOCUC_WARM_BASE_URL",
+            &mut problem,
+        );
+
+        let stats_flush_secs = parse_int_at_least_1(
+            get("VOCUC_STATS_FLUSH_SECS"),
+            "VOCUC_STATS_FLUSH_SECS",
+            60_u64,
+            &mut problem,
+        );
+
+        let log_level = match get("VOCUC_LOG_LEVEL") {
+            None => "info".to_owned(),
+            Some(v) => {
+                if tracing_subscriber::EnvFilter::try_new(v).is_ok() {
+                    v.to_owned()
+                } else {
+                    problem("VOCUC_LOG_LEVEL", "must be a valid EnvFilter directive");
+                    "info".to_owned()
+                }
+            }
+        };
+
+        let swagger_ui = match get("VOCUC_SWAGGER_UI") {
+            None | Some("false") => false,
+            Some("true") => true,
+            Some(_) => {
+                problem("VOCUC_SWAGGER_UI", "must be true|false");
+                false
+            }
+        };
+
+        if problems.is_empty() {
+            Ok(Self {
+                mode,
+                bind,
+                database_url,
+                database_migrator_url,
+                db_pool_size,
+                public_origin,
+                trusted_proxy,
+                revalidate_url,
+                revalidate_secret,
+                warm_base_url,
+                stats_flush_secs,
+                log_level,
+                swagger_ui,
+            })
+        } else {
+            Err(ConfigError { problems })
+        }
+    }
+}
+
+fn parse_int_at_least_1<T>(
+    value: Option<&str>,
+    name: &str,
+    default: T,
+    problem: &mut impl FnMut(&str, &str),
+) -> T
+where
+    T: std::str::FromStr + PartialOrd + From<u8>,
+{
+    match value {
+        None => default,
+        Some(v) => match v.parse::<T>() {
+            Ok(n) if n >= T::from(1) => n,
+            _ => {
+                problem(name, "must be an integer >= 1");
+                default
+            }
+        },
+    }
+}
+
+fn parse_origin(value: &str) -> Option<Url> {
+    let url = Url::parse(value).ok()?;
+    let http = matches!(url.scheme(), "http" | "https");
+    let clean = url.username().is_empty()
+        && url.password().is_none()
+        && (url.path().is_empty() || url.path() == "/")
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.host().is_some();
+    (http && clean).then_some(url)
+}
+
+fn parse_service_url(
+    value: Option<&str>,
+    name: &str,
+    problem: &mut impl FnMut(&str, &str),
+) -> Option<Url> {
+    let v = value?;
+    match Url::parse(v) {
+        Ok(url) if matches!(url.scheme(), "http" | "https") && url.host().is_some() => Some(url),
+        _ => {
+            problem(name, "must be an absolute http(s) URL");
+            None
+        }
+    }
+}
