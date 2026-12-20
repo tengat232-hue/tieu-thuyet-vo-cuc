@@ -8,11 +8,11 @@ fn vectors(name: &str) -> serde_json::Value {
     // include_str: cargo-mutants copies only backend/, so vectors must be
     // embedded at compile time, not read from the repo root at runtime.
     let raw = match name {
-        "text.normalize_vi" => include_str!("../../../../testdata/vectors/text.normalize_vi.json"),
-        "text.slugify" => include_str!("../../../../testdata/vectors/text.slugify.json"),
-        "text.char_len" => include_str!("../../../../testdata/vectors/text.char_len.json"),
-        "kernel.cache_tag" => include_str!("../../../../testdata/vectors/kernel.cache_tag.json"),
-        "kernel.event_kind" => include_str!("../../../../testdata/vectors/kernel.event_kind.json"),
+        "text.normalize_vi" => include_str!("../../../testdata/vectors/text.normalize_vi.json"),
+        "text.slugify" => include_str!("../../../testdata/vectors/text.slugify.json"),
+        "text.char_len" => include_str!("../../../testdata/vectors/text.char_len.json"),
+        "kernel.cache_tag" => include_str!("../../../testdata/vectors/kernel.cache_tag.json"),
+        "kernel.event_kind" => include_str!("../../../testdata/vectors/kernel.event_kind.json"),
         other => panic!("unknown vectors {other}"),
     };
     serde_json::from_str(raw).unwrap()
