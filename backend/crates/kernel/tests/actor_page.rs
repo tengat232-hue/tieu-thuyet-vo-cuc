@@ -36,7 +36,7 @@ const DOMAIN_TABLE: &[&str] = &[
 
 #[test]
 fn capability_all_names_match_domain_table() {
-    let names: Vec<&str> = Capability::ALL.iter().map(|c| c.as_str()).collect();
+    let names: Vec<&str> = Capability::ALL.iter().map(Capability::as_str).collect();
     assert_eq!(names, DOMAIN_TABLE);
 }
 
