@@ -89,7 +89,8 @@ Fixing rules: fix the code; never weaken a test to make it pass. If the spec its
 3. In the same PR, update the board: delete your row from `work/BOARD.md` and append one line to `work/DONE.md` (format at the top of that file). Merging the PR is what makes the module done.
 4. Mark the PR ready for review. The PR body is the report's summary plus the Definition-of-Done checklist, ticked.
 5. A **verifier** re-runs the report's commands with `work/templates/VERIFY.md`. The verifier is a different agent with a fresh context, or the owner. The owner merges (gate e). You never merge your own PR.
-6. Stop. Do not start another module.
+6. **Merging to `main` deploys to the test site automatically** (ADR-046): a merged change is live within about 2 minutes, so never merge something that is not verified.
+7. Stop. Do not start another module.
 
 ## 7. When you cannot finish
 

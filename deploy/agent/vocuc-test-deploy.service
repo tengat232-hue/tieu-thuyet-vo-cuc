@@ -1,0 +1,11 @@
+[Unit]
+Description=Tieu Thuyet Vo Cuc pull-based deploy (ADR-046)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/vocuc-test/bin/vocuc-deploy.sh
+Nice=10
+TimeoutStartSec=600

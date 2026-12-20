@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new Tieu Thuyet Vo Cuc release every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

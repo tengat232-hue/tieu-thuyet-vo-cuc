@@ -51,6 +51,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 043 | Release 1 organised in epics, split into modules just in time after IC-3 | Proposed |
 | 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Accepted (owner, 2026-12-20) |
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
+| 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
 
 ---
 
@@ -427,4 +428,16 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Uploads go directly from the browser to storage** through presigned URLs binding size and checksum; one image per request; CBZ archives are unpacked in the browser; multipart only for large files.
 - **Images are content-addressed, immutable and served from R2 through Cloudflare**, never from the origin. A real domain, Cloudflare and R2 are therefore hard prerequisites for comics.
 - **Release plan:** v1 = novels with DOCX/EPUB/TXT/MD import and author exports (ADR-033 unchanged); v1.1 = illustrated novels; Release 2 = manga, comics, webtoons, offline reading and stolen-image detection.
+
+## ADR-046 — Continuous deployment to the test site
+
+**Context.** The owner wants every merge to `main` deployed to this machine automatically. The server is shared, and the repository is public.
+
+**Decision.**
+- **Pull, not push.** `release.yml` builds arm64 images on GitHub, pushes them to GHCR (`:main`, `:sha-<commit>`) with a build-provenance attestation. A systemd timer on the server (`vocuc-test-deploy.timer`, every 60 s) pulls `:main` and deploys a changed digest. GitHub holds no SSH key or server credential.
+- **Health-gated with automatic rollback.** The agent pins image digests in `/srv/vocuc-test/state.env`, runs `docker compose up --wait`, and restores the previous digest if the health check fails. A failed digest is not retried.
+- **Closed loop.** `release.yml` polls the site's `/version.txt` until it serves the merged commit, so a green run means "live".
+- **Trust boundary.** CI can change which image runs. The agent, the compose file and the host configuration change only through `deploy/agent/install.sh` run on the server with the owner's go-ahead.
+- **Why not a self-hosted runner:** on a public repository a runner on the server executes workflow code on the host; a pull agent executes nothing from GitHub except container images under fixed limits.
+- **Scope.** Test site only. Production keeps a per-release owner go-ahead (gate f) when it exists.
 
