@@ -1,0 +1,45 @@
+# Local development stack (M0-25). Localhost only, small memory limits.
+# Password comes from .env.dev (git-ignored); the default below is for
+# local development only and must never be used on a server.
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: vocuc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vocuc_dev_only}
+      POSTGRES_DB: vocuc_dev
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - vocuc-dev-pgdata:/var/lib/postgresql
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vocuc -d vocuc_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:58025:8025"
+      - "127.0.0.1:51025:1025"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  vocuc-dev-pgdata:
