@@ -34,13 +34,13 @@ Conventions:
 | `author_profiles` | `user_id` pk, `pen_name` citext unique, `bio`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
 | `genres` | `id` smallint, `parent_id` null, `slug` unique, `name`, `sort_order` | fixed tree, seeded |
 | `tags` | `id`, `slug` citext unique, `name`, `story_count` | |
-| `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `search` tsvector (generated: title A, pen name B, tags C, synopsis D, through `unaccent`), counters (§5), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search`; GIN trigram on `unaccent(title)`; idx `author_id` |
+| `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `title_norm` text and `search_doc` tsvector (written by catalog from the Rust `normalize_vi` of title A, pen name B, tags C, synopsis D; not a generated column, ALGORITHMS §7), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search_doc`; GIN `gin_trgm_ops` on `title_norm`; B-tree `text_pattern_ops` on `title_norm`; idx `author_id` |
 | `story_slug_history` | `slug` pk, `story_id` | old slugs → 301 redirect |
 | `story_genres` | `story_id`, `genre_id` | pk both; idx `genre_id` |
 | `story_tags` | `story_id`, `tag_id` | pk both; idx `tag_id` |
 | `volumes` | `id`, `story_id`, `number`, `title` | unique `(story_id, number)` |
 | `chapters` | `id`, `story_id`, `volume_id` null, `number` int null (set at first publish), `draft_order`, `title`, `state` (draft, scheduled, published, hidden, deleted), `scheduled_at`, `published_at`, `current_revision_id`, `word_count`, `created_at`, `updated_at` | unique `(story_id, number)`; partial idx `(story_id, number) where state = 'published'`; partial idx `(scheduled_at) where state = 'scheduled'` |
-| `chapter_revisions` | `id`, `chapter_id`, `revision_no`, `content` jsonb (block document, ADR-008), `author_note`, `word_count`, `created_by`, `created_at` | immutable; unique `(chapter_id, revision_no)` |
+| `chapter_revisions` | `id`, `chapter_id`, `revision_no`, `content` jsonb `COMPRESSION lz4` (block document, ADR-008; ALGORITHMS §4), `author_note`, `word_count`, `created_by`, `created_at` | immutable; unique `(chapter_id, revision_no)` |
 
 Visible story = `review_state = 'approved' and published_chapter_count > 0 and deleted_at is null`.
 
@@ -75,11 +75,12 @@ Bookshelf with 100+ books: `GET /me/library` searches and sorts in SQL (title tr
 |---|---|---|
 | `read_dedupe` | `day` date, `viewer_key` bytea (hash of user id, or device cookie + IP prefix), `chapter_id` | pk all three; **partitioned by day**, partitions older than 2 days dropped |
 | `story_stats_daily` | `story_id`, `day`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, day)`; Studio charts, ranking input |
+| `story_stats_hourly` | `story_id`, `hour`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, hour)`; partitioned by day, kept 8 days; exact 24 h window for hot ranking (ALGORITHMS §8) |
 | `chapter_stats_daily` | `chapter_id`, `day`, `reads`, `rereads` | pk; retention chart and reader heat (`rereads` = logged-in readers whose read bitmap already had the chapter on an earlier day) |
 
 Readers online: in-process `CounterStore` (ADR-032), not stored; `readers_online` sampled every 5 min into `stats.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
 
-Denormalized counters on `stories` (owned by catalog; stats and community change them only through `catalog::api::apply_counter_deltas`, in batches — INTEGRATION §5.3; never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
+Denormalized counters in the narrow table `catalog.story_counters` (`story_id` pk, fillfactor 80, so batched updates are HOT updates — ALGORITHMS §4; owned by catalog; stats and community change them only through `catalog::api::apply_counter_deltas`, in batches — INTEGRATION §5.3; never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
 
 ## 6. discovery
 

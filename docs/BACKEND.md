@@ -129,7 +129,7 @@ Scheduler: runs inside the worker; each periodic job is enqueued with a `dedupe_
 | comment counts per chapter | 30 s | time only (also cached by Cloudflare) |
 | search suggestions | 60 s per query prefix | time only |
 
-Bounded by entry count (LRU), total ≤ 64 MB.
+W-TinyLFU (`moka`), size-weighted, total ≤ 64 MB; misses are single-flight and TTLs carry ±10% jitter (ALGORITHMS §10).
 
 **Redis-ready rules (ADR-027):** these caches, the read counters and rate limits are reached only through the `platform` interfaces; no module holds its own in-memory map; every entry has a TTL and a key named `vc:<module>:<entity>:<id>`; values are serializable; code falls back to the database when the cache is empty or unavailable. Moving them to Redis is then an adapter and a configuration change.
 

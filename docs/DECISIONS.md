@@ -49,6 +49,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 041 | SEO and link sharing: canonical, Open Graph, JSON-LD, pre-generated OG images | Proposed |
 | 042 | No third-party trackers; first-party product analytics | Proposed |
 | 043 | Release 1 organised in epics, split into modules just in time after IC-3 | Proposed |
+| 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Proposed |
 
 ---
 
@@ -405,4 +406,14 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Release 1 is organised in 16 epics** (board, report 02 G5), ordered by the dependency graph.
 - **Splitting:** the coordinator (Claude, as chief engineer) splits each epic into micro-modules and specs after M0 passes IC-3, so lessons from the walking skeleton shape the split.
 - **Spec readiness:** specs are written at least one epic ahead of execution, so agents always have `READY` work.
+
+## ADR-044 — Algorithms chosen by cost
+
+**Context.** The project shares a 3-core machine (2.7 CPU budget). Traffic is read-mostly (≥ 10,000 reads per write) and Zipf-distributed.
+
+**Decision.**
+- **Every hot-path algorithm is recorded in [ALGORITHMS.md](ALGORITHMS.md)** with its cost on this machine and the threshold for changing it.
+- **Reader requests only read precomputed data**; aggregation, sorting of large sets and external calls run in jobs.
+- **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; hourly stats for hot ranking; Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
+- **Corrections** to DATA-MODEL, BACKEND, M0-03, M0-21 and M0-26 are listed in ALGORITHMS §14.
 
