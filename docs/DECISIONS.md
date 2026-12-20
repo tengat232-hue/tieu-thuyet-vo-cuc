@@ -53,7 +53,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
 | 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
 | 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Accepted (owner, 2026-12-20) |
-| 048 | The chief engineer writes protected acceptance packs; a guard on `pull_request_target` blocks test loosening; mutation gate; resource budgets as tests | Proposed |
+| 048 | The chief engineer writes protected acceptance packs; a guard on `pull_request_target` blocks test loosening; mutation gate; resource budgets as tests | Accepted (owner, 2026-12-20) |
 
 ---
 
@@ -487,4 +487,4 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Consequences.**
 - The chief engineer writes packs ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands.
 - Coders keep their speed: the pack is the exam and the coder only has to pass it.
-- Making `guard` and `acceptance` required checks needs branch protection on `main`, an owner setting. Until then, the owner does not merge a PR whose guard or acceptance check is red.
+- Branch protection on `main` (enabled by the owner, 2026-12-20): every change goes through a PR. The guard, acceptance, backend, docs, vectors and mutation checks must be green, and this applies to admins too. Force pushes and deletion of `main` are blocked.

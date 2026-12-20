@@ -15,6 +15,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | (c) M0 module list below | approved 2026-12-19 |
 | (d) start coding | **approved 2026-12-19** for M0 modules whose spec is approved |
 | integration contract (docs/INTEGRATION.md, ADR-035) | approved 2026-12-19 — specs from M0-02 on copy their interfaces from it |
+| branch protection on `main`: PR required; guard, acceptance, backend, docs, vectors and mutation checks required; enforced for admins (ADR-048) | **enabled 2026-12-20** |
 | server change: install nginx block + run containers on the test site (M0-22) | not yet — owner gives go-ahead when M0-22 starts |
 
 ## Statuses
