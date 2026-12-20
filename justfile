@@ -43,7 +43,7 @@ check: check-be check-fe check-drift
 check-be:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f backend/Cargo.toml ]; then (cd backend && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings); else echo "skip: backend not present"; fi
+    if [ -f backend/Cargo.toml ]; then (cd backend && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check); else echo "skip: backend not present"; fi
 
 check-fe:
     #!/usr/bin/env bash
