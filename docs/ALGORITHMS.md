@@ -1,6 +1,6 @@
 # Algorithms and data structures
 
-Status: proposed (ADR-044). Owner: chief engineer. Read the section for your module only. Proofs, derivations and parameter estimation: [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md).
+Status: accepted (owner, 2026-12-20) (ADR-044). Owner: chief engineer. Read the section for your module only. Proofs, derivations and parameter estimation: [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md).
 
 This project runs on a shared machine with a budget of 2.7 CPU and about 5.4 GB of RAM (DEPLOYMENT.md). Every hot path is therefore chosen by its cost, not by habit. Each choice below states the situation, the algorithm, its cost in O-notation **and in real numbers for this machine**, and the threshold at which to change it. A module spec that touches one of these situations cites the section here, and its tests check the stated property.
 

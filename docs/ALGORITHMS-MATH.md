@@ -1,6 +1,6 @@
 # Mathematical foundations
 
-Status: proposed (ADR-044). Companion to [ALGORITHMS.md](ALGORITHMS.md): that file says **what** we use; this file says **why it is correct and how its parameters follow from the model**. Each section ends with the decision and a property test that a module spec must include.
+Status: accepted (owner, 2026-12-20) (ADR-044). Companion to [ALGORITHMS.md](ALGORITHMS.md): that file says **what** we use; this file says **why it is correct and how its parameters follow from the model**. Each section ends with the decision and a property test that a module spec must include.
 
 Notation: λ is an arrival rate (per second), S a service time, ρ = λ·E[S] the utilisation, N the number of objects, p_i the popularity of object i. "Zipf(s)" means p_i ∝ i^(−s). All numbers marked *computed* were produced by the script in Appendix A, not estimated by hand.
 
