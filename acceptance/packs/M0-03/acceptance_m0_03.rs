@@ -490,10 +490,13 @@ mod telemetry {
     #[test]
     fn init_installs_global_subscriber() {
         platform::init_telemetry("info");
-        assert!(
-            tracing::dispatcher::has_been_set(),
-            "a global subscriber is installed"
-        );
+        // A fresh thread has no scoped subscriber, so it sees the global one.
+        let installed = std::thread::spawn(|| {
+            tracing::dispatcher::get_default(|d| !d.is::<tracing::subscriber::NoSubscriber>())
+        })
+        .join()
+        .unwrap();
+        assert!(installed, "init_telemetry installs a global subscriber");
         platform::init_telemetry("debug"); // a second call must not panic
     }
 
