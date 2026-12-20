@@ -143,10 +143,13 @@ impl Config {
 
         let trusted_proxy = match get("VOCUC_TRUSTED_PROXY") {
             None => None,
-            Some(v) => v.parse::<IpAddr>().map(Some).unwrap_or_else(|_| {
-                problem("VOCUC_TRUSTED_PROXY", "must be an IP address");
-                None
-            }),
+            Some(v) => v.parse::<IpAddr>().map_or_else(
+                |_| {
+                    problem("VOCUC_TRUSTED_PROXY", "must be an IP address");
+                    None
+                },
+                Some,
+            ),
         };
 
         let revalidate_url = parse_service_url(
