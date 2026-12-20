@@ -1,0 +1,36 @@
+{
+  "rule": "Display/parse round trip; anything else parses to None",
+  "consumers": [
+    "M0-28 cache_tag::vectors"
+  ],
+  "valid": [
+    "story:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6",
+    "chapter:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6",
+    "story-chapters:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6",
+    "genre:7",
+    "tag:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6",
+    "home",
+    "rankings:hot",
+    "rankings:weekly",
+    "rankings:monthly",
+    "rankings:all_time",
+    "rankings:top_rated",
+    "rankings:new",
+    "latest",
+    "announcement"
+  ],
+  "invalid": [
+    "",
+    "story:",
+    "story:not-a-uuid",
+    "Story:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6",
+    "story:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6 ",
+    "genre:-1",
+    "genre:abc",
+    "rankings:daily",
+    "rankings:",
+    "homepage",
+    "tag:7",
+    "chapter:0190f1a2-3b4c-7d5e-8f60-718293a4b5c6:x"
+  ]
+}

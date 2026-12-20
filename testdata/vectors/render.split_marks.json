@@ -1,0 +1,227 @@
+{
+  "rule": "segments cover the text in order; offsets are Unicode code points; each segment's marks are the marks whose range covers it, in the order [bold, italic]; adjacent segments with equal mark sets are merged; empty text → []",
+  "consumers": [
+    "M0-14 splitMarks vectors"
+  ],
+  "cases": [
+    {
+      "name": "no_marks",
+      "text": "xin chào",
+      "marks": [],
+      "expected": [
+        {
+          "text": "xin chào",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "one_bold",
+      "text": "abcdef",
+      "marks": [
+        {
+          "mark": "bold",
+          "start": 1,
+          "end": 3
+        }
+      ],
+      "expected": [
+        {
+          "text": "a",
+          "marks": []
+        },
+        {
+          "text": "bc",
+          "marks": [
+            "bold"
+          ]
+        },
+        {
+          "text": "def",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "overlap_bold_italic",
+      "text": "abcdef",
+      "marks": [
+        {
+          "mark": "bold",
+          "start": 0,
+          "end": 4
+        },
+        {
+          "mark": "italic",
+          "start": 2,
+          "end": 6
+        }
+      ],
+      "expected": [
+        {
+          "text": "ab",
+          "marks": [
+            "bold"
+          ]
+        },
+        {
+          "text": "cd",
+          "marks": [
+            "bold",
+            "italic"
+          ]
+        },
+        {
+          "text": "ef",
+          "marks": [
+            "italic"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "adjacent_same_mark_merged",
+      "text": "abcdef",
+      "marks": [
+        {
+          "mark": "bold",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "mark": "bold",
+          "start": 2,
+          "end": 4
+        }
+      ],
+      "expected": [
+        {
+          "text": "abcd",
+          "marks": [
+            "bold"
+          ]
+        },
+        {
+          "text": "ef",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "nested",
+      "text": "abcdefgh",
+      "marks": [
+        {
+          "mark": "italic",
+          "start": 0,
+          "end": 8
+        },
+        {
+          "mark": "bold",
+          "start": 2,
+          "end": 5
+        }
+      ],
+      "expected": [
+        {
+          "text": "ab",
+          "marks": [
+            "italic"
+          ]
+        },
+        {
+          "text": "cde",
+          "marks": [
+            "bold",
+            "italic"
+          ]
+        },
+        {
+          "text": "fgh",
+          "marks": [
+            "italic"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "astral_offsets",
+      "text": "😀ab😀",
+      "marks": [
+        {
+          "mark": "bold",
+          "start": 1,
+          "end": 3
+        }
+      ],
+      "expected": [
+        {
+          "text": "😀",
+          "marks": []
+        },
+        {
+          "text": "ab",
+          "marks": [
+            "bold"
+          ]
+        },
+        {
+          "text": "😀",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "vietnamese_text",
+      "text": "Tiếng Việt có dấu",
+      "marks": [
+        {
+          "mark": "italic",
+          "start": 6,
+          "end": 10
+        }
+      ],
+      "expected": [
+        {
+          "text": "Tiếng ",
+          "marks": []
+        },
+        {
+          "text": "Việt",
+          "marks": [
+            "italic"
+          ]
+        },
+        {
+          "text": " có dấu",
+          "marks": []
+        }
+      ]
+    },
+    {
+      "name": "whole_text",
+      "text": "abc",
+      "marks": [
+        {
+          "mark": "bold",
+          "start": 0,
+          "end": 3
+        }
+      ],
+      "expected": [
+        {
+          "text": "abc",
+          "marks": [
+            "bold"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty_text",
+      "text": "",
+      "marks": [],
+      "expected": []
+    }
+  ]
+}

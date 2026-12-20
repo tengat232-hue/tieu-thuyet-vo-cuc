@@ -1,0 +1,83 @@
+{
+  "rule": "normalize_vi → every run of characters outside [a-z0-9] becomes one '-' → trim '-' → truncate to 80 → trim trailing '-'",
+  "consumers": [
+    "M0-28 text::vectors_slugify"
+  ],
+  "cases": [
+    {
+      "name": "title",
+      "input": "Tiểu Thuyết Vô Cực",
+      "expected": "tieu-thuyet-vo-cuc"
+    },
+    {
+      "name": "d_stroke",
+      "input": "Đấu Phá Thương Khung!!",
+      "expected": "dau-pha-thuong-khung"
+    },
+    {
+      "name": "lowercase_d",
+      "input": "đường đời",
+      "expected": "duong-doi"
+    },
+    {
+      "name": "horn_u_o",
+      "input": "Người Ơi",
+      "expected": "nguoi-oi"
+    },
+    {
+      "name": "stacked_tones",
+      "input": "Kiếm Hiệp Kỳ Duyên – Hồi Ức",
+      "expected": "kiem-hiep-ky-duyen-hoi-uc"
+    },
+    {
+      "name": "all_tone_marks",
+      "input": "a à á ả ã ạ ă ằ ắ ẳ ẵ ặ â ầ ấ ẩ ẫ ậ",
+      "expected": "a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a-a"
+    },
+    {
+      "name": "decomposed_input",
+      "input": "Tiểu Thuyết Vô Cực",
+      "expected": "tieu-thuyet-vo-cuc"
+    },
+    {
+      "name": "digits",
+      "input": "Chương 123: Trở Về",
+      "expected": "chuong-123-tro-ve"
+    },
+    {
+      "name": "emoji",
+      "input": "Truyện hay 😀🔥 nhất",
+      "expected": "truyen-hay-nhat"
+    },
+    {
+      "name": "extra_spaces",
+      "input": "  Vô   Cực \t Thiên\nĐạo  ",
+      "expected": "vo-cuc-thien-dao"
+    },
+    {
+      "name": "punctuation_only",
+      "input": "!!! ??? ...",
+      "expected": ""
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expected": ""
+    },
+    {
+      "name": "ascii",
+      "input": "Hello World 2026",
+      "expected": "hello-world-2026"
+    },
+    {
+      "name": "mixed_case_vowels",
+      "input": "ÔNG LÃO ĐÁNH CÁ",
+      "expected": "ong-lao-danh-ca"
+    },
+    {
+      "name": "long_title",
+      "input": "Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Một Kết Thúc",
+      "expected": "mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot-mot"
+    }
+  ]
+}

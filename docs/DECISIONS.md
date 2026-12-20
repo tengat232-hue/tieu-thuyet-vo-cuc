@@ -52,6 +52,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Accepted (owner, 2026-12-20) |
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
 | 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
+| 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Proposed |
 
 ---
 
@@ -440,4 +441,14 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Trust boundary.** CI can change which image runs. The agent, the compose file and the host configuration change only through `deploy/agent/install.sh` run on the server with the owner's go-ahead.
 - **Why not a self-hosted runner:** on a public repository a runner on the server executes workflow code on the host; a pull agent executes nothing from GitHub except container images under fixed limits.
 - **Scope.** Test site only. Production keeps a per-release owner go-ahead (gate f) when it exists.
+
+## ADR-047 — Test vectors and mutation testing
+
+**Context.** Specs name every test, but a coder still chooses the inputs, and a weak test can pass whatever the code does.
+
+**Decision.**
+- **Shared test vectors** (`testdata/vectors/*.json`) fix the critical behaviour by data. A pure-Python reference generator writes them; CI fails if they differ from the generator's output; coders never edit them; a disagreement is reported as `BLOCKED: vector dispute`.
+- **Mutation testing in CI** on the PR's changed code only: `cargo-mutants` for Rust, StrykerJS for TypeScript. Critical modules must kill 100% of non-equivalent mutants (each survivor argued equivalent); other product code needs at least 85%; infrastructure modules are exempt.
+- **Definition of Done item 11** and the report and verification templates require both.
+- **A nightly full mutation run** (Release 1, E1) reports trends without blocking merges.
 

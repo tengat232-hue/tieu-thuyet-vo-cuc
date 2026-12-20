@@ -1,0 +1,56 @@
+{
+  "rule": "cap(attempt) = min(2^attempt × 5 s, 3600 s), attempt = number of the attempt that just failed (1-based); delay ~ Uniform[0, cap]",
+  "consumers": [
+    "M0-05 jobs::vectors_backoff_cap"
+  ],
+  "cases": [
+    {
+      "attempt": 1,
+      "cap_seconds": 10
+    },
+    {
+      "attempt": 2,
+      "cap_seconds": 20
+    },
+    {
+      "attempt": 3,
+      "cap_seconds": 40
+    },
+    {
+      "attempt": 4,
+      "cap_seconds": 80
+    },
+    {
+      "attempt": 5,
+      "cap_seconds": 160
+    },
+    {
+      "attempt": 6,
+      "cap_seconds": 320
+    },
+    {
+      "attempt": 7,
+      "cap_seconds": 640
+    },
+    {
+      "attempt": 8,
+      "cap_seconds": 1280
+    },
+    {
+      "attempt": 9,
+      "cap_seconds": 2560
+    },
+    {
+      "attempt": 10,
+      "cap_seconds": 3600
+    },
+    {
+      "attempt": 11,
+      "cap_seconds": 3600
+    },
+    {
+      "attempt": 12,
+      "cap_seconds": 3600
+    }
+  ]
+}

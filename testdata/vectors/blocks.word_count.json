@@ -1,0 +1,89 @@
+{
+  "rule": "whitespace-separated tokens in non-scene_break blocks",
+  "consumers": [
+    "M0-07 blocks::vectors_word_count"
+  ],
+  "cases": [
+    {
+      "name": "basic",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "Một hai ba",
+            "marks": []
+          },
+          {
+            "id": "p2",
+            "type": "paragraph",
+            "text": "bốn năm",
+            "marks": []
+          }
+        ]
+      },
+      "expected": 5
+    },
+    {
+      "name": "punctuation_token",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "Anh ấy — người lạ — bước vào.",
+            "marks": []
+          }
+        ]
+      },
+      "expected": 8
+    },
+    {
+      "name": "quote_newline",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "quote",
+            "text": "dòng một\ndòng hai",
+            "marks": []
+          }
+        ]
+      },
+      "expected": 4
+    },
+    {
+      "name": "scene_break_zero",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "scene_break",
+            "text": "",
+            "marks": []
+          }
+        ]
+      },
+      "expected": 0
+    },
+    {
+      "name": "extra_spaces",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "  a   b  ",
+            "marks": []
+          }
+        ]
+      },
+      "expected": 2
+    }
+  ]
+}

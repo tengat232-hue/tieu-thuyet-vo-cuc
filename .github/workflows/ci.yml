@@ -21,6 +21,15 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/check-docs.py
 
+  vectors:
+    name: test vectors match the reference generator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 testdata/vectors/generate.py
+      - run: git diff --exit-code -- testdata/vectors
+
   deploy-files:
     name: deploy files (shellcheck, compose, image build)
     runs-on: ubuntu-24.04-arm
