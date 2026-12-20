@@ -6,13 +6,28 @@ import { join } from "node:path";
 
 export const LIMITS = { chapter: 50 * 1024, other: 80 * 1024 };
 
+const CHAPTER_ROUTE =
+  /^(?:\/\(reader\))?\/truyen\/[^/]+\/chuong-(?:\[[^\]]+\]|\d+)(?:\/page)?\/?$/;
+
 export function limitFor(route) {
-  return route.includes("chapter") ? LIMITS.chapter : LIMITS.other;
+  return CHAPTER_ROUTE.test(route) ? LIMITS.chapter : LIMITS.other;
 }
 
 export function checkBudget(manifest) {
+  const routes = manifest?.routes ?? {};
+  const entries = Object.entries(routes);
+  if (entries.length === 0) {
+    return { ok: false, violations: [], error: "no routes measured" };
+  }
   const violations = [];
-  for (const [route, bytes] of Object.entries(manifest.routes)) {
+  for (const [route, bytes] of entries) {
+    if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) {
+      return {
+        ok: false,
+        violations,
+        error: `invalid byte count for route ${route}: ${String(bytes)}`,
+      };
+    }
     const limit = limitFor(route);
     if (bytes > limit) violations.push({ route, bytes, limit });
   }
@@ -37,18 +52,22 @@ function routeJsSizes(nextDir) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const json = process.argv.includes("--json");
   const routes = routeJsSizes(join(process.cwd(), ".next"));
-  for (const [route, bytes] of Object.entries(routes)) {
-    console.log(
-      `${route}: ${(bytes / 1024).toFixed(1)} KB gzip (limit ${limitFor(route) / 1024} KB)`,
-    );
-  }
   const result = checkBudget({ routes });
-  if (!result.ok) {
+  if (json) {
+    console.log(JSON.stringify({ ...result, routes }));
+  } else {
+    for (const [route, bytes] of Object.entries(routes)) {
+      console.log(
+        `${route}: ${(bytes / 1024).toFixed(1)} KB gzip (limit ${limitFor(route) / 1024} KB)`,
+      );
+    }
+    if (result.error) console.error(`BUDGET FAIL ${result.error}`);
     for (const v of result.violations) {
       console.error(`BUDGET FAIL ${v.route}: ${v.bytes} > ${v.limit}`);
     }
-    process.exit(1);
+    if (result.ok) console.log("budget ok");
   }
-  console.log("budget ok");
+  process.exit(result.ok ? 0 : 1);
 }
