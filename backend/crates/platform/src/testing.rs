@@ -46,13 +46,23 @@ async fn ensure_template(admin: &str) {
             drop(conn);
             let template_url = {
                 let options = url_with_database(admin, TEMPLATE);
-                format!(
-                    "postgres://{}@{}:{}/{}",
-                    options.get_username(),
-                    options.get_host(),
-                    options.get_port(),
-                    TEMPLATE
-                )
+                match options.get_password() {
+                    Some(password) => format!(
+                        "postgres://{}:{}@{}:{}/{}",
+                        options.get_username(),
+                        password,
+                        options.get_host(),
+                        options.get_port(),
+                        TEMPLATE
+                    ),
+                    None => format!(
+                        "postgres://{}@{}:{}/{}",
+                        options.get_username(),
+                        options.get_host(),
+                        options.get_port(),
+                        TEMPLATE
+                    ),
+                }
             };
             migrate(&template_url)
                 .await
