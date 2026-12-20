@@ -100,7 +100,7 @@ Docker is enabled at boot and `restart: unless-stopped` brings the stack back af
 **Never build on the server.** Compiling Rust and building Next.js would use all 3 cores and several GB of RAM for minutes, starving the live site and the other workloads.
 
 1. **CI (GitHub Actions):** on merge to `main`, build `linux/arm64` images on GitHub's ARM runners (free for public repositories; native ARM, no emulation), run tests, push to GHCR with the commit SHA as tag.
-2. **Release (owner approval, gate (f)):** the owner (or an agent with approval) runs the deploy procedure on the server. CI never holds SSH keys to the server — the server pulls, nothing pushes in.
+2. **Release: automatic on merge to `main` for the test site (ADR-046, owner decision 2026-12-20).** A pull-based agent on the server (`deploy/agent/`, systemd timer every 60 s) pulls the new image digest, recreates the service, waits for its health check, and rolls back on failure. `release.yml` then waits until the site serves the merged commit. CI never holds SSH keys to the server: the server pulls, nothing pushes in. Production keeps the owner's go-ahead per release (gate f).
 3. **Deploy procedure** (scripted later as one module):
    1. `pull` the new images (no downtime).
    2. Take a quick database dump if the release has migrations.
@@ -108,7 +108,7 @@ Docker is enabled at boot and `restart: unless-stopped` brings the stack back af
    4. Recreate `api` and `worker`, wait for healthy; then recreate `next`, wait for healthy. During the few seconds `next` restarts, nginx serves stale pages from the micro-cache and Cloudflare serves its cached copies.
    5. Warm the home page and top stories; check `/health` endpoints and error rate for 10 minutes.
    6. **Rollback:** re-deploy the previous image tag (kept for 5 releases). Database rollbacks are avoided by the expand/contract rule.
-4. **When:** outside Vietnamese peak hours (§10).
+4. **When:** test site: on every merge. Production: outside Vietnamese peak hours (§10).
 
 ## 7. Host tuning **[approval — each item changes the whole machine]**
 
