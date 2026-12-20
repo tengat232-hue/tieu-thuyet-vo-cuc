@@ -88,6 +88,11 @@ jobs:
       HEAD_REF: ${{ github.head_ref }}
     steps:
       - uses: actions/checkout@v4
+      - name: the packs themselves are rustfmt-clean
+        run: |
+          shopt -s nullglob
+          files=(acceptance/packs/*/*.rs)
+          [ ${#files[@]} -eq 0 ] || (cd backend && rustfmt --edition 2024 --check "${files[@]/#/../}")
       - name: install and run every acceptance pack that must pass
         run: |
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")

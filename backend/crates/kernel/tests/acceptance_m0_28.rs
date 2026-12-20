@@ -65,7 +65,8 @@ mod text {
             || (!s.starts_with('-')
                 && !s.ends_with('-')
                 && !s.contains("--")
-                && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+                && s.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
     }
 
     #[test]
@@ -102,7 +103,10 @@ mod text {
         assert_eq!(normalize_vi(composed), "tieu duong");
         assert_eq!(normalize_vi(&decomposed), "tieu duong");
         assert_eq!(slugify(&decomposed), "tieu-duong");
-        assert!(char_len_between(&decomposed, 10, 10), "decomposed input counts after NFC");
+        assert!(
+            char_len_between(&decomposed, 10, 10),
+            "decomposed input counts after NFC"
+        );
     }
 
     #[test]
@@ -116,7 +120,10 @@ mod text {
         // A cut inside a word keeps exactly 80.
         let long_words = slugify(&"Thượng Đế ".repeat(30));
         assert!(long_words.len() <= 80 && !long_words.ends_with('-'));
-        assert_eq!(long_words, reference_slug(&normalize_vi(&"Thượng Đế ".repeat(30))));
+        assert_eq!(
+            long_words,
+            reference_slug(&normalize_vi(&"Thượng Đế ".repeat(30)))
+        );
     }
 
     #[test]
@@ -142,7 +149,12 @@ mod text {
         assert!(cases.len() >= 10);
         for c in cases {
             let input = c["input"].as_str().unwrap();
-            assert_eq!(normalize_vi(input), c["expected"].as_str().unwrap(), "case {}", c["name"]);
+            assert_eq!(
+                normalize_vi(input),
+                c["expected"].as_str().unwrap(),
+                "case {}",
+                c["name"]
+            );
         }
     }
 
@@ -153,7 +165,12 @@ mod text {
         assert!(cases.len() >= 10);
         for c in cases {
             let input = c["input"].as_str().unwrap();
-            assert_eq!(slugify(input), c["expected"].as_str().unwrap(), "case {}", c["name"]);
+            assert_eq!(
+                slugify(input),
+                c["expected"].as_str().unwrap(),
+                "case {}",
+                c["name"]
+            );
         }
     }
 
@@ -165,10 +182,24 @@ mod text {
         for c in cases {
             let input = c["input"].as_str().unwrap();
             let n = usize::try_from(c["expected"].as_u64().unwrap()).unwrap();
-            assert!(char_len_between(input, n, n), "case {} exact {n}", c["name"]);
-            assert!(!char_len_between(input, n + 1, n + 1), "case {} not {}", c["name"], n + 1);
+            assert!(
+                char_len_between(input, n, n),
+                "case {} exact {n}",
+                c["name"]
+            );
+            assert!(
+                !char_len_between(input, n + 1, n + 1),
+                "case {} not {}",
+                c["name"],
+                n + 1
+            );
             if n > 0 {
-                assert!(!char_len_between(input, 0, n - 1), "case {} not <= {}", c["name"], n - 1);
+                assert!(
+                    !char_len_between(input, 0, n - 1),
+                    "case {} not <= {}",
+                    c["name"],
+                    n - 1
+                );
             }
         }
     }
@@ -270,25 +301,44 @@ mod cache_tag {
         let u = uuid();
         let cases: [(CacheTag, String); 16] = [
             (CacheTag::Story(StoryId::from_uuid(u)), format!("story:{U}")),
-            (CacheTag::Chapter(ChapterId::from_uuid(u)), format!("chapter:{U}")),
-            (CacheTag::StoryChapters(StoryId::from_uuid(u)), format!("story-chapters:{U}")),
+            (
+                CacheTag::Chapter(ChapterId::from_uuid(u)),
+                format!("chapter:{U}"),
+            ),
+            (
+                CacheTag::StoryChapters(StoryId::from_uuid(u)),
+                format!("story-chapters:{U}"),
+            ),
             (CacheTag::Genre(1), "genre:1".into()),
             (CacheTag::Genre(7), "genre:7".into()),
             (CacheTag::Genre(i16::MAX), "genre:32767".into()),
             (CacheTag::Tag(u), format!("tag:{U}")),
             (CacheTag::Home, "home".into()),
             (CacheTag::Rankings(RankingKind::Hot), "rankings:hot".into()),
-            (CacheTag::Rankings(RankingKind::Weekly), "rankings:weekly".into()),
-            (CacheTag::Rankings(RankingKind::Monthly), "rankings:monthly".into()),
-            (CacheTag::Rankings(RankingKind::AllTime), "rankings:all_time".into()),
-            (CacheTag::Rankings(RankingKind::TopRated), "rankings:top_rated".into()),
+            (
+                CacheTag::Rankings(RankingKind::Weekly),
+                "rankings:weekly".into(),
+            ),
+            (
+                CacheTag::Rankings(RankingKind::Monthly),
+                "rankings:monthly".into(),
+            ),
+            (
+                CacheTag::Rankings(RankingKind::AllTime),
+                "rankings:all_time".into(),
+            ),
+            (
+                CacheTag::Rankings(RankingKind::TopRated),
+                "rankings:top_rated".into(),
+            ),
             (CacheTag::Rankings(RankingKind::New), "rankings:new".into()),
             (CacheTag::Latest, "latest".into()),
             (CacheTag::Announcement, "announcement".into()),
         ];
         for (tag, want) in cases {
             assert_eq!(tag.to_string(), want);
-            let parsed = CacheTag::parse(&want).unwrap_or_else(|| panic!("parse({want:?}) is None"));
+            let parsed =
+                CacheTag::parse(&want).unwrap_or_else(|| panic!("parse({want:?}) is None"));
             assert_eq!(parsed.to_string(), want, "round trip of {want:?}");
         }
     }
@@ -361,7 +411,10 @@ mod cache_tag {
             assert_eq!(t.to_string(), s);
         }
         for s in str_list(&v, "invalid") {
-            assert!(CacheTag::parse(&s).is_none(), "invalid vector {s:?} accepted");
+            assert!(
+                CacheTag::parse(&s).is_none(),
+                "invalid vector {s:?} accepted"
+            );
         }
     }
 
@@ -419,7 +472,9 @@ mod event {
 
     #[test]
     fn kind_format() {
-        let e = ChapterPublished { chapter: "c1".into() };
+        let e = ChapterPublished {
+            chapter: "c1".into(),
+        };
         let json = serde_json::to_string(&e).unwrap();
         let back: ChapterPublished = serde_json::from_str(&json).unwrap();
         assert_eq!(back.chapter, "c1");

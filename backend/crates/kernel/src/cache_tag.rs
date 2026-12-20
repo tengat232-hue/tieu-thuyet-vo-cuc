@@ -57,6 +57,11 @@ pub enum CacheTag {
 impl CacheTag {
     #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
+        // VERIFY BRANCH ONLY: canonical form check, to prove the pack is passable.
+        Self::parse_loose(s).filter(|t| t.to_string() == s)
+    }
+
+    fn parse_loose(s: &str) -> Option<Self> {
         match s {
             "home" => return Some(Self::Home),
             "latest" => return Some(Self::Latest),
