@@ -64,7 +64,7 @@ impl CacheTag {
             _ => {}
         }
         let (prefix, rest) = s.split_once(':')?;
-        match prefix {
+        let parsed = match prefix {
             "story" => StoryId::from_str(rest).ok().map(Self::Story),
             "chapter" => ChapterId::from_str(rest).ok().map(Self::Chapter),
             "story-chapters" => StoryId::from_str(rest).ok().map(Self::StoryChapters),
@@ -76,7 +76,11 @@ impl CacheTag {
             "tag" => Uuid::parse_str(rest).ok().map(Self::Tag),
             "rankings" => RankingKind::parse(rest).map(Self::Rankings),
             _ => None,
-        }
+        }?;
+        // Canonical-only (spec criterion 3): one entity, one tag string.
+        // Rejects upper-case/braced/urn/hyphen-less UUIDs and genre ids
+        // like +7 or 07, which would otherwise alias the canonical tag.
+        (parsed.to_string() == s).then_some(parsed)
     }
 
     #[must_use]
