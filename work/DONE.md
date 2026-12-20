@@ -8,4 +8,4 @@ A line is added by the PR that completes a module; merging that PR is what marks
 
 ---
 
-(none yet)
+M0-01 | Repository layout; v1 code moved to `legacy/` | PR #16 | reports/M0-01.md | provides: backend/ frontend/ deploy/ homes, legacy/v1-backend (history kept), tag v1-backend-final, scripts/check-layout.sh, .gitignore/.editorconfig

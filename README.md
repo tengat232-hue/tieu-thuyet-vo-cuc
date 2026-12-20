@@ -22,7 +22,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** �
 
 ## Stack (decided)
 
-v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Every choice and its reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
+v2 is designed **from scratch**; the v1 code in `legacy/v1-backend/` is reference only. Every choice and its reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 - **Architecture:** modular monolith — one Rust binary (`serve` / `worker` / `cli`) split into business modules, plus one Next.js app.
 - **Backend:** Rust (Axum + Tokio + SQLx), server-side sessions, capability-based permissions, OpenAPI contract at `/api/v1` (same origin).
@@ -70,6 +70,20 @@ v2 is designed **from scratch**; the v1 code in `backend/` is reference only. Ev
 - [reports/](reports/) — phase and module reports (start: [00-backend-audit.md](reports/00-backend-audit.md)).
 
 **Test site:** https://thuvienvocuc.duckdns.org (staging, not indexed; see [DEPLOYMENT.md §13](docs/DEPLOYMENT.md)). Production will use a real domain behind Cloudflare.
+
+## Repository layout
+
+```
+backend/    v2 Rust workspace (created by M0-02)
+frontend/   v2 Next.js app (created by M0-13)
+deploy/     Compose, nginx, env.example (added by later M0 modules)
+legacy/     v1 code, reference only (ADR-022)
+docs/       design, architecture, decisions
+work/       module board, specs, templates (agents start at AGENTS.md)
+prototypes/ approved design prototypes
+reports/    module reports
+scripts/    repository checks (scripts/check-layout.sh)
+```
 
 ## Roadmap
 
