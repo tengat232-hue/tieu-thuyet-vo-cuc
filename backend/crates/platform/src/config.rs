@@ -117,17 +117,7 @@ impl Config {
             }
         };
 
-        let bind = match get("VOCUC_BIND") {
-            None => "0.0.0.0:8080".parse().expect("static default"),
-            Some(v) => {
-                if let Ok(addr) = v.parse::<SocketAddr>() {
-                    addr
-                } else {
-                    problem("VOCUC_BIND", "must be a socket address");
-                    "0.0.0.0:8080".parse().expect("static default")
-                }
-            }
-        };
+        let bind = parse_bind(get("VOCUC_BIND"), &mut problem);
 
         let database_url = if let Some(v) = get("VOCUC_DATABASE_URL") {
             Secret::new(v.to_owned())
@@ -153,14 +143,10 @@ impl Config {
 
         let trusted_proxy = match get("VOCUC_TRUSTED_PROXY") {
             None => None,
-            Some(v) => {
-                if let Ok(ip) = v.parse::<IpAddr>() {
-                    Some(ip)
-                } else {
-                    problem("VOCUC_TRUSTED_PROXY", "must be an IP address");
-                    None
-                }
-            }
+            Some(v) => v.parse::<IpAddr>().map(Some).unwrap_or_else(|_| {
+                problem("VOCUC_TRUSTED_PROXY", "must be an IP address");
+                None
+            }),
         };
 
         let revalidate_url = parse_service_url(
@@ -183,15 +169,12 @@ impl Config {
         );
 
         let log_level = match get("VOCUC_LOG_LEVEL") {
-            None => "info".to_owned(),
-            Some(v) => {
-                if tracing_subscriber::EnvFilter::try_new(v).is_ok() {
-                    v.to_owned()
-                } else {
-                    problem("VOCUC_LOG_LEVEL", "must be a valid EnvFilter directive");
-                    "info".to_owned()
-                }
+            Some(v) if tracing_subscriber::EnvFilter::try_new(v).is_ok() => v.to_owned(),
+            Some(_) => {
+                problem("VOCUC_LOG_LEVEL", "must be a valid EnvFilter directive");
+                "info".to_owned()
             }
+            None => "info".to_owned(),
         };
 
         let swagger_ui = match get("VOCUC_SWAGGER_UI") {
