@@ -167,17 +167,12 @@ pub fn backoff_delay(attempt: u16) -> Duration {
     // jitter, no RNG dependency. The counter decorrelates rapid calls.
     let mut hasher = RandomState::new().build_hasher();
     hasher.write_u64(JITTER_COUNTER.fetch_add(1, Ordering::Relaxed));
-    // Uniform unit in [0, 1) from the top 53 hash bits, scaled by the
-    // cap: every arithmetic step here is observable in the distribution.
-    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-    let unit = (hasher.finish() >> 11) as f64 / (1u64 << 53) as f64;
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
-    )]
-    let delay_ms = (unit * cap_ms as f64) as u64;
-    Duration::from_millis(delay_ms.min(cap_ms))
+    // Uniform draw in [0, cap]: top 53 hash bits scaled by the cap in
+    // u128 integer arithmetic. Every step is observable in the
+    // distribution, so mutation testing can verify it.
+    let unit = u128::from(hasher.finish() >> 11);
+    let delay_ms = unit * u128::from(cap_ms) / (1u128 << 53);
+    Duration::from_millis(u64::try_from(delay_ms).unwrap_or(cap_ms))
 }
 
 fn truncate_error(message: &str) -> String {
