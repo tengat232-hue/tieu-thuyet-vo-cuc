@@ -1,6 +1,6 @@
 use kernel::{
-    char_len_between, is_valid_event_kind, normalize_vi, slugify, CacheTag, ChapterId,
-    RankingKind, StoryId,
+    CacheTag, ChapterId, RankingKind, StoryId, char_len_between, is_valid_event_kind, normalize_vi,
+    slugify,
 };
 use proptest::prelude::*;
 
@@ -83,10 +83,14 @@ fn text_vectors_slugify() {
 #[test]
 fn text_vectors_char_len() {
     for case in vectors("text.char_len")["cases"].as_array().unwrap() {
-        let n = case["expected"].as_u64().unwrap() as usize;
+        let n = case["expected"].usize::try_from(case["expected"].as_u64().unwrap()).unwrap();
         let input = case["input"].as_str().unwrap();
         assert!(char_len_between(input, n, n), "case {}", case["name"]);
-        assert!(!char_len_between(input, n + 1, n + 1), "case {}", case["name"]);
+        assert!(
+            !char_len_between(input, n + 1, n + 1),
+            "case {}",
+            case["name"]
+        );
     }
 }
 
@@ -113,12 +117,23 @@ fn cache_tag_roundtrip_all_variants() {
     }
     assert_eq!(CacheTag::Home.to_string(), "home");
     assert_eq!(CacheTag::Genre(7).to_string(), "genre:7");
-    assert_eq!(CacheTag::Rankings(RankingKind::AllTime).to_string(), "rankings:all_time");
+    assert_eq!(
+        CacheTag::Rankings(RankingKind::AllTime).to_string(),
+        "rankings:all_time"
+    );
 }
 
 #[test]
 fn cache_tag_rejects_invalid() {
-    for bad in ["", "story:", "story:nope", "genre:-1", "genre:abc", "rankings:daily", "homepage"] {
+    for bad in [
+        "",
+        "story:",
+        "story:nope",
+        "genre:-1",
+        "genre:abc",
+        "rankings:daily",
+        "homepage",
+    ] {
         assert_eq!(CacheTag::parse(bad), None, "{bad:?}");
     }
 }
@@ -127,8 +142,15 @@ fn cache_tag_rejects_invalid() {
 fn cache_tag_patterns_listed() {
     let patterns = CacheTag::all_patterns();
     for expected in [
-        "story:{uuid}", "chapter:{uuid}", "story-chapters:{uuid}", "genre:{id}",
-        "tag:{uuid}", "home", "rankings:{kind}", "latest", "announcement",
+        "story:{uuid}",
+        "chapter:{uuid}",
+        "story-chapters:{uuid}",
+        "genre:{id}",
+        "tag:{uuid}",
+        "home",
+        "rankings:{kind}",
+        "latest",
+        "announcement",
     ] {
         assert!(patterns.contains(&expected), "missing {expected}");
     }
