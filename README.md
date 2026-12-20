@@ -97,3 +97,19 @@ Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 - **Phase 4** — Build module by module: spec → test first → code → test → report → PASS
 - **Phase 5–6** — Integration + 1,000-concurrent load test → **Release 1 (MVP)** on the production domain
 - **Later** — Release 2+: deferred features, then monetization and mobile app
+
+## Development
+
+Local stack and command contract (M0-25, ADR-037):
+
+```bash
+cp .env.dev.example .env.dev   # local-only defaults
+just setup                     # pinned toolchains + dependencies (skips missing parts)
+just up                        # PostgreSQL 18 (127.0.0.1:55432) + Mailpit (UI 127.0.0.1:58025)
+just test                      # backend + frontend tests (skip lines while parts are absent)
+just check                     # fmt/clippy/lint/typecheck/drift (same skip rule)
+just down                      # stop containers, keep the database volume
+```
+
+`VOCUC_DATABASE_URL` for local integration tests is documented in
+`.env.dev.example`. Run-for-real check: `bash scripts/tests/test-dev-stack.sh`.

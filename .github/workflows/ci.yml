@@ -49,3 +49,20 @@ jobs:
           done
           test "$(curl -fsS http://127.0.0.1:3000/version.txt)" = "${{ github.sha }}"
           curl -fsS http://127.0.0.1:3000/ | grep -q "Tiểu Thuyết Vô Cực"
+
+  script-tests:
+    name: script tests (run for real)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - name: run every scripts/tests/test-*.sh
+        run: |
+          shopt -s nullglob
+          for t in scripts/tests/test-*.sh; do
+            echo "== $t"
+            bash "$t"
+          done

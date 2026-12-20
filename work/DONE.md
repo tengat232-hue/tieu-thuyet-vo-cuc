@@ -9,3 +9,4 @@ A line is added by the PR that completes a module; merging that PR is what marks
 ---
 
 M0-01 | Repository layout; v1 code moved to `legacy/` | PR #16 | reports/M0-01.md | provides: backend/ frontend/ deploy/ homes, legacy/v1-backend (history kept), tag v1-backend-final, scripts/check-layout.sh, .gitignore/.editorconfig
+M0-25 | Local dev stack + just command contract | PR #21 | reports/M0-25.md | provides: just setup|up|down|db-reset|test|check|e2e|seed-test-data; PostgreSQL 18 at 127.0.0.1:55432 (VOCUC_DATABASE_URL in .env.dev.example); Mailpit 127.0.0.1:58025/51025; CI script-tests runs scripts/tests/test-*.sh
