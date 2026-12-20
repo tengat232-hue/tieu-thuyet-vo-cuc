@@ -1,0 +1,38 @@
+{
+  "module": "M0-28",
+  "critical": true,
+  "written_by": "chief engineer",
+  "files": [
+    {"src": "acceptance_m0_28.rs", "dest": "backend/crates/kernel/tests/acceptance_m0_28.rs"}
+  ],
+  "suites": [
+    {"runner": "cargo", "package": "kernel", "test_target": "acceptance_m0_28"}
+  ],
+  "tests": [
+    "text::slug_vietnamese_examples",
+    "text::nfc_nfd_equal",
+    "text::slug_max_len_80",
+    "text::char_len_counts_scalars",
+    "text::vectors_normalize_vi",
+    "text::vectors_slugify",
+    "text::vectors_char_len",
+    "text::prop_slug_shape",
+    "text::prop_slug_matches_rule",
+    "text::prop_normalize_idempotent_and_nfd_invariant",
+    "text::prop_char_len_exact",
+    "text::budget_slugify_linear_time",
+    "cache_tag::roundtrip_all_variants",
+    "cache_tag::rejects_invalid",
+    "cache_tag::patterns_listed",
+    "cache_tag::vectors",
+    "cache_tag::prop_parse_is_canonical",
+    "cache_tag::prop_story_roundtrip",
+    "event::kind_format",
+    "event::vectors_kind",
+    "event::prop_kind_regex"
+  ],
+  "coder_must_add": [
+    "backend/crates/kernel/Cargo.toml [dev-dependencies]: proptest, serde_json, unicode-normalization, uuid (serde with derive is already a dependency)"
+  ],
+  "allowed_protected_paths": []
+}

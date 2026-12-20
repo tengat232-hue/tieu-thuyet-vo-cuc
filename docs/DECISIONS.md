@@ -53,6 +53,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
 | 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
 | 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Accepted (owner, 2026-12-20) |
+| 048 | The chief engineer writes protected acceptance packs; a guard on `pull_request_target` blocks test loosening; mutation gate; resource budgets as tests | Proposed |
 
 ---
 
@@ -452,3 +453,38 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Definition of Done item 11** and the report and verification templates require both.
 - **A nightly full mutation run** (Release 1, E1) reports trends without blocking merges.
 
+## ADR-048 — The chief engineer writes the acceptance tests; coders cannot change them
+
+**Context.** Until now each coder wrote the tests for its own module: it set the exam and graded it. The owner has seen coder AIs loosen tests to get a pass. Within one day the same coder also changed a CI workflow that judges its own work (PR #24, outside its file scope). The machine is small, so a module that is merely "correct" but slow or memory-hungry is a defect too.
+
+**Decision.**
+1. **Acceptance packs.** For every module, the chief engineer writes the acceptance tests as a pack: `acceptance/packs/<ID>/` holds `pack.json` (destinations, the exact test names, critical flag, exceptions) and the test files. These tests cover every acceptance criterion, the shared vectors, property tests with random seeds, and resource budgets. A module becomes `READY` only when its pack is merged to `main`; before that its status is `TESTS`.
+2. **The coder makes them pass and never edits them.**
+   - The coder installs the pack (`scripts/acceptance/packs.py install <ID>`), commits it unchanged, shows it failing, then writes the code.
+   - It may add its own extra tests.
+   - It may not edit, skip or delete an acceptance test, nor any test that already exists on `main`.
+3. **CI runs the pack strictly** (job `acceptance`). It copies the pack from `main` over whatever the branch has. It runs the packs of every DONE module plus the branch's own module, with `--include-ignored`. Every test named in `pack.json` must be reported `ok`: missing, ignored, failed or not built all fail the job.
+4. **A guard on `pull_request_target`** (`guard.yml` + `scripts/acceptance/guard.py`) always runs the rules as they are on `main`, so a PR cannot change the rules that judge it. It reads the PR's commits only as data. For `module/*` branches it fails on:
+   - changes to protected paths: tests, vectors, CI, specs, docs, the `justfile`, lint, mutation and toolchain configuration;
+   - an acceptance file that differs from its pack;
+   - an edited or deleted existing test, or a removed test line;
+   - escape hatches: `#[ignore]`, `mutants::skip`, `cfg!(test)`, `#[allow]`, `.skip/.only`, `@ts-ignore`, `eslint-disable`, `|| true` in scripts and similar;
+   - `[[test]]`, `autotests` or `harness` in `Cargo.toml`, `[lints]` not inherited, or a changed `[workspace.lints]` or `[profile]`;
+   - a new `build.rs`;
+   - product code that refers to `testdata/` or `acceptance/`.
+
+   The only exceptions are listed per module in its `pack.json` by the chief engineer.
+5. **Mutation gate** (`scripts/acceptance/mutation_score.py`). The acceptance tests take part in killing mutants. The required score is 100% for critical modules and for branches that are not module branches, 85% for the rest. An equivalent mutant counts only after the chief engineer adds its exact line to `acceptance/packs/<ID>/equivalent-mutants.txt`.
+6. **Resource budgets are tests.** Packs include budget tests that fail on wasted resources:
+   - complexity ratios (8× input ⇒ at most 24× time, i.e. linear);
+   - SQL query counts per request;
+   - response and payload sizes;
+   - pool and memory limits.
+
+   These budgets come from ALGORITHMS.md and the specs.
+7. **If a pack is wrong**, the coder stops with `BLOCKED: test dispute` and explains why. The chief engineer fixes the pack in a separate PR. Working around the guard is the most serious violation, equal to a false PASS.
+
+**Consequences.**
+- The chief engineer writes packs ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands.
+- Coders keep their speed: the pack is the exam and the coder only has to pass it.
+- Making `guard` and `acceptance` required checks needs branch protection on `main`, an owner setting. Until then, the owner does not merge a PR whose guard or acceptance check is red.

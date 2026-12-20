@@ -6,6 +6,8 @@ Status: accepted (owner, 2026-12-20; ADR-047). Owner: chief engineer. Coders rea
 1. **Shared test vectors** (§2): exact inputs and expected outputs written by the chief engineer, so the critical behaviour is fixed by data, not by the coder's choice.
 2. **Mutation testing** (§3): CI makes small deliberate bugs in the new code and fails the module if its tests do not catch them, so a weak test is detected by a machine, not by hope.
 
+**Who writes the tests (ADR-048).** The chief engineer writes every module's acceptance tests as a protected pack in `acceptance/packs/<ID>/`, before the module is `READY`. The coder makes them pass, may add tests, and can never change them: CI installs the pack from `main`, checks that every named test ran and passed, and a guard that runs from `main` (`pull_request_target`) rejects any loosening. See `acceptance/README.md`.
+
 Contents:
 1. Test layers
 2. Shared test vectors
@@ -16,7 +18,8 @@ Contents:
 
 | Layer | Where defined | Runs in |
 |---|---|---|
-| Acceptance criteria → named tests | each spec's "Acceptance criteria" and "Required tests" | `just test` (CI `check-backend`, `check-frontend`) |
+| **Acceptance packs (chief engineer, protected)** | `acceptance/packs/<ID>/` (ADR-048) | CI `acceptance` (strict: every named test must report ok) |
+| Coder's own extra tests | the coder, in addition to the pack | `just test` (CI `check-backend`, `check-frontend`) |
 | Integration tests on a real PostgreSQL 18 | the specs (TestDb, M0-04) | CI with a `postgres:18` service |
 | Property tests (proptest / fast-check, fixed seed, reference model) | specs + ALGORITHMS-MATH | `just test` |
 | **Shared test vectors** | `testdata/vectors/*.json` (§2) | `just test` (each consumer has a `vectors::*` test) |
