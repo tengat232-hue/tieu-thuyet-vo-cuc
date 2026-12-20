@@ -392,7 +392,7 @@ mod cache_tag {
             ] {
                 let s = t.to_string();
                 let back = CacheTag::parse(&s);
-                prop_assert!(back.is_some(), "{s} did not parse");
+                prop_assert!(back.is_some(), "{} did not parse", s);
                 prop_assert_eq!(back.unwrap().to_string(), s);
             }
         }
@@ -479,7 +479,7 @@ mod event {
             "[a-zA-Z_.0-9 -]{0,30}",
             any::<String>(),
         ]) {
-            prop_assert_eq!(is_valid_event_kind(&s), reference_kind(&s), "kind {s:?}");
+            prop_assert_eq!(is_valid_event_kind(&s), reference_kind(&s), "kind {:?}", s);
         }
     }
 }
