@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f3efe6;
+  --color-ink: #14181b;
+  --color-sea: #0b5a68;
+  --color-gold: #b98a2e;
+  --color-gold-deep: #8a6d1f;
+  --color-navy: #0b2230;
+  --font-display: "Instrument Serif", "Noto Serif", Georgia, serif;
+  --font-ui: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+}
