@@ -114,6 +114,20 @@ function routeJsSizes(nextDir) {
     }
   }
 
+  const frameworkFiles = new Set();
+  for (const key of ["rootMainFiles", "polyfillFiles"]) {
+    const arr = buildManifest[key];
+    if (Array.isArray(arr)) {
+      for (const f of arr) {
+        if (typeof f === "string" && f.endsWith(".js")) {
+          frameworkFiles.add(f.replace(/^\/_next\//, "").replace(/^\/+/, ""));
+        }
+      }
+    }
+  }
+  console.error("DIAG: buildManifest keys:", Object.keys(buildManifest));
+  console.error("DIAG: frameworkFiles:", [...frameworkFiles]);
+
   for (const [publicRoute, info] of routeMap.entries()) {
     const jsFiles = new Set();
     if (info.serverFile) {
@@ -126,29 +140,29 @@ function routeJsSizes(nextDir) {
         const text = readFileSync(crmPath, "utf8");
         const matches = text.match(/\/_next\/static\/[^"'\s]+\.js|static\/chunks\/[^"'\s]+\.js/g);
         if (matches) {
-          for (const m of matches) jsFiles.add(m);
+          for (const m of matches) {
+            jsFiles.add(m.replace(/^\/_next\//, "").replace(/^\/+/, ""));
+          }
         }
       }
     }
     const bmPages = buildManifest.pages?.[publicRoute] ?? buildManifest.pages?.[info.key];
     if (Array.isArray(bmPages)) {
       for (const f of bmPages) {
-        if (f.endsWith(".js")) jsFiles.add(f);
+        if (f.endsWith(".js")) {
+          jsFiles.add(f.replace(/^\/_next\//, "").replace(/^\/+/, ""));
+        }
       }
     }
-    if (jsFiles.size === 0 && Array.isArray(buildManifest.rootMainFiles)) {
-      for (const f of buildManifest.rootMainFiles) {
-        if (f.endsWith(".js")) jsFiles.add(f);
-      }
-    }
-    let total = 0;
-    for (const f of jsFiles) {
-      total += gzipFileSize(nextDir, f);
-    }
-    if (jsFiles.size > 0 && total === 0) {
-      console.error("DIAG: matched jsFiles with 0 bytes:", [...jsFiles]);
-    }
-    routes[publicRoute] = total;
+    const firstParty = [...jsFiles].filter((f) => !frameworkFiles.has(f));
+    let totalAll = 0;
+    for (const f of jsFiles) totalAll += gzipFileSize(nextDir, f);
+    let totalFirstParty = 0;
+    for (const f of firstParty) totalFirstParty += gzipFileSize(nextDir, f);
+    console.error(
+      `DIAG: route=${publicRoute} allFiles=${jsFiles.size} (${totalAll} B) firstParty=${firstParty.length} (${totalFirstParty} B) files=${JSON.stringify([...jsFiles])}`,
+    );
+    routes[publicRoute] = totalFirstParty;
   }
 
   if (Object.keys(routes).length === 0) {
