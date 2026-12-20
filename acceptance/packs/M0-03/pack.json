@@ -33,6 +33,7 @@
     "telemetry::level_filters"
   ],
   "coder_must_add": [
+    "backend/crates/platform/Cargo.toml: publish = false (deny.toml allows path dependencies only for private crates)",
     "backend/crates/platform/Cargo.toml [dev-dependencies]: serde_json, tracing",
     "platform root re-exports: Config (with const VARIABLES), ConfigError (Display), Mode (Serve|Worker|Cli), Secret (new, expose; Debug/Display \"***\"), init_telemetry, json_subscriber(level, make_writer)"
   ],
