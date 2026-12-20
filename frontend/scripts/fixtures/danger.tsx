@@ -1,3 +1,3 @@
-export default function Danger() {
-  return <div dangerouslySetInnerHTML={{ __html: "<b>x</b>" }} />;
+export function DangerFixture() {
+  return <div dangerouslySetInnerHTML={{ __html: "<b>unsafe</b>" }} />;
 }

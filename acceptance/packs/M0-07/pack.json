@@ -1,0 +1,60 @@
+{
+  "module": "M0-07",
+  "critical": true,
+  "written_by": "chief engineer",
+  "files": [
+    {
+      "src": "acceptance_m0_07.rs",
+      "dest": "backend/crates/kernel/tests/acceptance_m0_07.rs"
+    },
+    {
+      "src": "valid_chapter.json",
+      "dest": "backend/crates/kernel/tests/fixtures/blocks/valid_chapter.json"
+    },
+    {
+      "src": "valid_chapter.meta.json",
+      "dest": "backend/crates/kernel/tests/fixtures/blocks/valid_chapter.meta.json"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "kernel",
+      "test_target": "acceptance_m0_07"
+    }
+  ],
+  "tests": [
+    "blocks::golden_roundtrip",
+    "blocks::serde_names_exact",
+    "blocks::rejects_duplicate_ids",
+    "blocks::rejects_bad_ids",
+    "blocks::rejects_empty_document",
+    "blocks::rejects_bad_version",
+    "blocks::rejects_too_many_blocks",
+    "blocks::scene_break_must_be_empty",
+    "blocks::rejects_control_chars",
+    "blocks::text_length_limits",
+    "blocks::rejects_mark_out_of_bounds",
+    "blocks::rejects_overlapping_same_mark",
+    "blocks::first_failing_field_in_document_order",
+    "blocks::rejects_over_1mb",
+    "blocks::html_is_plain_text",
+    "blocks::word_count_golden",
+    "blocks::paragraph_ids_in_order",
+    "blocks::from_plain_text_splits_paragraphs",
+    "blocks::vectors_validate",
+    "blocks::vectors_word_count",
+    "blocks::vectors_from_plain_text",
+    "blocks::prop_validate_matches_reference",
+    "blocks::prop_valid_roundtrip",
+    "blocks::prop_from_plain_text_matches_rule",
+    "blocks::prop_word_count_matches_rule",
+    "blocks::budget_validate_linear_in_marks",
+    "blocks::budget_validate_linear_in_blocks"
+  ],
+  "coder_must_add": [
+    "backend/crates/kernel/Cargo.toml [dev-dependencies]: proptest, serde_json",
+    "kernel root re-exports: BlockDocument, Block, BlockType, Mark, MarkSpan, ParagraphId (ParagraphId::new(impl Into<String>), ParagraphId::as_str())"
+  ],
+  "allowed_protected_paths": []
+}
