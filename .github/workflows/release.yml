@@ -1,10 +1,16 @@
 name: release
 
-# Every merge to main is built here and deployed to the test site by the pull-based agent (ADR-046).
+# Manual only (owner decision 2026-12-20, ADR-046 amendment): merges to main are NOT built or
+# deployed. To deploy: Actions -> release -> Run workflow, then on the server
+# `systemctl start vocuc-test-deploy.service` (one pull; no timer). Tick "wait" to have this
+# workflow confirm the site switched.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      wait:
+        description: "Wait until the test site runs this commit (start the deploy service on the server within 10 minutes)"
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -59,6 +65,7 @@ jobs:
   verify-deploy:
     name: wait until the test site runs this commit
     needs: build
+    if: ${{ inputs.wait }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions: {}

@@ -1,6 +1,12 @@
 # Deploy agent (test site)
 
-Every merge to `main` is deployed to the test site automatically (ADR-046):
+**Deploys are manual** (owner decision 2026-12-20, ADR-046 amendment). A merge to `main` builds nothing and deploys nothing. To deploy:
+1. GitHub → Actions → **release** → *Run workflow* (builds and pushes the image).
+2. On the server: `systemctl start vocuc-test-deploy.service` (pulls once, health-checks, rolls back on failure).
+
+The timer below is installed but **disabled**; `install.sh --auto` would turn automatic deploys back on.
+
+How the pieces work (originally every merge was deployed automatically):
 
 1. `release.yml` builds the arm64 image on GitHub and pushes it to GHCR as `:main` and `:sha-<commit>`, with a build-provenance attestation.
 2. On the server, `vocuc-test-deploy.timer` runs `vocuc-deploy.sh` every 60 s.
@@ -22,7 +28,7 @@ Every merge to `main` is deployed to the test site automatically (ADR-046):
 | Logs | `journalctl -u vocuc-test-deploy -n 50` or `/srv/vocuc-test/deploy.log` |
 | Status | `docker compose -f /srv/vocuc-test/compose.yml --env-file /srv/vocuc-test/state.env ps` |
 | Roll back by hand | set `VOCUC_WEB_IMAGE=ghcr.io/tengat232-hue/vocuc-web@sha256:<old>` in `state.env`, then `docker compose … up -d --wait web` |
-| Pause deploys | `systemctl stop vocuc-test-deploy.timer` (start it again to resume) |
+| Automatic deploys (off) | `systemctl enable --now vocuc-test-deploy.timer` turns them on; `systemctl disable --now vocuc-test-deploy.timer` turns them off |
 | Remove everything | `deploy/agent/uninstall.sh --purge` |
 
 The GHCR package `vocuc-web` must be **public** so that the server can pull it without a token.

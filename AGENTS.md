@@ -98,7 +98,7 @@ Fixing rules: fix the code; never weaken a test to make it pass. If you believe 
 4. **Stay mergeable.** Before marking the PR ready, and whenever the bot comments that it conflicts, run `git fetch origin && git merge origin/main`, resolve, re-run the checks and push. For a `Cargo.lock` or `pnpm-lock.yaml` conflict, take `main`'s version (`git checkout origin/main -- <lockfile>`) and let `cargo check` / `pnpm install` add your changes back.
 5. Mark the PR ready for review. The PR body is the report's summary plus the Definition-of-Done checklist, ticked.
 6. A **verifier** re-runs the report's commands with `work/templates/VERIFY.md`. The verifier is a different agent with a fresh context, or the owner. The owner merges (gate e). You never merge your own PR.
-7. **Merging to `main` deploys to the test site automatically** (ADR-046): a merged change is live within about 2 minutes, so never merge something that is not verified.
+7. **Merging does not deploy** (ADR-046 amendment): the owner deploys to the test site by hand. Still never merge something that is not verified.
 7. Stop. Do not start another module.
 
 ## 7. When you cannot finish

@@ -351,7 +351,7 @@ Verdict: VERIFIED | CHANGES REQUESTED (items: …)
 
 Only after `VERIFIED` may the owner merge.
 
-If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge deploys to the test site within about 2 minutes**, so an unverified merge reaches a live site.
+Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendment). An unverified merge still breaks `main` for every other agent.
 
 ---
 
@@ -404,7 +404,7 @@ If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge dep
 
 - **Design:** complete and approved. Architecture, integration contract (ADR-035), algorithms (ADR-044), media (ADR-045). Comics are Release 2 (ADR-033).
 - **Milestone M0** (the walking skeleton, docs/ROADMAP.md §2): 37 modules with approved specs, including 4 integration checkpoints (IC-1…IC-4). Nothing is DONE yet. M0-01 is claimed.
-- **CI/CD:** PR #17 (ADR-046) adds `ci.yml`, `release.yml` and the pull-based deploy agent. Once merged, every merge to `main` deploys to the test site.
+- **CI/CD:** PR #17 (ADR-046) adds `ci.yml`, `release.yml` and the pull-based deploy agent. Deploys are manual since 2026-12-20 (ADR-046 amendment): merging does not deploy.
 - **Release 1** (16 epics E1–E16) is split into modules after IC-3 passes (ADR-043). There is nothing to claim there yet.
 
 ### 11.2 Owner approval gates
