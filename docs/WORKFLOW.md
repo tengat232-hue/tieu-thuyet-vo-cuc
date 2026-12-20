@@ -48,7 +48,7 @@
 ### Phase 3 — Split into modules
 - All **MVP** work (ROADMAP.md §3) is split into a list of micro-modules, each with an ID (e.g. `FE-014`, `BE-007`, `OPS-003`), dependencies stated explicitly, and order following the dependencies. Release 2 modules are added to `MODULES.md` after the MVP ships.
 - Suggested build order: (1) extend the M0 skeleton: CI, `deploy/`, local Compose; (2) complete `kernel` + `platform` (config, db, jobs, ports); (3) `identity`; (4) `catalog` + `media`; (5) reader pages; (6) `library`, `community`, `stats`; (7) `discovery`, `notify`; (8) Studio; (9) `moderation`, `governance`, Staff/Admin screens; (10) load tests and launch hardening.
-- Open modules live in `work/BOARD.md`, finished ones in `work/DONE.md`; each has a spec in `work/specs/` (ADR-034).
+- Modules are listed in `work/BOARD.md`; finished ones each have a file `work/done/<ID>.md`; live status comes from `scripts/board.py`; each has a spec in `work/specs/` (ADR-034).
 - **Gate:** module list.
 
 ### Phase 4 — Module execution loop
@@ -98,7 +98,7 @@ Examples of modules that are too big (must be split): "Build the home page", "Bu
 4. RUN TESTS     → All tests of the module + regression tests of related modules
 5. SELF-REVIEW   → Check against spec, Figma and code rules; fix any deviation
 6. REPORT        → reports/<ID>.md from work/templates/REPORT.md, with the Interface section and real output for every Definition-of-Done item (AGENTS.md §5)
-7. UPDATE        → in the same PR: remove the row from work/BOARD.md, append one line to work/DONE.md
+7. UPDATE        → in the same PR: add work/done/<ID>.md (never edit a shared status file)
 8. VERIFY        → a fresh-context verifier re-runs everything (work/templates/VERIFY.md); the owner merges — merging = done
 9. STOP          → one module per session
 ```
@@ -139,13 +139,14 @@ Test rules:
 
 | File | Contents | Who reads it |
 |---|---|---|
-| `work/BOARD.md` | project state, gates, **open** modules only (TODO / READY / BLOCKED / FAILED) in priority order | every agent, every session |
-| `work/DONE.md` | one line per finished module with its report link and a one-line interface summary | only to check a dependency |
+| `work/BOARD.md` | project state, gates, the module list in priority order; **no statuses** (edited only by the chief engineer and the owner) | every agent, every session |
+| `scripts/board.py` | live status of every module, computed from `acceptance/packs/` and `work/done/` | every agent, every session |
+| `work/done/<ID>.md` | one file per finished module: one line with its report link and a one-line interface summary (format in `work/DONE.md`) | only to check a dependency |
 | `work/specs/<ID>.md` | the module's goal, Context pack, interfaces it may use, File scope, acceptance criteria, required tests | the agent doing that module |
 | `reports/<ID>.md` | evidence + **Interface** section | verifier; later agents read only the Interface section |
 | remote branch `module/<id>-*` | the claim ("in progress") — atomic lock | agents picking work |
 
-`MODULES.md` from earlier drafts is replaced by `work/BOARD.md` + `work/DONE.md`.
+`MODULES.md` from earlier drafts is replaced by `work/BOARD.md` + `work/done/`.
 
 The report template below is kept as a summary; the authoritative template is `work/templates/REPORT.md`.
 
@@ -176,7 +177,7 @@ The report template below is kept as a summary; the authoritative template is `w
 
 Report rules:
 - Reports are written **after** tests have run, using real numbers, not estimates.
-- A module leaves `work/BOARD.md` for `work/DONE.md` only in its PR, which also contains the PASS report; merging after verification is what marks it done.
+- A module gets its `work/done/<ID>.md` only in its PR, which also contains the PASS report; merging after verification is what marks it done.
 - A false report (marking pass without testing) is the most serious agent error.
 
 ---

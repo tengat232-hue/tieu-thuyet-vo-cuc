@@ -1,0 +1,42 @@
+{
+  "module": "M0-05",
+  "critical": true,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_05.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_05.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_05"
+    }
+  ],
+  "tests": [
+    "jobs::rollback_means_no_job",
+    "jobs::two_workers_exactly_once",
+    "jobs::retry_then_dead",
+    "jobs::permanent_goes_dead",
+    "jobs::timeout_counts_attempt",
+    "jobs::expired_lock_reclaimed",
+    "jobs::dedupe_key_blocks_duplicate",
+    "jobs::scheduler_one_per_slot_two_instances",
+    "jobs::scheduler_cron_utc_one_per_slot",
+    "jobs::graceful_shutdown",
+    "jobs::cleanup_deletes_old_finished",
+    "jobs::unknown_kind_goes_dead",
+    "jobs::future_run_at_waits",
+    "jobs::queue_stats_counts_accurately",
+    "jobs::backoff_full_jitter_bounds",
+    "jobs::vectors_backoff_cap",
+    "jobs::budget_throughput_1000_jobs"
+  ],
+  "coder_must_add": [
+    "backend/crates/platform/Cargo.toml [dev-dependencies]: platform = { path = \".\", features = [\"testing\"] }, anyhow, serde_json, sqlx (features: macros, json, migrate), tokio (features: macros, rt-multi-thread, sync, time), tokio-util (features: rt)",
+    "platform::jobs public surface: NewJob (Default: max_attempts = 8), enqueue(conn, job) -> anyhow::Result<Option<i64>>, HandlerFn, JobHandlerDef, JobError (Retry|Permanent), JobContext { db, clock, job_id, attempt }, WorkerOptions (Default: concurrency=4, poll_interval=1s, lock_for=5m), run_worker, ScheduleDef { kind, every: Option<Duration>, cron_utc: Option<&'static str> }, run_scheduler, QueueStats { pending, running, dead }, queue_stats(&Db) -> anyhow::Result<QueueStats>, backoff_cap(u16) -> Duration, backoff_delay(u16) -> Duration, CLEANUP_JOB_KIND (\"jobs.cleanup\"), builtin_schedules() -> Vec<ScheduleDef>"
+  ],
+  "allowed_protected_paths": []
+}

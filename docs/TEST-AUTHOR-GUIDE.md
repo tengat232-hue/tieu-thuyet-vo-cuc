@@ -19,7 +19,7 @@ Read this file and the module's spec. Read nothing else unless the spec's Contex
 
 ## 2. Picking a module
 
-Take the first row in `work/BOARD.md` with status `TESTS` whose dependencies are `READY` or in `work/DONE.md`, unless the owner or the chief engineer assigned you one. Claim it by pushing a branch `test/<id>-pack` (ID in lower case, e.g. `test/m0-05-pack`) from the current `main`. If the push is rejected, the module is taken: pick again.
+Take the first module that `python3 scripts/board.py` shows as `TESTS` whose dependencies are `READY` or `DONE`, unless the owner or the chief engineer assigned you one. Claim it by pushing a branch `test/<id>-pack` (ID in lower case, e.g. `test/m0-05-pack`) from the current `main`. If the push is rejected, the module is taken: pick again.
 
 ## 3. What a pack contains
 
@@ -86,7 +86,7 @@ In the same PR, add this section to `work/specs/<ID>.md`, just above "Required t
 
 The coder reads this section, so nothing in your tests may surprise them. If a decision contradicts an ADR or changes the design, **stop** and ask the chief engineer instead of pinning it.
 
-Then change the module's row in `work/BOARD.md` from `TESTS` to `READY`.
+Do **not** edit `work/BOARD.md`: the module becomes `READY` automatically when your pack is merged (`scripts/board.py` reads `acceptance/packs/`).
 
 ## 6. Prove the pack before opening the PR
 
@@ -115,7 +115,6 @@ Local commands that save CI rounds:
 - **Contents:**
   - `acceptance/packs/<ID>/`;
   - the spec's "Pinned" section;
-  - the board row set to `READY`;
   - nothing else, unless a protected file would block the coder. A protected file is, for example, `backend/deny.toml` rejecting a dependency the spec requires. Fix it in the same PR and explain why.
 - **Body:**
   - a table of the tests and what each covers;
