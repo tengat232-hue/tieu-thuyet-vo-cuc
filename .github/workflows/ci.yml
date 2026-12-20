@@ -264,7 +264,11 @@ jobs:
         id: diff
         run: |
           files=$(git diff --name-only origin/main...HEAD -- frontend/src | grep -E '\.tsx?$' | grep -v '\.test\.' || true)
-          echo "files=$files" >> "$GITHUB_OUTPUT"
+          {
+            echo "files<<EOF_FILES"
+            echo "$files"
+            echo "EOF_FILES"
+          } >> "$GITHUB_OUTPUT"
           if [ -n "$files" ]; then echo "ts=true" >> "$GITHUB_OUTPUT"; else echo "ts=false" >> "$GITHUB_OUTPUT"; fi
       - uses: pnpm/action-setup@v4
         if: steps.diff.outputs.ts == 'true'
