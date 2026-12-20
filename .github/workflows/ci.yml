@@ -122,6 +122,7 @@ jobs:
         id: diff
         run: |
           git diff origin/main...HEAD -- backend > pr.diff
+          git diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
           if grep -q '\.rs' pr.diff; then echo "rust=true" >> "$GITHUB_OUTPUT"; else echo "rust=false" >> "$GITHUB_OUTPUT"; fi
       - uses: taiki-e/install-action@v2
         if: steps.diff.outputs.rust == 'true'
@@ -130,7 +131,7 @@ jobs:
       - name: cargo mutants --in-diff
         if: steps.diff.outputs.rust == 'true'
         working-directory: backend
-        run: cargo mutants --in-diff ../pr.diff -j 2 --timeout-multiplier 3
+        run: cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
       - uses: actions/upload-artifact@v4
         if: always() && steps.diff.outputs.rust == 'true'
         with:
