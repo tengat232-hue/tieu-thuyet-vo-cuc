@@ -167,7 +167,7 @@ pub fn backoff_delay(attempt: u16) -> Duration {
     // jitter, no RNG dependency. The counter decorrelates rapid calls.
     let mut hasher = RandomState::new().build_hasher();
     hasher.write_u64(JITTER_COUNTER.fetch_add(1, Ordering::Relaxed));
-    Duration::from_millis(hasher.finish() % (cap_ms + 1))
+    Duration::from_millis(hasher.finish() % cap_ms.saturating_add(1))
 }
 
 fn truncate_error(message: &str) -> String {
