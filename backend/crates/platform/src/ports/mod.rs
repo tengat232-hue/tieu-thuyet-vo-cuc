@@ -72,7 +72,7 @@ impl fmt::Debug for NextJsRevalidator {
                 "warm_base_url",
                 &self.warm_base_url.as_ref().map(Url::as_str),
             )
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
