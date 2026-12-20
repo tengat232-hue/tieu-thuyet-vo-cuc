@@ -52,7 +52,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Accepted (owner, 2026-12-20) |
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
 | 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
-| 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Proposed |
+| 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Accepted (owner, 2026-12-20) |
 
 ---
 

@@ -1,6 +1,6 @@
 # Testing strategy: test sets, shared test vectors, mutation testing
 
-Status: proposed (ADR-047). Owner: chief engineer. Coders read the sections their spec names, plus the summary in `docs/CODER-AGENT-GUIDE.md` §5.
+Status: accepted (owner, 2026-12-20; ADR-047). Owner: chief engineer. Coders read the sections their spec names, plus the summary in `docs/CODER-AGENT-GUIDE.md` §5.
 
 **Why.** Every module has a named test set in its spec, but a name and an intent still let the coder choose the inputs. A weak test can pass whatever the code does. Two mechanisms close that gap:
 1. **Shared test vectors** (§2): exact inputs and expected outputs written by the chief engineer, so the critical behaviour is fixed by data, not by the coder's choice.

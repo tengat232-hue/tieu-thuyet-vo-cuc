@@ -58,7 +58,9 @@ gh pr create --draft --title "<ID>: <title>" --body "Claimed. Spec: work/specs/<
 
 The claim commit must be unique (it holds your name and the time), so if two agents race, the second push is rejected as non-fast-forward.
 
-Never push to another agent's branch, never delete branches you did not create, never use `--force` on a shared branch. A claim with no commits for 72 h and no PR activity may be released only by the owner or the coordinator.
+Never push to another agent's branch, never delete branches you did not create, never use `--force` on a shared branch.
+
+**Merged module branches are kept forever** as read-only records. An update to a finished module gets its own change spec and a **new** branch from the current `main`, with a version suffix (`module/<id>-<name>-v2`, `-v3`, …). Never reuse an old branch (docs/CODER-AGENT-GUIDE.md §4). A claim with no commits for 72 h and no PR activity may be released only by the owner or the coordinator.
 
 ## 5. Definition of Done — the only way to call a module PASS
 
