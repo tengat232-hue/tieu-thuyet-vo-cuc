@@ -71,7 +71,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | E1 Platform completion | PL- | M0 | sessions store, rate limits, cache, counters, event fan-out, ports |
 | E2 Governance | GV- | E1 | audit, settings, flags, announcement |
 | E3 Identity | ID- | E2 | auth, email verify/reset, CSRF, roles + bundles, 2FA, sanctions, deletion (phone verification deferred, ADR-036) |
-| E4 Media | MD- | E3 | upload, processing, variants, OG image |
+| E4 Media | MD- | E3 | presigned uploads, validation, processing, variants, OG image, DOCX/EPUB/TXT/MD import, author exports (MEDIA.md §12, v1 row) |
 | E5 Catalog | CT- | E3, E4 | genres, tags, author profile, Studio CRUD, autosave, publish, milestones, search, listings |
 | E6 Library | LB- | E5 | shelf, progress, read markers, bookmarks, guest merge |
 | E7 Community | CM- | E5 | paragraph comments, replies, author replies, ratings, follows |

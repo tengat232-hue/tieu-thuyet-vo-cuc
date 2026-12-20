@@ -74,7 +74,7 @@ The owner's three non-negotiable qualities. Each is delivered by structure (so i
 | Every external system behind a port (§10); swapping storage, search, cache, mail or CDN is an adapter + config | `platform` | review rule; adapter contract test suite shared by all adapters |
 | Contract-first API: OpenAPI generated from the code, TypeScript client generated from OpenAPI, versioned under `/api/v1`, additive changes only within a version | `server`, frontend | CI fails if the generated client differs from the committed one; breaking-change diff check |
 | Expand → migrate → contract database migrations; every migration reversible or explicitly marked | `migrations/` | migration up/down test on a copy of seed data |
-| Extension points reserved now: chapter block types (future `image` for comics), feature flags (monetization), capability bundles (new staff roles), notification channels (email/push), ranking kinds | DOMAIN, DATA-MODEL | — |
+| Extension points reserved now: chapter block types (`image` for illustrations and comics, designed in [MEDIA.md](MEDIA.md)), feature flags (monetization), capability bundles (new staff roles), notification channels (email/push), ranking kinds | DOMAIN, DATA-MODEL | — |
 | Decisions recorded (ADR), module specs + test reports per micro-module; any agent or developer can take over from the docs alone | `docs/`, `reports/` | WORKFLOW gates |
 
 ## 2. Architecture at a glance
@@ -173,13 +173,14 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 ## 8. Search, rankings and recommendations
 
+Exact algorithms, formulas and their cost on this machine: [ALGORITHMS.md](ALGORITHMS.md) (ADR-044).
+
 **Search** (ADR-013): `tsvector` on title (A), pen name (B), tags (C), synopsis (D) with `simple` + `unaccent` ("vo cuc" finds "Vô Cực"); trigram similarity on the title when full-text finds few results ("kiem ton" ~ "Kiếm Tôn"); ranking = text relevance × log(popularity) × freshness, exact title match first; suggestions = prefix match, top 8, cached 60 s, < 50 ms target. Upgrade to Meilisearch behind the same port past ~50,000 stories or p95 > 200 ms.
 
-**Hot ranking** (worker, every 10 min, ADR-012):
-`score = (reads_24h × 1 + follows_24h × 5 + comments_24h × 3 + ratings_24h × 4) / (hours_since_last_chapter + 2) ^ 1.2`
-- A chapter only resets `hours_since_last_chapter` if it has ≥ 1,000 words and at most once per 6 hours (stops gaming with tiny chapters).
-- Reads are deduplicated (one per reader per chapter per day, ADR-011); new stories get a boost for their first 7 days; staff can pin or exclude; weights are admin settings with a preview.
-- Weekly/monthly = reads + weighted engagement over the window; top-rated = Bayesian average with a minimum of 10 ratings.
+**Hot ranking** (worker, every 10 min, ADR-012): exponentially decayed engagement with a 12-hour half-life, `hot = Σ_k ω_k · Σ_events w·2^(−age/12h)` over reads (1), follows (5), comments (3), ratings (4) and qualifying chapters (30), kept as log-domain sums updated at each flush (ALGORITHMS-MATH §3).
+- A chapter counts only if it has ≥ 1,000 words, and at most once per 6 hours, which bounds its total influence to 3.41 × its weight (stops gaming with tiny chapters).
+- Reads are deduplicated (one per reader per chapter per day, ADR-011); new stories get a prior event of weight 50 that fades with the same half-life; staff can pin or exclude; weights are admin settings with a preview.
+- Weekly/monthly = reads + weighted engagement over the window; top-rated = Bayesian average whose prior strength is estimated nightly (ALGORITHMS-MATH §4).
 
 **Recommendations** (nightly): "readers of this also read" from co-reading in `story_reads`, blended with same-genre hot stories; top 10 per story. Embedding-based recommendations later behind a port.
 

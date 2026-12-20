@@ -57,7 +57,7 @@ Status: DRAFT for owner approval. Threats, controls and rules for v2. Related de
 
 - Chapter text: block documents validated against the schema; unknown block types or marks rejected; text length limits.
 - Comments: plain text, URLs shown as text (not links) for accounts younger than 7 days.
-- Uploads: 5 MB cap at nginx and API; magic-byte sniffing (JPEG/PNG/WebP only); decoded with libvips in the worker with pixel limits (decompression-bomb protection); re-encoded to WebP; EXIF and other metadata removed; per-author quota; originals deleted after processing.
+- Uploads (full design: [MEDIA.md](MEDIA.md) §4–5): direct to storage through presigned URLs that bind size and SHA-256; magic-byte sniffing (JPEG/PNG/WebP images; ZIP containers for DOCX/EPUB); header-only dimension limits before decoding; zip-bomb limits (ratio ≤ 100, ≤ 100 MB, no `..`); archives (CBZ) unpacked only in the browser; re-encoded to WebP with all metadata removed; only variants are served, from a separate cookieless origin; originals kept private; byte quotas per author.
 - Media is served from `/media/` with `Content-Type` fixed by extension and `Content-Disposition: inline`; never executable paths.
 
 ## 7. Secrets and operations
