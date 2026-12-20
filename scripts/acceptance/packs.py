@@ -63,8 +63,13 @@ def ids(branch: str | None) -> list[str]:
         if mid and mid not in out and not verify_all:
             out.append(mid)
         elif verify_all:
-            # verify/<name> without a module id: check every pack.
-            out += [p.parent.name for p in sorted(PACKS.glob("*/pack.json")) if p.parent.name not in out]
+            # verify/<name> without a packed module id: the packs listed in
+            # acceptance/verify-ids.txt on that throwaway branch, else every pack.
+            listed = ROOT / "acceptance" / "verify-ids.txt"
+            want = listed.read_text(encoding="utf-8").split() if listed.is_file() else [
+                p.parent.name for p in sorted(PACKS.glob("*/pack.json"))
+            ]
+            out += [i for i in want if i not in out]
     return out
 
 
