@@ -18,7 +18,7 @@ acceptance/packs/<ID>/
 
 **How it is enforced**
 - **CI job `acceptance`** (`.github/workflows/ci.yml`) runs `packs.py run` with the copies from `main`, on every PR and on every push to `main`.
-- **CI job `guard`** (`.github/workflows/guard.yml`, `pull_request_target`) runs `scripts/acceptance/guard.py` as it is on `main`, so a PR cannot edit the rules that judge it. For `module/*` branches it rejects:
+- **CI check `guard`** (`.github/workflows/guard.yml`, triggered by `workflow_run` when `ci` starts) runs `scripts/acceptance/guard.py` as it is on `main`, so a PR cannot edit the rules that judge it. For `module/*` branches it rejects:
   - changes to protected paths;
   - edited acceptance files;
   - edited or deleted existing tests;

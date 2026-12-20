@@ -53,7 +53,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
 | 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
 | 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Accepted (owner, 2026-12-20) |
-| 048 | The chief engineer writes protected acceptance packs; a guard on `pull_request_target` blocks test loosening; mutation gate; resource budgets as tests | Proposed |
+| 048 | The chief engineer writes protected acceptance packs; a guard (run from `main`) blocks test loosening; mutation gate; resource budgets as tests | Accepted (owner, 2026-12-20) |
 
 ---
 
@@ -464,7 +464,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
    - It may add its own extra tests.
    - It may not edit, skip or delete an acceptance test, nor any test that already exists on `main`.
 3. **CI runs the pack strictly** (job `acceptance`). It copies the pack from `main` over whatever the branch has. It runs the packs of every DONE module plus the branch's own module, with `--include-ignored`. Every test named in `pack.json` must be reported `ok`: missing, ignored, failed or not built all fail the job.
-4. **A guard on `pull_request_target`** (`guard.yml` + `scripts/acceptance/guard.py`) always runs the rules as they are on `main`, so a PR cannot change the rules that judge it. It reads the PR's commits only as data. For `module/*` branches it fails on:
+4. **A guard on `workflow_run`** (`guard.yml` + `scripts/acceptance/guard.py`) always runs the rules as they are on `main`, so a PR cannot change the rules that judge it. (`pull_request_target` is blocked by default in public repos since 2026-12-02.) It posts the commit status `test-integrity guard (ADR-048)`, and branch protection accepts it only from the GitHub Actions app. It reads the PR's commits only as data. For `module/*` branches it fails on:
    - changes to protected paths: tests, vectors, CI, specs, docs, the `justfile`, lint, mutation and toolchain configuration;
    - an acceptance file that differs from its pack;
    - an edited or deleted existing test, or a removed test line;
@@ -487,4 +487,4 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Consequences.**
 - The chief engineer writes packs ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands.
 - Coders keep their speed: the pack is the exam and the coder only has to pass it.
-- Making `guard` and `acceptance` required checks needs branch protection on `main`, an owner setting. Until then, the owner does not merge a PR whose guard or acceptance check is red.
+- Branch protection on `main` (enabled by the owner, 2026-12-20): every change goes through a PR. The guard, acceptance, backend, docs, vectors and mutation checks must be green, and this applies to admins too. Force pushes and deletion of `main` are blocked.

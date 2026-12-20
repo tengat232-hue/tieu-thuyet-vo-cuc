@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test-integrity guard for module branches (ADR-048).
 
-Run by .github/workflows/guard.yml on `pull_request_target`, so the copy of
+Run by .github/workflows/guard.yml on `workflow_run`, so the copy of
 this script and of the acceptance packs always comes from `main`, never from
 the pull request. The pull request's commits are only read as data
 (git diff / git show); nothing from the PR is executed.
