@@ -2,15 +2,36 @@ use kernel::{Actor, Capability, CapabilitySet, Cursor, Page, PageRequest, UserId
 use std::str::FromStr;
 
 const DOMAIN_TABLE: &[&str] = &[
-    "library.manage", "comment.create", "rating.create", "report.create",
-    "author.profile.create", "story.create", "story.manage.own",
-    "chapter.manage.own", "media.upload", "comment.hide.own_story",
-    "comment.reply.as_author", "moderation.queue.view", "story.review",
-    "chapter.review", "story.hide.any", "chapter.hide.any", "comment.hide.any",
-    "user.view", "user.suspend", "content.takedown", "user.ban",
-    "user.roles.assign", "role.manage", "settings.manage", "flags.manage",
-    "ranking.manage", "announcement.manage", "audit.view",
-    "admin.dashboard.view", "owner.transfer",
+    "library.manage",
+    "comment.create",
+    "rating.create",
+    "report.create",
+    "author.profile.create",
+    "story.create",
+    "story.manage.own",
+    "chapter.manage.own",
+    "media.upload",
+    "comment.hide.own_story",
+    "comment.reply.as_author",
+    "moderation.queue.view",
+    "story.review",
+    "chapter.review",
+    "story.hide.any",
+    "chapter.hide.any",
+    "comment.hide.any",
+    "user.view",
+    "user.suspend",
+    "content.takedown",
+    "user.ban",
+    "user.roles.assign",
+    "role.manage",
+    "settings.manage",
+    "flags.manage",
+    "ranking.manage",
+    "announcement.manage",
+    "audit.view",
+    "admin.dashboard.view",
+    "owner.transfer",
 ];
 
 #[test]
@@ -111,12 +132,18 @@ fn page_tampered_cursor_422() {
 
 #[test]
 fn page_serializes_next_cursor_camel() {
-    let page = Page { items: vec![1, 2], next_cursor: None };
+    let page = Page {
+        items: vec![1, 2],
+        next_cursor: None,
+    };
     assert_eq!(
         serde_json::to_string(&page).unwrap(),
         "{\"items\":[1,2],\"nextCursor\":null}"
     );
-    let page = Page { items: vec![1], next_cursor: Some(Cursor::encode(&7_u64)) };
+    let page = Page {
+        items: vec![1],
+        next_cursor: Some(Cursor::encode(&7_u64)),
+    };
     let json = serde_json::to_string(&page).unwrap();
     assert!(json.contains("\"nextCursor\":\""), "{json}");
 }
