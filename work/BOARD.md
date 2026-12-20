@@ -32,7 +32,7 @@ The only status file agents read. It holds the project state and the **open** mo
 | M0-04 | platform: DB pool, migrations, schema per module, test databases | be | M0-03, M0-25 | READY | [M0-04](specs/M0-04.md) |
 | M0-05 | platform: job queue, worker loop, scheduler | be | M0-04 | TESTS | [M0-05](specs/M0-05.md) |
 | M0-29 | platform: events fan-out, ModuleDef, AppState | be | M0-05, M0-27, M0-28 | TESTS | [M0-29](specs/M0-29.md) |
-| M0-30 | platform: PageRevalidator port + Next.js adapter + fake | be | M0-03, M0-28 | TESTS | [M0-30](specs/M0-30.md) |
+| M0-30 | platform: PageRevalidator port + Next.js adapter + fake | be | M0-03, M0-28 | READY | [M0-30](specs/M0-30.md) |
 | M0-06 | server: `vocuc` binary, middleware, health/ready, OpenAPI | be | M0-04, M0-05, M0-29 | TESTS | [M0-06](specs/M0-06.md) |
 | M0-26 | catalog: M0 schema, repositories, read facades | be | M0-29, M0-07 | TESTS | [M0-26](specs/M0-26.md) |
 | M0-08 | `GET /api/v1/stories/{slug}` | be | M0-06, M0-26 | TESTS | [M0-08](specs/M0-08.md) |
