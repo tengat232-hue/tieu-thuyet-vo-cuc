@@ -432,7 +432,10 @@ mod jobs {
         })
         .await;
         let row1 = fetch_job(&t.db, id).await;
-        assert!(!row1.is_dead && !row1.is_finished, "not dead after attempt 1");
+        assert!(
+            !row1.is_dead && !row1.is_finished,
+            "not dead after attempt 1"
+        );
         assert!(!row1.is_locked && row1.locked_by.is_none(), "lock cleared");
         assert!(
             row1.run_at_secs_from_now >= -2.0 && row1.run_at_secs_from_now <= 12.0,
@@ -459,7 +462,10 @@ mod jobs {
         })
         .await;
         let row2 = fetch_job(&t.db, id).await;
-        assert!(!row2.is_dead && !row2.is_finished, "not dead after attempt 2");
+        assert!(
+            !row2.is_dead && !row2.is_finished,
+            "not dead after attempt 2"
+        );
         assert!(!row2.is_locked && row2.locked_by.is_none(), "lock cleared");
         assert!(
             row2.run_at_secs_from_now >= -2.0 && row2.run_at_secs_from_now <= 22.0,
@@ -556,9 +562,11 @@ mod jobs {
             shutdown.clone(),
         ));
 
-        wait_until(Duration::from_secs(5), "permanent job goes dead", || async {
-            fetch_job(&t.db, id).await.is_dead
-        })
+        wait_until(
+            Duration::from_secs(5),
+            "permanent job goes dead",
+            || async { fetch_job(&t.db, id).await.is_dead },
+        )
         .await;
         stop_task(&shutdown, w).await;
 
@@ -1044,11 +1052,9 @@ mod jobs {
             }
         };
 
-        wait_until(
-            Duration::from_secs(5),
-            "pulse at 19:59 UTC",
-            || async { count_kind("acc.pulse").await >= 1 },
-        )
+        wait_until(Duration::from_secs(5), "pulse at 19:59 UTC", || async {
+            count_kind("acc.pulse").await >= 1
+        })
         .await;
         assert_eq!(
             count_kind("acc.daily").await,
@@ -1095,7 +1101,11 @@ mod jobs {
         assert_eq!(keys.len(), 2);
         assert!(keys.iter().all(Option::is_some));
         let unique: HashSet<&str> = keys.iter().filter_map(Option::as_deref).collect();
-        assert_eq!(unique.len(), 2, "each cron slot must have its own dedupe_key");
+        assert_eq!(
+            unique.len(),
+            2,
+            "each cron slot must have its own dedupe_key"
+        );
     }
 
     #[tokio::test]
@@ -1131,11 +1141,13 @@ mod jobs {
         .await
         .unwrap();
         // Ensure id_a is claimed first by placing id_b slightly later in run_at.
-        sqlx::query("update platform.jobs set run_at = now() - interval '10 seconds' where id = $1")
-            .bind(id_a)
-            .execute(t.db.pool())
-            .await
-            .unwrap();
+        sqlx::query(
+            "update platform.jobs set run_at = now() - interval '10 seconds' where id = $1",
+        )
+        .bind(id_a)
+        .execute(t.db.pool())
+        .await
+        .unwrap();
         sqlx::query("update platform.jobs set run_at = now() - interval '1 second' where id = $1")
             .bind(id_b)
             .execute(t.db.pool())
