@@ -124,7 +124,7 @@ Limits are stored in `settings` (admin-editable); the values below are the defau
 | Rating | one per user per story, 1–5, editable; a written review requires having read ≥ 3 chapters |
 | New accounts (< 24 h) | comments limited to 5 per hour |
 | Read counted | 80% scrolled or 30 s per 1,000 words, once per chapter per day per reader (04-READER §4) |
-| Uploads | 20 per day per author; author storage quota 200 MB |
+| Uploads | bytes, not files (MEDIA §11): novel authors 5 MB per image, 20 MB per DOCX/EPUB, 100 MB per day, 200 MB total; comic authors (Release 2) 10 MB per page, 1 GB per day, 5 GB total |
 | Scheduled publishing | up to 90 days ahead, 5-minute granularity, Vietnam time |
 | Soft delete | 30 days, then purged by a job |
 

@@ -50,6 +50,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 042 | No third-party trackers; first-party product analytics | Proposed |
 | 043 | Release 1 organised in epics, split into modules just in time after IC-3 | Proposed |
 | 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Proposed |
+| 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Proposed |
 
 ---
 
@@ -416,4 +417,14 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Reader requests only read precomputed data**; aggregation, sorting of large sets and external calls run in jobs.
 - **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; hourly stats for hot ranking; Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
 - **Corrections** to DATA-MODEL, BACKEND, M0-03, M0-21 and M0-26 are listed in ALGORITHMS §14.
+
+## ADR-045 — Media for every format
+
+**Context.** Authors want to publish novels, illustrated novels, manga, comics and webtoons. Images cost about 3,600 times more bandwidth per reader than text (MEDIA §3.1).
+
+**Decision.**
+- **One content model:** every chapter is a `BlockDocument` mixing paragraph and image blocks; a story has a `format` and a `reading_direction`. Publishing, caching, moderation, rankings and comments stay format-agnostic.
+- **Uploads go directly from the browser to storage** through presigned URLs binding size and checksum; one image per request; CBZ archives are unpacked in the browser; multipart only for large files.
+- **Images are content-addressed, immutable and served from R2 through Cloudflare**, never from the origin. A real domain, Cloudflare and R2 are therefore hard prerequisites for comics.
+- **Release plan:** v1 = novels with DOCX/EPUB/TXT/MD import and author exports (ADR-033 unchanged); v1.1 = illustrated novels; Release 2 = manga, comics, webtoons, offline reading and stolen-image detection.
 

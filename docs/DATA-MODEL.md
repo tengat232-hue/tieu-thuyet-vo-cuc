@@ -34,7 +34,7 @@ Conventions:
 | `author_profiles` | `user_id` pk, `pen_name` citext unique, `bio`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
 | `genres` | `id` smallint, `parent_id` null, `slug` unique, `name`, `sort_order` | fixed tree, seeded |
 | `tags` | `id`, `slug` citext unique, `name`, `story_count` | |
-| `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `title_norm` text and `search_doc` tsvector (written by catalog from the Rust `normalize_vi` of title A, pen name B, tags C, synopsis D; not a generated column, ALGORITHMS §7), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search_doc`; GIN `gin_trgm_ops` on `title_norm`; B-tree `text_pattern_ops` on `title_norm`; idx `author_id` |
+| `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `format` (novel default; manga, comic, webtoon — MEDIA §2), `reading_direction` (null, rtl, ltr, vertical), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `title_norm` text and `search_doc` tsvector (written by catalog from the Rust `normalize_vi` of title A, pen name B, tags C, synopsis D; not a generated column, ALGORITHMS §7), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search_doc`; GIN `gin_trgm_ops` on `title_norm`; B-tree `text_pattern_ops` on `title_norm`; idx `author_id` |
 | `story_slug_history` | `slug` pk, `story_id` | old slugs → 301 redirect |
 | `story_genres` | `story_id`, `genre_id` | pk both; idx `genre_id` |
 | `story_tags` | `story_id`, `tag_id` | pk both; idx `tag_id` |
@@ -121,7 +121,8 @@ Search uses `stories.search` (no extra table); the query runs inside catalog (`c
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `media` | `id`, `owner_id`, `purpose` (cover, avatar), `state` (uploaded, processing, ready, failed), `original_key`, `variants` jsonb (`{s,m,l}` keys + sizes), `bytes`, `width`, `height`, `created_at` | originals deleted after processing; orphan cleanup after 24 h |
+| `media` | `id`, `owner_id`, `purpose` (cover, avatar, banner, illustration, page, strip, import), `state` (uploading, uploaded, processing, ready, failed), `sha256` bytea, `original_key`, `variants` jsonb (width → key + bytes), `bytes`, `width`, `height`, `dominant_rgb` bytea(3), `dhash` bigint null, `created_at` | content-addressed keys `orig/{sha256}`, `v/{sha256}/…` (MEDIA §7); originals kept in private storage; mark-and-sweep GC of unreferenced objects older than 7 days |
+| `media_refs` | `media_id`, `owner_kind`, `owner_id` | pk all three; reference count for GC and dedupe |
 
 ## 11. platform
 

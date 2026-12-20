@@ -74,7 +74,7 @@ The owner's three non-negotiable qualities. Each is delivered by structure (so i
 | Every external system behind a port (§10); swapping storage, search, cache, mail or CDN is an adapter + config | `platform` | review rule; adapter contract test suite shared by all adapters |
 | Contract-first API: OpenAPI generated from the code, TypeScript client generated from OpenAPI, versioned under `/api/v1`, additive changes only within a version | `server`, frontend | CI fails if the generated client differs from the committed one; breaking-change diff check |
 | Expand → migrate → contract database migrations; every migration reversible or explicitly marked | `migrations/` | migration up/down test on a copy of seed data |
-| Extension points reserved now: chapter block types (future `image` for comics), feature flags (monetization), capability bundles (new staff roles), notification channels (email/push), ranking kinds | DOMAIN, DATA-MODEL | — |
+| Extension points reserved now: chapter block types (`image` for illustrations and comics, designed in [MEDIA.md](MEDIA.md)), feature flags (monetization), capability bundles (new staff roles), notification channels (email/push), ranking kinds | DOMAIN, DATA-MODEL | — |
 | Decisions recorded (ADR), module specs + test reports per micro-module; any agent or developer can take over from the docs alone | `docs/`, `reports/` | WORKFLOW gates |
 
 ## 2. Architecture at a glance
