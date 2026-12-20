@@ -1,23 +1,28 @@
 #!/bin/sh
-# M0-01 layout check: asserts acceptance criteria 3-5 (see work/specs/M0-01.md)
+# M0-01 layout check (amended per docs/CODER-AGENT-GUIDE.md section 12.2)
+#   --initial  one-time M0-01 state: backend/ and frontend/ hold only
+#              README.md; deploy/ holds at least README.md + env.example
+#   (default)  invariants that stay true as later modules add files
 set -eu
 fail=0
-check_only() {
-  dir="$1"; shift
-  for f in "$@"; do
-    [ -f "$dir/$f" ] || { echo "FAIL: missing $dir/$f"; fail=1; }
+err() { echo "FAIL: $1"; fail=1; }
+
+for d in backend frontend deploy legacy/v1-backend; do
+  [ -d "$d" ] || err "missing directory $d"
+done
+[ -f .editorconfig ] || err "missing .editorconfig"
+[ -f deploy/README.md ] || err "missing deploy/README.md"
+[ -f deploy/env.example ] || err "missing deploy/env.example"
+for rule in 'target/' 'node_modules/' '.next/' '.env*' '!.env*.example' '!deploy/env.example'; do
+  grep -qxF "$rule" .gitignore 2>/dev/null || err ".gitignore missing line: $rule"
+done
+
+if [ "${1:-}" = "--initial" ]; then
+  for d in backend frontend; do
+    extra=$(find "$d" -type f ! -name README.md)
+    [ -z "$extra" ] || { err "$d must hold only README.md initially:"; echo "$extra"; }
+    [ -f "$d/README.md" ] || err "missing $d/README.md"
   done
-  extra=$(find "$dir" -type f | grep -v -E "^$dir/($(echo "$@" | tr ' ' '|'))$" || true)
-  [ -z "$extra" ] || { echo "FAIL: unexpected files in $dir:"; echo "$extra"; fail=1; }
-}
-check_only backend README.md
-check_only frontend README.md
-check_only deploy README.md env.example
-[ -d legacy/v1-backend ] || { echo "FAIL: legacy/v1-backend missing"; fail=1; }
-grep -qx 'target/' .gitignore || { echo "FAIL: .gitignore missing target/"; fail=1; }
-grep -qx 'node_modules/' .gitignore || { echo "FAIL: .gitignore missing node_modules/"; fail=1; }
-grep -qx '.next/' .gitignore || { echo "FAIL: .gitignore missing .next/"; fail=1; }
-grep -qx '.env\*' .gitignore || { echo "FAIL: .gitignore missing .env*"; fail=1; }
-grep -qx '!deploy/env.example' .gitignore || { echo "FAIL: .gitignore missing !deploy/env.example"; fail=1; }
-[ -f .editorconfig ] || { echo "FAIL: .editorconfig missing"; fail=1; }
+fi
+
 [ "$fail" -eq 0 ] && echo "layout ok" || exit 1
