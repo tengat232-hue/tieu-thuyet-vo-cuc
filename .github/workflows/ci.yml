@@ -67,6 +67,40 @@ jobs:
             bash "$t"
           done
 
+  acceptance:
+    name: acceptance (chief engineer's tests, ADR-048)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vocuc
+          POSTGRES_PASSWORD: vocuc_ci_only
+          POSTGRES_DB: vocuc_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocuc -d vocuc_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
+      HEAD_REF: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: the packs themselves are rustfmt-clean
+        run: |
+          shopt -s nullglob
+          files=(acceptance/packs/*/*.rs)
+          [ ${#files[@]} -eq 0 ] || (cd backend && rustfmt --edition 2024 --check "${files[@]/#/../}")
+      - name: install and run every acceptance pack that must pass
+        run: |
+          ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          echo "packs: ${ids:-none}"
+          # packs.py overwrites the installed files with the pack copies, so
+          # an edited copy on the branch is never what runs.
+          python3 scripts/acceptance/packs.py run $ids
+
   check-backend:
     name: backend (fmt, clippy, deny, tests)
     runs-on: ubuntu-24.04-arm
@@ -128,15 +162,26 @@ jobs:
         if: steps.diff.outputs.rust == 'true'
         with:
           tool: cargo-mutants
-      - name: cargo mutants --in-diff
+      - name: cargo mutants --in-diff (tests include the acceptance packs)
         if: steps.diff.outputs.rust == 'true'
+        env:
+          VOCUC_REPO_ROOT: ${{ github.workspace }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          # cargo-mutants copies only backend/; materialize the vectors
-          # symlink so include_str! resolves inside the copy.
-          rm backend/testdata
-          cp -r testdata backend/testdata
+          ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
+          # cargo-mutants copies only backend/: a symlink to ../testdata
+          # would dangle in the copy, so materialize it.
+          if [ -L backend/testdata ]; then rm backend/testdata; cp -r testdata backend/testdata; fi
           cd backend
+          set +e
           cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
+          echo "cargo-mutants exit code $?"
+      - name: mutation score gate (critical 100%, others 85%)
+        if: steps.diff.outputs.rust == 'true'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
       - uses: actions/upload-artifact@v4
         if: always() && steps.diff.outputs.rust == 'true'
         with:

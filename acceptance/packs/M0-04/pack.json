@@ -1,0 +1,40 @@
+{
+  "module": "M0-04",
+  "critical": false,
+  "written_by": "chief engineer",
+  "files": [
+    {
+      "src": "acceptance_m0_04.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_04.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_04"
+    }
+  ],
+  "tests": [
+    "db::tx_commits_on_ok",
+    "db::tx_rolls_back_on_err",
+    "db::tx_sees_its_own_writes_and_isolates_them",
+    "db::migrate_idempotent",
+    "db::schemas_created",
+    "db::app_pool_uses_app_url",
+    "db::ping_detects_lost_database",
+    "db::pool_size_from_config",
+    "testing::parallel_isolated",
+    "testing::dropped_after_use",
+    "testing::concurrent_creation",
+    "testing::small_pool_per_test_db",
+    "testing::creation_under_300ms"
+  ],
+  "coder_must_add": [
+    "backend/crates/platform/Cargo.toml [dev-dependencies]: platform = { path = \".\", features = [\"testing\"] }, tokio",
+    "platform root re-exports: Db, with_tx, migrate, MigrateReport { applied: Vec<i64> }; module platform::testing::TestDb behind feature \"testing\""
+  ],
+  "allowed_protected_paths": [
+    "justfile"
+  ]
+}

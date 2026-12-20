@@ -1,0 +1,42 @@
+{
+  "module": "M0-03",
+  "critical": false,
+  "written_by": "chief engineer",
+  "files": [
+    {
+      "src": "acceptance_m0_03.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_03.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_03"
+    }
+  ],
+  "tests": [
+    "config::variables_const_is_exact",
+    "config::reports_all_problems",
+    "config::defaults_applied",
+    "config::all_values_parsed",
+    "config::invalid_bool_reported",
+    "config::invalid_numbers_reported",
+    "config::public_origin_rules",
+    "config::service_urls_must_be_http",
+    "config::empty_value_is_unset",
+    "config::secrets_redacted_in_debug",
+    "config::problems_never_print_values",
+    "config::env_example_matches_fields",
+    "telemetry::emits_json_line",
+    "telemetry::span_fields_included",
+    "telemetry::init_installs_global_subscriber",
+    "telemetry::level_filters"
+  ],
+  "coder_must_add": [
+    "backend/crates/platform/Cargo.toml: publish = false (deny.toml allows path dependencies only for private crates)",
+    "backend/crates/platform/Cargo.toml [dev-dependencies]: serde_json, tracing",
+    "platform root re-exports: Config (with const VARIABLES), ConfigError (Display), Mode (Serve|Worker|Cli), Secret (new, expose; Debug/Display \"***\"), init_telemetry, json_subscriber(level, make_writer)"
+  ],
+  "allowed_protected_paths": []
+}

@@ -10,3 +10,5 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# workspace path dependencies (kernel, platform, ...) are allowed for private crates (publish = false)
+allow-wildcard-paths = true

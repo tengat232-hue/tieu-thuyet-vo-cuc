@@ -37,7 +37,7 @@ Rules:
 First check **Gates** in `work/BOARD.md`. If gate (d) "start coding" is not approved, you may not write product code. The only work allowed is writing a spec (turn a `TODO` module into a spec PR) or what the owner asked you for directly.
 
 Otherwise take the **first row, top to bottom**, that meets all of:
-1. Status is `READY` (spec approved).
+1. Status is `READY`: the spec is approved **and** its acceptance pack `acceptance/packs/<ID>/` is on `main` (ADR-048). `TESTS` means the chief engineer has not written the pack yet: do not take it.
 2. Every ID in "Depends on" is listed in `work/DONE.md`.
 3. It is not claimed: no remote branch `module/<id>-*` exists (`git ls-remote --heads origin "module/<id>-*"`, ID in lower case).
 
@@ -66,7 +66,9 @@ Never push to another agent's branch, never delete branches you did not create, 
 
 A module is PASS only if **every** item below is true, with **real output** pasted into the report. Anything less is `FAIL` or `BLOCKED`. Reporting PASS without having run the checks is the most serious error an agent can make.
 
-1. **Tests first.** Tests for every acceptance criterion were written and seen **failing** before the code (paste the summary of the failing run).
+1. **Acceptance pack first (ADR-048).** The chief engineer wrote the tests; you make them pass.
+   - Run `python3 scripts/acceptance/packs.py install <ID>`, commit the installed files **unchanged**, run `python3 scripts/acceptance/packs.py run <ID>` and paste the failing summary. Only then write code.
+   - You may add tests of your own. You may **never** edit, skip, rename or delete an acceptance test or any test that already exists on `main`. CI overwrites the pack files from `main` anyway, and the `guard` check fails the PR.
 2. **Every acceptance criterion maps to at least one named test** (table in the report). Happy path, edge cases (empty, limits) and error cases (wrong permission, not found, invalid input) are covered where they apply.
 3. **The module's tests pass**: unit and integration, with integration tests against a **real PostgreSQL**, not mocks.
 4. **The full regression suite passes**: the whole repository's test command(s), not only yours.
@@ -86,7 +88,7 @@ A module is PASS only if **every** item below is true, with **real output** past
     - the CI mutation job meets its threshold: 100% of non-equivalent mutants for critical modules, at least 85% otherwise;
     - survivors are justified in the report.
 
-Fixing rules: fix the code; never weaken a test to make it pass. If the spec itself is wrong, stop and report. After 3 fix rounds without a clear cause, stop and write a FAIL report with your analysis.
+Fixing rules: fix the code; never weaken a test to make it pass. If you believe an acceptance test is wrong, stop with `BLOCKED: test dispute` and explain why; the chief engineer fixes the pack. If the spec itself is wrong, stop and report. After 3 fix rounds without a clear cause, stop and write a FAIL report with your analysis.
 
 ## 6. Reporting and finishing
 
@@ -116,6 +118,7 @@ Fixing rules: fix the code; never weaken a test to make it pass. If the spec its
 - Modules connect only through the four channels in `docs/INTEGRATION.md` §1: facade, event, HTTP API, port. Never read or write another module's tables or internals.
 - Commit messages: `<ID>: <what changed>`. One module per branch and per PR.
 - The owner's approval gates are listed in `work/BOARD.md`. Never skip one.
+- **Protected paths (ADR-048):** `acceptance/`, `testdata/`, `.github/`, `scripts/acceptance/`, `scripts/tests/`, `docs/`, `work/specs/`, `justfile`, lint/format/mutation/toolchain configuration. A module branch never changes them unless its `pack.json` lists the path. No escape hatches: `#[ignore]`, `mutants::skip`, `cfg!(test)`, `#[allow]`, `.skip/.only`, `@ts-ignore`, `eslint-disable`, `|| true`. The `guard` check enforces all of this from `main`; working around it counts as a false PASS.
 
 ## 9. Map (open only when your Context pack says so)
 

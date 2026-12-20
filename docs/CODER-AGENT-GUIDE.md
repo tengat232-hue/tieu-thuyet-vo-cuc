@@ -156,8 +156,11 @@ A claim with no commits and no PR activity for 72 hours may be released only by 
 ## 5. Building: tests first, real database, property tests
 
 **Order (no exceptions):**
-1. Write the tests named in your spec's "Required tests", plus one test per acceptance criterion that no named test covers.
-2. Run them and **see them fail** for the right reason: assertion failures or missing symbols, not a broken build in unrelated code. Keep the evidence (§1).
+1. **Install the acceptance pack** the chief engineer wrote (ADR-048): `python3 scripts/acceptance/packs.py install <ID>`, and commit the files exactly as installed. Add the dev-dependencies listed under `coder_must_add` in `acceptance/packs/<ID>/pack.json`. You may add tests of your own for anything the pack does not cover.
+2. Run `python3 scripts/acceptance/packs.py run <ID>` and **see it fail** for the right reason: assertion failures or missing symbols, not a broken build in unrelated code. Keep the evidence (§1).
+   - **Never** edit, skip, rename or delete an acceptance test or an existing test.
+   - CI installs the pack from `main` over your copy, and the `guard` check (run from `main`) fails on any change to protected paths or any escape hatch.
+   - If a pack test looks wrong, stop: `BLOCKED: test dispute`.
 3. Write the code, the minimum that satisfies the spec.
 4. Run the full Definition of Done (§6).
 
@@ -369,7 +372,7 @@ If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge dep
 ## 10. Fixed rules
 
 1. **One session, one module.** Take the first eligible row (§4). Claim with a unique commit on `module/<id>-<name>`. Never force-push a shared branch.
-2. **Tests first,** seen failing, then code. Every criterion maps to a named test. Integration tests run against real PostgreSQL.
+2. **The chief engineer's acceptance pack first,** installed unchanged and seen failing, then code (ADR-048). Never edit, skip or delete a test; add your own if you like. Integration tests run against real PostgreSQL.
 3. **Before PASS:** full regression, format, lint, type check and audit all clean.
 4. **Run it for real** and paste what you observed. UI modules add screenshots on phone and laptop compared with the approved prototype, axe clean, and reduced motion honoured (§14).
 5. **Scope discipline.** Change only the spec's File scope, plus tests and the report. Never touch another module's tables or internals: modules connect only by **facade, event, HTTP API or port** (`docs/INTEGRATION.md` §1), and the dependency graph is enforced by Cargo and by the architecture tests (M0-33).
@@ -395,6 +398,7 @@ If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge dep
 **Source of truth.**
 - **Live status:** `work/BOARD.md` (open modules) and `work/DONE.md` (finished modules). If they differ from the snapshot below, they win for status.
 - **This snapshot** is authoritative for the **order, dependencies, capability class and branch names**.
+- **Since ADR-048,** a module is claimable only when its acceptance pack is on `main`; until then `work/BOARD.md` shows it as `TESTS`, whatever the snapshot says.
 
 ### 11.1 Project state (2026-12-20)
 
