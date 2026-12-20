@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: mark pending
         run: gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=pending -f context="$CONTEXT" -f description="running" -f target_url="$RUN_URL" >/dev/null
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
