@@ -1,8 +1,10 @@
 // Minimal reference implementation for verify/m0-13-check (DO NOT MERGE).
-// JS budget: chapter route 50 KiB gzip, others 80 KiB gzip.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+// JS budget: chapter route 50 KiB gzip, others 80 KiB gzip (first-party on top
+// of the Next.js/React framework runtime, FRONTEND-ARCHITECTURE §7 / ADR-004).
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 
 export const LIMITS = { chapter: 50 * 1024, other: 80 * 1024 };
@@ -40,28 +42,43 @@ export function checkBudget(manifest) {
   return { ok: violations.length === 0, violations };
 }
 
-function gzipFileSize(nextDir, relPath) {
-  const cleaned = relPath.replace(/^\/_next\//, "").replace(/^\/+/, "");
-  const candidates = [join(nextDir, cleaned), join(nextDir, relPath)];
-  for (const full of candidates) {
-    if (existsSync(full)) {
-      return gzipSync(readFileSync(full)).length;
-    }
-  }
-  return 0;
+function normalizeChunk(relPath) {
+  return relPath.replace(/^\/_next\//, "").replace(/^\/+/, "");
 }
 
-function listTree(dir, prefix = "", depth = 0, out = []) {
-  if (!existsSync(dir) || depth > 3) return out;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "cache" || entry.name === "standalone" || entry.name === "node_modules") {
-      continue;
+function gzipFileSize(nextDir, relPath) {
+  const full = join(nextDir, normalizeChunk(relPath));
+  if (!existsSync(full)) return 0;
+  return gzipSync(readFileSync(full)).length;
+}
+
+function readClientReferenceChunks(crmPath) {
+  const chunks = new Set();
+  const code = readFileSync(crmPath, "utf8");
+  const rscManifest = {};
+  const sandbox = { globalThis: { __RSC_MANIFEST: rscManifest }, __RSC_MANIFEST: rscManifest };
+  vm.runInNewContext(code, sandbox, { filename: crmPath, timeout: 1_000 });
+  for (const entry of Object.values(sandbox.globalThis.__RSC_MANIFEST ?? {})) {
+    for (const files of Object.values(entry?.entryJSFiles ?? {})) {
+      if (Array.isArray(files)) {
+        for (const f of files) {
+          if (typeof f === "string" && f.endsWith(".js") && !f.startsWith("server/")) {
+            chunks.add(normalizeChunk(f));
+          }
+        }
+      }
     }
-    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    out.push(rel);
-    if (entry.isDirectory()) listTree(join(dir, entry.name), rel, depth + 1, out);
+    for (const mod of Object.values(entry?.clientModules ?? {})) {
+      if (Array.isArray(mod?.chunks)) {
+        for (const f of mod.chunks) {
+          if (typeof f === "string" && f.endsWith(".js") && !f.startsWith("server/")) {
+            chunks.add(normalizeChunk(f));
+          }
+        }
+      }
+    }
   }
-  return out;
+  return chunks;
 }
 
 function routeJsSizes(nextDir) {
@@ -82,8 +99,6 @@ function routeJsSizes(nextDir) {
     if (Object.keys(routes).length > 0) return routes;
   }
 
-  // Next.js 16 (Turbopack) fallback: inspect app-path-routes-manifest +
-  // per-page client-reference-manifest or build-manifest rootMainFiles.
   const appPathsFile = join(nextDir, "server", "app-paths-manifest.json");
   const appRoutesFile = join(nextDir, "app-path-routes-manifest.json");
   const buildManifestFile = join(nextDir, "build-manifest.json");
@@ -101,6 +116,18 @@ function routeJsSizes(nextDir) {
     ? JSON.parse(readFileSync(buildManifestFile, "utf8"))
     : {};
 
+  const frameworkFiles = new Set();
+  for (const key of ["rootMainFiles", "polyfillFiles"]) {
+    const arr = buildManifest[key];
+    if (Array.isArray(arr)) {
+      for (const f of arr) {
+        if (typeof f === "string" && f.endsWith(".js")) {
+          frameworkFiles.add(normalizeChunk(f));
+        }
+      }
+    }
+  }
+
   const routeMap = new Map();
   for (const [key, val] of Object.entries(appPaths)) {
     if (typeof val === "string" && key.endsWith("/page")) {
@@ -114,26 +141,6 @@ function routeJsSizes(nextDir) {
     }
   }
 
-  const frameworkFiles = new Set();
-  for (const key of ["rootMainFiles", "polyfillFiles"]) {
-    const arr = buildManifest[key];
-    if (Array.isArray(arr)) {
-      for (const f of arr) {
-        if (typeof f === "string" && f.endsWith(".js")) {
-          frameworkFiles.add(f.replace(/^\/_next\//, "").replace(/^\/+/, ""));
-        }
-      }
-    }
-  }
-  console.error("DIAG: buildManifest:", JSON.stringify(buildManifest, null, 2));
-  console.error("DIAG: appPaths:", JSON.stringify(appPaths));
-  console.error("DIAG: appRoutes:", JSON.stringify(appRoutes));
-  const indexHtmlPath = join(nextDir, "server", "app", "index.html");
-  if (existsSync(indexHtmlPath)) {
-    const html = readFileSync(indexHtmlPath, "utf8");
-    const scripts = html.match(/\/_next\/static\/[^"'\s]+\.js/g) ?? [];
-    console.error("DIAG: index.html scripts:", JSON.stringify([...new Set(scripts)]));
-  }
   for (const [publicRoute, info] of routeMap.entries()) {
     const jsFiles = new Set();
     if (info.serverFile) {
@@ -143,38 +150,26 @@ function routeJsSizes(nextDir) {
         info.serverFile.replace(/\.js$/, "_client-reference-manifest.js"),
       );
       if (existsSync(crmPath)) {
-        const text = readFileSync(crmPath, "utf8");
-        console.error(`DIAG: crm(${publicRoute}) len=${text.length} sample=${text.slice(0, 400)}`);
-        const matches = text.match(/\/_next\/static\/[^"'\s]+\.js|static\/chunks\/[^"'\s]+\.js/g);
-        if (matches) {
-          for (const m of matches) {
-            jsFiles.add(m.replace(/^\/_next\//, "").replace(/^\/+/, ""));
-          }
+        for (const f of readClientReferenceChunks(crmPath)) {
+          jsFiles.add(f);
         }
       }
     }
     const bmPages = buildManifest.pages?.[publicRoute] ?? buildManifest.pages?.[info.key];
     if (Array.isArray(bmPages)) {
       for (const f of bmPages) {
-        if (f.endsWith(".js")) {
-          jsFiles.add(f.replace(/^\/_next\//, "").replace(/^\/+/, ""));
-        }
+        if (f.endsWith(".js")) jsFiles.add(normalizeChunk(f));
       }
     }
-    const firstParty = [...jsFiles].filter((f) => !frameworkFiles.has(f));
-    let totalAll = 0;
-    for (const f of jsFiles) totalAll += gzipFileSize(nextDir, f);
-    let totalFirstParty = 0;
-    for (const f of firstParty) totalFirstParty += gzipFileSize(nextDir, f);
-    console.error(
-      `DIAG: route=${publicRoute} allFiles=${jsFiles.size} (${totalAll} B) firstParty=${firstParty.length} (${totalFirstParty} B) files=${JSON.stringify([...jsFiles])}`,
-    );
-    routes[publicRoute] = totalFirstParty;
+    let total = 0;
+    for (const f of jsFiles) {
+      if (!frameworkFiles.has(f)) {
+        total += gzipFileSize(nextDir, f);
+      }
+    }
+    routes[publicRoute] = total;
   }
 
-  if (Object.keys(routes).length === 0) {
-    console.error("DIAG: .next tree:", listTree(nextDir));
-  }
   return routes;
 }
 
@@ -183,8 +178,7 @@ const isMain =
 
 if (isMain) {
   const jsonMode = process.argv.includes("--json");
-  const nextDir = join(process.cwd(), ".next");
-  const routes = routeJsSizes(nextDir);
+  const routes = routeJsSizes(join(process.cwd(), ".next"));
   const result = checkBudget({ routes });
   if (jsonMode) {
     console.log(JSON.stringify({ ...result, routes }));
