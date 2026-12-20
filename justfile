@@ -40,7 +40,7 @@ test-be:
 test-fe:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f frontend/package.json ]; then (cd frontend && pnpm test); else echo "skip: frontend not present"; fi
+    if [ -f frontend/package.json ]; then (cd frontend && pnpm vitest run); else echo "skip: frontend not present"; fi
 
 check: check-be check-fe check-drift
 
@@ -52,7 +52,7 @@ check-be:
 check-fe:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f frontend/package.json ]; then (cd frontend && pnpm lint && pnpm typecheck); else echo "skip: frontend not present"; fi
+    if [ -f frontend/package.json ]; then (cd frontend && pnpm lint && pnpm typecheck && pnpm audit --prod --audit-level high && pnpm build && node scripts/check-budget.mjs); else echo "skip: frontend not present"; fi
 
 check-drift:
     #!/usr/bin/env bash
@@ -62,7 +62,7 @@ check-drift:
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -d e2e ]; then (cd e2e && pnpm test); else echo "skip: e2e not present"; fi
+    if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: e2e not present"; fi
 
 seed-test-data:
     #!/usr/bin/env bash
