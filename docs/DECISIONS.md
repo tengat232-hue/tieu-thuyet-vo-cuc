@@ -485,6 +485,6 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 7. **If a pack is wrong**, the coder stops with `BLOCKED: test dispute` and explains why. The chief engineer fixes the pack in a separate PR. Working around the guard is the most serious violation, equal to a false PASS.
 
 **Consequences.**
-- The chief engineer writes packs ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands.
+- Packs are written ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands. **Amendment (owner, 2026-12-20):** to go faster, a separate **test-author agent** may write a pack by following `docs/TEST-AUTHOR-GUIDE.md`. That agent never implements the same module, and the chief engineer reviews every pack before the owner merges it.
 - Coders keep their speed: the pack is the exam and the coder only has to pass it.
 - Branch protection on `main` (enabled by the owner, 2026-12-20): every change goes through a PR. The guard, acceptance, backend, docs, vectors and mutation checks must be green, and this applies to admins too. Force pushes and deletion of `main` are blocked.

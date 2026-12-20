@@ -37,7 +37,7 @@ Rules:
 First check **Gates** in `work/BOARD.md`. If gate (d) "start coding" is not approved, you may not write product code. The only work allowed is writing a spec (turn a `TODO` module into a spec PR) or what the owner asked you for directly.
 
 Otherwise take the **first row, top to bottom**, that meets all of:
-1. Status is `READY`: the spec is approved **and** its acceptance pack `acceptance/packs/<ID>/` is on `main` (ADR-048). `TESTS` means the chief engineer has not written the pack yet: do not take it.
+1. Status is `READY`: the spec is approved **and** its acceptance pack `acceptance/packs/<ID>/` is on `main` (ADR-048). `TESTS` means the pack has not been written yet: do not take it as a coder. A test-author agent may take it instead, following `docs/TEST-AUTHOR-GUIDE.md`, and then never codes that module.
 2. Every ID in "Depends on" is listed in `work/DONE.md`.
 3. It is not claimed: no remote branch `module/<id>-*` exists (`git ls-remote --heads origin "module/<id>-*"`, ID in lower case).
 

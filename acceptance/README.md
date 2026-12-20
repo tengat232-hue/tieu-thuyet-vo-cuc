@@ -1,6 +1,6 @@
 # Acceptance packs (ADR-048)
 
-The chief engineer writes every module's acceptance tests here, before the module is `READY`. Coders make them pass and **never change them**.
+Every module's acceptance tests live here, written before the module is `READY`, by the chief engineer or by a test-author agent following [docs/TEST-AUTHOR-GUIDE.md](../docs/TEST-AUTHOR-GUIDE.md). A test author never implements the same module. Coders make the tests pass and **never change them**.
 
 ```
 acceptance/packs/<ID>/
