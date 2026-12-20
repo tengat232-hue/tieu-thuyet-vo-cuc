@@ -42,7 +42,6 @@ pub async fn emit_with_id<E: Event>(
             NewJob {
                 kind: handler_kind,
                 payload: payload.clone(),
-                run_at: None,
                 dedupe_key: Some(format!("{}:{handler_kind}", event_id.hyphenated())),
                 ..NewJob::default()
             },
