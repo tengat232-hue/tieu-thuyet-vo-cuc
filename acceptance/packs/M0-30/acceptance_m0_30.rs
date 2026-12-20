@@ -540,7 +540,10 @@ mod revalidator {
                 Secret::new(SECRET_VALUE.to_owned()),
                 None,
             );
-            assert_eq!(rev_no_warm.warm(&paths).await.unwrap(), WarmReport::default());
+            assert_eq!(
+                rev_no_warm.warm(&paths).await.unwrap(),
+                WarmReport::default()
+            );
         })
         .await;
     }
