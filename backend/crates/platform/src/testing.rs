@@ -45,24 +45,9 @@ async fn ensure_template(admin: &str) {
             }
             drop(conn);
             let template_url = {
-                let options = url_with_database(admin, TEMPLATE);
-                match options.get_password() {
-                    Some(password) => format!(
-                        "postgres://{}:{}@{}:{}/{}",
-                        options.get_username(),
-                        password,
-                        options.get_host(),
-                        options.get_port(),
-                        TEMPLATE
-                    ),
-                    None => format!(
-                        "postgres://{}@{}:{}/{}",
-                        options.get_username(),
-                        options.get_host(),
-                        options.get_port(),
-                        TEMPLATE
-                    ),
-                }
+                let mut url = url::Url::parse(admin).expect("valid test database URL");
+                url.set_path(&format!("/{TEMPLATE}"));
+                url.to_string()
             };
             migrate(&template_url)
                 .await
