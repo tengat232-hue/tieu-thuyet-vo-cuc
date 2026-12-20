@@ -186,13 +186,13 @@ mod tests {
         .unwrap();
         assert_eq!(registry.job_handlers().len(), 1);
         assert_eq!(registry.job_handlers()[0].kind, "a.handler");
-        assert!(registry.schedules().is_empty());
+        assert_eq!(registry.schedules().len(), 0);
         assert_eq!(registry.error_codes(), vec!["story.not_found"]);
         assert_eq!(
             registry.subscribers("catalog.chapter_published.v1"),
             &["a.handler"]
         );
-        assert!(registry.subscribers("nope.nope.v1").is_empty());
+        assert_eq!(registry.subscribers("nope.nope.v1").len(), 0);
     }
 
     #[test]
@@ -237,7 +237,7 @@ mod tests {
             RegistryError::UnknownHandler("h"),
             RegistryError::InvalidEventKind("e"),
         ] {
-            assert!(!err.to_string().is_empty());
+            assert_ne!(err.to_string().len(), 0);
         }
     }
 }
