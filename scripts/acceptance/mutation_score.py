@@ -24,6 +24,42 @@ def lines(p: Path) -> list[str]:
     return [x.strip() for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.is_file() else []
 
 
+def validate_outcomes(out: Path, caught: list[str], timeout: list[str], missed: list[str]) -> str | None:
+    outcomes_path = out / "outcomes.json"
+    if not outcomes_path.is_file():
+        if not (caught or missed or timeout):
+            return f"no mutation results in {out}: cargo-mutants did not run to completion"
+        return None
+    try:
+        data = json.loads(outcomes_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return f"invalid outcomes.json in {out}: {exc}"
+    if not isinstance(data, dict):
+        return f"invalid outcomes.json in {out}: expected JSON object"
+    outcomes = data.get("outcomes", [])
+    if not isinstance(outcomes, list):
+        return f"invalid outcomes.json in {out}: expected 'outcomes' list"
+    for entry in outcomes:
+        if isinstance(entry, dict) and entry.get("scenario") == "Baseline":
+            summary = entry.get("summary")
+            if summary != "Success":
+                phases = [
+                    f"{p.get('phase')}={p.get('process_status')}"
+                    for p in entry.get("phase_results", [])
+                    if isinstance(p, dict) and p.get("process_status") != "Success"
+                ]
+                detail = f" ({', '.join(phases)})" if phases else ""
+                log_path = entry.get("log_path")
+                log_note = f"; see {out / log_path}" if isinstance(log_path, str) else ""
+                return (f"baseline failed in {outcomes_path}: summary={summary!r}{detail}"
+                        f": cargo-mutants did not run to completion{log_note}")
+    for key, items in (("caught", caught), ("timeout", timeout), ("missed", missed)):
+        count = data.get(key, 0)
+        if isinstance(count, int) and not isinstance(count, bool) and count > 0 and not items:
+            return f"inconsistent mutation results in {out}: outcomes.json reports {key}={count} but {key}.txt is empty or missing"
+    return None
+
+
 def main(argv: list[str]) -> int:
     out = Path(argv[0])
     branch = argv[argv.index("--branch") + 1] if "--branch" in argv else ""
@@ -36,8 +72,9 @@ def main(argv: list[str]) -> int:
         equivalents = set(lines(PACKS / mid / "equivalent-mutants.txt"))
     caught, timeout = lines(out / "caught.txt"), lines(out / "timeout.txt")
     missed = lines(out / "missed.txt")
-    if not (out / "outcomes.json").is_file() and not (caught or missed or timeout):
-        print(f"no mutation results in {out}: cargo-mutants did not run to completion")
+    err = validate_outcomes(out, caught, timeout, missed)
+    if err:
+        print(err)
         return 1
     real_missed = [m for m in missed if m not in equivalents]
     killed = len(caught) + len(timeout)
