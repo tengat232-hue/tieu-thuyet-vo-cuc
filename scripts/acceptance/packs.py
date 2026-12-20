@@ -61,6 +61,9 @@ def ids(branch: str | None) -> list[str]:
         mid = branch_module(re.sub(r"^verify/", "module/", branch))
         if mid and mid not in out:
             out.append(mid)
+        elif mid is None and branch.startswith("verify/"):
+            # verify/<name> without a module id: check every pack.
+            out += [p.parent.name for p in sorted(PACKS.glob("*/pack.json")) if p.parent.name not in out]
     return out
 
 

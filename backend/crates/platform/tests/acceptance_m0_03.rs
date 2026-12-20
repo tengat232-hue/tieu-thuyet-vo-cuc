@@ -64,7 +64,7 @@ fn minimal() -> Vec<(&'static str, &'static str)> {
 fn with(extra: &[(&'static str, &'static str)]) -> HashMap<String, String> {
     let mut v = minimal();
     for &(k, val) in extra {
-        v.retain(|(k2, _)| k2 != k);
+        v.retain(|(k2, _)| *k2 != k);
         v.push((k, val));
     }
     map(&v)
