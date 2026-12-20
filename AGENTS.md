@@ -58,7 +58,9 @@ gh pr create --draft --title "<ID>: <title>" --body "Claimed. Spec: work/specs/<
 
 The claim commit must be unique (it holds your name and the time), so if two agents race, the second push is rejected as non-fast-forward.
 
-Never push to another agent's branch, never delete branches you did not create, never use `--force` on a shared branch. A claim with no commits for 72 h and no PR activity may be released only by the owner or the coordinator.
+Never push to another agent's branch, never delete branches you did not create, never use `--force` on a shared branch.
+
+**Merged module branches are kept forever** as read-only records. An update to a finished module gets its own change spec and a **new** branch from the current `main`, with a version suffix (`module/<id>-<name>-v2`, `-v3`, …). Never reuse an old branch (docs/CODER-AGENT-GUIDE.md §4). A claim with no commits for 72 h and no PR activity may be released only by the owner or the coordinator.
 
 ## 5. Definition of Done — the only way to call a module PASS
 
@@ -79,6 +81,10 @@ A module is PASS only if **every** item below is true, with **real output** past
 8. **Commands:** use the root `justfile` recipes (`just test`, `just check`, `just up`, `just e2e`) — the same ones CI runs (ADR-037). Before M0-25 exists, use the commands your spec gives.
 9. **Scope is respected.** Only files inside the spec's File scope changed, plus tests and your report. Paste `git diff --stat origin/main`.
 10. **CI is green on the PR** for the exact commit named in the report.
+11. **Test vectors and mutation testing** (ADR-047, `docs/TESTING.md`):
+    - every vector file named by the spec passes in full;
+    - the CI mutation job meets its threshold: 100% of non-equivalent mutants for critical modules, at least 85% otherwise;
+    - survivors are justified in the report.
 
 Fixing rules: fix the code; never weaken a test to make it pass. If the spec itself is wrong, stop and report. After 3 fix rounds without a clear cause, stop and write a FAIL report with your analysis.
 
@@ -89,7 +95,8 @@ Fixing rules: fix the code; never weaken a test to make it pass. If the spec its
 3. In the same PR, update the board: delete your row from `work/BOARD.md` and append one line to `work/DONE.md` (format at the top of that file). Merging the PR is what makes the module done.
 4. Mark the PR ready for review. The PR body is the report's summary plus the Definition-of-Done checklist, ticked.
 5. A **verifier** re-runs the report's commands with `work/templates/VERIFY.md`. The verifier is a different agent with a fresh context, or the owner. The owner merges (gate e). You never merge your own PR.
-6. Stop. Do not start another module.
+6. **Merging to `main` deploys to the test site automatically** (ADR-046): a merged change is live within about 2 minutes, so never merge something that is not verified.
+7. Stop. Do not start another module.
 
 ## 7. When you cannot finish
 

@@ -1,0 +1,36 @@
+{
+  "rule": "Vietnam calendar date = (UTC + 7 h).date, no DST",
+  "consumers": [
+    "M0-12 aggregator::vectors_vietnam_day"
+  ],
+  "cases": [
+    {
+      "at": "2026-12-20T16:59:59Z",
+      "expected_day": "2026-12-20"
+    },
+    {
+      "at": "2026-12-20T17:00:00Z",
+      "expected_day": "2026-12-21"
+    },
+    {
+      "at": "2026-12-31T16:59:59.999Z",
+      "expected_day": "2026-12-31"
+    },
+    {
+      "at": "2026-12-31T17:00:00Z",
+      "expected_day": "2027-01-01"
+    },
+    {
+      "at": "2027-01-01T00:00:00Z",
+      "expected_day": "2027-01-01"
+    },
+    {
+      "at": "2026-02-28T17:00:00Z",
+      "expected_day": "2026-03-01"
+    },
+    {
+      "at": "2028-02-28T17:00:00Z",
+      "expected_day": "2028-02-29"
+    }
+  ]
+}

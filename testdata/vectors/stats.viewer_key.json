@@ -1,0 +1,64 @@
+{
+  "rule": "guest: first 16 bytes of SHA-256(UTF-8 of 'guest' 0x1F device 0x1F prefix); prefix = /24 (IPv4) or /48 (IPv6) network in canonical text (RFC 5952), IPv4-mapped IPv6 treated as IPv4. user: SHA-256('user' 0x1F user_id)[0..16]",
+  "consumers": [
+    "M0-31 viewer::vectors",
+    "Release 1 logged-in keys"
+  ],
+  "cases": [
+    {
+      "name": "ipv4",
+      "device": "6f1c2b3a-0d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      "ip": "203.0.113.57",
+      "prefix": "203.0.113.0/24",
+      "expected_hex": "d5873e3fd4928323687cd3417b844fcc"
+    },
+    {
+      "name": "ipv4_same_prefix",
+      "device": "6f1c2b3a-0d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      "ip": "203.0.113.200",
+      "prefix": "203.0.113.0/24",
+      "expected_hex": "d5873e3fd4928323687cd3417b844fcc"
+    },
+    {
+      "name": "ipv4_other_prefix",
+      "device": "6f1c2b3a-0d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      "ip": "203.0.114.57",
+      "prefix": "203.0.114.0/24",
+      "expected_hex": "96965ecf2bd8eb2b81ec6c92b74392f5"
+    },
+    {
+      "name": "ipv6",
+      "device": "6f1c2b3a-0d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      "ip": "2001:db8:abcd:12::1",
+      "prefix": "2001:db8:abcd::/48",
+      "expected_hex": "ae629efc6f2315b2471a62a9882978dc"
+    },
+    {
+      "name": "ipv6_same_48",
+      "device": "6f1c2b3a-0d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      "ip": "2001:db8:abcd:ffff::9",
+      "prefix": "2001:db8:abcd::/48",
+      "expected_hex": "ae629efc6f2315b2471a62a9882978dc"
+    },
+    {
+      "name": "ipv4_mapped_v6",
+      "device": "6f1c2b3a-0d4e-4f5a-9b8c-7d6e5f4a3b2c",
+      "ip": "::ffff:203.0.113.57",
+      "prefix": "203.0.113.0/24",
+      "expected_hex": "d5873e3fd4928323687cd3417b844fcc"
+    },
+    {
+      "name": "other_device",
+      "device": "0a0b0c0d-1111-4222-8333-444455556666",
+      "ip": "203.0.113.57",
+      "prefix": "203.0.113.0/24",
+      "expected_hex": "5afb3ec8a8a05d149ce293ed20311a3a"
+    }
+  ],
+  "user_cases": [
+    {
+      "user_id": "0190f1a2-3b4c-7d5e-8f60-718293a4b5c6",
+      "expected_hex": "f1de07f187ecdf5f0e8da13a5e888f61"
+    }
+  ]
+}

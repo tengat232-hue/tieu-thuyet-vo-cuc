@@ -1,0 +1,71 @@
+{
+  "rule": "in-memory set per flush window (duplicate within the window); database unique key resolves duplicates across windows; unknown chapters dropped at flush",
+  "consumers": [
+    "M0-12 flush::vectors_dedupe_scenario (integration, TestDb)"
+  ],
+  "fixtures": {
+    "chapters": {
+      "c1": "s1",
+      "c2": "s1"
+    },
+    "unknown": [
+      "c9"
+    ]
+  },
+  "events": [
+    {
+      "chapter": "c1",
+      "viewer": "v1",
+      "at": "2026-12-20T10:00:00Z"
+    },
+    {
+      "chapter": "c1",
+      "viewer": "v1",
+      "at": "2026-12-20T16:00:00Z"
+    },
+    {
+      "chapter": "c1",
+      "viewer": "v2",
+      "at": "2026-12-20T10:00:01Z"
+    },
+    {
+      "chapter": "c2",
+      "viewer": "v1",
+      "at": "2026-12-20T10:00:02Z"
+    },
+    {
+      "chapter": "c9",
+      "viewer": "v1",
+      "at": "2026-12-20T10:00:03Z"
+    },
+    "FLUSH",
+    {
+      "chapter": "c1",
+      "viewer": "v1",
+      "at": "2026-12-20T16:59:59Z"
+    },
+    {
+      "chapter": "c1",
+      "viewer": "v1",
+      "at": "2026-12-20T17:00:00Z"
+    },
+    "FLUSH"
+  ],
+  "expected_outcomes": [
+    "accepted",
+    "duplicate",
+    "accepted",
+    "accepted",
+    "accepted",
+    "flushed",
+    "accepted",
+    "accepted",
+    "flushed"
+  ],
+  "expected_chapter_reads": {
+    "c1|2026-12-20": 2,
+    "c1|2026-12-21": 1,
+    "c2|2026-12-20": 1
+  },
+  "expected_dropped_unknown": 1
+}

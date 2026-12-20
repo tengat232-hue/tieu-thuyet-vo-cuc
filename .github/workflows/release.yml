@@ -1,0 +1,74 @@
+name: release
+
+# Every merge to main is built here and deployed to the test site by the pull-based agent (ADR-046).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/tengat232-hue/vocuc-web
+  SITE: https://thuvienvocuc.duckdns.org
+
+jobs:
+  build:
+    name: build and push arm64 image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        run: echo "built_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
+      # Until the real Next.js image exists (M0-19), the web image is the placeholder page.
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: deploy/placeholder
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          build-args: |
+            REVISION=${{ github.sha }}
+            BUILT_AT=${{ steps.meta.outputs.built_at }}
+          tags: |
+            ${{ env.IMAGE }}:main
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  verify-deploy:
+    name: wait until the test site runs this commit
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions: {}
+    steps:
+      - name: poll version.txt
+        run: |
+          for i in $(seq 1 60); do
+            live="$(curl -fsS --max-time 5 "$SITE/version.txt?t=$(date +%s)" || true)"
+            if [ "$live" = "$GITHUB_SHA" ]; then echo "live: $live"; exit 0; fi
+            echo "attempt $i: live=${live:-unreachable}, want $GITHUB_SHA"; sleep 10
+          done
+          echo "::error::test site did not switch to $GITHUB_SHA within 10 minutes (see journalctl -u vocuc-test-deploy on the server)"
+          exit 1
