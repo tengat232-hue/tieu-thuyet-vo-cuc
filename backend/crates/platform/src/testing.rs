@@ -1,4 +1,4 @@
-//! Minimal TestDb for M0-05 verify branch (DO NOT MERGE).
+//! Minimal `TestDb` for M0-05 verify branch (DO NOT MERGE).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;

@@ -426,9 +426,10 @@ mod jobs {
             shutdown.clone(),
         ));
 
-        // Attempt 1: cap = 10 s
-        wait_until(Duration::from_secs(5), "attempt 1 recorded", || async {
-            fetch_job(&t.db, id).await.attempts == 1
+        // Attempt 1: cap = 10 s (wait until lock is released after failure)
+        wait_until(Duration::from_secs(5), "attempt 1 released", || async {
+            let r = fetch_job(&t.db, id).await;
+            r.attempts == 1 && !r.is_locked
         })
         .await;
         let row1 = fetch_job(&t.db, id).await;
@@ -457,8 +458,9 @@ mod jobs {
             .execute(t.db.pool())
             .await
             .unwrap();
-        wait_until(Duration::from_secs(5), "attempt 2 recorded", || async {
-            fetch_job(&t.db, id).await.attempts == 2
+        wait_until(Duration::from_secs(5), "attempt 2 released", || async {
+            let r = fetch_job(&t.db, id).await;
+            r.attempts == 2 && !r.is_locked
         })
         .await;
         let row2 = fetch_job(&t.db, id).await;
@@ -636,8 +638,11 @@ mod jobs {
 
         wait_until(
             Duration::from_secs(3),
-            "first timed-out attempt recorded",
-            || async { fetch_job(&t.db, id).await.attempts == 1 },
+            "first timed-out attempt released",
+            || async {
+                let r = fetch_job(&t.db, id).await;
+                r.attempts == 1 && !r.is_locked
+            },
         )
         .await;
         assert!(
