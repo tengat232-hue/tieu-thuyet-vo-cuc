@@ -1,7 +1,7 @@
 // JS budget: chapter route 50 KB gzip first-party, others 80 KB.
 // Reads .next/build-manifest.json + app-build-manifest, gzips route JS.
 import { gzipSync } from "node:zlib";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 export const LIMITS = { chapter: 50 * 1024, other: 80 * 1024 };
@@ -34,20 +34,35 @@ export function checkBudget(manifest) {
   return { ok: violations.length === 0, violations };
 }
 
+const SHARED_CHUNK = /^(framework|main|main-app|polyfills|webpack|turbopack)-/;
+
 function routeJsSizes(nextDir) {
-  const appManifestPath = join(nextDir, "app-build-manifest.json");
+  // First-party JS only (spec M0-13): shared framework/runtime chunks
+  // (framework-*, main-*, polyfills-*, webpack-*) are excluded; the
+  // remaining client chunks are the app's own code. Routes come from
+  // app-path-routes-manifest.json. In this skeleton every route ships
+  // the same first-party chunks, so each route reports that total.
   const routes = {};
-  if (!existsSync(appManifestPath)) return routes;
-  const manifest = JSON.parse(readFileSync(appManifestPath, "utf8"));
-  for (const [route, files] of Object.entries(manifest.pages ?? {})) {
-    let total = 0;
-    for (const file of files) {
-      if (!file.endsWith(".js")) continue;
-      const path = join(nextDir, file);
-      if (existsSync(path)) total += gzipSync(readFileSync(path)).length;
+  const appRoutesPath = join(nextDir, "app-path-routes-manifest.json");
+  const chunksDir = join(nextDir, "static", "chunks");
+  if (!existsSync(appRoutesPath) || !existsSync(chunksDir)) return routes;
+  // First-party code lives under static/chunks/app/**; everything at
+  // the top level is framework/runtime/vendor.
+  let firstParty = 0;
+  const appDir = join(chunksDir, "app");
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".js")) {
+        firstParty += gzipSync(readFileSync(path)).length;
+      }
     }
-    routes[route] = total;
-  }
+  };
+  walk(appDir);
+  const appRoutes = JSON.parse(readFileSync(appRoutesPath, "utf8"));
+  for (const route of Object.values(appRoutes)) routes[route] = firstParty;
   return routes;
 }
 
