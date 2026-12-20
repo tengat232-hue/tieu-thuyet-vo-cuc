@@ -1521,14 +1521,10 @@ mod jobs {
                 fast_worker_opts(1),
                 shutdown,
             )));
-            wait_until(
-                Duration::from_secs(5),
-                "jobs.cleanup finishes",
-                || async {
-                    let r = fetch_job(&t.db, cleanup_id).await;
-                    (r.is_finished, format!("{r:?}"))
-                },
-            )
+            wait_until(Duration::from_secs(5), "jobs.cleanup finishes", || async {
+                let r = fetch_job(&t.db, cleanup_id).await;
+                (r.is_finished, format!("{r:?}"))
+            })
             .await;
             guard.stop().await;
 
@@ -1665,11 +1661,13 @@ mod jobs {
 
             // ids[0]: due pending
             // ids[1]: future pending
-            sqlx::query("update platform.jobs set run_at = now() + interval '1 hour' where id = $1")
-                .bind(ids[1])
-                .execute(t.db.pool())
-                .await
-                .unwrap();
+            sqlx::query(
+                "update platform.jobs set run_at = now() + interval '1 hour' where id = $1",
+            )
+            .bind(ids[1])
+            .execute(t.db.pool())
+            .await
+            .unwrap();
             // ids[2]: expired lock (counts as pending)
             sqlx::query(
                 "update platform.jobs
