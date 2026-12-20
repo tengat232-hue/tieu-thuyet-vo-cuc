@@ -1,0 +1,37 @@
+name: guard
+
+# Test-integrity guard (ADR-048). pull_request_target runs THIS file and the
+# guard script as they are on main, so a pull request cannot change the rules
+# that judge it. The PR's commits are fetched as data only: nothing from the
+# PR is checked out into the working tree or executed.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: test-integrity guard (ADR-048)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: fetch the PR head as data
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "pull/${PR}/head:refs/guard/pr-head"
+      - name: check the PR against the rules on main
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: python3 scripts/acceptance/guard.py --base "$BASE" --head refs/guard/pr-head --branch "$HEAD_REF"
