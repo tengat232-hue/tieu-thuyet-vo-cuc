@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Acceptance packs (ADR-048): install them and run them, strictly.
+
+  packs.py ids [--branch NAME]   print the module IDs whose packs must pass:
+                                 every DONE.md module that has a pack, plus the
+                                 module of a `module/<id>-...` branch
+  packs.py install ID...         copy each pack's files to their destinations
+                                 (overwrites whatever is there)
+  packs.py run ID...             install, run every suite, and fail unless every
+                                 test in pack.json ran and passed (none missing,
+                                 none skipped, none ignored, no failures)
+
+Standard library only. Run from the repository root.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKS = ROOT / "acceptance" / "packs"
+
+
+def branch_module(branch: str) -> str | None:
+    """module/m0-28-kernel-text -> M0-28; module/ic-1-x -> IC-1; -v2 suffix ignored."""
+    m = re.match(r"^module/([a-z]+[0-9]*)-([0-9]+[a-z]?)-", branch + "-")
+    if not m:
+        return None
+    return f"{m.group(1).upper()}-{m.group(2)}"
+
+
+def load(mid: str) -> dict:
+    p = PACKS / mid / "pack.json"
+    if not p.is_file():
+        sys.exit(f"no acceptance pack for {mid} ({p.relative_to(ROOT)}); the module is not READY")
+    pack = json.loads(p.read_text(encoding="utf-8"))
+    if pack.get("module") != mid:
+        sys.exit(f"{p}: module field {pack.get('module')!r} != {mid}")
+    return pack
+
+
+def done_ids() -> list[str]:
+    ids = []
+    for line in (ROOT / "work" / "DONE.md").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([A-Z]+[0-9]*-[0-9]+[a-z]?) \|", line)
+        if m:
+            ids.append(m.group(1))
+    return ids
+
+
+def ids(branch: str | None) -> list[str]:
+    out = [i for i in done_ids() if (PACKS / i / "pack.json").is_file()]
+    if branch:
+        # verify/<id>-...: the chief engineer checks a new pack against a
+        # candidate implementation before the module becomes READY.
+        mid = branch_module(re.sub(r"^verify/", "module/", branch))
+        if mid and mid not in out:
+            out.append(mid)
+    return out
+
+
+def install(mid: str) -> dict:
+    pack = load(mid)
+    for f in pack["files"]:
+        src, dest = PACKS / mid / f["src"], ROOT / f["dest"]
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+        print(f"installed {src.relative_to(ROOT)} -> {f['dest']}")
+    return pack
+
+
+LIBTEST = re.compile(r"^test (\S+) \.\.\. (ok|FAILED|ignored.*)$")
+
+
+def run_cargo(suite: dict, env: dict) -> dict[str, str]:
+    cmd = [
+        "cargo", "test", "--manifest-path", str(ROOT / "backend" / "Cargo.toml"),
+        "-p", suite["package"], "--test", suite["test_target"],
+        "--", "--include-ignored", "--test-threads", "2",
+    ]
+    print("$", " ".join(cmd), flush=True)
+    p = subprocess.run(cmd, env=env, text=True, capture_output=True)
+    sys.stdout.write(p.stdout)
+    sys.stderr.write(p.stderr)
+    results = {}
+    for line in p.stdout.splitlines():
+        m = LIBTEST.match(line.strip())
+        if m:
+            results[m.group(1)] = "ok" if m.group(2) == "ok" else m.group(2).split()[0]
+    if p.returncode != 0 and not results:
+        results["<build>"] = "FAILED"
+    return results
+
+
+def run_script(suite: dict, env: dict) -> dict[str, str]:
+    script = suite["script"]
+    print("$ bash", script, flush=True)
+    p = subprocess.run(["bash", str(ROOT / script)], env=env)
+    return {Path(script).stem: "ok" if p.returncode == 0 else "FAILED"}
+
+
+RUNNERS = {"cargo": run_cargo, "script": run_script}
+
+
+def run(mids: list[str]) -> int:
+    env = dict(os.environ, VOCUC_REPO_ROOT=str(ROOT))
+    failures = []
+    for mid in mids:
+        pack = install(mid)
+        got: dict[str, str] = {}
+        for suite in pack["suites"]:
+            runner = RUNNERS.get(suite["runner"])
+            if runner is None:
+                sys.exit(f"{mid}: unknown runner {suite['runner']!r}")
+            got.update(runner(suite, env))
+        for name in pack["tests"]:
+            state = got.get(name, "MISSING")
+            if state != "ok":
+                failures.append(f"{mid} {name}: {state}")
+        if "<build>" in got:
+            failures.append(f"{mid}: the suite did not build or run")
+        print(f"== {mid}: {sum(got.get(n) == 'ok' for n in pack['tests'])}/{len(pack['tests'])} acceptance tests passed", flush=True)
+    if failures:
+        print("\nACCEPTANCE FAILED (every listed test must run and pass):")
+        for f in failures:
+            print("  -", f)
+        return 1
+    print(f"\nacceptance ok: {', '.join(mids) or '(no packs yet)'}")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if not argv:
+        print(__doc__)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "ids":
+        branch = rest[rest.index("--branch") + 1] if "--branch" in rest else None
+        print(" ".join(ids(branch)))
+        return 0
+    if cmd == "install":
+        for mid in rest:
+            install(mid)
+        return 0
+    if cmd == "run":
+        return run(rest)
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

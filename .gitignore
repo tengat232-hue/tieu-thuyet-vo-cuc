@@ -5,3 +5,4 @@ node_modules/
 !.env*.example
 !deploy/env.example
 .env.dev
+__pycache__/
