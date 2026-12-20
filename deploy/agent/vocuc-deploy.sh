@@ -37,7 +37,8 @@ for svc in $SERVICES; do
   repo="${ref%:*}"
 
   if ! docker pull -q "$ref" > /dev/null 2>&1; then
-    log "$svc: pull of $ref failed (network, or the GHCR package is not public)"; continue
+    # journal only (not deploy.log), so a long outage does not grow the file every minute
+    echo "$svc: pull of $ref failed (network, or the GHCR package is not public)"; continue
   fi
   new="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" | grep -F "$repo@" | head -1)"
   [ -n "$new" ] || { log "$svc: no digest for $ref"; continue; }

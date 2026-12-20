@@ -6,6 +6,6 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/srv/vocuc-test/bin/vocuc-deploy.sh
+ExecStart=/usr/local/bin/vocuc-test-deploy
 Nice=10
 TimeoutStartSec=600
