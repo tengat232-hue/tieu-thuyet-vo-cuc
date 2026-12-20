@@ -24,3 +24,5 @@ sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio",
 time = { version = "0.3", features = ["serde", "parsing", "formatting", "macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 uuid = { version = "1", features = ["v7", "serde"] }
+unicode-normalization = "0.1"
+proptest = "1"
