@@ -1,6 +1,6 @@
 # Media: formats, upload, storage, delivery
 
-Status: proposed (ADR-045). Extends ADR-014 (media behind the `ObjectStore` port) and respects ADR-033 (v1 publishes text only). It designs every format now, so the data model and the interfaces do not change later. It then states **which formats ship in which release** and the hard prerequisites the mathematics imposes on each.
+Status: accepted (owner, 2026-12-20) (ADR-045). Extends ADR-014 (media behind the `ObjectStore` port) and respects ADR-033 (v1 publishes text only). It designs every format now, so the data model and the interfaces do not change later. It then states **which formats ship in which release** and the hard prerequisites the mathematics imposes on each.
 
 Notation and method are as in [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md). Numbers marked *computed* come from Appendix A.
 
@@ -306,7 +306,7 @@ The v1 rule "20 uploads per day" (DOMAIN §5) counts files, which suits covers b
 | **v1.1** | illustrated novels (inline images, at most 20 per chapter) | R2 for media; images are light at 1 image per several minutes of reading |
 | **Release 2** | manga, comics, webtoons, offline reading, stolen-image detection | **real domain + Cloudflare + R2 public bucket** (the bandwidth theorem), plus a copyright-complaint process published on the site |
 
-ADR-033 (v1 is text only) is kept. If the owner wants comics in v1, the three prerequisites in the Release 2 row move before launch, together with about 6 more modules (pages upload, reader modes, strip segmentation, perceptual hashes, comic quotas, complaint process).
+ADR-033 (v1 is text only) is kept; the owner confirmed on 2026-12-20 that comics stay in Release 2. If the owner wants comics in v1, the three prerequisites in the Release 2 row move before launch, together with about 6 more modules (pages upload, reader modes, strip segmentation, perceptual hashes, comic quotas, complaint process).
 
 ## 13. Required tests (for the media modules when they are specified)
 
