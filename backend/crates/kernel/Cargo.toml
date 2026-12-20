@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+serde_json.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 sqlx.workspace = true

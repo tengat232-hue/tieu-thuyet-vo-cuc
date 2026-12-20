@@ -26,7 +26,6 @@ The only status file agents read. It holds the project state and the **open** mo
 
 | ID | Title | Layer | Depends on | Status | Spec |
 |---|---|---|---|---|---|
-| M0-27 | Kernel: Actor, Capability, Ctx, pagination | be | M0-02 | READY | [M0-27](specs/M0-27.md) |
 | M0-28 | Kernel: Vietnamese text/slugs, CacheTag, Event trait | be | M0-02 | READY | [M0-28](specs/M0-28.md) |
 | M0-07 | Kernel: BlockDocument + validation | be | M0-02 | READY | [M0-07](specs/M0-07.md) |
 | M0-03 | platform: config from env + telemetry | be | M0-02 | READY | [M0-03](specs/M0-03.md) |
