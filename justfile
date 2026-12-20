@@ -24,13 +24,17 @@ db-reset:
     {{compose}} exec -T postgres psql -U vocuc -d postgres \
       -c "DROP DATABASE IF EXISTS vocuc_dev WITH (FORCE)" \
       -c "CREATE DATABASE vocuc_dev OWNER vocuc"
-    if [ -f backend/Cargo.toml ]; then echo "migrations: run via backend (M0-04)"; else echo "skip: backend not present"; fi
+    for f in backend/migrations/*.sql; do
+      echo "apply $f"
+      {{compose}} exec -T postgres psql -U vocuc -d vocuc_dev -v ON_ERROR_STOP=1 < "$f"
+    done
 
 test: test-be test-fe
 
 test-be:
     #!/usr/bin/env bash
     set -euo pipefail
+    export VOCUC_TEST_DATABASE_URL="${VOCUC_TEST_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@127.0.0.1:55432/postgres}"
     if [ -f backend/Cargo.toml ]; then (cd backend && cargo test --workspace); else echo "skip: backend not present"; fi
 
 test-fe:

@@ -14,3 +14,4 @@ M0-02 | Rust workspace, toolchain, backend CI, kernel core types | PR #22 | repo
 M0-27 | Kernel: Actor, Capability, Ctx, pagination | PR #23 | reports/M0-27.md | provides: Capability x30 (DOMAIN §4) + CapabilitySet, Actor require 401/403, Ctx/RequestId, Cursor/PageRequest/Page
 M0-28 | Kernel: validation/slugs, CacheTag, Event trait | PR #24 | reports/M0-28.md | provides: normalize_vi, slugify, char_len_between, CacheTag+RankingKind, Event/is_valid_event_kind
 M0-03 | platform config from env + telemetry | PR #37 | reports/M0-03.md | provides: platform Config/ConfigError/Mode/Secret, init_telemetry/json_subscriber, deploy/env.example
+M0-04 | platform DB pool, migrations, schemas, test databases | PR #39 | reports/M0-04.md | provides: platform Db/with_tx/migrate/MigrateReport, testing::TestDb, migration 0001 schemas

@@ -9,8 +9,15 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
+anyhow.workspace = true
+futures = "0.3"
 kernel = { path = "../kernel" }
+sqlx = { workspace = true, features = ["migrate", "macros"] }
+tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing = "0.1"
@@ -18,5 +25,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 url = "2"
 
 [dev-dependencies]
+platform = { path = ".", features = ["testing"] }
 serde_json.workspace = true
+tokio.workspace = true
 tracing = "0.1"

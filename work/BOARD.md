@@ -28,7 +28,6 @@ The only status file agents read. It holds the project state and the **open** mo
 | ID | Title | Layer | Depends on | Status | Spec |
 |---|---|---|---|---|---|
 | M0-07 | Kernel: BlockDocument + validation | be | M0-02 | READY | [M0-07](specs/M0-07.md) |
-| M0-04 | platform: DB pool, migrations, schema per module, test databases | be | M0-03, M0-25 | READY | [M0-04](specs/M0-04.md) |
 | M0-05 | platform: job queue, worker loop, scheduler | be | M0-04 | TESTS | [M0-05](specs/M0-05.md) |
 | M0-29 | platform: events fan-out, ModuleDef, AppState | be | M0-05, M0-27, M0-28 | TESTS | [M0-29](specs/M0-29.md) |
 | M0-30 | platform: PageRevalidator port + Next.js adapter + fake | be | M0-03, M0-28 | TESTS | [M0-30](specs/M0-30.md) |
