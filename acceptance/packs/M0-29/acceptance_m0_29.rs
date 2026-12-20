@@ -602,16 +602,20 @@ mod events {
             .execute(t.db.pool())
             .await
             .unwrap();
-            wait_until(Duration::from_secs(5), "redelivery job finishes", || async {
-                let done: i64 = sqlx::query_scalar(
-                    "select count(*) from platform.jobs
+            wait_until(
+                Duration::from_secs(5),
+                "redelivery job finishes",
+                || async {
+                    let done: i64 = sqlx::query_scalar(
+                        "select count(*) from platform.jobs
                      where kind = 'acc.once_handler' and finished_at is not null",
-                )
-                .fetch_one(t.db.pool())
-                .await
-                .unwrap();
-                (done == 2, format!("finished_jobs={done}/2"))
-            })
+                    )
+                    .fetch_one(t.db.pool())
+                    .await
+                    .unwrap();
+                    (done == 2, format!("finished_jobs={done}/2"))
+                },
+            )
             .await;
             guard.stop().await;
 
