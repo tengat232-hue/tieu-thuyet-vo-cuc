@@ -143,6 +143,14 @@ gh pr create --draft --title "<ID>: <title>" --body "Claimed by <agent>. Spec: w
 
 A claim with no commits and no PR activity for 72 hours may be released only by the owner or the chief engineer.
 
+**Branch lifecycle (owner decision, 2026-12-20).**
+- **Module branches are kept forever.** After the PR is merged, `module/<id>-<name>` stays on GitHub as a read-only record of exactly what was built, together with `reports/<ID>.md` and the module's `DONE.md` line. Nobody deletes it, and nobody pushes to it again.
+- **Updates never reuse an old branch.** A merged branch is frozen at its merge point, while `main` keeps moving (shared files, OpenAPI, migrations). Changing a finished module works like this:
+  1. The chief engineer writes a small **change spec** with its own ID (for example `M0-12a`, or a Release 1 ID such as `ST-04`). It names the module being changed, what changes and why, and the tests that prove it.
+  2. The coder claims it on a **new branch from the current `main`**, using the original name plus a version suffix: `module/m0-12-stats-core-v2`, then `-v3`, and so on. Creating that branch is the atomic claim, exactly as above.
+  3. Everything else is unchanged: tests first, Definition of Done, report `reports/<change ID>.md`, a new `DONE.md` line, verification, and the owner merges.
+- **Claiming still works:** a module listed in `DONE.md` is never picked again, so its kept branch blocks nothing, and every update has a new branch name.
+
 ---
 
 ## 5. Building: tests first, real database, property tests
@@ -566,7 +574,7 @@ A different agent verifies.
 | M0-02 / M0-13 (ADR-047) | M0-02 adds the CI job `mutation-backend` and `.cargo/mutants.toml`; M0-13 adds `mutation-frontend` and `stryker.config.mjs`. Both mutate only the PR's diff, use the exclusions of `docs/TESTING.md` §3.2 and upload reports as artifacts. These amendments are already written into those spec files. |
 | All specs | A "Run for real" check that is a manual step must also exist as a script under `scripts/tests/` or a Playwright test, so CI executes it. Exceptions: M0-22 and M0-24 (server, class A). |
 
-After the owner approves this guide, the chief engineer folds §12.2–12.3 into the spec files in a follow-up PR. Until then, these amendments are binding as written here.
+These amendments are now folded into the spec files (`work/specs/M0-01.md`, `M0-02.md`, `M0-13.md`, `M0-25.md`). Where the guide and a spec file differ, the spec file is the current text.
 
 ---
 
