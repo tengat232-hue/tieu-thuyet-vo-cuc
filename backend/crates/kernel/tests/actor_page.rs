@@ -147,3 +147,18 @@ fn page_serializes_next_cursor_camel() {
     let json = serde_json::to_string(&page).unwrap();
     assert!(json.contains("\"nextCursor\":\""), "{json}");
 }
+
+#[test]
+fn page_cursor_exact_encoding() {
+    // JSON of 42 is "42" -> base64url "NDI"; of "a" is "\"a\"" -> "ImEi"
+    assert_eq!(Cursor::encode(&42_u64).as_str(), "NDI");
+    assert_eq!(Cursor::encode(&"a".to_string()).as_str(), "ImEi");
+    assert_eq!(Cursor::encode(&1_u64).as_str(), "MQ");
+    assert_eq!(Cursor::from_raw("NDI").decode::<u64>().unwrap(), 42);
+    assert_eq!(Cursor::from_raw("MQ").decode::<u64>().unwrap(), 1);
+    // single-char cursor is invalid length
+    assert_eq!(
+        Cursor::from_raw("N").decode::<u64>().unwrap_err().status,
+        422
+    );
+}
