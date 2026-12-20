@@ -24,6 +24,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 url = "2"
 tokio-util = "0.7"
+time.workspace = true
 
 [dev-dependencies]
 platform = { path = ".", features = ["testing"] }

@@ -163,17 +163,11 @@ pub fn backoff_cap(attempt: u16) -> Duration {
 #[must_use]
 pub fn backoff_delay(attempt: u16) -> Duration {
     let cap_ms = u64::try_from(backoff_cap(attempt).as_millis()).unwrap_or(u64::MAX);
-    // xorshift64 seeded from RandomState + a counter: uniform enough
-    // for jitter, no RNG dependency.
-    let mut state = RandomState::new().build_hasher().finish()
-        ^ JITTER_COUNTER.fetch_add(0x9E37_79B9_7F4A_7C15, Ordering::Relaxed);
-    if state == 0 {
-        state = 0x2545_F491_4F6C_DD1D;
-    }
-    state ^= state << 13;
-    state ^= state >> 7;
-    state ^= state << 17;
-    Duration::from_millis(state % (cap_ms + 1))
+    // RandomState is SipHash with OS-random keys: uniform enough for
+    // jitter, no RNG dependency. The counter decorrelates rapid calls.
+    let mut hasher = RandomState::new().build_hasher();
+    hasher.write_u64(JITTER_COUNTER.fetch_add(1, Ordering::Relaxed));
+    Duration::from_millis(hasher.finish() % (cap_ms + 1))
 }
 
 fn truncate_error(message: &str) -> String {
@@ -394,24 +388,14 @@ fn cron_matches(expr: &str, unix_secs: i64) -> bool {
     if fields.len() != 5 {
         return false;
     }
-    let minute = u32::try_from((unix_secs / 60).rem_euclid(60)).unwrap_or(0);
-    let hour = u32::try_from((unix_secs / 3600).rem_euclid(24)).unwrap_or(0);
-    let days = unix_secs.div_euclid(86_400);
-    // Civil date from days (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let _era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = u32::try_from(doy - (153 * mp + 2) / 5 + 1).unwrap_or(0);
-    let month = u32::try_from(if mp < 10 { mp + 3 } else { mp - 9 }).unwrap_or(0);
-    let dow = u32::try_from((days + 4).rem_euclid(7)).unwrap_or(0); // 1970-01-01 = Thursday
-    cron_field_matches(fields[0], minute)
-        && cron_field_matches(fields[1], hour)
-        && cron_field_matches(fields[2], day)
-        && cron_field_matches(fields[3], month)
-        && cron_field_matches(fields[4], dow)
+    let Ok(dt) = time::OffsetDateTime::from_unix_timestamp(unix_secs) else {
+        return false;
+    };
+    cron_field_matches(fields[0], dt.minute().into())
+        && cron_field_matches(fields[1], dt.hour().into())
+        && cron_field_matches(fields[2], dt.day().into())
+        && cron_field_matches(fields[3], u32::from(dt.month() as u8))
+        && cron_field_matches(fields[4], u32::from(dt.weekday().number_from_sunday() - 1))
 }
 
 /// Enqueue periodic jobs once per slot; safe with several instances
@@ -463,5 +447,63 @@ pub async fn run_scheduler(
             () = shutdown.cancelled() => break,
             () = tokio::time::sleep(Duration::from_millis(200)) => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cron_basics() {
+        // 2026-12-20 is a Sunday.
+        let dt = time::macros::datetime!(2026-12-20 12:34:00 UTC);
+        let unix = dt.unix_timestamp();
+        assert!(cron_matches("34 12 * * *", unix));
+        assert!(cron_matches("*/2 12 * * 0", unix)); // Sunday = 0
+        assert!(!cron_matches("35 12 * * *", unix));
+        assert!(!cron_matches("34 13 * * *", unix));
+        assert!(cron_matches("34 12 20 12 *", unix));
+        assert!(!cron_matches("34 12 21 12 *", unix));
+        assert!(!cron_matches("34 12 20 11 *", unix));
+        assert!(cron_matches("30-40 12 * * *", unix));
+        assert!(!cron_matches("40-50 12 * * *", unix));
+        assert!(cron_matches("0,34,59 12 * * *", unix));
+        assert!(!cron_matches("0,59 12 * * *", unix));
+        assert!(!cron_matches("* * * *", unix));
+        assert!(!cron_matches("34 12 * * * *", unix));
+    }
+
+    #[test]
+    fn truncate_error_bounds() {
+        assert_eq!(truncate_error("short"), "short");
+        let long = "x".repeat(3000);
+        assert_eq!(truncate_error(&long).len(), 2048);
+        let unicode = "ế".repeat(1000); // 3 bytes each
+        let cut = truncate_error(&unicode);
+        assert!(cut.len() <= 2048 && cut.is_char_boundary(cut.len()));
+    }
+
+    #[test]
+    fn backoff_cap_values() {
+        assert_eq!(backoff_cap(0), Duration::from_secs(5));
+        assert_eq!(backoff_cap(1), Duration::from_secs(10));
+        assert_eq!(backoff_cap(9), Duration::from_secs(2560));
+        assert_eq!(backoff_cap(10), Duration::from_secs(3600));
+        assert_eq!(backoff_cap(u16::MAX), Duration::from_secs(3600));
+    }
+
+    #[test]
+    fn defaults() {
+        assert_eq!(NewJob::default().max_attempts, 8);
+        let opts = WorkerOptions::default();
+        assert_eq!(opts.concurrency, 4);
+        assert_eq!(opts.poll_interval, Duration::from_secs(1));
+        assert_eq!(opts.lock_for, Duration::from_secs(300));
+        assert!(
+            builtin_schedules()
+                .iter()
+                .any(|s| s.kind == CLEANUP_JOB_KIND)
+        );
     }
 }
