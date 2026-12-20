@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,6 +107,156 @@ def run_cargo(suite: dict, env: dict) -> dict[str, str]:
     return results
 
 
+def _record(results: dict[str, str], name: str, state: str) -> None:
+    if name in results:
+        results[name] = "DUPLICATE"
+    else:
+        results[name] = state
+
+
+def run_vitest(suite: dict, env: dict) -> dict[str, str]:
+    cwd = ROOT / suite.get("cwd", "frontend")
+    if not cwd.is_dir():
+        print(f"missing directory for vitest suite: {cwd}", flush=True)
+        return {"<build>": "FAILED"}
+    with tempfile.TemporaryDirectory() as tmp:
+        out_file = Path(tmp) / "vitest-results.json"
+        cmd = [
+            "pnpm", "exec", "vitest", "run",
+            "--reporter=json", f"--outputFile={out_file}",
+            *suite.get("test_files", []),
+        ]
+        print(f"$ (cd {suite.get('cwd', 'frontend')} && {' '.join(cmd)})", flush=True)
+        try:
+            p = subprocess.run(cmd, cwd=str(cwd), env=env, text=True, capture_output=True)
+        except OSError as exc:
+            print(f"failed to execute vitest: {exc}", flush=True)
+            return {"<build>": "FAILED"}
+        if p.stdout:
+            sys.stdout.write(p.stdout)
+        if p.stderr:
+            sys.stderr.write(p.stderr)
+        results: dict[str, str] = {}
+        if not out_file.is_file():
+            results["<build>"] = "FAILED"
+            return results
+        try:
+            data = json.loads(out_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"invalid vitest JSON report: {exc}", flush=True)
+            results["<build>"] = "FAILED"
+            return results
+        for tr in data.get("testResults", []):
+            assertions = tr.get("assertionResults", [])
+            if tr.get("status") == "failed" and not any(
+                a.get("status") == "failed" for a in assertions
+            ):
+                results["<build>"] = "FAILED"
+                if tr.get("message"):
+                    print(tr["message"], flush=True)
+            for a in assertions:
+                ancestors = [t for t in a.get("ancestorTitles", []) if t]
+                title = a.get("title", "")
+                name = " > ".join([*ancestors, title]) if ancestors else title
+                raw = a.get("status", "UNKNOWN")
+                if raw == "passed":
+                    state = "ok"
+                elif raw == "failed":
+                    state = "FAILED"
+                else:
+                    state = raw
+                _record(results, name, state)
+                print(f"test {name} ... {results[name]}", flush=True)
+                if state != "ok":
+                    for msg in a.get("failureMessages", []):
+                        print(msg, flush=True)
+        if p.returncode != 0 and all(v == "ok" for v in results.values()):
+            results["<build>"] = "FAILED"
+        return results
+
+
+def _walk_playwright_suites(
+    suites: list[dict], ancestors: list[str], results: dict[str, str], depth: int = 0
+) -> None:
+    for s in suites:
+        title = s.get("title", "")
+        is_file_suite = depth == 0 and bool(title) and (
+            title == s.get("file") or title.endswith((".spec.ts", ".spec.tsx", ".test.ts", ".test.tsx"))
+        )
+        next_anc = ancestors if (is_file_suite or not title) else [*ancestors, title]
+        for spec in s.get("specs", []):
+            spec_title = spec.get("title", "")
+            base_name = " > ".join([*next_anc, spec_title]) if next_anc else spec_title
+            for t in spec.get("tests", []):
+                proj = t.get("projectName", "")
+                name = f"{base_name} [{proj}]" if proj else base_name
+                raw = t.get("status", "UNKNOWN")
+                if raw == "expected":
+                    state = "ok"
+                elif raw == "flaky":
+                    state = "FLAKY"
+                elif raw == "skipped":
+                    state = "skipped"
+                else:
+                    state = "FAILED"
+                _record(results, name, state)
+                print(f"test {name} ... {results[name]}", flush=True)
+                if state != "ok":
+                    for res in t.get("results", []):
+                        err = res.get("error", {})
+                        if isinstance(err, dict) and err.get("message"):
+                            print(err["message"], flush=True)
+        _walk_playwright_suites(s.get("suites", []), next_anc, results, depth + 1)
+
+
+def run_playwright(suite: dict, env: dict) -> dict[str, str]:
+    cwd = ROOT / suite.get("cwd", "frontend")
+    if not cwd.is_dir():
+        print(f"missing directory for playwright suite: {cwd}", flush=True)
+        return {"<build>": "FAILED"}
+    with tempfile.TemporaryDirectory() as tmp:
+        out_file = Path(tmp) / "playwright-results.json"
+        pw_env = dict(
+            env,
+            PLAYWRIGHT_JSON_OUTPUT_NAME=str(out_file),
+            PLAYWRIGHT_HTML_OPEN="never",
+            NO_COLOR="1",
+        )
+        cmd = ["pnpm", "exec", "playwright", "test", "--reporter=json"]
+        if suite.get("config"):
+            cmd += ["--config", suite["config"]]
+        cmd += suite.get("test_files", [])
+        print(f"$ (cd {suite.get('cwd', 'frontend')} && {' '.join(cmd)})", flush=True)
+        try:
+            p = subprocess.run(cmd, cwd=str(cwd), env=pw_env, text=True, capture_output=True)
+        except OSError as exc:
+            print(f"failed to execute playwright: {exc}", flush=True)
+            return {"<build>": "FAILED"}
+        if p.stdout:
+            sys.stdout.write(p.stdout)
+        if p.stderr:
+            sys.stderr.write(p.stderr)
+        results: dict[str, str] = {}
+        if not out_file.is_file():
+            results["<build>"] = "FAILED"
+            return results
+        try:
+            data = json.loads(out_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"invalid playwright JSON report: {exc}", flush=True)
+            results["<build>"] = "FAILED"
+            return results
+        _walk_playwright_suites(data.get("suites", []), [], results)
+        errors = data.get("errors", [])
+        if errors:
+            results["<build>"] = "FAILED"
+            for err in errors:
+                print(err.get("message", str(err)) if isinstance(err, dict) else str(err), flush=True)
+        if p.returncode != 0 and all(v == "ok" for v in results.values()):
+            results["<build>"] = "FAILED"
+        return results
+
+
 def run_script(suite: dict, env: dict) -> dict[str, str]:
     script = suite["script"]
     print("$ bash", script, flush=True)
@@ -113,7 +264,12 @@ def run_script(suite: dict, env: dict) -> dict[str, str]:
     return {Path(script).stem: "ok" if p.returncode == 0 else "FAILED"}
 
 
-RUNNERS = {"cargo": run_cargo, "script": run_script}
+RUNNERS = {
+    "cargo": run_cargo,
+    "script": run_script,
+    "vitest": run_vitest,
+    "playwright": run_playwright,
+}
 
 
 def run(mids: list[str]) -> int:

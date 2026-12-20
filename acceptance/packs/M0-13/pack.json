@@ -1,0 +1,106 @@
+{
+  "module": "M0-13",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "check-budget.d.mts",
+      "dest": "frontend/scripts/check-budget.d.mts"
+    },
+    {
+      "src": "acceptance_m0_13_budget.test.ts",
+      "dest": "frontend/src/acceptance_m0_13_budget.test.ts"
+    },
+    {
+      "src": "acceptance_m0_13_not_found.test.tsx",
+      "dest": "frontend/src/acceptance_m0_13_not_found.test.tsx"
+    },
+    {
+      "src": "acceptance_m0_13.fixtures.ts",
+      "dest": "frontend/e2e/acceptance_m0_13.fixtures.ts"
+    },
+    {
+      "src": "acceptance_m0_13.spec.ts",
+      "dest": "frontend/e2e/acceptance_m0_13.spec.ts"
+    },
+    {
+      "src": "danger.tsx",
+      "dest": "frontend/scripts/fixtures/danger.tsx"
+    },
+    {
+      "src": "clean.tsx",
+      "dest": "frontend/scripts/fixtures/clean.tsx"
+    },
+    {
+      "src": "acceptance_m0_13_checks.mjs",
+      "dest": "frontend/scripts/acceptance_m0_13_checks.mjs"
+    },
+    {
+      "src": "acceptance_m0_13_checks.sh",
+      "dest": "frontend/scripts/acceptance_m0_13_checks.sh"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/acceptance_m0_13_budget.test.ts",
+        "src/acceptance_m0_13_not_found.test.tsx"
+      ]
+    },
+    {
+      "runner": "playwright",
+      "cwd": "frontend",
+      "test_files": [
+        "e2e/acceptance_m0_13.spec.ts"
+      ]
+    },
+    {
+      "runner": "script",
+      "script": "frontend/scripts/acceptance_m0_13_checks.sh"
+    }
+  ],
+  "tests": [
+    "budget > fails_over_limit",
+    "budget > passes_under_limit",
+    "budget > limits_exact_constants",
+    "budget > chapter_route_limit_50kb",
+    "budget > non_chapter_route_limit_80kb",
+    "budget > handles_unicode_slug_routes",
+    "budget > rejects_empty_manifest",
+    "budget > rejects_invalid_sizes",
+    "budget > reports_all_violations",
+    "budget > random_routes_match_reference",
+    "not-found > renders_vietnamese",
+    "smoke > home_200_all_profiles [iphone13-webkit]",
+    "smoke > home_200_all_profiles [pixel7-chromium]",
+    "smoke > home_200_all_profiles [laptop-1440]",
+    "smoke > no_external_requests [iphone13-webkit]",
+    "smoke > no_external_requests [pixel7-chromium]",
+    "smoke > no_external_requests [laptop-1440]",
+    "smoke > lang_vi [iphone13-webkit]",
+    "smoke > lang_vi [pixel7-chromium]",
+    "smoke > lang_vi [laptop-1440]",
+    "smoke > not_found_vietnamese [iphone13-webkit]",
+    "smoke > not_found_vietnamese [pixel7-chromium]",
+    "smoke > not_found_vietnamese [laptop-1440]",
+    "acceptance_m0_13_checks"
+  ],
+  "coder_must_add": [
+    "frontend/package.json exact dependencies: next, react (19.x), react-dom (19.x); exact devDependencies: tailwindcss (4.x), typescript, vitest, @testing-library/react, @vitejs/plugin-react, jsdom, @playwright/test, @stryker-mutator/core, @stryker-mutator/vitest-runner, eslint, eslint-config-next",
+    "frontend/package.json packageManager pinned to pnpm@x.y.z; frontend/.node-version pinned to x.y.z on Node LTS 22/24/26; frontend/pnpm-lock.yaml committed",
+    "frontend/scripts/check-budget.mjs matching frontend/scripts/check-budget.d.mts (LIMITS, limitFor, checkBudget, and --json CLI output)",
+    "frontend/src/app/layout.tsx (<html lang=\"vi\">), frontend/src/app/page.tsx (\"Tiểu Thuyết Vô Cực\"), frontend/src/app/not-found.tsx (Vietnamese text)",
+    "frontend/vitest.config.ts (jsdom environment, React plugin, includes src/**/*.test.{ts,tsx}), frontend/playwright.config.ts (projects: iphone13-webkit, pixel7-chromium, laptop-1440; webServer runs standalone build), frontend/stryker.config.mjs (vitest runner, break >= 85, html reporter), frontend/eslint.config.* (react/no-danger error, ignores scripts/fixtures/**), frontend/tsconfig.json (strict: true, excludes scripts/fixtures)",
+    "justfile recipes test-fe, check-fe, and e2e wired to frontend/"
+  ],
+  "allowed_protected_paths": [
+    "frontend/vitest.config.*",
+    "frontend/playwright.config.*",
+    "frontend/stryker.conf*",
+    "frontend/eslint.config.*",
+    "frontend/tsconfig*.json",
+    "justfile"
+  ]
+}
