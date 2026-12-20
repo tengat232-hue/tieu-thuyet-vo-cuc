@@ -25,11 +25,10 @@ pub async fn with_tx<T, F>(db: &Db, f: F) -> Result<T, AppError>
 where
     F: for<'c> FnOnce(&'c mut PgConnection) -> BoxFuture<'c, Result<T, AppError>>,
 {
-    let mut tx = db
-        .0
-        .begin()
-        .await
-        .map_err(|e| AppError::internal(e.into()))?;
+    let mut tx =
+        db.0.begin()
+            .await
+            .map_err(|e| AppError::internal(e.into()))?;
     match f(&mut tx).await {
         Ok(val) => {
             tx.commit()

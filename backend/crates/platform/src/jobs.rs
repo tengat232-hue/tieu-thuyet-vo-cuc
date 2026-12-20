@@ -291,7 +291,8 @@ async fn execute_job(db: Db, def: Option<JobHandlerDef>, job: ClaimedJob) {
         job_id: job.id,
         attempt,
     };
-    let outcome = tokio::time::timeout(handler_def.timeout, (handler_def.handler)(ctx, job.payload)).await;
+    let outcome =
+        tokio::time::timeout(handler_def.timeout, (handler_def.handler)(ctx, job.payload)).await;
     match outcome {
         Ok(Ok(())) => mark_done(&db, job.id).await,
         Ok(Err(JobError::Permanent(e))) => mark_dead(&db, job.id, &format!("{e:#}")).await,
@@ -319,17 +320,13 @@ pub async fn run_worker(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
-    let mut handlers: HashMap<&'static str, JobHandlerDef> = registry
-        .into_iter()
-        .map(|d| (d.kind, d))
-        .collect();
-    handlers
-        .entry(CLEANUP_JOB_KIND)
-        .or_insert(JobHandlerDef {
-            kind: CLEANUP_JOB_KIND,
-            handler: cleanup_handler,
-            timeout: Duration::from_secs(60),
-        });
+    let mut handlers: HashMap<&'static str, JobHandlerDef> =
+        registry.into_iter().map(|d| (d.kind, d)).collect();
+    handlers.entry(CLEANUP_JOB_KIND).or_insert(JobHandlerDef {
+        kind: CLEANUP_JOB_KIND,
+        handler: cleanup_handler,
+        timeout: Duration::from_secs(60),
+    });
     let worker_id = format!("worker-{}", Uuid::now_v7());
     let mut tasks = JoinSet::new();
     let max_conc = opts.concurrency.max(1);
@@ -366,7 +363,9 @@ fn cron_field_matches(field: &str, value: u32) -> bool {
     if field == "*" {
         return true;
     }
-    field.split(',').any(|part| part.parse::<u32>().ok() == Some(value))
+    field
+        .split(',')
+        .any(|part| part.parse::<u32>().ok() == Some(value))
 }
 
 fn cron_slot_key(expr: &str, now: Timestamp) -> Option<String> {

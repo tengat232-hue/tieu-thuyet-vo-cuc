@@ -75,10 +75,12 @@ impl TestDb {
         let mut admin = PgConnection::connect(&admin_url())
             .await
             .expect("admin connect");
-        sqlx::query(&format!("create database \"{name}\" template vocuc_template"))
-            .execute(&mut admin)
-            .await
-            .expect("clone template");
+        sqlx::query(&format!(
+            "create database \"{name}\" template vocuc_template"
+        ))
+        .execute(&mut admin)
+        .await
+        .expect("clone template");
         admin.close().await.expect("close admin");
         let pool = PgPoolOptions::new()
             .max_connections(5)
@@ -106,9 +108,11 @@ impl Drop for TestDb {
                 rt.block_on(async move {
                     pool.close().await;
                     if let Ok(mut admin) = PgConnection::connect(&admin_url()).await {
-                        let _ = sqlx::query(&format!("drop database if exists \"{name}\" with (force)"))
-                            .execute(&mut admin)
-                            .await;
+                        let _ = sqlx::query(&format!(
+                            "drop database if exists \"{name}\" with (force)"
+                        ))
+                        .execute(&mut admin)
+                        .await;
                         let _ = admin.close().await;
                     }
                 });
