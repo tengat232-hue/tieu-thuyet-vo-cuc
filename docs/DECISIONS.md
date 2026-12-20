@@ -442,6 +442,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Trust boundary.** CI can change which image runs. The agent, the compose file and the host configuration change only through `deploy/agent/install.sh` run on the server with the owner's go-ahead.
 - **Why not a self-hosted runner:** on a public repository a runner on the server executes workflow code on the host; a pull agent executes nothing from GitHub except container images under fixed limits.
 - **Scope.** Test site only. Production keeps a per-release owner go-ahead (gate f) when it exists.
+- **Amendment (owner, 2026-12-20): deploys are manual.** Deploying on every merge restarted the site on this small shared machine too often, and the agent polled every minute. `release.yml` now runs only on *Run workflow*. The timer is disabled, and `install.sh` leaves it off unless given `--auto`. The owner deploys with `systemctl start vocuc-test-deploy.service` after a release build. The pull model and its security properties are unchanged.
 
 ## ADR-047 — Test vectors and mutation testing
 
