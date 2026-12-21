@@ -34,7 +34,7 @@ export default function DemoHomePage() {
         // Lemniscate of Gerono: x = a*cos, y = b*sin*cos
         const x = a * Math.cos(phase);
         const y = b * Math.sin(phase) * Math.cos(phase) * 1.6;
-        const depth = 0.72 + 0.28 * Math.sin(phase);
+        const depth = 0.85 + 0.15 * Math.sin(phase);
         card.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) scale(${depth})`;
         card.style.zIndex = String(Math.round(depth * 100));
         card.style.opacity = String(0.55 + depth * 0.45);
@@ -123,13 +123,13 @@ export default function DemoHomePage() {
         .hero { text-align: center; padding: 1rem 1rem 3rem; }
         .orbit-stage { position: relative; height: min(58vh, 30rem); max-width: 64rem; margin: 0 auto; }
         .orbit-path { position: absolute; inset: 8% 4%; width: 92%; height: 84%; }
-        .orbit-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); }
+        .orbit-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 60; pointer-events: none; }
         .center-infinity { font-size: 5.5rem; color: #b98a2e; line-height: 1; text-shadow: 0 10px 34px rgba(185,138,46,.4); }
         .orbit-card { position: absolute; left: 50%; top: 50%; width: 6.4rem; aspect-ratio: 2/3; border-radius: .45rem; color: #f3efe6; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; padding: .6rem; text-align: center; box-shadow: 0 16px 36px rgba(11,34,48,.35); will-change: transform; }
         .orbit-card-mark { color: #d9b45c; font-size: 1.3rem; }
         .orbit-card-title { font-family: "Instrument Serif", Georgia, serif; font-size: .92rem; line-height: 1.25; }
         .hero-title { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: clamp(2.2rem, 6vw, 4rem); color: #0b2230; margin: .5rem 0 .6rem; }
-        .word { display: inline-block; opacity: 0; transform: translateY(.5em); animation: rise .8s cubic-bezier(.22,1,.36,1) forwards; }
+        .word { display: inline-block; margin-right: .28em; opacity: 0; transform: translateY(.5em); animation: rise .8s cubic-bezier(.22,1,.36,1) forwards; }
         @keyframes rise { to { opacity: 1; transform: none; } }
         .hero-sub { color: #666; margin: 0 0 1.6rem; }
         .hero-actions { display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; }
