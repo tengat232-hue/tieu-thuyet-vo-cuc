@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use kernel::{AppError, ChapterId, StoryId, Timestamp};
 use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
 use platform::{Db, ModuleDef, with_tx};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use time::{Date, Month};
 use uuid::Uuid;
 
@@ -71,7 +71,10 @@ impl Aggregator {
 
     pub fn ingest(&self, beacon: ReadBeacon) -> IngestOutcome {
         let key = (vietnam_day(beacon.at), beacon.viewer, beacon.chapter_id);
-        let mut guard = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if guard.len() >= self.max_entries {
             return if guard.contains(&key) {
                 IngestOutcome::Duplicate
@@ -87,13 +90,19 @@ impl Aggregator {
     }
 
     pub fn take(&self) -> Vec<(Date, ViewerKey, ChapterId)> {
-        let mut guard = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self
+            .seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let drained = std::mem::take(&mut *guard);
         drained.into_iter().collect()
     }
 
     pub fn len(&self) -> usize {
-        let guard = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = self
+            .seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         guard.len()
     }
 
@@ -125,6 +134,52 @@ fn format_partition_name(d: Date) -> String {
         u8::from(d.month()),
         d.day()
     )
+}
+
+async fn apply_daily_deltas(
+    conn: &mut PgConnection,
+    chapter_deltas: &BTreeMap<(ChapterId, Date), i32>,
+    story_deltas: &BTreeMap<(StoryId, Date), i32>,
+) -> Result<(), AppError> {
+    if !chapter_deltas.is_empty() {
+        let ch_ids: Vec<Uuid> = chapter_deltas
+            .keys()
+            .map(|(cid, _)| cid.as_uuid())
+            .collect();
+        let ch_days: Vec<Date> = chapter_deltas.keys().map(|(_, d)| *d).collect();
+        let ch_reads: Vec<i32> = chapter_deltas.values().copied().collect();
+        sqlx::query(
+            "insert into stats.chapter_stats_daily (chapter_id, day, reads) \
+             select * from unnest($1::uuid[], $2::date[], $3::int[]) \
+             on conflict (chapter_id, day) do update \
+             set reads = stats.chapter_stats_daily.reads + excluded.reads",
+        )
+        .bind(&ch_ids)
+        .bind(&ch_days)
+        .bind(&ch_reads)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    }
+
+    if !story_deltas.is_empty() {
+        let st_ids: Vec<Uuid> = story_deltas.keys().map(|(sid, _)| sid.as_uuid()).collect();
+        let st_days: Vec<Date> = story_deltas.keys().map(|(_, d)| *d).collect();
+        let st_reads: Vec<i32> = story_deltas.values().copied().collect();
+        sqlx::query(
+            "insert into stats.story_stats_daily (story_id, day, reads) \
+             select * from unnest($1::uuid[], $2::date[], $3::int[]) \
+             on conflict (story_id, day) do update \
+             set reads = stats.story_stats_daily.reads + excluded.reads",
+        )
+        .bind(&st_ids)
+        .bind(&st_days)
+        .bind(&st_reads)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    }
+    Ok(())
 }
 
 pub async fn flush(
@@ -201,44 +256,7 @@ pub async fn flush(
                 }
             }
 
-            if !chapter_deltas.is_empty() {
-                let ch_ids: Vec<Uuid> = chapter_deltas
-                    .keys()
-                    .map(|(cid, _)| cid.as_uuid())
-                    .collect();
-                let ch_days: Vec<Date> = chapter_deltas.keys().map(|(_, d)| *d).collect();
-                let ch_reads: Vec<i32> = chapter_deltas.values().copied().collect();
-                sqlx::query(
-                    "insert into stats.chapter_stats_daily (chapter_id, day, reads) \
-                     select * from unnest($1::uuid[], $2::date[], $3::int[]) \
-                     on conflict (chapter_id, day) do update \
-                     set reads = stats.chapter_stats_daily.reads + excluded.reads",
-                )
-                .bind(&ch_ids)
-                .bind(&ch_days)
-                .bind(&ch_reads)
-                .execute(&mut *conn)
-                .await
-                .map_err(db_err)?;
-            }
-
-            if !story_deltas.is_empty() {
-                let st_ids: Vec<Uuid> = story_deltas.keys().map(|(sid, _)| sid.as_uuid()).collect();
-                let st_days: Vec<Date> = story_deltas.keys().map(|(_, d)| *d).collect();
-                let st_reads: Vec<i32> = story_deltas.values().copied().collect();
-                sqlx::query(
-                    "insert into stats.story_stats_daily (story_id, day, reads) \
-                     select * from unnest($1::uuid[], $2::date[], $3::int[]) \
-                     on conflict (story_id, day) do update \
-                     set reads = stats.story_stats_daily.reads + excluded.reads",
-                )
-                .bind(&st_ids)
-                .bind(&st_days)
-                .bind(&st_reads)
-                .execute(&mut *conn)
-                .await
-                .map_err(db_err)?;
-            }
+            apply_daily_deltas(conn, &chapter_deltas, &story_deltas).await?;
 
             Ok(FlushReport {
                 received,
