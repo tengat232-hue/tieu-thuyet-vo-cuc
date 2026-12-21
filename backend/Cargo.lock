@@ -280,6 +280,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "url",
  "utoipa",
  "uuid",
 ]

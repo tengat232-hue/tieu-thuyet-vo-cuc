@@ -21,6 +21,9 @@ utoipa = "5"
 uuid.workspace = true
 
 [dev-dependencies]
+kernel = { path = "../../kernel" }
+time.workspace = true
+url = "2"
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
