@@ -31,7 +31,7 @@ impl Ports {
         ) {
             (Some(url), Some(secret)) => Arc::new(NextJsRevalidator::new(
                 url.clone(),
-                secret.clone(),
+                crate::config::Secret::new(secret.expose().clone()),
                 config.warm_base_url.clone(),
             )),
             _ => Arc::new(NoopRevalidator),
