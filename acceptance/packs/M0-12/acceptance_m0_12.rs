@@ -457,7 +457,7 @@ mod flush {
             let mut runner = proptest::test_runner::TestRunner::new(
                 proptest::test_runner::Config::with_cases(12),
             );
-            let mut case_idx = 0u64;
+            let case_idx = std::sync::atomic::AtomicU64::new(0);
 
             runner
                 .run(&strategy, |ops| {
@@ -466,7 +466,7 @@ mod flush {
                     let mut conn = tokio::task::block_in_place(|| {
                         rt.block_on(async { t.db.pool().acquire().await.unwrap() })
                     });
-                    case_idx += 1;
+                    let idx = case_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
                     tokio::task::block_in_place(|| {
                         rt.block_on(async {
@@ -484,7 +484,7 @@ mod flush {
                                 &mut conn,
                                 author,
                                 s1,
-                                &format!("prop-s1-{case_idx}"),
+                                &format!("prop-s1-{idx}"),
                                 "approved",
                                 false,
                                 &[(c[0], Some(1), "published"), (c[1], Some(2), "published")],
@@ -494,7 +494,7 @@ mod flush {
                                 &mut conn,
                                 author,
                                 s2,
-                                &format!("prop-s2-{case_idx}"),
+                                &format!("prop-s2-{idx}"),
                                 "approved",
                                 false,
                                 &[(c[2], Some(1), "published"), (c[3], Some(2), "published")],
