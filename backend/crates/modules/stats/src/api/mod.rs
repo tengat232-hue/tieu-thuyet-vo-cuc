@@ -266,7 +266,10 @@ pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
             "create table if not exists stats.{name} partition of stats.read_dedupe \
              for values from ('{from}') to ('{to}')"
         );
-        sqlx::query(&ddl).execute(&mut *conn).await.map_err(db_err)?;
+        sqlx::query(&ddl)
+            .execute(&mut *conn)
+            .await
+            .map_err(db_err)?;
         day = next;
     }
 
@@ -292,7 +295,10 @@ pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
         {
             let escaped = name.replace('"', "\"\"");
             let ddl = format!("drop table if exists stats.\"{escaped}\"");
-            sqlx::query(&ddl).execute(&mut *conn).await.map_err(db_err)?;
+            sqlx::query(&ddl)
+            .execute(&mut *conn)
+            .await
+            .map_err(db_err)?;
         }
     }
 
