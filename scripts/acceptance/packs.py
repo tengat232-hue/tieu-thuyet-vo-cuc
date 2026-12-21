@@ -2,7 +2,7 @@
 """Acceptance packs (ADR-048): install them and run them, strictly.
 
   packs.py ids [--branch NAME]   print the module IDs whose packs must pass:
-                                 every DONE.md module that has a pack, plus the
+                                 every work/done/ module that has a pack, plus the
                                  module of a `module/<id>-...` branch
   packs.py install ID...         copy each pack's files to their destinations
                                  (overwrites whatever is there)
@@ -46,12 +46,9 @@ def load(mid: str) -> dict:
 
 
 def done_ids() -> list[str]:
-    ids = []
-    for line in (ROOT / "work" / "DONE.md").read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^([A-Z]+[0-9]*-[0-9]+[a-z]?) \|", line)
-        if m:
-            ids.append(m.group(1))
-    return ids
+    """Modules recorded as done: one file work/done/<ID>.md per module."""
+    return sorted(p.stem for p in (ROOT / "work" / "done").glob("*.md")
+                  if re.fullmatch(r"[A-Z]+[0-9]*-[0-9]+[a-z]?", p.stem))
 
 
 def ids(branch: str | None) -> list[str]:

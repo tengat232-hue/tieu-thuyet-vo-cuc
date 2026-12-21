@@ -74,13 +74,13 @@ A spec that needs one of these says so ("Class: A"). If you are B or C and reach
 ## 2. The five-step session
 
 ```
-1. ORIENT  read this guide's §11 board snapshot, then work/BOARD.md (live status) and the
-           "Depends on" IDs in work/DONE.md. Nothing else.
+1. ORIENT  read this guide's §11 board snapshot, run python3 scripts/board.py --next (live
+           status), and open work/done/<ID>.md of each "Depends on" ID. Nothing else.
 2. PICK    take ONE module by the rules of §4 and claim it atomically.
 3. FOCUS   read work/specs/<ID>.md, the amendments for that ID in §12 (if any), and ONLY the
            files and doc sections in the spec's "Context pack".
 4. BUILD   tests first, seen failing → code → every Definition-of-Done check (§6).
-5. REPORT  write reports/<ID>.md (template §7), update BOARD/DONE in the same PR,
+5. REPORT  write reports/<ID>.md (template §7), add work/done/<ID>.md in the same PR,
            mark the PR ready, and STOP.
 ```
 
@@ -94,7 +94,7 @@ Spend all your tokens on your one module.
 
 | You may read | You never read |
 |---|---|
-| this guide; `work/BOARD.md`; the `DONE.md` lines of your dependencies | the rest of `work/DONE.md` |
+| this guide; `work/BOARD.md`; the `work/done/` files of your dependencies | the rest of `work/done/` |
 | your spec `work/specs/<ID>.md` | other specs |
 | the files and **sections** in your spec's Context pack | doc sections not in your Context pack |
 | the **Interface** section of a dependency's report, only if your spec names it | the rest of other modules' reports; other open PRs |
@@ -114,8 +114,8 @@ Rules:
 **Gates first.** Check the gates in §11 (live state: `work/BOARD.md`). Product code needs gate (d) "start coding". Server work needs the owner's written go-ahead for that module.
 
 **Pick** the **first row, top to bottom, in the §11 table** that meets all of:
-1. its status in `work/BOARD.md` is `READY`;
-2. every ID in "Depends on" has a line in `work/DONE.md`;
+1. `python3 scripts/board.py` shows it `READY`;
+2. every ID in "Depends on" is `DONE` **on `main`** (`work/done/<ID>.md` exists). Never build on a dependency's unmerged branch: the guard rejects the PR;
 3. your class is allowed by the "Class" column;
 4. it is not claimed: no branch named `module/<id>-*` exists on GitHub (ID in lower case, e.g. `module/m0-25-*`).
 
@@ -144,12 +144,12 @@ gh pr create --draft --title "<ID>: <title>" --body "Claimed by <agent>. Spec: w
 A claim with no commits and no PR activity for 72 hours may be released only by the owner or the chief engineer.
 
 **Branch lifecycle (owner decision, 2026-12-20).**
-- **Module branches are kept forever.** After the PR is merged, `module/<id>-<name>` stays on GitHub as a read-only record of exactly what was built, together with `reports/<ID>.md` and the module's `DONE.md` line. Nobody deletes it, and nobody pushes to it again.
+- **Module branches are kept forever.** After the PR is merged, `module/<id>-<name>` stays on GitHub as a read-only record of exactly what was built, together with `reports/<ID>.md` and the module's `work/done/<ID>.md`. Nobody deletes it, and nobody pushes to it again.
 - **Updates never reuse an old branch.** A merged branch is frozen at its merge point, while `main` keeps moving (shared files, OpenAPI, migrations). Changing a finished module works like this:
   1. The chief engineer writes a small **change spec** with its own ID (for example `M0-12a`, or a Release 1 ID such as `ST-04`). It names the module being changed, what changes and why, and the tests that prove it.
   2. The coder claims it on a **new branch from the current `main`**, using the original name plus a version suffix: `module/m0-12-stats-core-v2`, then `-v3`, and so on. Creating that branch is the atomic claim, exactly as above.
-  3. Everything else is unchanged: tests first, Definition of Done, report `reports/<change ID>.md`, a new `DONE.md` line, verification, and the owner merges.
-- **Claiming still works:** a module listed in `DONE.md` is never picked again, so its kept branch blocks nothing, and every update has a new branch name.
+  3. Everything else is unchanged: tests first, Definition of Done, report `reports/<change ID>.md`, a new `work/done/<change ID>.md`, verification, and the owner merges.
+- **Claiming still works:** a module with a `work/done/` file is never picked again, so its kept branch blocks nothing, and every update has a new branch name.
 
 ---
 
@@ -228,7 +228,7 @@ A module is **PASS** only if **every** item is true **and evidenced** as §1 req
 6. **Run for real:** build what you touched, start the stack (`just up`, or `just up-full` from M0-20), exercise the feature end to end (curl, CLI or Playwright), and paste the observed output. For UI, also §14.
 7. **Spec-specific checks pass:** performance budgets, security rows, migration up/down, property tests and so on.
 8. **Commands go through the `just` recipes** that CI uses.
-9. **Scope respected:** only files in the spec's File scope changed, plus tests, `reports/<ID>.md`, `work/BOARD.md` and `work/DONE.md`. Paste `git diff --stat origin/main`; class C pastes the PR's "Files changed" list with +/- counts.
+9. **Scope respected:** only files in the spec's File scope changed, plus tests, `reports/<ID>.md` and `work/done/<ID>.md`. Paste `git diff --stat origin/main`; class C pastes the PR's "Files changed" list with +/- counts.
 10. **CI green** on the exact commit named in the report, and that commit is the PR head.
 11. **Vectors and mutation testing:**
     - every vector file your spec names passes in full (case counts reported);
@@ -245,10 +245,10 @@ A module is **PASS** only if **every** item is true **and evidenced** as §1 req
 When the Definition of Done holds, or when you stop with FAIL or BLOCKED:
 1. Write `reports/<ID>.md` from the template below. Keep it short, with real numbers, and give each command as one line someone else can re-run.
 2. In the **same PR**:
-   - delete your row from `work/BOARD.md`;
-   - append one line to `work/DONE.md`, in this format:
+   - add the new file `work/done/<ID>.md` with one line, in this format (never edit `work/BOARD.md`, `work/DONE.md` or another module's file):
      `<ID> | <title> | PR #<n> | reports/<ID>.md | provides: <one-line interface summary>`
-   - FAIL or BLOCKED reports do **not** touch BOARD or DONE.
+   - FAIL or BLOCKED reports do **not** add a `work/done/` file.
+   - **Stay mergeable:** `git fetch origin && git merge origin/main` before marking the PR ready, and again whenever the bot comments that the PR conflicts. For a lockfile conflict, take `main`'s version (`git checkout origin/main -- <lockfile>`) and let `cargo check` / `pnpm install` add your changes back.
 3. Set the PR body to the report's Summary plus the ticked Definition-of-Done list.
 4. Mark the PR **ready for review** (PASS), or leave it as a draft (FAIL or BLOCKED).
 5. **Stop.** You never merge your own PR.
@@ -339,8 +339,8 @@ Read only: this guide, the spec, the PR diff and reports/<ID>.md.
 | 3 | Each acceptance criterion has a test that really asserts it (opened each one; a test that cannot fail does not count) | |
 | 4 | Tests-first evidence is plausible (the same test names failed before the code) | |
 | 5 | Repeated the spec's "run for real" check; output matches | |
-| 6 | Diff only touches the File scope + tests + report + BOARD/DONE | |
-| 7 | Interface section matches the code exactly; DONE.md line correct | |
+| 6 | Diff only touches the File scope + tests + report + `work/done/<ID>.md` | |
+| 7 | Interface section matches the code exactly; `work/done/<ID>.md` line correct | |
 | 8 | No secrets, no hard-coded domains/IPs/keys, no ADR contradicted, no weakened or skipped tests | |
 | 9 | Property tests use a fixed seed and a reference model; the tolerances match ALGORITHMS-MATH | |
 | 10 | Every named vector file is loaded in full (no skipped or filtered cases); `testdata/` unchanged | |
@@ -351,7 +351,7 @@ Verdict: VERIFIED | CHANGES REQUESTED (items: …)
 
 Only after `VERIFIED` may the owner merge.
 
-If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge deploys to the test site within about 2 minutes**, so an unverified merge reaches a live site.
+Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendment). An unverified merge still breaks `main` for every other agent.
 
 ---
 
@@ -384,7 +384,7 @@ If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge dep
 8. **No server changes** (nginx, Docker daemon, systemd, kernel, other sites, `/srv`) without the owner's **explicit written approval** for that change.
 9. **Language:** English for code, comments, commits and reports. Vietnamese with correct diacritics for UI text.
 10. **Finish:**
-    - put the report in `reports/<ID>.md`, and update BOARD and DONE in the same PR;
+    - put the report in `reports/<ID>.md`, and add `work/done/<ID>.md` in the same PR;
     - mark the PR ready;
     - a different agent or the owner verifies by re-running your commands;
     - **you never merge your own PR. Then stop.**
@@ -396,15 +396,15 @@ If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge dep
 ## 11. The module board
 
 **Source of truth.**
-- **Live status:** `work/BOARD.md` (open modules) and `work/DONE.md` (finished modules). If they differ from the snapshot below, they win for status.
+- **Live status:** `python3 scripts/board.py`, computed from `acceptance/packs/` (READY) and `work/done/` (DONE). If it differs from the snapshot below, it wins for status.
 - **This snapshot** is authoritative for the **order, dependencies, capability class and branch names**.
-- **Since ADR-048,** a module is claimable only when its acceptance pack is on `main`; until then `work/BOARD.md` shows it as `TESTS`, whatever the snapshot says.
+- **Since ADR-048,** a module is claimable only when its acceptance pack is on `main`; until then `scripts/board.py` shows it as `TESTS`, whatever the snapshot says.
 
 ### 11.1 Project state (2026-12-20)
 
 - **Design:** complete and approved. Architecture, integration contract (ADR-035), algorithms (ADR-044), media (ADR-045). Comics are Release 2 (ADR-033).
 - **Milestone M0** (the walking skeleton, docs/ROADMAP.md §2): 37 modules with approved specs, including 4 integration checkpoints (IC-1…IC-4). Nothing is DONE yet. M0-01 is claimed.
-- **CI/CD:** PR #17 (ADR-046) adds `ci.yml`, `release.yml` and the pull-based deploy agent. Once merged, every merge to `main` deploys to the test site.
+- **CI/CD:** PR #17 (ADR-046) adds `ci.yml`, `release.yml` and the pull-based deploy agent. Deploys are manual since 2026-12-20 (ADR-046 amendment): merging does not deploy.
 - **Release 1** (16 epics E1–E16) is split into modules after IC-3 passes (ADR-043). There is nothing to claim there yet.
 
 ### 11.2 Owner approval gates
@@ -472,7 +472,7 @@ If `.github/workflows/release.yml` exists on `main` (ADR-046), **every merge dep
 
 ### 11.4 How finished modules are recorded
 
-The PR that completes a module deletes its row from `work/BOARD.md` and appends one line to `work/DONE.md`:
+The PR that completes a module adds one new file, `work/done/<ID>.md`, holding one line. Nobody edits a shared status file, so two module PRs never conflict over status:
 
 ```
 <ID> | <title> | PR #<n> | reports/<ID>.md | provides: <one-line summary of the interface>
@@ -484,7 +484,7 @@ Example:
 M0-04 | platform: DB pool, migrations, test databases | PR #31 | reports/M0-04.md | provides: Db::connect, with_tx, migrate, TestDb (template DBs <300 ms), schema-per-module migration 0001
 ```
 
-Merging that PR is what makes the module DONE. Later agents read only that line and, if their spec names it, the report's **Interface** section.
+Merging that PR is what makes the module DONE. Later agents read only that file and, if their spec names it, the report's **Interface** section.
 
 ---
 
@@ -563,7 +563,7 @@ git ls-remote --tags origin v1-backend-final       # one line
 
 Then the finisher:
 - completes `reports/M0-01.md` with this output and the criterion-to-test table;
-- deletes the M0-01 row from `work/BOARD.md` and appends the M0-01 line to `work/DONE.md`;
+- adds `work/done/M0-01.md`;
 - marks PR #16 ready.
 
 A different agent verifies.

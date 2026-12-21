@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/check-docs.py
 
   vectors:
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 testdata/vectors/generate.py
       - run: git diff --exit-code -- testdata/vectors
 
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: shellcheck deploy/agent/*.sh
       - name: compose config
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: just
@@ -87,7 +87,7 @@ jobs:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
       HEAD_REF: ${{ github.head_ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: the packs themselves are rustfmt-clean
         run: |
           shopt -s nullglob
@@ -119,11 +119,11 @@ jobs:
           print(f"fe={'true' if needs_fe else 'false'}")
           print(f"pw={'true' if needs_pw else 'false'}")
           PY
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.packs.outputs.fe == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.packs.outputs.fe == 'true'
         with:
           node-version-file: frontend/.node-version
@@ -165,7 +165,7 @@ jobs:
     env:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: just,cargo-deny
@@ -194,7 +194,7 @@ jobs:
     env:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: skip when no Rust changed
@@ -227,7 +227,7 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.diff.outputs.rust == 'true'
         with:
           name: mutants-out
@@ -239,7 +239,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: check if frontend exists
         id: fe
         run: |
@@ -249,11 +249,11 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
             echo "skip: frontend/package.json not present"
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.fe.outputs.exists == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.fe.outputs.exists == 'true'
         with:
           node-version-file: frontend/.node-version
@@ -277,7 +277,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: skip while no e2e tests exist
         id: check
         run: |
@@ -289,11 +289,11 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "skip: no e2e specs present"
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.check.outputs.run == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.check.outputs.run == 'true'
         with:
           node-version-file: frontend/.node-version
@@ -314,7 +314,7 @@ jobs:
         working-directory: frontend
       - run: just e2e
         if: steps.check.outputs.run == 'true'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.check.outputs.run == 'true'
         with:
           name: playwright-results
@@ -330,7 +330,7 @@ jobs:
     timeout-minutes: 30
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: skip when no TypeScript changed
@@ -356,11 +356,11 @@ jobs:
             echo "ts=false" >> "$GITHUB_OUTPUT"
             echo "skip: no changed TypeScript files under frontend/src/"
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: steps.diff.outputs.ts == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.diff.outputs.ts == 'true'
         with:
           node-version-file: frontend/.node-version
@@ -432,7 +432,7 @@ jobs:
           if score + 1e-9 < need:
               sys.exit(1)
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.diff.outputs.ts == 'true'
         with:
           name: stryker-report

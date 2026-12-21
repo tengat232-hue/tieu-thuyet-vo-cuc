@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc cc0c7990cb8807d4e29647c216c78bc89e0aec39f9cbf1f178057a47c54286ee # shrinks to input = "a\ra"
+cc edea81ccaf127d0152deaa1bbcfe24229507696a35616fddb47b583e683ace2b # shrinks to blocks = [RBlock { id: "a0", kind: "scene_break", text: "ệ", marks: [] }]

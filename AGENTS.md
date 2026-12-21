@@ -36,9 +36,9 @@ Rules:
 
 First check **Gates** in `work/BOARD.md`. If gate (d) "start coding" is not approved, you may not write product code. The only work allowed is writing a spec (turn a `TODO` module into a spec PR) or what the owner asked you for directly.
 
-Otherwise take the **first row, top to bottom**, that meets all of:
+Otherwise run `python3 scripts/board.py --next`: it prints the first row, top to bottom, that meets all of:
 1. Status is `READY`: the spec is approved **and** its acceptance pack `acceptance/packs/<ID>/` is on `main` (ADR-048). `TESTS` means the pack has not been written yet: do not take it as a coder. A test-author agent may take it instead, following `docs/TEST-AUTHOR-GUIDE.md`, and then never codes that module.
-2. Every ID in "Depends on" is listed in `work/DONE.md`.
+2. Every ID in "Depends on" is done **on `main`** (`work/done/<ID>.md` exists). Never start on top of a dependency's unmerged branch: the guard rejects the PR.
 3. It is not claimed: no remote branch `module/<id>-*` exists (`git ls-remote --heads origin "module/<id>-*"`, ID in lower case).
 
 If the owner or a coordinator assigned you a specific module, take that one, after checking 1–3.
@@ -94,10 +94,11 @@ Fixing rules: fix the code; never weaken a test to make it pass. If you believe 
 
 1. Write `reports/<ID>.md` from `work/templates/REPORT.md`. Keep it short, use real numbers, and give commands that each re-run in one line.
 2. Fill in its **Interface** section: what you now provide (public functions and types, endpoints, events, config variables, CLI commands). This is the only part future agents will read.
-3. In the same PR, update the board: delete your row from `work/BOARD.md` and append one line to `work/DONE.md` (format at the top of that file). Merging the PR is what makes the module done.
-4. Mark the PR ready for review. The PR body is the report's summary plus the Definition-of-Done checklist, ticked.
-5. A **verifier** re-runs the report's commands with `work/templates/VERIFY.md`. The verifier is a different agent with a fresh context, or the owner. The owner merges (gate e). You never merge your own PR.
-6. **Merging to `main` deploys to the test site automatically** (ADR-046): a merged change is live within about 2 minutes, so never merge something that is not verified.
+3. In the same PR, add **one new file** `work/done/<ID>.md` holding one line (format in `work/DONE.md`). Never edit `work/BOARD.md`, `work/DONE.md` or another module's file: the guard rejects it. Merging the PR is what makes the module done.
+4. **Stay mergeable.** Before marking the PR ready, and whenever the bot comments that it conflicts, run `git fetch origin && git merge origin/main`, resolve, re-run the checks and push. For a `Cargo.lock` or `pnpm-lock.yaml` conflict, take `main`'s version (`git checkout origin/main -- <lockfile>`) and let `cargo check` / `pnpm install` add your changes back.
+5. Mark the PR ready for review. The PR body is the report's summary plus the Definition-of-Done checklist, ticked.
+6. A **verifier** re-runs the report's commands with `work/templates/VERIFY.md`. The verifier is a different agent with a fresh context, or the owner. The owner merges (gate e). You never merge your own PR.
+7. **Merging does not deploy** (ADR-046 amendment): the owner deploys to the test site by hand. Still never merge something that is not verified.
 7. Stop. Do not start another module.
 
 ## 7. When you cannot finish

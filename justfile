@@ -24,19 +24,23 @@ db-reset:
     {{compose}} exec -T postgres psql -U vocuc -d postgres \
       -c "DROP DATABASE IF EXISTS vocuc_dev WITH (FORCE)" \
       -c "CREATE DATABASE vocuc_dev OWNER vocuc"
-    if [ -f backend/Cargo.toml ]; then echo "migrations: run via backend (M0-04)"; else echo "skip: backend not present"; fi
+    for f in backend/migrations/*.sql; do
+      echo "apply $f"
+      {{compose}} exec -T postgres psql -U vocuc -d vocuc_dev -v ON_ERROR_STOP=1 < "$f"
+    done
 
 test: test-be test-fe
 
 test-be:
     #!/usr/bin/env bash
     set -euo pipefail
+    export VOCUC_TEST_DATABASE_URL="${VOCUC_TEST_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@127.0.0.1:55432/postgres}"
     if [ -f backend/Cargo.toml ]; then (cd backend && cargo test --workspace); else echo "skip: backend not present"; fi
 
 test-fe:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f frontend/package.json ]; then (cd frontend && pnpm test); else echo "skip: frontend not present"; fi
+    if [ -f frontend/package.json ]; then (cd frontend && pnpm vitest run); else echo "skip: frontend not present"; fi
 
 check: check-be check-fe check-drift
 
@@ -48,7 +52,7 @@ check-be:
 check-fe:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f frontend/package.json ]; then (cd frontend && pnpm lint && pnpm typecheck); else echo "skip: frontend not present"; fi
+    if [ -f frontend/package.json ]; then (cd frontend && pnpm lint && pnpm typecheck && pnpm audit --prod --audit-level high && pnpm build && node scripts/check-budget.mjs); else echo "skip: frontend not present"; fi
 
 check-drift:
     #!/usr/bin/env bash
@@ -58,7 +62,7 @@ check-drift:
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -d e2e ]; then (cd e2e && pnpm test); else echo "skip: e2e not present"; fi
+    if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: e2e not present"; fi
 
 seed-test-data:
     #!/usr/bin/env bash

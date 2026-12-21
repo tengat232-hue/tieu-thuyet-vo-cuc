@@ -1,0 +1,46 @@
+{
+  "module": "M0-29",
+  "critical": true,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_29.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_29.rs"
+    },
+    {
+      "src": "event_envelope.json",
+      "dest": "backend/crates/platform/tests/fixtures/event_envelope.json"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_29"
+    }
+  ],
+  "tests": [
+    "events::fanout_two_subscribers",
+    "events::no_subscribers_no_jobs",
+    "events::envelope_golden",
+    "events::rollback_no_jobs",
+    "events::handler_effect_once_under_crash",
+    "events::two_distinct_emits_get_distinct_ids",
+    "events::dedupe_key_blocks_duplicate_event_id",
+    "module::duplicate_job_kind_rejected",
+    "module::duplicate_error_code_rejected",
+    "module::unknown_handler_rejected",
+    "module::bad_event_kind_rejected",
+    "module::registry_collects_all_metadata",
+    "module::routes_and_openapi_merge"
+  ],
+  "coder_must_add": [
+    "backend/crates/platform/Cargo.toml [dependencies]: axum, utoipa, uuid (features: v7, serde)",
+    "backend/crates/platform/Cargo.toml [dev-dependencies]: platform = { path = \".\", features = [\"testing\"] }, anyhow, axum, kernel, serde (features: derive), serde_json, sqlx, tokio (features: macros, rt-multi-thread, sync, time), tokio-util (features: rt), utoipa, uuid (features: v7, serde)",
+    "platform::events: emit(conn, registry, clock, event) -> anyhow::Result<Uuid>, emit_with_id(conn, registry, clock, event_id, event) -> anyhow::Result<Uuid>",
+    "platform::module: SubscriptionDef, ModuleDef, Registry (build, job_handlers, schedules, error_codes, subscribers), RegistryError (Debug, Display, Error)",
+    "platform::state: Ports (Default), AppState { db, ports: Arc<Ports>, config: Arc<Config>, clock: Arc<dyn Clock>, registry: Arc<Registry> } (Clone)",
+    "platform root re-exports: emit, emit_with_id, ModuleDef, Registry, RegistryError, SubscriptionDef, AppState, Ports"
+  ],
+  "allowed_protected_paths": []
+}

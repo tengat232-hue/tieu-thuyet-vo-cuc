@@ -14,5 +14,11 @@ install -m 644 "$here/../compose.yml" /srv/vocuc-test/compose.yml
 install -m 644 "$here/vocuc-test-deploy.service" /etc/systemd/system/vocuc-test-deploy.service
 install -m 644 "$here/vocuc-test-deploy.timer" /etc/systemd/system/vocuc-test-deploy.timer
 systemctl daemon-reload
-systemctl enable --now vocuc-test-deploy.timer
+# Deploys are manual (ADR-046 amendment): the timer is installed but not enabled.
+# Pass --auto to turn automatic deploys back on (owner decision only).
+if [ "${1:-}" = "--auto" ]; then
+  systemctl enable --now vocuc-test-deploy.timer
+else
+  systemctl disable --now vocuc-test-deploy.timer 2>/dev/null || true
+fi
 echo "installed; logs: journalctl -u vocuc-test-deploy  or  /srv/vocuc-test/deploy.log"

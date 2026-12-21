@@ -1,0 +1,76 @@
+# After every merge to main, tell each open pull request that now conflicts
+# with main which files conflict and how to fix it. Nothing from the pull
+# requests is executed: their commits are only fetched and test-merged.
+name: conflict alert
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: conflict-alert
+  cancel-in-progress: true
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Comment on conflicting pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git config user.name "conflict-alert"
+          git config user.email "conflict-alert@users.noreply.github.com"
+          marker='<!-- conflict-alert -->'
+          for n in $(gh pr list --repo "$REPO" --state open --limit 100 --json number -q '.[].number'); do
+            # GitHub computes mergeability lazily: ask until it is known.
+            state=UNKNOWN
+            for _ in 1 2 3 4 5 6; do
+              state=$(gh pr view "$n" --repo "$REPO" --json mergeable -q .mergeable)
+              [ "$state" != UNKNOWN ] && break
+              sleep 5
+            done
+            [ "$state" = CONFLICTING ] || continue
+
+            head=$(gh pr view "$n" --repo "$REPO" --json headRefOid -q .headRefOid)
+            # one alert per PR head: skip if this head was already reported
+            if gh api "repos/$REPO/issues/$n/comments" --paginate -q '.[].body' | grep -qF "$marker head=$head"; then
+              continue
+            fi
+
+            git fetch -q origin "pull/$n/head:refs/pr/$n"
+            git checkout -q --detach "refs/pr/$n"
+            files=$(git merge --no-commit --no-ff origin/main >/dev/null 2>&1 || git diff --name-only --diff-filter=U)
+            git merge --abort 2>/dev/null || true
+            git checkout -q --detach origin/main
+            # shellcheck disable=SC2016 # literal backticks for markdown
+            list=$(printf '%s\n' "$files" | sed '/^$/d; s/^/- `/; s/$/`/')
+            [ -n "$list" ] || list="- (GitHub reports a conflict; run the merge below to see it)"
+
+            body=$(printf '%s\n' \
+              "$marker head=$head" \
+              "**This pull request now conflicts with \`main\`** (after ${GITHUB_SHA:0:7})." \
+              "" \
+              "Files in conflict:" \
+              "$list" \
+              "" \
+              "Fix on your branch, then push:" \
+              '```bash' \
+              "git fetch origin && git merge origin/main" \
+              "# lockfiles (Cargo.lock, pnpm-lock.yaml): git checkout origin/main -- <file>, then cargo check / pnpm install" \
+              "# never edit work/BOARD.md, work/DONE.md or another module's work/done/ file: add only work/done/<ID>.md" \
+              '```')
+            gh pr comment "$n" --repo "$REPO" --body "$body"
+            echo "alerted #$n"
+          done
