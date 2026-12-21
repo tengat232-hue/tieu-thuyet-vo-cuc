@@ -642,8 +642,7 @@ mod api {
                 &old_doc,
             )
             .await;
-            let rev2 =
-                insert_extra_revision(&mut conn, ch1_id, 2, &current_doc, 100, author).await;
+            let rev2 = insert_extra_revision(&mut conn, ch1_id, 2, &current_doc, 100, author).await;
             sqlx::query("update catalog.chapters set current_revision_id = $1 where id = $2")
                 .bind(rev2)
                 .bind(ch1_id)
@@ -976,16 +975,7 @@ mod api {
             )
             .await;
             insert_chapter(
-                &mut conn,
-                c_draft,
-                s_vis,
-                None,
-                "Draft",
-                "draft",
-                None,
-                100,
-                author,
-                &doc,
+                &mut conn, c_draft, s_vis, None, "Draft", "draft", None, 100, author, &doc,
             )
             .await;
             insert_chapter(
@@ -1120,11 +1110,29 @@ mod api {
             )
             .await;
             insert_chapter(
-                &mut setup, c1, sid, Some(1), "Ch 1", "published", Some(now), 100, author, &doc,
+                &mut setup,
+                c1,
+                sid,
+                Some(1),
+                "Ch 1",
+                "published",
+                Some(now),
+                100,
+                author,
+                &doc,
             )
             .await;
             insert_chapter(
-                &mut setup, c2, sid, Some(2), "Ch 2", "published", Some(now), 100, author, &doc,
+                &mut setup,
+                c2,
+                sid,
+                Some(2),
+                "Ch 2",
+                "published",
+                Some(now),
+                100,
+                author,
+                &doc,
             )
             .await;
             drop(setup);
@@ -1139,6 +1147,12 @@ mod api {
             let mut conn = PgConnection::connect_with(&opts)
                 .await
                 .expect("connect through counting proxy");
+
+            // Warm up sqlx's per-connection pg_type/enum OID caches before counting queries.
+            let _ = public_story_by_slug(&mut conn, "query-count-story").await.unwrap();
+            let _ = public_chapter(&mut conn, sid, 1).await.unwrap();
+            let _ = story_refs(&mut conn, &[sid]).await.unwrap();
+            let _ = chapter_refs(&mut conn, &[c1]).await.unwrap();
 
             counter.store(0, Ordering::SeqCst);
             assert!(
@@ -1199,7 +1213,10 @@ mod api {
                 2
             );
             let q_crefs = counter.load(Ordering::SeqCst);
-            assert_eq!(q_crefs, 1, "chapter_refs must execute 1 query, got {q_crefs}");
+            assert_eq!(
+                q_crefs, 1,
+                "chapter_refs must execute 1 query, got {q_crefs}"
+            );
         })
         .await;
     }
@@ -1378,9 +1395,7 @@ mod migration {
             );
             assert!(
                 chapter_idx.iter().any(|d| {
-                    d.contains("(scheduled_at)")
-                        && d.contains("where")
-                        && d.contains("scheduled")
+                    d.contains("(scheduled_at)") && d.contains("where") && d.contains("scheduled")
                 }),
                 "missing partial scheduled index on chapters(scheduled_at): {chapter_idx:?}"
             );
