@@ -1,4 +1,4 @@
-//! HTTP handlers and OpenAPI document for `catalog` (M0-08 verify stub, DO NOT MERGE).
+//! HTTP handlers and `OpenAPI` document for `catalog` (M0-08 verify stub, DO NOT MERGE).
 
 pub mod stories;
 
