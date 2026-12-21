@@ -15,6 +15,7 @@ axum = "0.8"
 catalog = { path = "../catalog" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
+serde_json.workspace = true
 sqlx = { workspace = true, features = ["migrate", "json"] }
 time.workspace = true
 utoipa = "5"
