@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2D98C"/>
+      <stop offset="0.55" stop-color="#D4AF37"/>
+      <stop offset="1" stop-color="#A87E1F"/>
+    </linearGradient>
+    <linearGradient id="goldLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7E7B0"/>
+      <stop offset="1" stop-color="#D4AF37"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2EC4CE"/>
+      <stop offset="0.55" stop-color="#1193A5"/>
+      <stop offset="1" stop-color="#0B6E7E"/>
+    </linearGradient>
+    <linearGradient id="bookCover" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1193A5"/>
+      <stop offset="1" stop-color="#0B5A68"/>
+    </linearGradient>
+    <linearGradient id="bookPages" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2EC4CE"/>
+      <stop offset="1" stop-color="#0E7C86"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crane -->
+  <path d="M 430 205 L 350 235 L 435 232 Z" fill="url(#gold)"/>
+  <path d="M 435 222 L 365 268 L 445 245 Z" fill="url(#gold)"/>
+  <path d="M 475 240 L 405 275" stroke="#C19A3D" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M 498 245 L 432 285" stroke="#C19A3D" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M 400 218 L 472 176 C 505 152 520 122 528 94 L 546 88 L 664 112 L 550 130 C 542 156 548 182 568 202 C 602 234 560 254 505 247 C 458 241 422 234 400 218 Z" fill="url(#gold)"/>
+  <path d="M 468 184 C 448 132 468 96 512 68 C 506 114 516 150 542 180 C 516 196 490 196 468 184 Z" fill="url(#goldLight)"/>
+  <path d="M 492 178 C 482 140 490 108 512 84" stroke="#A87E1F" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="539" cy="105" r="6" fill="#0B2230"/>
+  <path d="M 462 22 L 470 46 L 494 54 L 470 62 L 462 86 L 454 62 L 430 54 L 454 46 Z" fill="#F2D98C"/>
+
+  <!-- Infinity ribbon -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 512 430 C 403 244 155 219 155 430 C 155 641 403 616 512 430" stroke="url(#gold)" stroke-width="112"/>
+    <path d="M 512 430 C 621 244 869 219 869 430 C 869 641 621 616 512 430" stroke="url(#teal)" stroke-width="112"/>
+    <path d="M 512 430 C 621 244 869 219 869 430 C 869 641 621 616 512 430" stroke="url(#gold)" stroke-width="96"/>
+    <path d="M 512 430 C 403 244 155 219 155 430 C 155 641 403 616 512 430" stroke="url(#teal)" stroke-width="96"/>
+    <path d="M 250 330 C 300 262 420 252 478 330" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="16"/>
+    <path d="M 546 330 C 604 252 724 262 774 330" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="16"/>
+  </g>
+
+  <!-- Open book -->
+  <path d="M 170 700 C 290 650 420 650 512 712 C 604 650 734 650 854 700 L 854 880 C 734 830 604 830 512 892 C 420 830 290 830 170 880 Z"
+        fill="url(#bookCover)" stroke="#C19A3D" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M 205 712 C 310 668 425 668 512 724 C 599 668 714 668 819 712 L 819 852 C 714 808 599 808 512 864 C 425 808 310 808 205 852 Z"
+        fill="url(#bookPages)" stroke="#D4AF37" stroke-width="7" stroke-linejoin="round"/>
+  <g fill="none" stroke="#E8C766" stroke-width="8" stroke-linecap="round">
+    <path d="M 248 762 C 338 726 432 726 500 770"/>
+    <path d="M 248 806 C 338 770 432 770 500 814"/>
+    <path d="M 776 762 C 686 726 592 726 524 770"/>
+    <path d="M 776 806 C 686 770 592 770 524 814"/>
+  </g>
+  <path d="M 512 712 L 512 892" stroke="#C19A3D" stroke-width="9" stroke-linecap="round"/>
+</svg>

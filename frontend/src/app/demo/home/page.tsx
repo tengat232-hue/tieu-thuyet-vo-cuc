@@ -49,7 +49,7 @@ export default function DemoHomePage() {
     <main className="home">
       <div className="curtain" aria-hidden="true" />
       <nav className="home-nav">
-        <span className="brand">∞ Tiểu Thuyết Vô Cực</span>
+        <span className="brand"><img src="/logo.svg" alt="" className="brand-logo" /> Tiểu Thuyết Vô Cực</span>
         <span className="nav-links">Thể loại · Bảng xếp hạng · Kệ sách · Đăng nhập</span>
       </nav>
       <section className="hero">
@@ -64,7 +64,7 @@ export default function DemoHomePage() {
             />
           </svg>
           <div className="orbit-center">
-            <span className="center-infinity">∞</span>
+            <img src="/logo.svg" alt="Tiểu Thuyết Vô Cực" className="center-logo" />
           </div>
           {books.map((title, i) => (
             <a
@@ -124,7 +124,7 @@ export default function DemoHomePage() {
         .orbit-stage { position: relative; height: min(58vh, 30rem); max-width: 64rem; margin: 0 auto; }
         .orbit-path { position: absolute; inset: 8% 4%; width: 92%; height: 84%; }
         .orbit-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 200; pointer-events: none; }
-        .center-infinity { font-size: 4.2rem; color: #b98a2e; line-height: 1; text-shadow: 0 10px 34px rgba(185,138,46,.4); }
+        .center-logo { width: 9rem; height: 9rem; object-fit: contain; filter: drop-shadow(0 14px 30px rgba(185,138,46,.35)); } .brand-logo { width: 2rem; height: 2rem; object-fit: contain; vertical-align: -0.55rem; }
         .orbit-card { position: absolute; left: 50%; top: 50%; width: 6.4rem; aspect-ratio: 2/3; border-radius: .45rem; color: #f3efe6; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; padding: .6rem; text-align: center; box-shadow: 0 16px 36px rgba(11,34,48,.35); will-change: transform; }
         .orbit-card-mark { color: #d9b45c; font-size: 1.3rem; }
         .orbit-card-title { font-family: "Instrument Serif", Georgia, serif; font-size: .92rem; line-height: 1.25; }
@@ -143,7 +143,7 @@ export default function DemoHomePage() {
         .book-cover { aspect-ratio: 2/3; border-radius: .5rem; color: #d9b45c; display: grid; place-items: center; font-size: 2.6rem; box-shadow: 0 14px 30px rgba(11,34,48,.28); }
         .book-title { font-weight: 600; line-height: 1.3; }
         .book-card small { color: #888; }
-        @media (max-width: 640px) { .nav-links { display: none; } .orbit-card { width: 4.6rem; } .orbit-card-title { font-size: .72rem; } .center-infinity { font-size: 3.6rem; } }
+        @media (max-width: 640px) { .nav-links { display: none; } .orbit-card { width: 4.6rem; } .orbit-card-title { font-size: .72rem; } .center-logo { width: 6rem; height: 6rem; } }
         @media (prefers-reduced-motion: reduce) { .curtain { display: none; } .word { animation: none; opacity: 1; transform: none; } }
       `}</style>
     </main>
