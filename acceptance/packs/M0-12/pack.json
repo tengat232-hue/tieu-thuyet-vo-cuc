@@ -1,0 +1,43 @@
+{
+  "module": "M0-12",
+  "critical": true,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_12.rs",
+      "dest": "backend/crates/modules/stats/tests/acceptance_m0_12.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "stats",
+      "test_target": "acceptance_m0_12"
+    }
+  ],
+  "tests": [
+    "aggregator::dedupes_same_day",
+    "aggregator::vietnam_day_boundary",
+    "aggregator::cap_signals_flush",
+    "aggregator::vectors_vietnam_day",
+    "flush::counts_new_reads",
+    "flush::dedupe_across_flushes",
+    "flush::idempotent_under_redelivery",
+    "flush::drops_unknown_chapters",
+    "flush::story_and_chapter_daily_agree",
+    "flush::rollback_keeps_counts",
+    "flush::vectors_dedupe_scenario",
+    "partition::ensure_and_drop",
+    "bench::ingest_median_under_2us",
+    "bench::flush_100k_under_2s",
+    "module::definition"
+  ],
+  "coder_must_add": [
+    "backend/crates/modules/stats/Cargo.toml: publish = false; add \"crates/modules/stats\" to backend/Cargo.toml members",
+    "backend/crates/modules/stats/Cargo.toml [dev-dependencies]: catalog, kernel, platform = { path = \"../../platform\", features = [\"testing\"] }, proptest, serde_json, sqlx = { workspace = true, features = [\"migrate\", \"json\"] }, time, tokio = { workspace = true, features = [\"macros\", \"rt\", \"rt-multi-thread\", \"time\"] }, uuid",
+    "stats crate exports: pub mod api with MAX_PENDING_ENTRIES, ViewerKey(pub [u8; 16]), ReadBeacon, IngestOutcome, Aggregator, FlushReport, vietnam_day, flush, ensure_partitions, const fn module() -> ModuleDef; root re-export pub use api::module",
+    "backend/migrations/0004_stats_core.sql: stats.read_dedupe (partitioned by range on day), stats.chapter_stats_daily, stats.story_stats_daily",
+    "backend/crates/server/src/modules.rs: register stats::module() in MODULES"
+  ],
+  "allowed_protected_paths": []
+}
