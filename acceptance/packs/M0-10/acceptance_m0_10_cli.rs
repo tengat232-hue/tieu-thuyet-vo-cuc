@@ -56,8 +56,18 @@ fn run_cli(args: &[&str], db_url: &str) -> (ExitStatus, String, String) {
     };
     let mut stdout = String::new();
     let mut stderr = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut stdout).unwrap();
-    child.stderr.take().unwrap().read_to_string(&mut stderr).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut stdout)
+        .unwrap();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
     (status, stdout, stderr)
 }
 
@@ -136,8 +146,14 @@ mod cli {
             let author_hid = UserId::new();
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
-                seed_story_with_ch1(&mut conn, visible_story, "cli-visible", author_vis, "approved")
-                    .await;
+                seed_story_with_ch1(
+                    &mut conn,
+                    visible_story,
+                    "cli-visible",
+                    author_vis,
+                    "approved",
+                )
+                .await;
                 seed_story_with_ch1(&mut conn, hidden_story, "cli-hidden", author_hid, "hidden")
                     .await;
             }
@@ -176,7 +192,7 @@ mod cli {
             let mut n = 0_u32;
             let expected_doc = BlockDocument::from_plain_text(text, || {
                 n += 1;
-                ParagraphId::new(format!("p{n}")).unwrap()
+                ParagraphId::new(format!("p{n}"))
             });
             let mut conn = t.db.pool().acquire().await.unwrap();
             let (title, number, state, content): (String, i32, String, Value) = sqlx::query_as(
@@ -194,8 +210,7 @@ mod cli {
             assert_eq!(state, "published");
             let saved_doc: BlockDocument = serde_json::from_value(content).expect("BlockDocument");
             saved_doc.validate().expect("valid saved document");
-            let saved_texts: Vec<&str> =
-                saved_doc.blocks.iter().map(|b| b.text.as_str()).collect();
+            let saved_texts: Vec<&str> = saved_doc.blocks.iter().map(|b| b.text.as_str()).collect();
             let expected_texts: Vec<&str> = expected_doc
                 .blocks
                 .iter()
