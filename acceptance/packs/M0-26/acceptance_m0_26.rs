@@ -1149,7 +1149,9 @@ mod api {
                 .expect("connect through counting proxy");
 
             // Warm up sqlx's per-connection pg_type/enum OID caches before counting queries.
-            let _ = public_story_by_slug(&mut conn, "query-count-story").await.unwrap();
+            let _ = public_story_by_slug(&mut conn, "query-count-story")
+                .await
+                .unwrap();
             let _ = public_chapter(&mut conn, sid, 1).await.unwrap();
             let _ = story_refs(&mut conn, &[sid]).await.unwrap();
             let _ = chapter_refs(&mut conn, &[c1]).await.unwrap();
