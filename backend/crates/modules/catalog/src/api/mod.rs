@@ -77,6 +77,22 @@ pub struct ChapterRef {
     pub visible: bool,
 }
 
+#[derive(sqlx::FromRow)]
+struct StoryRefRow {
+    id: Uuid,
+    slug: String,
+    title: String,
+    author_id: Uuid,
+    visible: bool,
+}
+#[derive(sqlx::FromRow)]
+struct ChapterRefRow {
+    id: Uuid,
+    story_id: Uuid,
+    number: Option<i32>,
+    visible: bool,
+}
+
 const VISIBLE_STORY: &str =
     "s.review_state = 'approved' and s.published_chapter_count > 0 and s.deleted_at is null";
 
@@ -232,15 +248,7 @@ pub async fn story_refs(
         return Ok(Vec::new());
     }
     let uuids: Vec<Uuid> = ids.iter().map(StoryId::as_uuid).collect();
-    #[derive(sqlx::FromRow)]
-    struct Row {
-        id: Uuid,
-        slug: String,
-        title: String,
-        author_id: Uuid,
-        visible: bool,
-    }
-    let rows: Vec<Row> = sqlx::query_as(
+    let rows: Vec<StoryRefRow> = sqlx::query_as(
         "select s.id, s.slug::text as slug, s.title, s.author_id, \
          (s.review_state = 'approved' and s.published_chapter_count > 0 \
           and s.deleted_at is null) as visible \
@@ -271,14 +279,7 @@ pub async fn chapter_refs(
         return Ok(Vec::new());
     }
     let uuids: Vec<Uuid> = ids.iter().map(ChapterId::as_uuid).collect();
-    #[derive(sqlx::FromRow)]
-    struct Row {
-        id: Uuid,
-        story_id: Uuid,
-        number: Option<i32>,
-        visible: bool,
-    }
-    let rows: Vec<Row> = sqlx::query_as(
+    let rows: Vec<ChapterRefRow> = sqlx::query_as(
         "select c.id, c.story_id, c.number, \
          (c.state = 'published' and s.review_state = 'approved' \
           and s.published_chapter_count > 0 and s.deleted_at is null) as visible \
