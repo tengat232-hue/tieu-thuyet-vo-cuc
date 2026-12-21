@@ -19,7 +19,7 @@ use std::io::{self, Read};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use axum::body::{Body, Bytes};
@@ -72,7 +72,18 @@ fn config_for(db_url: &str, extra: &[(&str, &str)]) -> Config {
     Config::from_map(&map).expect("valid test config")
 }
 
+fn log_buffer() -> &'static BufWriter {
+    static LOG_BUF: OnceLock<BufWriter> = OnceLock::new();
+    LOG_BUF.get_or_init(|| {
+        let buf = BufWriter::default();
+        let sub = platform::json_subscriber("info", buf.clone());
+        tracing::subscriber::set_global_default(sub).expect("install global tracing subscriber");
+        buf
+    })
+}
+
 fn make_state(db: Db, cfg: Config) -> AppState {
+    let _ = log_buffer();
     AppState {
         db,
         ports: Arc::new(Ports::default()),
@@ -566,89 +577,75 @@ mod http {
         .await;
     }
 
-    #[test]
-    fn logs_have_no_query_or_cookie() {
-        let writer = BufWriter::default();
-        let sub = platform::json_subscriber("info", writer.clone());
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn logs_have_no_query_or_cookie() {
+        run_with_timeout("http::logs_have_no_query_or_cookie", async {
+            let writer = log_buffer();
+            let t = TestDb::new().await;
+            let cfg = config_for(&url_with_db(&admin_url(), t.name()), &[]);
+            let app = server::http::build_router(make_state(t.db.clone(), cfg), &[], test_routes());
 
-        tracing::subscriber::with_default(sub, || {
-            rt.block_on(run_with_timeout(
-                "http::logs_have_no_query_or_cookie",
-                async {
-                    let t = TestDb::new().await;
-                    let cfg = config_for(&url_with_db(&admin_url(), t.name()), &[]);
-                    let app = server::http::build_router(
-                        make_state(t.db.clone(), cfg),
-                        &[],
-                        test_routes(),
-                    );
+            let req_cookie = Request::builder()
+                .uri("/health?token=TOP_SECRET_QUERY_VALUE")
+                .header("x-request-id", "log-cookie-1")
+                .header(header::COOKIE, "__Host-vc_session=TOP_SECRET_COOKIE_VALUE")
+                .body(Body::empty())
+                .unwrap();
+            let resp1 = app.clone().oneshot(req_cookie).await.unwrap();
+            assert_eq!(resp1.status(), StatusCode::OK);
 
-                    let req_cookie = Request::builder()
-                        .uri("/health?token=TOP_SECRET_QUERY_VALUE")
-                        .header("x-request-id", "log-cookie-1")
-                        .header(header::COOKIE, "__Host-vc_session=TOP_SECRET_COOKIE_VALUE")
-                        .body(Body::empty())
-                        .unwrap();
-                    let resp1 = app.clone().oneshot(req_cookie).await.unwrap();
-                    assert_eq!(resp1.status(), StatusCode::OK);
+            let req_no_cookie = Request::builder()
+                .uri("/health")
+                .header("x-request-id", "log-nocookie-2")
+                .body(Body::empty())
+                .unwrap();
+            let resp2 = app.oneshot(req_no_cookie).await.unwrap();
+            assert_eq!(resp2.status(), StatusCode::OK);
 
-                    let req_no_cookie = Request::builder()
-                        .uri("/health")
-                        .header("x-request-id", "log-nocookie-2")
-                        .body(Body::empty())
-                        .unwrap();
-                    let resp2 = app.oneshot(req_no_cookie).await.unwrap();
-                    assert_eq!(resp2.status(), StatusCode::OK);
-                },
-            ));
-        });
+            let raw_lines = writer.lines();
+            assert!(!raw_lines.is_empty(), "expected structured JSON log lines");
+            let joined = raw_lines.join("\n");
+            assert!(
+                !joined.contains("TOP_SECRET_QUERY_VALUE"),
+                "log leaked query value: {joined}"
+            );
+            assert!(
+                !joined.contains("TOP_SECRET_COOKIE_VALUE"),
+                "log leaked cookie value: {joined}"
+            );
 
-        let raw_lines = writer.lines();
-        assert!(!raw_lines.is_empty(), "expected structured JSON log lines");
-        let joined = raw_lines.join("\n");
-        assert!(
-            !joined.contains("TOP_SECRET_QUERY_VALUE"),
-            "log leaked query value: {joined}"
-        );
-        assert!(
-            !joined.contains("TOP_SECRET_COOKIE_VALUE"),
-            "log leaked cookie value: {joined}"
-        );
-
-        let parsed: Vec<Value> = raw_lines
-            .iter()
-            .filter_map(|l| serde_json::from_str(l).ok())
-            .collect();
-        let find_has_cookie = |req_id: &str| {
-            parsed.iter().find_map(|v| {
-                let in_top = v.get("request_id").and_then(Value::as_str) == Some(req_id);
-                let in_span = v
-                    .get("span")
-                    .and_then(|s| s.get("request_id"))
-                    .and_then(Value::as_str)
-                    == Some(req_id);
-                if !(in_top || in_span) {
-                    return None;
-                }
-                v.get("has_cookie")
-                    .or_else(|| v.get("span").and_then(|s| s.get("has_cookie")))
-                    .and_then(Value::as_bool)
-            })
-        };
-        assert_eq!(
-            find_has_cookie("log-cookie-1"),
-            Some(true),
-            "expected has_cookie=true in logs: {joined}"
-        );
-        assert_eq!(
-            find_has_cookie("log-nocookie-2"),
-            Some(false),
-            "expected has_cookie=false in logs: {joined}"
-        );
+            let parsed: Vec<Value> = raw_lines
+                .iter()
+                .filter_map(|l| serde_json::from_str(l).ok())
+                .collect();
+            let find_has_cookie = |req_id: &str| {
+                parsed.iter().find_map(|v| {
+                    let in_top = v.get("request_id").and_then(Value::as_str) == Some(req_id);
+                    let in_span = v
+                        .get("span")
+                        .and_then(|s| s.get("request_id"))
+                        .and_then(Value::as_str)
+                        == Some(req_id);
+                    if !(in_top || in_span) {
+                        return None;
+                    }
+                    v.get("has_cookie")
+                        .or_else(|| v.get("span").and_then(|s| s.get("has_cookie")))
+                        .and_then(Value::as_bool)
+                })
+            };
+            assert_eq!(
+                find_has_cookie("log-cookie-1"),
+                Some(true),
+                "expected has_cookie=true in logs: {joined}"
+            );
+            assert_eq!(
+                find_has_cookie("log-nocookie-2"),
+                Some(false),
+                "expected has_cookie=false in logs: {joined}"
+            );
+        })
+        .await;
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
