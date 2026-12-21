@@ -1,0 +1,45 @@
+{
+  "module": "M0-10",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_10.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_m0_10.rs"
+    },
+    {
+      "src": "acceptance_m0_10_cli.rs",
+      "dest": "backend/crates/server/tests/acceptance_m0_10_cli.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_m0_10"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_m0_10_cli"
+    }
+  ],
+  "tests": [
+    "publish::creates_visible_chapter",
+    "publish::updates_story_counters",
+    "publish::rollback_when_emit_fails",
+    "publish::concurrent_numbers_unique_consecutive",
+    "publish::rejects_invalid_content",
+    "publish::refuses_invisible_story",
+    "events::chapter_published_matches_golden",
+    "events::golden_deserializes",
+    "cli::publish_prints_ids"
+  ],
+  "coder_must_add": [
+    "catalog::api::events::ChapterPublishedV1 (Serialize, Deserialize, camelCase, Event::KIND = \"catalog.chapter_published.v1\")",
+    "catalog::api::publish_new_chapter(conn, ctx, registry, story, title, content) -> Result<ChapterRef, AppError>",
+    "backend/contracts/events/catalog.chapter_published.v1.json (golden ChapterPublishedV1 payload with storyId, chapterId, number, authorId)",
+    "vocuc publish --story <slug> --title <title> --file <path.txt> subcommand in backend/crates/server/src/cli.rs printing JSON {chapterId, number, eventId}"
+  ],
+  "allowed_protected_paths": []
+}
