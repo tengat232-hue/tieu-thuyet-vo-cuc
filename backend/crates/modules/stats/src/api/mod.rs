@@ -72,14 +72,18 @@ impl Aggregator {
     pub fn ingest(&self, beacon: ReadBeacon) -> IngestOutcome {
         let key = (vietnam_day(beacon.at), beacon.viewer, beacon.chapter_id);
         let mut guard = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        if guard.contains(&key) {
-            return IngestOutcome::Duplicate;
-        }
         if guard.len() >= self.max_entries {
-            return IngestOutcome::FlushNeeded;
+            return if guard.contains(&key) {
+                IngestOutcome::Duplicate
+            } else {
+                IngestOutcome::FlushNeeded
+            };
         }
-        guard.insert(key);
-        IngestOutcome::Accepted
+        if guard.insert(key) {
+            IngestOutcome::Accepted
+        } else {
+            IngestOutcome::Duplicate
+        }
     }
 
     pub fn take(&self) -> Vec<(Date, ViewerKey, ChapterId)> {
@@ -296,9 +300,9 @@ pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
             let escaped = name.replace('"', "\"\"");
             let ddl = format!("drop table if exists stats.\"{escaped}\"");
             sqlx::query(&ddl)
-            .execute(&mut *conn)
-            .await
-            .map_err(db_err)?;
+                .execute(&mut *conn)
+                .await
+                .map_err(db_err)?;
         }
     }
 
