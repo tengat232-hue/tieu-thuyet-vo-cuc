@@ -1,0 +1,31 @@
+[package]
+name = "catalog"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+kernel = { path = "../../kernel" }
+platform = { path = "../../platform" }
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+time.workspace = true
+utoipa = "5"
+uuid.workspace = true
+
+[dev-dependencies]
+kernel = { path = "../../kernel" }
+time.workspace = true
+url = "2"
+platform = { path = "../../platform", features = ["testing"] }
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+uuid.workspace = true

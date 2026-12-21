@@ -3,4 +3,4 @@
 
 use platform::ModuleDef;
 
-pub const MODULES: &[ModuleDef] = &[];
+pub const MODULES: &[ModuleDef] = &[catalog::module()];
