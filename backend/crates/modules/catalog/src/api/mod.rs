@@ -132,7 +132,7 @@ pub async fn public_story_by_slug(
                  where story_id = s.id and state = 'published' order by number limit 200) c), \
            '[]'::jsonb) as chapters \
          from catalog.stories s join catalog.author_profiles a on a.user_id = s.author_id \
-         where s.slug = $1 and {VISIBLE_STORY}"
+         where s.slug = $1::citext and {VISIBLE_STORY}"
     ))
     .bind(slug)
     .fetch_optional(conn)
