@@ -11,7 +11,6 @@ use axum::routing::get;
 use axum::{Json, Router};
 use kernel::RequestId;
 use platform::{AppState, ModuleDef};
-use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::compression::CompressionLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 
@@ -34,8 +33,10 @@ async fn health() -> Response {
     Json(serde_json::json!({ "status": "ok" })).into_response()
 }
 
-async fn ready(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let request_id = request_id_from(&headers);
+async fn ready(
+    State(state): State<AppState>,
+    axum::Extension(request_id): axum::Extension<RequestId>,
+) -> Response {
     if ready_ok(&state).await {
         Json(serde_json::json!({ "status": "ok" })).into_response()
     } else {
@@ -156,12 +157,20 @@ async fn body_limit_middleware(request: Request, next: Next) -> Response {
     }
 }
 
-fn panic_response(_err: Box<dyn std::any::Any + Send>) -> Response {
-    envelope(
-        500,
-        "internal.error",
-        &RequestId(uuid::Uuid::now_v7().to_string()),
-    )
+async fn panic_middleware(request: Request, next: Next) -> Response {
+    let request_id = request
+        .extensions()
+        .get::<RequestId>()
+        .cloned()
+        .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()));
+    use futures::FutureExt as _;
+    match std::panic::AssertUnwindSafe(next.run(request))
+        .catch_unwind()
+        .await
+    {
+        Ok(response) => response,
+        Err(_) => envelope(500, "internal.error", &request_id),
+    }
 }
 
 async fn not_found(request: Request) -> Response {
@@ -187,7 +196,7 @@ pub fn build_router(state: AppState, modules: &[ModuleDef], extra: Router<AppSta
         .layer(middleware::from_fn(body_limit_middleware))
         .layer(RequestBodyLimitLayer::new(BODY_LIMIT))
         .layer(middleware::from_fn(timeout_middleware))
-        .layer(CatchPanicLayer::custom(panic_response))
+        .layer(middleware::from_fn(panic_middleware))
         .layer(
             CompressionLayer::new()
                 .gzip(true)
