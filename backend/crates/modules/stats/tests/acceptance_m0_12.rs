@@ -783,11 +783,11 @@ mod flush {
             let author = UserId::new();
             let mut stories: HashMap<String, StoryId> = HashMap::new();
             let mut chapters: HashMap<String, ChapterId> = HashMap::new();
-            let mut story_chapters: HashMap<StoryId, Vec<(ChapterId, Option<i32>, &'static str)>> =
-                HashMap::new();
+            type ChapterSeed = (ChapterId, Option<i32>, &'static str);
+            let mut story_chapters: HashMap<StoryId, Vec<ChapterSeed>> = HashMap::new();
             for (ch_name, st_val) in vec_json["fixtures"]["chapters"].as_object().unwrap() {
                 let st_name = st_val.as_str().unwrap().to_owned();
-                let sid = *stories.entry(st_name).or_insert_with(StoryId::new);
+                let sid = *stories.entry(st_name).or_default();
                 let cid = ChapterId::new();
                 chapters.insert(ch_name.clone(), cid);
                 let entry = story_chapters.entry(sid).or_default();
