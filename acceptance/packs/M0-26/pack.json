@@ -1,0 +1,44 @@
+{
+  "module": "M0-26",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_26.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_m0_26.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_m0_26"
+    }
+  ],
+  "tests": [
+    "api::visible_story_found",
+    "api::hidden_story_none",
+    "api::pending_story_none",
+    "api::story_without_chapters_none",
+    "api::draft_chapter_none",
+    "api::prev_next_skip_unpublished",
+    "api::chapter_list_capped_200",
+    "api::refs_batch_and_visibility",
+    "api::refs_reject_over_500",
+    "api::query_counts",
+    "api::public_paths_format",
+    "api::module_definition",
+    "migration::up_on_empty_db",
+    "migration::indexes_exist",
+    "migration::content_uses_lz4",
+    "toc::index_only_scan"
+  ],
+  "coder_must_add": [
+    "backend/crates/modules/catalog/Cargo.toml: publish = false; add \"crates/modules/catalog\" to backend/Cargo.toml members",
+    "backend/crates/modules/catalog/Cargo.toml [dev-dependencies]: kernel, platform = { path = \"../../platform\", features = [\"testing\"] }, serde_json, sqlx = { workspace = true, features = [\"migrate\", \"json\"] }, tokio = { workspace = true, features = [\"macros\", \"rt\", \"rt-multi-thread\", \"net\", \"io-util\", \"sync\", \"time\"] }, url",
+    "catalog crate exports: pub mod api with StoryProgress, AuthorRef, ChapterListItem, PublicStory, PublicChapter, StoryRef, ChapterRef, public_story_by_slug, public_chapter, story_refs, chapter_refs, public_paths, const fn module() -> ModuleDef; root re-export pub use api::module",
+    "backend/migrations/0003_catalog_core.sql: citext extension, catalog enums (review_state, story_progress, story_format, reading_direction, chapter_state), tables (author_profiles, stories, chapters, chapter_revisions), indexes, and COMPRESSION lz4 on chapter_revisions.content",
+    "backend/crates/server/src/modules.rs: register catalog::module() in MODULES"
+  ],
+  "allowed_protected_paths": []
+}
