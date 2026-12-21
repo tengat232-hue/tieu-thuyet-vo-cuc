@@ -1,0 +1,32 @@
+[package]
+name = "stats"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum = "0.8"
+catalog = { path = "../catalog" }
+kernel = { path = "../../kernel" }
+platform = { path = "../../platform" }
+sqlx = { workspace = true, features = ["migrate", "json"] }
+time.workspace = true
+utoipa = "5"
+uuid.workspace = true
+
+[dev-dependencies]
+catalog = { path = "../catalog" }
+kernel = { path = "../../kernel" }
+platform = { path = "../../platform", features = ["testing"] }
+proptest.workspace = true
+serde_json.workspace = true
+sqlx = { workspace = true, features = ["migrate", "json"] }
+time.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "time"] }
+uuid.workspace = true
