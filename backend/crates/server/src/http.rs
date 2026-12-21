@@ -9,6 +9,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use futures::FutureExt as _;
 use kernel::RequestId;
 use platform::{AppState, ModuleDef};
 use tower_http::compression::CompressionLayer;
@@ -163,7 +164,6 @@ async fn panic_middleware(request: Request, next: Next) -> Response {
         .get::<RequestId>()
         .cloned()
         .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()));
-    use futures::FutureExt as _;
     match std::panic::AssertUnwindSafe(next.run(request))
         .catch_unwind()
         .await
