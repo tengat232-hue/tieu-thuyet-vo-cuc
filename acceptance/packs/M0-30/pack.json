@@ -1,0 +1,42 @@
+{
+  "module": "M0-30",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_30.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_30.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_30"
+    }
+  ],
+  "tests": [
+    "revalidator::sends_bearer_and_tags",
+    "revalidator::parses_count",
+    "revalidator::empty_tags_no_request",
+    "revalidator::invalid_json_unavailable",
+    "revalidator::retries_5xx_then_unavailable",
+    "revalidator::retries_5xx_then_succeeds",
+    "revalidator::retries_timeout_then_unavailable",
+    "revalidator::rejected_401_no_retry",
+    "revalidator::rejected_422_no_retry",
+    "revalidator::warm_concurrency_max_4",
+    "revalidator::warm_reports_failures",
+    "revalidator::secret_not_in_debug",
+    "ports::noop_when_unconfigured",
+    "ports::nextjs_when_configured",
+    "ports::fake_records_calls"
+  ],
+  "coder_must_add": [
+    "backend/crates/platform/Cargo.toml [dependencies]: async-trait, reqwest (default-features = false, features = [\"rustls-tls\", \"json\"])",
+    "backend/crates/platform/Cargo.toml [dev-dependencies]: platform = { path = \".\", features = [\"testing\"] }, kernel, tokio (features: macros, rt, rt-multi-thread, net, io-util, sync, time), tracing-subscriber, wiremock",
+    "platform::ports public surface: PageRevalidator trait (revalidate, warm), WarmReport { ok, failed }, PortError { Unavailable(String), Rejected(u16) } (Display + Error), NextJsRevalidator::new(revalidate_url, revalidate_secret, warm_base_url: Option<Url>) (Debug redacts secret), NoopRevalidator, and (feature \"testing\") Call { Revalidate(Vec<CacheTag>), Warm(Vec<String>) } + FakeRevalidator { pub calls: Mutex<Vec<Call>> } (Default)",
+    "platform::state::Ports (already re-exported as platform::Ports): add pub page_revalidator: Arc<dyn PageRevalidator>, implement Default using NoopRevalidator (keeps acceptance_m0_29 compiling), and add Ports::from_config(&Config) -> Self"
+  ],
+  "allowed_protected_paths": []
+}
