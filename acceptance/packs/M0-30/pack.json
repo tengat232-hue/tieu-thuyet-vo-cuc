@@ -33,9 +33,10 @@
     "ports::fake_records_calls"
   ],
   "coder_must_add": [
-    "backend/crates/platform/Cargo.toml [dependencies]: async-trait, reqwest (default-features = false, features = [\"rustls-tls\", \"json\"]), url, kernel",
-    "backend/crates/platform/Cargo.toml [dev-dependencies]: platform = { path = \".\", features = [\"testing\"] }, kernel, serde_json, tokio (features: macros, rt, rt-multi-thread, net, io-util, sync, time), tracing, tracing-subscriber, url, uuid, wiremock",
-    "platform::ports public surface: PageRevalidator trait (revalidate, warm), WarmReport { ok, failed }, PortError { Unavailable(String), Rejected(u16) } (Display + Error), NextJsRevalidator::new(revalidate_url, revalidate_secret, warm_base_url: Option<Url>) (Debug redacts secret), NoopRevalidator, Ports { page_revalidator: Arc<dyn PageRevalidator> } with Ports::from_config(&Config), and (feature \"testing\") Call { Revalidate(Vec<CacheTag>), Warm(Vec<String>) } + FakeRevalidator { pub calls: Mutex<Vec<Call>> } (Default)"
+    "backend/crates/platform/Cargo.toml [dependencies]: async-trait, reqwest (default-features = false, features = [\"rustls-tls\", \"json\"])",
+    "backend/crates/platform/Cargo.toml [dev-dependencies]: platform = { path = \".\", features = [\"testing\"] }, kernel, tokio (features: macros, rt, rt-multi-thread, net, io-util, sync, time), tracing-subscriber, wiremock",
+    "platform::ports public surface: PageRevalidator trait (revalidate, warm), WarmReport { ok, failed }, PortError { Unavailable(String), Rejected(u16) } (Display + Error), NextJsRevalidator::new(revalidate_url, revalidate_secret, warm_base_url: Option<Url>) (Debug redacts secret), NoopRevalidator, and (feature \"testing\") Call { Revalidate(Vec<CacheTag>), Warm(Vec<String>) } + FakeRevalidator { pub calls: Mutex<Vec<Call>> } (Default)",
+    "platform::state::Ports (already re-exported as platform::Ports): add pub page_revalidator: Arc<dyn PageRevalidator>, implement Default using NoopRevalidator (keeps acceptance_m0_29 compiling), and add Ports::from_config(&Config) -> Self"
   ],
   "allowed_protected_paths": []
 }

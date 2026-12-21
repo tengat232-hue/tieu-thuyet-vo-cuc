@@ -18,9 +18,9 @@ use std::time::{Duration, Instant};
 
 use kernel::{CacheTag, ChapterId, StoryId};
 use platform::ports::{
-    Call, FakeRevalidator, NextJsRevalidator, PageRevalidator, PortError, Ports, WarmReport,
+    Call, FakeRevalidator, NextJsRevalidator, PageRevalidator, PortError, WarmReport,
 };
-use platform::{Config, Secret};
+use platform::{Config, Ports, Secret};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -619,6 +619,16 @@ mod ports {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn noop_when_unconfigured() {
         run_with_timeout("ports::noop_when_unconfigured", TEST_TIMEOUT, async {
+            let default_ports = Ports::default();
+            assert_eq!(
+                default_ports
+                    .page_revalidator
+                    .revalidate(&[CacheTag::Home])
+                    .await
+                    .unwrap(),
+                0
+            );
+
             let cfg = config_with(&[]);
             let ports = Ports::from_config(&cfg);
             assert_eq!(
