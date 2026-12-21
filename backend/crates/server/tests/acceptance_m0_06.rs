@@ -225,7 +225,7 @@ fn test_routes() -> Router<AppState> {
             "/__test/invalid",
             get(|Extension(req_id): Extension<RequestId>| async move {
                 let fields = BTreeMap::from([("title".to_owned(), "too_short")]);
-                server::error::error_response(AppError::invalid("acc.invalid", fields), &req_id)
+                server::error::error_response(&AppError::invalid("acc.invalid", fields), &req_id)
             }),
         )
 }

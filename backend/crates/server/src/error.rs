@@ -25,7 +25,7 @@ pub fn envelope_response(
     (status, Json(Value::Object(root))).into_response()
 }
 
-pub fn error_response(err: AppError, request_id: &RequestId) -> Response {
+pub fn error_response(err: &AppError, request_id: &RequestId) -> Response {
     let status = StatusCode::from_u16(err.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let fields = err.fields.as_ref().map(|map| {
         map.iter()
