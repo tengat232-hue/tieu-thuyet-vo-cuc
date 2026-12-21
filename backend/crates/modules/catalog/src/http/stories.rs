@@ -121,10 +121,8 @@ pub async fn get_story(
             resp
         }
         Ok(None) => {
-            let mut resp = error_response(
-                &AppError::not_found("catalog.story_not_found"),
-                &request_id,
-            );
+            let mut resp =
+                error_response(&AppError::not_found("catalog.story_not_found"), &request_id);
             resp.headers_mut().insert(
                 header::CACHE_CONTROL,
                 HeaderValue::from_static(CACHE_NOT_FOUND),
