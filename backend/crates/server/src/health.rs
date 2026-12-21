@@ -14,12 +14,11 @@ use crate::error::envelope_response;
 
 pub async fn migrations_pending(db: &platform::Db) -> Result<bool, anyhow::Error> {
     let migrator = sqlx::migrate!("../../migrations");
-    let applied: Vec<i64> = sqlx::query_scalar(
-        "select version from _sqlx_migrations where success = true",
-    )
-    .fetch_all(db.pool())
-    .await
-    .unwrap_or_default();
+    let applied: Vec<i64> =
+        sqlx::query_scalar("select version from _sqlx_migrations where success = true")
+            .fetch_all(db.pool())
+            .await
+            .unwrap_or_default();
     let applied_set: HashSet<i64> = applied.into_iter().collect();
     Ok(migrator.iter().any(|m| !applied_set.contains(&m.version)))
 }

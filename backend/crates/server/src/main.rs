@@ -13,12 +13,10 @@ use tokio_util::sync::CancellationToken;
 use utoipa::openapi::{Info, OpenApi, Paths};
 
 fn build_openapi() -> OpenApi {
-    let mut doc = OpenApi::new(
+    OpenApi::new(
         Info::new("Tiểu Thuyết Vô Cực API", env!("CARGO_PKG_VERSION")),
         Paths::new(),
-    );
-    doc.openapi = utoipa::openapi::OpenApiVersion::OpenApi31;
-    doc
+    )
 }
 
 #[cfg(debug_assertions)]
@@ -53,9 +51,8 @@ fn debug_test_routes() -> Router<AppState> {
 }
 
 async fn shutdown_signal() {
-    let mut sigterm =
-        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-            .expect("install SIGTERM handler");
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .expect("install SIGTERM handler");
     tokio::select! {
         _ = sigterm.recv() => {},
         _ = tokio::signal::ctrl_c() => {},
@@ -189,23 +186,23 @@ async fn cmd_check() -> ExitCode {
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let cmd = std::env::args().nth(1).unwrap_or_else(|| "serve".to_owned());
+    let cmd = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "serve".to_owned());
     match cmd.as_str() {
         "serve" => cmd_serve().await,
         "worker" => cmd_worker().await,
         "migrate" => cmd_migrate().await,
-        "openapi" => {
-            match serde_json::to_string_pretty(&build_openapi()) {
-                Ok(s) => {
-                    println!("{s}");
-                    ExitCode::SUCCESS
-                }
-                Err(e) => {
-                    eprintln!("{e}");
-                    ExitCode::FAILURE
-                }
+        "openapi" => match serde_json::to_string_pretty(&build_openapi()) {
+            Ok(s) => {
+                println!("{s}");
+                ExitCode::SUCCESS
             }
-        }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        },
         "check" => cmd_check().await,
         other => {
             eprintln!("unknown command: {other}");

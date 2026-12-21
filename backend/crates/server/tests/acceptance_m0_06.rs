@@ -101,10 +101,7 @@ async fn read_json(resp: axum::response::Response) -> (StatusCode, axum::http::H
 }
 
 fn is_valid_req_id(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 struct ChildGuard(Option<Child>);
@@ -207,9 +204,11 @@ fn test_routes() -> Router<AppState> {
         )
         .route(
             "/__test/ip",
-            get(|Extension(ip): Extension<server::http::ClientIp>| async move {
-                Json(json!({ "ip": ip.0.to_string() }))
-            }),
+            get(
+                |Extension(ip): Extension<server::http::ClientIp>| async move {
+                    Json(json!({ "ip": ip.0.to_string() }))
+                },
+            ),
         )
         .route(
             "/__test/big",
@@ -282,7 +281,9 @@ mod http {
             assert_eq!(body_down["error"]["code"], "server.not_ready");
             assert_eq!(
                 body_down["error"]["requestId"].as_str(),
-                headers_down.get("x-request-id").and_then(|v| v.to_str().ok())
+                headers_down
+                    .get("x-request-id")
+                    .and_then(|v| v.to_str().ok())
             );
 
             // 3. DB up but unmigrated (pending migrations) -> 503.
@@ -518,8 +519,9 @@ mod http {
                 .header("x-real-ip", "203.0.113.42")
                 .body(Body::empty())
                 .unwrap();
-            req1.extensions_mut()
-                .insert(ConnectInfo("172.18.0.1:45678".parse::<SocketAddr>().unwrap()));
+            req1.extensions_mut().insert(ConnectInfo(
+                "172.18.0.1:45678".parse::<SocketAddr>().unwrap(),
+            ));
             let (_, _, b1) = read_json(app.clone().oneshot(req1).await.unwrap()).await;
             assert_eq!(b1["ip"], "203.0.113.42");
 
@@ -529,8 +531,9 @@ mod http {
                 .header("x-real-ip", "not-an-ip")
                 .body(Body::empty())
                 .unwrap();
-            req2.extensions_mut()
-                .insert(ConnectInfo("172.18.0.1:45678".parse::<SocketAddr>().unwrap()));
+            req2.extensions_mut().insert(ConnectInfo(
+                "172.18.0.1:45678".parse::<SocketAddr>().unwrap(),
+            ));
             let (_, _, b2) = read_json(app.clone().oneshot(req2).await.unwrap()).await;
             assert_eq!(b2["ip"], "172.18.0.1");
 
@@ -554,8 +557,9 @@ mod http {
                 .header("x-real-ip", "203.0.113.42")
                 .body(Body::empty())
                 .unwrap();
-            req4.extensions_mut()
-                .insert(ConnectInfo("172.18.0.1:45678".parse::<SocketAddr>().unwrap()));
+            req4.extensions_mut().insert(ConnectInfo(
+                "172.18.0.1:45678".parse::<SocketAddr>().unwrap(),
+            ));
             let (_, _, b4) = read_json(app_none.oneshot(req4).await.unwrap()).await;
             assert_eq!(b4["ip"], "172.18.0.1");
         })
@@ -572,29 +576,35 @@ mod http {
             .unwrap();
 
         tracing::subscriber::with_default(sub, || {
-            rt.block_on(run_with_timeout("http::logs_have_no_query_or_cookie", async {
-                let t = TestDb::new().await;
-                let cfg = config_for(&url_with_db(&admin_url(), t.name()), &[]);
-                let app =
-                    server::http::build_router(make_state(t.db.clone(), cfg), &[], test_routes());
+            rt.block_on(run_with_timeout(
+                "http::logs_have_no_query_or_cookie",
+                async {
+                    let t = TestDb::new().await;
+                    let cfg = config_for(&url_with_db(&admin_url(), t.name()), &[]);
+                    let app = server::http::build_router(
+                        make_state(t.db.clone(), cfg),
+                        &[],
+                        test_routes(),
+                    );
 
-                let req_cookie = Request::builder()
-                    .uri("/health?token=TOP_SECRET_QUERY_VALUE")
-                    .header("x-request-id", "log-cookie-1")
-                    .header(header::COOKIE, "__Host-vc_session=TOP_SECRET_COOKIE_VALUE")
-                    .body(Body::empty())
-                    .unwrap();
-                let resp1 = app.clone().oneshot(req_cookie).await.unwrap();
-                assert_eq!(resp1.status(), StatusCode::OK);
+                    let req_cookie = Request::builder()
+                        .uri("/health?token=TOP_SECRET_QUERY_VALUE")
+                        .header("x-request-id", "log-cookie-1")
+                        .header(header::COOKIE, "__Host-vc_session=TOP_SECRET_COOKIE_VALUE")
+                        .body(Body::empty())
+                        .unwrap();
+                    let resp1 = app.clone().oneshot(req_cookie).await.unwrap();
+                    assert_eq!(resp1.status(), StatusCode::OK);
 
-                let req_no_cookie = Request::builder()
-                    .uri("/health")
-                    .header("x-request-id", "log-nocookie-2")
-                    .body(Body::empty())
-                    .unwrap();
-                let resp2 = app.oneshot(req_no_cookie).await.unwrap();
-                assert_eq!(resp2.status(), StatusCode::OK);
-            }));
+                    let req_no_cookie = Request::builder()
+                        .uri("/health")
+                        .header("x-request-id", "log-nocookie-2")
+                        .body(Body::empty())
+                        .unwrap();
+                    let resp2 = app.oneshot(req_no_cookie).await.unwrap();
+                    assert_eq!(resp2.status(), StatusCode::OK);
+                },
+            ));
         });
 
         let raw_lines = writer.lines();

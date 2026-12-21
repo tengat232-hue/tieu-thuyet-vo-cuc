@@ -48,9 +48,15 @@ async fn request_id_mw(mut req: Request, next: Next) -> Response {
     let mut resp = next.run(req).await;
     if resp.status() == StatusCode::INTERNAL_SERVER_ERROR {
         let (parts, body) = resp.into_parts();
-        let bytes = body.collect().await.map_or_else(|_| Vec::new(), |c| c.to_bytes().to_vec());
+        let bytes = body
+            .collect()
+            .await
+            .map_or_else(|_| Vec::new(), |c| c.to_bytes().to_vec());
         if let Ok(mut json) = serde_json::from_slice::<Value>(&bytes)
-            && json.get("error").and_then(|e| e.get("requestId")).and_then(Value::as_str)
+            && json
+                .get("error")
+                .and_then(|e| e.get("requestId"))
+                .and_then(Value::as_str)
                 == Some("")
         {
             json["error"]["requestId"] = Value::String(id.clone());
@@ -132,11 +138,7 @@ async fn timeout_mw(req: Request, next: Next) -> Response {
     }
 }
 
-async fn real_ip_mw(
-    State(state): State<AppState>,
-    mut req: Request,
-    next: Next,
-) -> Response {
+async fn real_ip_mw(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
     let peer_ip = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
@@ -169,11 +171,7 @@ async fn not_found_handler(req: Request) -> Response {
     )
 }
 
-pub fn build_router(
-    state: AppState,
-    modules: &[ModuleDef],
-    extra: Router<AppState>,
-) -> Router {
+pub fn build_router(state: AppState, modules: &[ModuleDef], extra: Router<AppState>) -> Router {
     let mut api = Router::new();
     for m in modules {
         api = (m.routes)(api);

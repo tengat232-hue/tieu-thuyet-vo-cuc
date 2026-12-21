@@ -16,10 +16,7 @@ pub fn envelope_response(
     let mut inner = Map::new();
     inner.insert("code".to_owned(), Value::String(code.to_owned()));
     inner.insert("message".to_owned(), Value::String(message.to_owned()));
-    inner.insert(
-        "requestId".to_owned(),
-        Value::String(request_id.to_owned()),
-    );
+    inner.insert("requestId".to_owned(), Value::String(request_id.to_owned()));
     if let Some(f) = fields {
         inner.insert("fields".to_owned(), Value::Object(f.clone()));
     }
