@@ -5,6 +5,7 @@ pub mod db;
 pub mod events;
 pub mod jobs;
 pub mod module;
+pub mod ports;
 pub mod state;
 pub mod telemetry;
 #[cfg(feature = "testing")]
