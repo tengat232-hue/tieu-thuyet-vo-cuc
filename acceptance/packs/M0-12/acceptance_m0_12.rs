@@ -487,10 +487,7 @@ mod flush {
                                 &format!("prop-s1-{case_idx}"),
                                 "approved",
                                 false,
-                                &[
-                                    (c[0], Some(1), "published"),
-                                    (c[1], Some(2), "published"),
-                                ],
+                                &[(c[0], Some(1), "published"), (c[1], Some(2), "published")],
                             )
                             .await;
                             seed_story_and_chapters(
@@ -500,10 +497,7 @@ mod flush {
                                 &format!("prop-s2-{case_idx}"),
                                 "approved",
                                 false,
-                                &[
-                                    (c[2], Some(1), "published"),
-                                    (c[3], Some(2), "published"),
-                                ],
+                                &[(c[2], Some(1), "published"), (c[3], Some(2), "published")],
                             )
                             .await;
 
@@ -643,10 +637,7 @@ mod flush {
             assert_eq!(chapter_reads(&mut conn, c_vis, day).await, Some(1));
             assert_eq!(chapter_reads(&mut conn, c_draft, day).await, None);
             assert_eq!(chapter_reads(&mut conn, c_hidden, day).await, None);
-            assert_eq!(
-                chapter_reads(&mut conn, c_in_hidden_story, day).await,
-                None
-            );
+            assert_eq!(chapter_reads(&mut conn, c_in_hidden_story, day).await, None);
             assert_eq!(
                 chapter_reads(&mut conn, c_in_deleted_story, day).await,
                 None
