@@ -270,10 +270,7 @@ async fn spawn_pg_query_counter(upstream_addr: String) -> (u16, Arc<AtomicUsize>
             let mut buf = Vec::<u8>::with_capacity(4096);
             let mut tmp = [0u8; 4096];
             let mut startup_done = false;
-            loop {
-                let Ok(n) = cr.read(&mut tmp).await else {
-                    break;
-                };
+            while let Ok(n) = cr.read(&mut tmp).await {
                 if n == 0 {
                     break;
                 }
