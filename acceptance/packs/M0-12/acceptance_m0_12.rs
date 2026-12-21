@@ -226,6 +226,7 @@ mod aggregator {
             IngestOutcome::Accepted
         );
         assert_eq!(agg.len(), 3);
+        assert!(!agg.is_empty());
 
         let batch = agg.take();
         assert_eq!(batch.len(), 3);
@@ -292,6 +293,7 @@ mod aggregator {
             );
         }
         assert_eq!(agg.len(), 3);
+        assert!(!agg.is_empty());
         // Duplicate at cap still reports Duplicate.
         assert_eq!(
             agg.ingest(ReadBeacon {
@@ -948,7 +950,11 @@ mod bench {
         let median_ns = samples[2];
         // cargo test runs unoptimized in CI; enforce < 2 us in release builds and
         // a generous 10 us ceiling in debug builds (plus O(1) scaling below).
-        let limit_ns = if cfg!(debug_assertions) { 10_000.0 } else { 2_000.0 };
+        let limit_ns = if cfg!(debug_assertions) {
+            10_000.0
+        } else {
+            2_000.0
+        };
         assert!(
             median_ns < limit_ns,
             "ingest median {median_ns:.1} ns exceeded {limit_ns:.0} ns (samples={samples:?})"
