@@ -313,9 +313,11 @@ mod http {
                 )
                 .await;
                 seed_chapter(&mut conn, sid, Some(1), "Ch 1", "published", Some(t1), 100).await;
-                let (st, _, b) =
-                    get_json(build_app(t.db.clone(), t.name()), &format!("/api/v1/stories/{slug}"))
-                        .await;
+                let (st, _, b) = get_json(
+                    build_app(t.db.clone(), t.name()),
+                    &format!("/api/v1/stories/{slug}"),
+                )
+                .await;
                 assert_eq!(st, StatusCode::OK);
                 assert_eq!(b["progress"], prog);
             }
@@ -343,8 +345,18 @@ mod http {
             ] {
                 let sid = StoryId::new();
                 seed_story(
-                    &mut conn, sid, slug, author, slug, "", state, "ongoing", count, 100,
-                    Some(now), deleted_at,
+                    &mut conn,
+                    sid,
+                    slug,
+                    author,
+                    slug,
+                    "",
+                    state,
+                    "ongoing",
+                    count,
+                    100,
+                    Some(now),
+                    deleted_at,
                 )
                 .await;
                 seed_chapter(&mut conn, sid, Some(1), "Ch 1", "published", Some(now), 100).await;
