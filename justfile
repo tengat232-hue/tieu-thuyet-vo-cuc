@@ -57,7 +57,7 @@ check-fe:
 check-drift:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f scripts/check-drift.sh ]; then bash scripts/check-drift.sh; else echo "skip: drift check not present"; fi
+    (cd backend && cargo run -q -p server -- openapi > /tmp/openapi.generated.json && diff -u openapi.json /tmp/openapi.generated.json)
 
 e2e:
     #!/usr/bin/env bash
@@ -68,3 +68,9 @@ seed-test-data:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v vocuc >/dev/null; then vocuc seed --test-data; else echo "skip: vocuc binary not present"; fi
+
+run-api:
+    cd backend && cargo run -p server -- serve
+
+run-worker:
+    cd backend && cargo run -p server -- worker
