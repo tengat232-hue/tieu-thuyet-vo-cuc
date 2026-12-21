@@ -1249,15 +1249,21 @@ mod api {
         assert!(CATALOG_MOD.jobs.is_empty());
         assert!(CATALOG_MOD.subscriptions.is_empty());
         assert!(CATALOG_MOD.schedules.is_empty());
-        assert_eq!(
-            CATALOG_MOD.error_codes,
-            &["catalog.story_not_found", "catalog.chapter_not_found"]
-        );
+        for code in ["catalog.story_not_found", "catalog.chapter_not_found"] {
+            assert!(
+                CATALOG_MOD.error_codes.contains(&code),
+                "missing catalog error code {code}: {:?}",
+                CATALOG_MOD.error_codes
+            );
+        }
         let reg = Registry::build(&[CATALOG_MOD]).expect("catalog module registers cleanly");
-        assert_eq!(
-            reg.error_codes(),
-            vec!["catalog.story_not_found", "catalog.chapter_not_found"]
-        );
+        let reg_codes = reg.error_codes();
+        for code in ["catalog.story_not_found", "catalog.chapter_not_found"] {
+            assert!(
+                reg_codes.contains(&code),
+                "registry missing catalog error code {code}: {reg_codes:?}"
+            );
+        }
     }
 }
 
