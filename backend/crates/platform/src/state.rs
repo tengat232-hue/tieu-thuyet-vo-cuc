@@ -7,11 +7,38 @@ use kernel::Clock;
 use crate::config::Config;
 use crate::db::Db;
 use crate::module::Registry;
+use crate::ports::{NextJsRevalidator, NoopRevalidator, PageRevalidator};
 
-/// Ports to outside systems; empty in M0-29, M0-30 adds the page
-/// revalidator.
-#[derive(Debug, Default)]
-pub struct Ports {}
+/// Ports to outside systems (M0-30).
+pub struct Ports {
+    pub page_revalidator: Arc<dyn PageRevalidator>,
+}
+
+impl Default for Ports {
+    fn default() -> Self {
+        Self {
+            page_revalidator: Arc::new(NoopRevalidator),
+        }
+    }
+}
+
+impl Ports {
+    #[must_use]
+    pub fn from_config(config: &Config) -> Self {
+        let page_revalidator: Arc<dyn PageRevalidator> = match (
+            config.revalidate_url.as_ref(),
+            config.revalidate_secret.as_ref(),
+        ) {
+            (Some(url), Some(secret)) => Arc::new(NextJsRevalidator::new(
+                url.clone(),
+                secret.clone(),
+                config.warm_base_url.clone(),
+            )),
+            _ => Arc::new(NoopRevalidator),
+        };
+        Self { page_revalidator }
+    }
+}
 
 #[derive(Clone)]
 pub struct AppState {
