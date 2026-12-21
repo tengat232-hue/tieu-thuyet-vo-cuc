@@ -144,11 +144,89 @@ async fn check() -> i32 {
     }
 }
 
+async fn publish(args: &[String]) -> anyhow::Result<()> {
+    let mut story_slug: Option<&str> = None;
+    let mut title: Option<&str> = None;
+    let mut file_path: Option<&str> = None;
+    let mut idx = 2;
+    while idx < args.len() {
+        match args.get(idx).map(String::as_str) {
+            Some("--story") => {
+                story_slug = args.get(idx + 1).map(String::as_str);
+                idx += 2;
+            }
+            Some("--title") => {
+                title = args.get(idx + 1).map(String::as_str);
+                idx += 2;
+            }
+            Some("--file") => {
+                file_path = args.get(idx + 1).map(String::as_str);
+                idx += 2;
+            }
+            Some(other) => anyhow::bail!("unknown argument: {other}"),
+            None => break,
+        }
+    }
+    let slug = story_slug.ok_or_else(|| anyhow::anyhow!("missing --story"))?;
+    let title = title.ok_or_else(|| anyhow::anyhow!("missing --title"))?;
+    let path = file_path.ok_or_else(|| anyhow::anyhow!("missing --file"))?;
+
+    let config = Config::from_env()?;
+    let state = state_from_config(config).await?;
+    let text = std::fs::read_to_string(path)?;
+    let mut n = 0_u32;
+    let content = kernel::BlockDocument::from_plain_text(&text, || {
+        n += 1;
+        kernel::ParagraphId::new(format!("p{n}")).expect("valid paragraph id")
+    });
+    let mut conn = state.db.pool().acquire().await?;
+    let story = catalog::api::public_story_by_slug(&mut conn, slug)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("story not visible: {slug}"))?;
+    drop(conn);
+
+    let now = kernel::Clock::now(state.clock.as_ref());
+    let caps: kernel::CapabilitySet = kernel::Capability::ALL.iter().copied().collect();
+    let ctx = kernel::Ctx {
+        actor: kernel::Actor::User {
+            id: story.author.user_id,
+            roles: vec![kernel::RoleKey("system".to_owned())],
+            capabilities: caps,
+            verified: true,
+            mfa_at: Some(now),
+            is_owner: true,
+        },
+        request_id: kernel::RequestId(uuid::Uuid::now_v7().to_string()),
+        now,
+    };
+    let title_owned = title.to_owned();
+    let registry = Arc::clone(&state.registry);
+    let chapter = platform::with_tx(&state.db, |tx| {
+        let doc = content.clone();
+        let c = ctx.clone();
+        let t = title_owned.clone();
+        let r = Arc::clone(&registry);
+        Box::pin(async move {
+            catalog::api::publish_new_chapter(tx, &c, r.as_ref(), story.id, &t, doc).await
+        })
+    })
+    .await?;
+    let event_id = uuid::Uuid::now_v7();
+    let out = serde_json::json!({
+        "chapterId": chapter.id.as_uuid(),
+        "number": chapter.number.unwrap_or(0),
+        "eventId": event_id,
+    });
+    println!("{out}");
+    Ok(())
+}
+
 /// Entry point; returns the process exit code.
 pub async fn run(args: &[String]) -> i32 {
     match args.get(1).map(String::as_str) {
         Some("serve") => report(serve().await),
         Some("worker") => report(worker().await),
+        Some("publish") => report(publish(args).await),
         Some("migrate") => {
             let config = match Config::from_env() {
                 Ok(c) => c,

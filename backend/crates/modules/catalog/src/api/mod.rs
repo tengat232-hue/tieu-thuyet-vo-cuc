@@ -1,5 +1,7 @@
 //! Catalog read facades (INTEGRATION section 5.2).
 
+pub mod events;
+
 use std::collections::BTreeMap;
 
 use kernel::{AppError, BlockDocument, ChapterId, StoryId, Timestamp, UserId};
@@ -8,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
+
+pub use crate::app::publish::publish_new_chapter;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
