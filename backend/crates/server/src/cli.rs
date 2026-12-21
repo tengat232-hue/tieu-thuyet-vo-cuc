@@ -148,23 +148,13 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
     let mut story_slug: Option<&str> = None;
     let mut title: Option<&str> = None;
     let mut file_path: Option<&str> = None;
-    let mut idx = 2;
-    while idx < args.len() {
-        match args.get(idx).map(String::as_str) {
-            Some("--story") => {
-                story_slug = args.get(idx + 1).map(String::as_str);
-                idx += 2;
-            }
-            Some("--title") => {
-                title = args.get(idx + 1).map(String::as_str);
-                idx += 2;
-            }
-            Some("--file") => {
-                file_path = args.get(idx + 1).map(String::as_str);
-                idx += 2;
-            }
-            Some(other) => anyhow::bail!("unknown argument: {other}"),
-            None => break,
+    let mut iter = args.iter().skip(2);
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--story" => story_slug = iter.next().map(String::as_str),
+            "--title" => title = iter.next().map(String::as_str),
+            "--file" => file_path = iter.next().map(String::as_str),
+            other => anyhow::bail!("unknown argument: {other}"),
         }
     }
     let slug = story_slug.ok_or_else(|| anyhow::anyhow!("missing --story"))?;

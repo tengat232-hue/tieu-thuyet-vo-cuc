@@ -138,27 +138,23 @@ async fn seed_story(
     story_id: StoryId,
     slug: &str,
     author_id: UserId,
-    title: &str,
     review_state: &str,
     published_chapter_count: i32,
-    word_count: i64,
-    last_chapter_at: Option<Timestamp>,
     deleted_at: Option<Timestamp>,
 ) {
+    let t1 = ts(1_700_000_000);
     sqlx::query(
         "insert into catalog.stories \
          (id, slug, author_id, title, review_state, published_chapter_count, \
           word_count, first_published_at, last_chapter_at, deleted_at) \
-         values ($1, $2, $3, $4, $5::catalog.review_state, $6, $7, $8, $8, $9)",
+         values ($1, $2, $3, $2, $4::catalog.review_state, $5, 100, $6, $6, $7)",
     )
     .bind(story_id.as_uuid())
     .bind(slug)
     .bind(author_id.as_uuid())
-    .bind(title)
     .bind(review_state)
     .bind(published_chapter_count)
-    .bind(word_count)
-    .bind(last_chapter_at.as_ref().map(Timestamp::as_offset))
+    .bind(t1.as_offset())
     .bind(deleted_at.as_ref().map(Timestamp::as_offset))
     .execute(conn)
     .await
@@ -247,19 +243,7 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Publish").await;
-                seed_story(
-                    &mut conn,
-                    story,
-                    "truyen-publish",
-                    author,
-                    "Truyện Publish",
-                    "approved",
-                    1,
-                    100,
-                    Some(t1),
-                    None,
-                )
-                .await;
+                seed_story(&mut conn, story, "truyen-publish", author, "approved", 1, None).await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -369,19 +353,7 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Counter").await;
-                seed_story(
-                    &mut conn,
-                    story,
-                    "truyen-counter",
-                    author,
-                    "Truyện Counter",
-                    "approved",
-                    1,
-                    100,
-                    Some(t1),
-                    None,
-                )
-                .await;
+                seed_story(&mut conn, story, "truyen-counter", author, "approved", 1, None).await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -443,19 +415,7 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Rollback").await;
-                seed_story(
-                    &mut conn,
-                    story,
-                    "truyen-rollback",
-                    author,
-                    "Truyện Rollback",
-                    "approved",
-                    1,
-                    100,
-                    Some(t1),
-                    None,
-                )
-                .await;
+                seed_story(&mut conn, story, "truyen-rollback", author, "approved", 1, None).await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
                 sqlx::query(
                     "create function fail_emit_job() returns trigger language plpgsql as $$ \
@@ -526,19 +486,8 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Concurrent").await;
-                seed_story(
-                    &mut conn,
-                    story,
-                    "truyen-concurrent",
-                    author,
-                    "Truyện Song Song",
-                    "approved",
-                    1,
-                    100,
-                    Some(t1),
-                    None,
-                )
-                .await;
+                seed_story(&mut conn, story, "truyen-concurrent", author, "approved", 1, None)
+                    .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -628,19 +577,7 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Invalid").await;
-                seed_story(
-                    &mut conn,
-                    story,
-                    "truyen-invalid",
-                    author,
-                    "Truyện Invalid",
-                    "approved",
-                    1,
-                    100,
-                    Some(t1),
-                    None,
-                )
-                .await;
+                seed_story(&mut conn, story, "truyen-invalid", author, "approved", 1, None).await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -737,19 +674,7 @@ mod publish {
                     ("inv-empty", "approved", 0, None),
                 ] {
                     let sid = StoryId::new();
-                    seed_story(
-                        &mut conn,
-                        sid,
-                        slug,
-                        author,
-                        slug,
-                        state,
-                        count,
-                        100,
-                        Some(t1),
-                        deleted_at,
-                    )
-                    .await;
+                    seed_story(&mut conn, sid, slug, author, state, count, deleted_at).await;
                     if count > 0 {
                         seed_chapter_one(&mut conn, sid, author, t1, 100).await;
                     }
