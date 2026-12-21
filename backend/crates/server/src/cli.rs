@@ -177,7 +177,7 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
     let mut n = 0_u32;
     let content = kernel::BlockDocument::from_plain_text(&text, || {
         n += 1;
-        kernel::ParagraphId::new(format!("p{n}")).expect("valid paragraph id")
+        kernel::ParagraphId::new(format!("p{n}"))
     });
     let mut conn = state.db.pool().acquire().await?;
     let story = catalog::api::public_story_by_slug(&mut conn, slug)

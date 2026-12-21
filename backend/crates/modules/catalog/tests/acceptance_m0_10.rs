@@ -74,7 +74,7 @@ fn valid_doc(text: &str) -> BlockDocument {
     let mut n = 0_u32;
     let doc = BlockDocument::from_plain_text(text, || {
         n += 1;
-        ParagraphId::new(format!("p{n}")).expect("valid paragraph id")
+        ParagraphId::new(format!("p{n}"))
     });
     doc.validate().expect("valid test doc");
     doc
@@ -158,8 +158,8 @@ async fn seed_story(
     .bind(review_state)
     .bind(published_chapter_count)
     .bind(word_count)
-    .bind(last_chapter_at.map(Timestamp::as_offset))
-    .bind(deleted_at.map(Timestamp::as_offset))
+    .bind(last_chapter_at.as_ref().map(Timestamp::as_offset))
+    .bind(deleted_at.as_ref().map(Timestamp::as_offset))
     .execute(conn)
     .await
     .expect("seed story");
@@ -248,8 +248,16 @@ mod publish {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Publish").await;
                 seed_story(
-                    &mut conn, story, "truyen-publish", author, "Truyện Publish", "approved", 1,
-                    100, Some(t1), None,
+                    &mut conn,
+                    story,
+                    "truyen-publish",
+                    author,
+                    "Truyện Publish",
+                    "approved",
+                    1,
+                    100,
+                    Some(t1),
+                    None,
                 )
                 .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
@@ -258,14 +266,14 @@ mod publish {
             // 1. No subscriber: succeeds and creates 0 outbox jobs.
             let doc2 = valid_doc("Đoạn một có năm chữ.\n\nĐoạn hai có bốn.");
             let expected_words2 = doc2.word_count();
-            let reg_empty = registry_empty();
+            let reg_empty = Arc::new(registry_empty());
             let ctx2 = system_ctx(author, t2);
             let ch2 = with_tx(&t.db, |conn| {
                 let doc = doc2.clone();
                 let ctx = ctx2.clone();
-                let reg = &reg_empty;
+                let reg = Arc::clone(&reg_empty);
                 Box::pin(async move {
-                    publish_new_chapter(conn, &ctx, reg, story, "Chương 2", doc).await
+                    publish_new_chapter(conn, &ctx, reg.as_ref(), story, "Chương 2", doc).await
                 })
             })
             .await
@@ -304,14 +312,14 @@ mod publish {
 
             // 2. With one subscriber: inserts exactly 1 job with valid event envelope.
             let doc3 = valid_doc("Nội dung chương ba.");
-            let reg_sub = registry_with_subscriber();
+            let reg_sub = Arc::new(registry_with_subscriber());
             let ctx3 = system_ctx(UserId::new(), t3);
             let ch3 = with_tx(&t.db, |conn| {
                 let doc = doc3.clone();
                 let ctx = ctx3.clone();
-                let reg = &reg_sub;
+                let reg = Arc::clone(&reg_sub);
                 Box::pin(async move {
-                    publish_new_chapter(conn, &ctx, reg, story, "Chương 3", doc).await
+                    publish_new_chapter(conn, &ctx, reg.as_ref(), story, "Chương 3", doc).await
                 })
             })
             .await
@@ -362,8 +370,16 @@ mod publish {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Counter").await;
                 seed_story(
-                    &mut conn, story, "truyen-counter", author, "Truyện Counter", "approved", 1,
-                    100, Some(t1), None,
+                    &mut conn,
+                    story,
+                    "truyen-counter",
+                    author,
+                    "Truyện Counter",
+                    "approved",
+                    1,
+                    100,
+                    Some(t1),
+                    None,
                 )
                 .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
@@ -373,14 +389,16 @@ mod publish {
             let w2 = i64::from(doc2.word_count());
             let doc3 = valid_doc("Tám chín mười.");
             let w3 = i64::from(doc3.word_count());
-            let reg = registry_empty();
+            let reg = Arc::new(registry_empty());
 
             let ctx2 = system_ctx(author, t2);
             with_tx(&t.db, |conn| {
                 let d = doc2.clone();
                 let c = ctx2.clone();
-                let r = &reg;
-                Box::pin(async move { publish_new_chapter(conn, &c, r, story, "Ch 2", d).await })
+                let r = Arc::clone(&reg);
+                Box::pin(async move {
+                    publish_new_chapter(conn, &c, r.as_ref(), story, "Ch 2", d).await
+                })
             })
             .await
             .expect("publish ch2");
@@ -396,8 +414,10 @@ mod publish {
             with_tx(&t.db, |conn| {
                 let d = doc3.clone();
                 let c = ctx3.clone();
-                let r = &reg;
-                Box::pin(async move { publish_new_chapter(conn, &c, r, story, "Ch 3", d).await })
+                let r = Arc::clone(&reg);
+                Box::pin(async move {
+                    publish_new_chapter(conn, &c, r.as_ref(), story, "Ch 3", d).await
+                })
             })
             .await
             .expect("publish ch3");
@@ -424,8 +444,16 @@ mod publish {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Rollback").await;
                 seed_story(
-                    &mut conn, story, "truyen-rollback", author, "Truyện Rollback", "approved", 1,
-                    100, Some(t1), None,
+                    &mut conn,
+                    story,
+                    "truyen-rollback",
+                    author,
+                    "Truyện Rollback",
+                    "approved",
+                    1,
+                    100,
+                    Some(t1),
+                    None,
                 )
                 .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
@@ -445,14 +473,16 @@ mod publish {
                 .expect("create fail trigger");
             }
 
-            let reg = registry_with_subscriber();
+            let reg = Arc::new(registry_with_subscriber());
             let ctx = system_ctx(author, t2);
             let doc = valid_doc("Chương sẽ bị rollback.");
             let res = with_tx(&t.db, |conn| {
                 let d = doc.clone();
                 let c = ctx.clone();
-                let r = &reg;
-                Box::pin(async move { publish_new_chapter(conn, &c, r, story, "Ch Fail", d).await })
+                let r = Arc::clone(&reg);
+                Box::pin(async move {
+                    publish_new_chapter(conn, &c, r.as_ref(), story, "Ch Fail", d).await
+                })
             })
             .await;
 
@@ -497,8 +527,16 @@ mod publish {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Concurrent").await;
                 seed_story(
-                    &mut conn, story, "truyen-concurrent", author, "Truyện Song Song", "approved",
-                    1, 100, Some(t1), None,
+                    &mut conn,
+                    story,
+                    "truyen-concurrent",
+                    author,
+                    "Truyện Song Song",
+                    "approved",
+                    1,
+                    100,
+                    Some(t1),
+                    None,
                 )
                 .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
@@ -532,10 +570,17 @@ mod publish {
                     with_tx(&db, |conn| {
                         let d = doc.clone();
                         let c = ctx.clone();
-                        let reg_ref = r.as_ref();
+                        let reg_owned = Arc::clone(&r);
                         Box::pin(async move {
-                            publish_new_chapter(conn, &c, reg_ref, story, &format!("Ch {i}"), d)
-                                .await
+                            publish_new_chapter(
+                                conn,
+                                &c,
+                                reg_owned.as_ref(),
+                                story,
+                                &format!("Ch {i}"),
+                                d,
+                            )
+                            .await
                         })
                     })
                     .await
@@ -584,8 +629,16 @@ mod publish {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Invalid").await;
                 seed_story(
-                    &mut conn, story, "truyen-invalid", author, "Truyện Invalid", "approved", 1,
-                    100, Some(t1), None,
+                    &mut conn,
+                    story,
+                    "truyen-invalid",
+                    author,
+                    "Truyện Invalid",
+                    "approved",
+                    1,
+                    100,
+                    Some(t1),
+                    None,
                 )
                 .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
@@ -604,13 +657,13 @@ mod publish {
                     version: 1,
                     blocks: vec![
                         Block {
-                            id: ParagraphId::new("dup1").unwrap(),
+                            id: ParagraphId::new("dup1"),
                             kind: BlockType::Paragraph,
                             text: "Đoạn một.".to_owned(),
                             marks: vec![],
                         },
                         Block {
-                            id: ParagraphId::new("dup1").unwrap(),
+                            id: ParagraphId::new("dup1"),
                             kind: BlockType::Paragraph,
                             text: "Đoạn hai.".to_owned(),
                             marks: vec![],
@@ -620,7 +673,7 @@ mod publish {
                 BlockDocument {
                     version: 1,
                     blocks: vec![Block {
-                        id: ParagraphId::new("p1").unwrap(),
+                        id: ParagraphId::new("p1"),
                         kind: BlockType::Paragraph,
                         text: String::new(),
                         marks: vec![],
@@ -628,16 +681,16 @@ mod publish {
                 },
             ];
 
-            let reg = registry_with_subscriber();
+            let reg = Arc::new(registry_with_subscriber());
             let ctx = system_ctx(author, t2);
             for doc in bad_docs {
                 let err = with_tx(&t.db, |conn| {
                     let d = doc.clone();
                     let c = ctx.clone();
-                    let r = &reg;
-                    Box::pin(
-                        async move { publish_new_chapter(conn, &c, r, story, "Bad", d).await },
-                    )
+                    let r = Arc::clone(&reg);
+                    Box::pin(async move {
+                        publish_new_chapter(conn, &c, r.as_ref(), story, "Bad", d).await
+                    })
                 })
                 .await
                 .expect_err("invalid document must fail");
@@ -706,7 +759,7 @@ mod publish {
             // Unknown story id.
             story_ids.push(StoryId::new());
 
-            let reg = registry_with_subscriber();
+            let reg = Arc::new(registry_with_subscriber());
             let ctx = system_ctx(author, t2);
             let doc = valid_doc("Không được đăng.");
             for sid in &story_ids {
@@ -714,9 +767,9 @@ mod publish {
                 let err = with_tx(&t.db, |conn| {
                     let d = doc.clone();
                     let c = ctx.clone();
-                    let r = &reg;
+                    let r = Arc::clone(&reg);
                     Box::pin(async move {
-                        publish_new_chapter(conn, &c, r, sid, "Refused", d).await
+                        publish_new_chapter(conn, &c, r.as_ref(), sid, "Refused", d).await
                     })
                 })
                 .await
