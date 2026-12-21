@@ -2206,6 +2206,7 @@ dependencies = [
  "catalog",
  "kernel",
  "platform",
+ "proptest",
  "serde",
  "serde_json",
  "sqlx",

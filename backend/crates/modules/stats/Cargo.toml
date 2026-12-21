@@ -23,6 +23,7 @@ utoipa = "5"
 uuid.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
