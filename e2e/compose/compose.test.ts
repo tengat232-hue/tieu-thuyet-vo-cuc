@@ -54,6 +54,21 @@ function must(cmd: string, args: string[], timeout?: number): string {
   return p.out.trim();
 }
 
+/** One request on its own connection: `run` blocks this process, so a kept connection may have died unseen. */
+function get(url: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { agent: false, timeout: 30_000 }, (res) => {
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (chunk: string) => (body += chunk));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error(`no answer from ${url}`)));
+    req.on("error", reject);
+  });
+}
+
 const envText = (vars: Record<string, string>) =>
   Object.entries(vars)
     .map(([k, v]) => `${k}=${v}\n`)
@@ -303,12 +318,12 @@ describe("stack", () => {
   });
 
   it("api_and_web_serve_a_story", async () => {
-    const api = await fetch(`${API}/api/v1/stories/${slug}`);
+    const api = await get(`${API}/api/v1/stories/${slug}`);
     expect(api.status).toBe(200);
-    expect(((await api.json()) as { title: string }).title).toBe(title);
-    const page = await fetch(`${WEB}/truyen/${slug}`);
+    expect((JSON.parse(api.body) as { title: string }).title).toBe(title);
+    const page = await get(`${WEB}/truyen/${slug}`);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain(slug);
+    expect(page.body).toContain(slug);
   });
 
   it("postgres_settings_active", () => {
@@ -335,7 +350,8 @@ describe("stack", () => {
   it("app_role_reads_and_writes_only", () => {
     expect(app("select count(*) from catalog.stories").out.trim()).toBe("3");
     expect(app("begin; insert into platform.jobs (kind) values ('acc.none'); delete from platform.jobs where kind = 'acc.none'; rollback").err).toBe("");
-    expect(app("select stats.ensure_read_partitions(current_date)").err, "partitions without table rights").toBe("");
+    const partitions = app("select stats.ensure_read_partitions(current_date)");
+    expect(partitions.ok, `partitions without table rights: ${partitions.err}`).toBe(true);
     for (const ddl of [
       "create schema acc",
       "create table public.acc (x int)",
@@ -399,7 +415,7 @@ describe("stack", () => {
 
   it("web_crash_keeps_pages", async () => {
     const url = `${WEB}/truyen/${slug}`;
-    for (let i = 0; i < 2; i++) expect((await fetch(url)).status).toBe(200);
+    for (let i = 0; i < 2; i++) expect((await get(url)).status).toBe(200);
     const web = id("web");
     const pid = must("docker", ["inspect", "-f", "{{.State.Pid}}", web]);
     // `docker kill` counts as a manual stop, after which Docker does not restart. This is a crash.
@@ -410,7 +426,7 @@ describe("stack", () => {
       let status = 0;
       for (let i = 0; i < 60 && status !== 200; i++) {
         await sleep(500);
-        status = await fetch(url).then((r) => r.status, () => 0);
+        status = await get(url).then((r) => r.status, () => 0);
       }
       expect(status, "the page is served without the API").toBe(200);
       expect(inspect("web", "{{.RestartCount}}")).toBe("1");
@@ -426,6 +442,6 @@ describe("stack", () => {
     expect(must("docker", ["ps", "-aq", "--filter", `label=com.docker.compose.project=${PROJECT}`])).toBe("");
     must("just", ["up-full"], 200_000);
     expect(sql("select count(*) from catalog.stories")).toBe("3");
-    expect((await fetch(`${WEB}/truyen/${slug}`)).status).toBe(200);
+    expect((await get(`${WEB}/truyen/${slug}`)).status).toBe(200);
   }, 500_000);
 });
