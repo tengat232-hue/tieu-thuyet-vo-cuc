@@ -321,7 +321,12 @@ describe("browser", () => {
     const [url, data] = beaconMock.mock.calls[0];
     expect(String(url)).toBe("/api/v1/reads");
     expect(data).toBeInstanceOf(Blob);
-    const text = await new Response(data as Blob).text();
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(reader.error ?? new Error("FileReader failed"));
+      reader.readAsText(data as Blob);
+    });
     expect(JSON.parse(text)).toEqual(payload);
     expect((data as Blob).type).toContain("text/plain");
 
@@ -559,6 +564,8 @@ describe("types", () => {
                 strict: true,
                 noEmit: true,
                 skipLibCheck: true,
+                typeRoots: [path.resolve(process.cwd(), "node_modules/@types")],
+                types: ["node"],
               },
               files: [targetPath],
             }),
