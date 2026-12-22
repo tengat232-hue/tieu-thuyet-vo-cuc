@@ -1,0 +1,9 @@
+{
+  "name": "vocuc-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:ic": "pnpm --dir ../frontend exec vitest run --config ../e2e/vitest.config.ts"
+  }
+}

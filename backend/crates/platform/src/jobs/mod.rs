@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
 use std::future::Future;
 use std::hash::{BuildHasher, Hasher};
+use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,11 +16,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static JITTER_COUNTER: AtomicU64 = AtomicU64::new(0);
 use std::time::Duration;
 
+use futures::FutureExt;
 use kernel::{Clock, SystemClock, Timestamp};
 use sqlx::PgConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::Db;
+
+/// A job whose worker vanished this many times is dead: it probably kills its worker.
+const MAX_LOST_RUNS: i32 = 5;
+/// Time to report a result after the longest handler timeout.
+const LEASE_MARGIN: Duration = Duration::from_secs(30);
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
 
@@ -192,12 +199,15 @@ struct Claimed {
     payload: serde_json::Value,
     attempts: i32,
     max_attempts: i32,
+    lost_runs: i32,
 }
 
 async fn claim(db: &Db, worker_id: &str, lock_for: Duration) -> anyhow::Result<Option<Claimed>> {
     let lock_secs = lock_for.as_secs_f64();
-    let row: Option<(i64, String, serde_json::Value, i32, i32)> = sqlx::query_as(
+    let row: Option<(i64, String, serde_json::Value, i32, i32, i32)> = sqlx::query_as(
         "update platform.jobs set locked_by = $1,
+                attempts = attempts + 1,
+                lost_runs = lost_runs + (locked_by is not null)::int,
                 locked_until = now() + make_interval(secs => $2)
          where id = (select id from platform.jobs
                      where finished_at is null and dead_at is null
@@ -205,53 +215,105 @@ async fn claim(db: &Db, worker_id: &str, lock_for: Duration) -> anyhow::Result<O
                        and (locked_until is null or locked_until <= now())
                      order by run_at, id
                      for update skip locked limit 1)
-         returning id, kind, payload, attempts, max_attempts",
+         returning id, kind, payload, attempts, max_attempts, lost_runs",
     )
     .bind(worker_id)
     .bind(lock_secs)
     .fetch_optional(db.pool())
     .await?;
-    Ok(
-        row.map(|(id, kind, payload, attempts, max_attempts)| Claimed {
+    Ok(row.map(
+        |(id, kind, payload, attempts, max_attempts, lost_runs)| Claimed {
             id,
             kind,
             payload,
             attempts,
             max_attempts,
-        }),
-    )
+            lost_runs,
+        },
+    ))
 }
 
-async fn finish_ok(db: &Db, id: i64) {
-    let _ = sqlx::query(
+/// Reports only when this run still owns the job: `attempts` is the fencing token.
+fn log_report(job: &Claimed, result: Result<sqlx::postgres::PgQueryResult, sqlx::Error>) {
+    match result {
+        Ok(done) if done.rows_affected() == 0 => {
+            tracing::warn!(job_id = job.id, "job was taken over; result dropped");
+        }
+        Ok(_) => {}
+        Err(e) => tracing::warn!(job_id = job.id, error = %e, "job result not stored"),
+    }
+}
+
+async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
+    let result = sqlx::query(
         "update platform.jobs set finished_at = now(), locked_by = null, locked_until = null
-         where id = $1",
-    )
-    .bind(id)
-    .execute(db.pool())
-    .await;
-}
-
-async fn finish_fail(db: &Db, job: &Claimed, error: &str, permanent: bool) {
-    let attempts = job.attempts + 1;
-    let dead = permanent || attempts >= job.max_attempts;
-    let delay_secs = backoff_delay(u16::try_from(attempts).unwrap_or(u16::MAX)).as_secs_f64();
-    let _ = sqlx::query(
-        "update platform.jobs set attempts = $2, last_error = $3,
-                locked_by = null, locked_until = null,
-                run_at = case when $4 then run_at
-                              else now() + make_interval(secs => $5) end,
-                dead_at = case when $4 then now() else null end,
-                finished_at = case when $4 then now() else null end
-         where id = $1",
+         where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
     )
     .bind(job.id)
-    .bind(attempts)
+    .bind(worker_id)
+    .bind(job.attempts)
+    .execute(db.pool())
+    .await;
+    log_report(job, result);
+}
+
+async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, permanent: bool) {
+    let dead = permanent || job.attempts >= job.max_attempts;
+    let delay_secs = backoff_delay(u16::try_from(job.attempts).unwrap_or(u16::MAX)).as_secs_f64();
+    let result = sqlx::query(
+        "update platform.jobs set last_error = $4,
+                locked_by = null, locked_until = null,
+                run_at = case when $5 then run_at
+                              else now() + make_interval(secs => $6) end,
+                dead_at = case when $5 then now() else null end,
+                finished_at = case when $5 then now() else null end
+         where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
+    )
+    .bind(job.id)
+    .bind(worker_id)
+    .bind(job.attempts)
     .bind(truncate_error(error))
     .bind(dead)
     .bind(delay_secs)
     .execute(db.pool())
     .await;
+    log_report(job, result);
+}
+
+/// Runs the handler; `Err((message, permanent))` when it fails, times out or panics.
+async fn run_job(
+    db: &Db,
+    clock: &Arc<dyn Clock>,
+    handlers: &HashMap<&'static str, (HandlerFn, Duration)>,
+    job: &Claimed,
+) -> Result<(), (String, bool)> {
+    if job.lost_runs >= MAX_LOST_RUNS || job.attempts > job.max_attempts {
+        let lost = format!("worker lost {} times while running this job", job.lost_runs);
+        return Err((lost, true));
+    }
+    let Some(&(handler, timeout)) = handlers.get(job.kind.as_str()) else {
+        let missing = format!("no handler registered for kind {}", job.kind);
+        return Err((missing, true));
+    };
+    let ctx = JobContext {
+        db: db.clone(),
+        clock: Arc::clone(clock),
+        job_id: job.id,
+        attempt: u16::try_from(job.attempts).unwrap_or(u16::MAX),
+    };
+    let payload = job.payload.clone();
+    // The call itself is inside the future: a handler may panic before it returns one.
+    let run = AssertUnwindSafe(async move { handler(ctx, payload).await }).catch_unwind();
+    match tokio::time::timeout(timeout, run).await {
+        Ok(Ok(Ok(()))) => Ok(()),
+        Ok(Ok(Err(JobError::Retry(e)))) => Err((format!("{e:#}"), false)),
+        Ok(Ok(Err(JobError::Permanent(e)))) => Err((format!("{e:#}"), true)),
+        Ok(Err(_)) => Err(("handler panicked (panic)".to_owned(), false)),
+        Err(_) => {
+            let late = format!("handler timed out after {timeout:?} (timeout)");
+            Err((late, false))
+        }
+    }
 }
 
 fn cleanup_handler(
@@ -286,6 +348,11 @@ pub async fn run_worker(
     handlers
         .entry(CLEANUP_JOB_KIND)
         .or_insert((cleanup_handler, Duration::from_secs(60)));
+    // A handler stops at its timeout, so a healthy worker never outlives this lease.
+    let longest = handlers.values().map(|&(_, timeout)| timeout).max();
+    let lease = opts
+        .lock_for
+        .max(longest.unwrap_or_default() + LEASE_MARGIN);
     let handlers = Arc::new(handlers);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let concurrency = opts.concurrency.max(1);
@@ -301,54 +368,13 @@ pub async fn run_worker(
                 if shutdown.is_cancelled() {
                     break;
                 }
-                match claim(&db, &worker_id, opts.lock_for).await {
-                    Ok(Some(job)) => {
-                        let attempt = u16::try_from(job.attempts + 1).unwrap_or(u16::MAX);
-                        match handlers.get(job.kind.as_str()) {
-                            Some(&(handler, timeout)) => {
-                                let ctx = JobContext {
-                                    db: db.clone(),
-                                    clock: Arc::clone(&clock),
-                                    job_id: job.id,
-                                    attempt,
-                                };
-                                match tokio::time::timeout(
-                                    timeout,
-                                    handler(ctx, job.payload.clone()),
-                                )
-                                .await
-                                {
-                                    Ok(Ok(())) => finish_ok(&db, job.id).await,
-                                    Ok(Err(JobError::Retry(e))) => {
-                                        finish_fail(&db, &job, &format!("{e:#}"), false).await;
-                                    }
-                                    Ok(Err(JobError::Permanent(e))) => {
-                                        finish_fail(&db, &job, &format!("{e:#}"), true).await;
-                                    }
-                                    Err(_) => {
-                                        finish_fail(
-                                            &db,
-                                            &job,
-                                            &format!(
-                                                "handler timed out after {timeout:?} (timeout)"
-                                            ),
-                                            false,
-                                        )
-                                        .await;
-                                    }
-                                }
-                            }
-                            None => {
-                                finish_fail(
-                                    &db,
-                                    &job,
-                                    &format!("no handler registered for kind {}", job.kind),
-                                    true,
-                                )
-                                .await;
-                            }
+                match claim(&db, &worker_id, lease).await {
+                    Ok(Some(job)) => match run_job(&db, &clock, &handlers, &job).await {
+                        Ok(()) => finish_ok(&db, &worker_id, &job).await,
+                        Err((error, permanent)) => {
+                            finish_fail(&db, &worker_id, &job, &error, permanent).await;
                         }
-                    }
+                    },
                     Ok(None) => {
                         tokio::select! {
                             () = shutdown.cancelled() => break,
@@ -403,8 +429,52 @@ fn cron_matches(expr: &str, unix_secs: i64) -> bool {
         && cron_field_matches(fields[4], u32::from(dt.weekday().number_from_sunday() - 1))
 }
 
-/// Enqueue periodic jobs once per slot; safe with several instances
-/// (per-slot dedupe key). Polls at most every second.
+/// The schedule's name and its current slot, or `None` when a cron schedule is not due.
+fn current_slot(schedule: &ScheduleDef, unix: i64) -> Option<(String, i64)> {
+    if let Some(every) = schedule.every {
+        let secs = every.as_secs().max(1);
+        let period = i64::try_from(secs).unwrap_or(i64::MAX);
+        let name = format!("{}:every:{secs}", schedule.kind);
+        return Some((name, unix.div_euclid(period)));
+    }
+    let cron = schedule.cron_utc.filter(|cron| cron_matches(cron, unix))?;
+    let name = format!("{}:cron:{cron}", schedule.kind);
+    Some((name, unix.div_euclid(60)))
+}
+
+/// Takes the slot and enqueues its job in one transaction; does nothing for a slot already taken.
+async fn enqueue_slot(
+    db: &Db,
+    kind: &'static str,
+    name: &str,
+    slot: i64,
+    now: Timestamp,
+) -> anyhow::Result<()> {
+    let mut tx = db.pool().begin().await?;
+    let taken = sqlx::query(
+        "insert into platform.schedule_slots (schedule, last_slot) values ($1, $2)
+         on conflict (schedule) do update set last_slot = excluded.last_slot, updated_at = now()
+         where schedule_slots.last_slot < excluded.last_slot",
+    )
+    .bind(name)
+    .bind(slot)
+    .execute(&mut *tx)
+    .await?;
+    if taken.rows_affected() == 1 {
+        let job = NewJob {
+            kind,
+            run_at: Some(now),
+            dedupe_key: Some(format!("{name}:{slot}")),
+            ..NewJob::default()
+        };
+        enqueue(&mut tx, job).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Enqueue periodic jobs once per slot; safe with several instances and restarts
+/// (`platform.schedule_slots`). Polls at most every second.
 pub async fn run_scheduler(
     db: Db,
     schedules: Vec<ScheduleDef>,
@@ -415,37 +485,10 @@ pub async fn run_scheduler(
         let now = clock.now();
         let unix = now.as_offset().unix_timestamp();
         for schedule in &schedules {
-            let slot = if let Some(every) = schedule.every {
-                let period = i64::try_from(every.as_secs()).unwrap_or(i64::MAX).max(1);
-                Some(format!(
-                    "{}:every:{}",
-                    schedule.kind,
-                    unix.div_euclid(period)
-                ))
-            } else if let Some(cron) = schedule.cron_utc {
-                cron_matches(cron, unix)
-                    .then(|| format!("{}:cron:{}", schedule.kind, unix.div_euclid(60)))
-            } else {
-                None
-            };
-            if let Some(dedupe_key) = slot {
-                let mut conn = match db.pool().acquire().await {
-                    Ok(c) => c,
-                    Err(e) => {
-                        tracing::warn!(error = %e, "scheduler: acquire failed");
-                        continue;
-                    }
-                };
-                let job = NewJob {
-                    kind: schedule.kind,
-                    payload: serde_json::json!({}),
-                    run_at: Some(now),
-                    dedupe_key: Some(dedupe_key),
-                    max_attempts: 8,
-                };
-                if let Err(e) = enqueue(&mut conn, job).await {
-                    tracing::warn!(error = %e, "scheduler: enqueue failed");
-                }
+            if let Some((name, slot)) = current_slot(schedule, unix)
+                && let Err(e) = enqueue_slot(&db, schedule.kind, &name, slot, now).await
+            {
+                tracing::warn!(error = %e, schedule = %name, "scheduler: enqueue failed");
             }
         }
         tokio::select! {
