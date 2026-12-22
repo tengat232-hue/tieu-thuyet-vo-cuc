@@ -22,7 +22,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 ## What to provide
 - `e2e/ic3/publish.spec.ts`:
   1. load story page S and the current last chapter twice, with `Accept-Encoding: gzip` and without it, until `X-Cache-Status` is `HIT`;
-  2. run `vocuc publish` for S;
+  2. request the next chapter **before it exists**, twice, and assert 404; then run `vocuc publish` for S;
   3. poll the jobs table until `catalog.revalidate_pages` has finished (≤ 10 s);
   4. assert that the story page now lists the new chapter and that the new chapter page returns 200;
   5. count server renders of the new chapter from the web log: **exactly 1**, done by the warm-up;
@@ -36,7 +36,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 `e2e/ic3/**`
 
 ## Acceptance criteria
-1. The new chapter is visible on the story page within 10 s of publishing, without restarting anything.
+1. The new chapter is visible on the story page within 10 s of publishing, without restarting anything, and its own page returns 200 although it was requested and answered 404 before the publish.
 2. Exactly one server render of the new chapter, even under 200 concurrent requests.
 3. The previous chapter's next link is updated within 10 s, as seen through nginx, after the first and after the second publish.
 4. The jobs table shows the handler finished, with no dead jobs.
@@ -45,6 +45,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 
 ## Required tests
 - `ic3.visible_within_10s`
+- `ic3.early_404_replaced`
 - `ic3.single_render_after_warm`
 - `ic3.single_render_under_200_concurrent`
 - `ic3.prev_chapter_next_link_updated`

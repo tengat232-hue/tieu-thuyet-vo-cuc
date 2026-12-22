@@ -50,6 +50,23 @@ URLs follow 03-SCREENS §1 (Vietnamese, no diacritics).
 | Auth pages | static shell + client form | — | — |
 | Account, Studio, Staff, Admin | client-rendered behind auth | — | all |
 
+### 2.1 Caching model
+
+*Decided by the chief engineer, 2026-12-22, for the pinned Next.js 16.5.3. "Measured" refers to [this CI run](https://github.com/tengat232-hue/tieu-thuyet-vo-cuc/actions/runs/51126067167).*
+
+`cacheComponents` stays **off**. Public pages use ISR with `generateStaticParams` returning `[]`, and `cachePage()` attaches the id tags after the fetch (M0-15).
+
+| | ISR with `cachePage()` (chosen) | Cache Components |
+|---|---|---|
+| Id tags known only after the fetch | works (measured) | works (measured) |
+| `dynamic = "force-dynamic"` in the revalidation route (M0-17) | works | build fails (measured) |
+| Build without a running API | works (measured) | needs placeholder parameters (documented) |
+| A missing page answers 404 | yes (measured) | yes in our test, but only while nothing streams (documented) |
+
+- **Trade-off:** `cachePage()` relies on `unstable_cache`, and the Next.js documentation says the next major version turns Cache Components on everywhere. Only `src/lib/cache-page.ts` and the `generateStaticParams` lines would change then: `cachePage` becomes `cacheTag` + `cacheLife`.
+- **Change our mind when** we upgrade to the next major version, or a public page needs a cached part and a per-request part in one response.
+- After `revalidateTag(tag, { expire: 0 })` the next request waits for a fresh render; 50 simultaneous requests caused one render (measured). If the API is down at that moment the answer is 500, not the old page (measured), so nginx must serve its own copy (M0-21).
+
 Revalidation: the worker calls `POST /api/revalidate` with `{tags: [...]}` and the shared secret; the handler calls `revalidateTag` for each (BACKEND §5).
 
 Sitemaps: `sitemap.ts` produces a sitemap index split by 10,000 stories; chapter URLs listed per story. Staff/Studio/Admin and the test site are `noindex`.
@@ -63,7 +80,7 @@ Sitemaps: `sitemap.ts` produces a sitemap index split by 10,000 stories; chapter
 
 - Both clients are thin wrappers over `fetch`, typed by the generated OpenAPI types; no hand-written response shapes.
 - Errors are mapped from `error.code` to the dictionary (`i18n/vi.ts`); unknown codes fall back to the generic message with the request ID.
-- `serverApi` tags every fetch with id-based tags from `src/lib/cache-tags.ts` (`story:{id}`, `genre:{id}`, `rankings:{kind}`, …), the list shared with the backend (INTEGRATION §8.3), so revalidation is precise and survives slug changes.
+- Pages carry id-based tags from `src/lib/cache-tags.ts` (`story:{id}`, `genre:{id}`, `rankings:{kind}`, …), the list shared with the backend (INTEGRATION §8.3), so revalidation is precise and survives slug changes.
 
 ## 4. State management
 
@@ -97,7 +114,7 @@ Tiptap (ProseMirror) restricted to the block schema of ADR-008: paragraph, headi
 | Fonts | self-hosted, Vietnamese subsets, `font-display: swap`, `size-adjust` fallbacks; Noto Serif only on the reader |
 | Heavy libraries | Tiptap, TanStack Query, charts, form libraries load only in Studio/Staff/Admin route groups |
 | Streaming | slow sections (comments, recommendations) stream behind skeletons |
-| Failures | every data section has loading / empty / error states (05-COPY §6); ISR keeps serving the last good page if the API is down |
+| Failures | every data section has loading / empty / error states (05-COPY §6); if the API is down, nginx keeps serving its last good copy (§2.1) |
 
 ## 8. Testing
 
