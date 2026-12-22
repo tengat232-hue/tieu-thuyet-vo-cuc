@@ -4,7 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
-use kernel::{CacheTag, StoryId};
+use kernel::{CacheTag, ChapterId, StoryId};
 use platform::SubscriptionDef;
 use platform::jobs::{JobContext, JobError, JobHandlerDef};
 use platform::ports::PortError;
@@ -46,29 +46,22 @@ fn revalidate_pages(
         let event: ChapterPublishedV1 = serde_json::from_value(data)
             .map_err(|e| JobError::Permanent(anyhow::Error::from(e)))?;
 
-        let tags = [
-            CacheTag::Chapter(event.chapter_id),
-            CacheTag::StoryChapters(event.story_id),
-            CacheTag::Story(event.story_id),
-            CacheTag::Home,
-            CacheTag::Latest,
-        ];
-        ctx.ports
-            .page_revalidator
-            .revalidate(&tags)
-            .await
-            .map_err(map_port_error)?;
-
         let mut conn = ctx
             .db
             .pool()
             .acquire()
             .await
             .map_err(|e| JobError::Retry(anyhow::Error::from(e)))?;
-        let pages = affected_pages(&mut conn, &event)
+        let Affected { tags, pages } = affected(&mut conn, &event)
             .await
             .map_err(JobError::Retry)?;
         drop(conn);
+
+        ctx.ports
+            .page_revalidator
+            .revalidate(&tags)
+            .await
+            .map_err(map_port_error)?;
 
         let paths: Vec<String> = pages.iter().map(|p| p.path.clone()).collect();
         let report = ctx
@@ -102,60 +95,69 @@ struct Page {
     gone: bool,
 }
 
-/// Every page whose content changed, from the current state of the database.
-async fn affected_pages(
-    conn: &mut PgConnection,
-    event: &ChapterPublishedV1,
-) -> anyhow::Result<Vec<Page>> {
-    let home = Page {
-        path: "/".to_owned(),
-        gone: false,
-    };
-    let stories = crate::api::story_refs(conn, &[event.story_id]).await?;
-    let Some(story) = stories.into_iter().next() else {
-        return Ok(vec![home]);
-    };
-    let chapters = crate::api::chapter_refs(conn, &[event.chapter_id]).await?;
-    let chapter = chapters.first();
-    let number = chapter.and_then(|c| c.number).unwrap_or(event.number);
-    let (prev, next) = published_neighbours(conn, event.story_id, number).await?;
-
-    let chapter_page = |n: u32, gone: bool| Page {
-        path: format!("/truyen/{}/chuong-{n}", story.slug),
-        gone,
-    };
-    let mut pages = vec![chapter_page(number, !chapter.is_some_and(|c| c.visible))];
-    pages.extend(
-        [prev, next]
-            .into_iter()
-            .flatten()
-            .map(|n| chapter_page(n, !story.visible)),
-    );
-    pages.push(Page {
-        path: format!("/truyen/{}", story.slug),
-        gone: !story.visible,
-    });
-    pages.push(home);
-    Ok(pages)
+/// What one publish changed.
+struct Affected {
+    tags: Vec<CacheTag>,
+    pages: Vec<Page>,
 }
 
-/// Nearest published chapter numbers around `number` (index `(story_id, number)`).
+/// Every tag and page whose content changed, from the current database state.
+async fn affected(conn: &mut PgConnection, event: &ChapterPublishedV1) -> anyhow::Result<Affected> {
+    let mut tags = vec![CacheTag::Chapter(event.chapter_id)];
+    let mut pages = Vec::new();
+    let stories = crate::api::story_refs(conn, &[event.story_id]).await?;
+    if let Some(story) = stories.into_iter().next() {
+        let chapters = crate::api::chapter_refs(conn, &[event.chapter_id]).await?;
+        let chapter = chapters.first();
+        let number = chapter.and_then(|c| c.number).unwrap_or(event.number);
+        let chapter_page = |n: u32, gone: bool| Page {
+            path: format!("/truyen/{}/chuong-{n}", story.slug),
+            gone,
+        };
+        pages.push(chapter_page(number, !chapter.is_some_and(|c| c.visible)));
+        for (id, n) in published_neighbours(conn, event.story_id, number).await? {
+            tags.push(CacheTag::Chapter(id));
+            pages.push(chapter_page(n, !story.visible));
+        }
+        pages.push(Page {
+            path: format!("/truyen/{}", story.slug),
+            gone: !story.visible,
+        });
+    }
+    tags.extend([
+        CacheTag::Story(event.story_id),
+        CacheTag::Home,
+        CacheTag::Latest,
+    ]);
+    pages.push(Page {
+        path: "/".to_owned(),
+        gone: false,
+    });
+    Ok(Affected { tags, pages })
+}
+
+/// Nearest published chapters before and after `number`, in that order.
+/// Two lookups on the index `(story_id, number)`.
 async fn published_neighbours(
     conn: &mut PgConnection,
     story: StoryId,
     number: u32,
-) -> anyhow::Result<(Option<u32>, Option<u32>)> {
-    let (prev, next): (Option<i32>, Option<i32>) = sqlx::query_as(
-        "select \
-           (select max(number) from catalog.chapters \
-             where story_id = $1 and state = 'published' and number < $2), \
-           (select min(number) from catalog.chapters \
-             where story_id = $1 and state = 'published' and number > $2)",
+) -> anyhow::Result<Vec<(ChapterId, u32)>> {
+    let rows: Vec<(uuid::Uuid, i32)> = sqlx::query_as(
+        "(select id, number from catalog.chapters \
+           where story_id = $1 and state = 'published' and number < $2 \
+           order by number desc limit 1) \
+         union all \
+         (select id, number from catalog.chapters \
+           where story_id = $1 and state = 'published' and number > $2 \
+           order by number limit 1) \
+         order by number",
     )
     .bind(story)
     .bind(i32::try_from(number)?)
-    .fetch_one(conn)
+    .fetch_all(conn)
     .await?;
-    let as_u32 = |n: Option<i32>| n.and_then(|n| u32::try_from(n).ok());
-    Ok((as_u32(prev), as_u32(next)))
+    rows.into_iter()
+        .map(|(id, n)| Ok((ChapterId::from_uuid(id), u32::try_from(n)?)))
+        .collect()
 }
