@@ -39,9 +39,9 @@ row() { awk -F, -v n="$1" '$2 == n' "$tmp/out.csv" | sed -n "$2p" | cut -d, -f2-
 start="$(date +%s%3N)"
 run 4 & pid=$!
 sleep 1.6
-# the web container is restarted: gone for a moment, then back with new counters and a new process
+# the web container is replaced: gone for a moment, then back with a new id, new counters and a new process
 sed -i '/web$/d' "$tmp/containers"; rm -r "$P/22" "$C/user.slice/docker-bbb.scope"
-sleep 1; container bbb 33 web 1000 0 0
+sleep 1; container ccc 33 web 1000 0 0
 wait "$pid" || fail "the collector failed"
 took=$(( $(date +%s%3N) - start ))
 [ "$took" -ge 3000 ] && [ "$took" -le 7000 ] || fail "ran $took ms instead of about 4 s"
@@ -53,7 +53,7 @@ took=$(( $(date +%s%3N) - start ))
 [ "$(row web 1 | cut -d, -f1-3)" = "web,9000000,3" ] || fail "web without a limit: $(row web 1)"
 [ "$(row web 1 | cut -d, -f5)" = 24576000000 ] || fail "web without a memory limit: $(row web 1)"
 web_last="$(awk -F, '$2 == "web"' "$tmp/out.csv" | tail -1 | cut -d, -f3)"
-[ "$web_last" = 1000 ] || fail "the restarted container was not found again"
+[ "$web_last" = 1000 ] || fail "the new container was not found"
 hosts="$(awk -F, '$2 == "host"' "$tmp/out.csv" | wc -l)"; webs="$(awk -F, '$2 == "web"' "$tmp/out.csv" | wc -l)"
 [ "$hosts" -ge 3 ] && [ "$hosts" -le 6 ] && [ "$webs" -lt "$hosts" ] || fail "rows: host $hosts, web $webs"
 if awk -F, 'NF != 9' "$tmp/out.csv" | grep -q .; then fail "a row has not 9 columns"; fi

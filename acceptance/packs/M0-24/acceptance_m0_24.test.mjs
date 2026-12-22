@@ -204,6 +204,7 @@ describe("evaluate", () => {
   it("L5 is judged on the API log", () => {
     assert.equal(verdict("l5", [l5()], "PASS").stages.reads.n, 2500);
     verdict("l5", [l5({ countedReads: 2399 })], "FAIL", /2399|count/i);
+    verdict("l5", [l5({ countedReads: 2401 })], "FAIL", /2401|count/i);
     verdict("l5", [l5({ expectedReads: undefined, countedReads: undefined })], "FAIL", /count|expected/i);
     assert.equal(only("l5", [l5({}, { ms: 5 })]).status, "FAIL", "5 ms is not below 5 ms");
     assert.equal(only("l5", [l5({}, { route: "/api/v1/stories/{slug}" })]).status, "FAIL");
