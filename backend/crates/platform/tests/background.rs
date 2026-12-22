@@ -114,8 +114,11 @@ async fn start_runs_every_task_and_stop_waits_for_them() {
 async fn no_background_tasks_is_fine() {
     let t = TestDb::new().await;
     let tasks = BackgroundTasks::start(&[module("a", &[])], &state(&t));
-    assert!(tasks.names().is_empty());
-    assert!(tasks.stop(Duration::from_millis(10)).await.is_empty());
+    assert_eq!(tasks.names(), Vec::<&str>::new());
+    assert_eq!(
+        tasks.stop(Duration::from_millis(10)).await,
+        Vec::<&str>::new()
+    );
 }
 
 // ---- a task that ignores the token is aborted at the deadline
@@ -172,7 +175,7 @@ static PANICS: [BackgroundDef; 1] = [BackgroundDef {
 async fn a_panicked_task_is_not_reported_as_unfinished() {
     let t = TestDb::new().await;
     let tasks = BackgroundTasks::start(&[module("p", &PANICS)], &state(&t));
-    assert!(tasks.stop(Duration::from_secs(5)).await.is_empty());
+    assert_eq!(tasks.stop(Duration::from_secs(5)).await, Vec::<&str>::new());
 }
 
 #[test]
