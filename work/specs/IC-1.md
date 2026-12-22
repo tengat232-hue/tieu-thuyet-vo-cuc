@@ -35,6 +35,13 @@ This checkpoint proves that the backend pieces work together on a real database:
 3. Unknown slug → 404 envelope; bad chapter number → 422; both with a matching request ID.
 4. The suite is deterministic (same seed, same result) and runs in < 60 s.
 
+## Pinned by the acceptance pack
+- **Runner & CI integration:** `acceptance/packs/IC-1/api.test.ts` installs to `e2e/ic1/api.test.ts` and runs under Vitest in Node via `frontend`'s already-installed Vitest (`--config ../e2e/vitest.config.ts ../e2e/ic1/api.test.ts`), so CI's `acceptance` job runs it directly with PostgreSQL and `vocuc` without editing `.github/`. The coder adds `e2e/vitest.config.ts`, `e2e/package.json`, `e2e/README.md`, and adds `just e2e-ic` (runs `e2e/ic*/` unconditionally) and updates `just e2e` to run `e2e/ic*/` when `VOCUC_TEST_DATABASE_URL` is set so the Playwright-only CI job stays green (`allowed_protected_paths: ["justfile"]`).
+- **Isolation & cleanup:** Creates a fresh temporary PostgreSQL database (`vocuc_ic1_<hex>`) via `psql` against `VOCUC_TEST_DATABASE_URL`, runs `vocuc migrate` and `vocuc seed --test-data --stories 20 --chapters 5 --seed 7` in a temp dir, spawns `vocuc serve` on an ephemeral `127.0.0.1` port, waits up to `15 s` for `/ready == 200`, and cleans up the process, database, and temp dir in `afterAll`.
+- **Self-contained OpenAPI 3.1 validation:** Validates all 20 story responses and all 100 chapter responses (`120` total) against `backend/openapi.json` (`$ref`, `type` including union arrays, `required`, `properties`, `items`, `minimum`, RFC 3339 `date-time`, and `uuid`), plus `Cache-Control` (`s-maxage=60` on 200, `s-maxage=30` on 404).
+- **Chains & error envelopes:** Walks `next` (`1→5`) and `prev` (`5→1`) for all 20 stories with cycle detection; checks `404` (`catalog.story_not_found`, `catalog.chapter_not_found`), `422` (`catalog.bad_chapter_number` for `0`, `abc`, `-1`, `100001` with `fields.number`, and `catalog.bad_slug` for `BAD_SLUG` with `fields.slug`), and `error.requestId === x-request-id` for both caller-supplied and auto-generated IDs.
+- **Test names:** Uses Vitest `describe("ic1")` + `it("<name>")` (`ic1 > all_stories_schema_valid`, etc.), matching the repo's frontend pack naming convention (`M0-14`, `M0-17`, `M0-32`).
+
 ## Required tests
 - `ic1.all_stories_schema_valid`
 - `ic1.all_chapters_schema_valid`
