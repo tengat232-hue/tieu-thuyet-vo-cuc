@@ -40,6 +40,8 @@ if ! command -v dockerd-rootless-setuptool.sh > /dev/null; then
 fi
 # Ubuntu only: allow user namespaces for programs without an AppArmor profile (Oracle Linux has no such rule).
 sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
+# GitHub's image points every user at the runner account's XDG folders; a normal server does not.
+sudo sed -i '/^XDG_/d' /etc/environment
 sudo useradd -m -s /bin/bash "$U"; ID="$(id -u "$U")"
 sudo install -D -m 644 deploy/agent/user-delegate.conf "/etc/systemd/system/user@$ID.service.d/50-vocuc.conf"
 sudo systemctl daemon-reload
