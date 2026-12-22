@@ -36,20 +36,24 @@ pub struct SeedReport {
     pub manifest: Vec<SeedManifestEntry>,
 }
 
-struct Rng(u64);
+/// Deterministic picker: hashes (seed, counter) with the standard
+/// library hasher, so there is no hand-rolled arithmetic to get wrong.
+struct Rng {
+    seed: u64,
+    counter: u64,
+}
 
 impl Rng {
-    fn next(&mut self) -> u64 {
-        // xorshift64*: deterministic across platforms.
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    fn new(seed: u64) -> Self {
+        Self { seed, counter: 0 }
     }
     fn below(&mut self, n: usize) -> usize {
-        usize::try_from(self.next() % u64::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0)
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.seed.hash(&mut hasher);
+        self.counter.hash(&mut hasher);
+        self.counter += 1;
+        usize::try_from(hasher.finish() % u64::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0)
     }
 }
 
@@ -79,8 +83,7 @@ async fn insert_chapters(
 ) -> Result<(), AppError> {
     let pick = |rng: &mut Rng| syllables[rng.below(syllables.len())];
     // Chapters in chunks of 1,000.
-    let mut done = 0;
-    while done < opts.chapters {
+    for done in (0..opts.chapters).step_by(1_000) {
         let chunk = (opts.chapters - done).min(1_000);
         let mut chapter_ids = Vec::with_capacity(chunk);
         let mut story_ids = Vec::with_capacity(chunk);
@@ -233,12 +236,14 @@ async fn seed_tx(
         if slug.is_empty() {
             slug = format!("truyen-{}", story_index + 1);
         }
-        let base_slug = slug.clone();
-        let mut suffix = 2;
-        while !used_slugs.insert(slug.clone()) {
-            slug = format!("{base_slug}-{suffix}");
-            suffix += 1;
+        if used_slugs.contains(&slug) {
+            let base_slug = slug.clone();
+            slug = (2..)
+                .map(|suffix| format!("{base_slug}-{suffix}"))
+                .find(|candidate| !used_slugs.contains(candidate))
+                .unwrap_or(base_slug);
         }
+        used_slugs.insert(slug.clone());
         let story_id = StoryId::new();
         let author = author_ids[story_index % author_ids.len()];
         let progress = ["ongoing", "completed", "hiatus"][rng.below(3)];
@@ -285,7 +290,7 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     }
     let syllables: &'static [&'static str] =
         SYLLABLE_LIST.get_or_init(|| SYLLABLES.lines().filter(|l| !l.is_empty()).collect());
-    let mut rng = Rng(opts.seed | 1);
+    let mut rng = Rng::new(opts.seed);
     let manifest_path = opts.manifest_path.clone();
     let opts = opts.clone();
     let report = platform::with_tx(db, |conn| {
@@ -301,4 +306,3 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     .map_err(|e| AppError::internal(e.into()))?;
     Ok(report)
 }
-
