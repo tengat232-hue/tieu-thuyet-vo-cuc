@@ -18,7 +18,7 @@ def broken_links():
 def board_mismatches():
     board = open("work/BOARD.md", encoding="utf-8").read()
     rows = {m.group(1): sorted(x.strip() for x in m.group(2).split(",") if x.strip() not in ("—", ""))
-            for m in re.finditer(r"^\| ((?:M0|IC)-\d+) \| [^|]+ \| \w+ \| ([^|]+) \|", board, re.M)}
+            for m in re.finditer(r"^\| ((?:M0|IC)-\d+[a-z]?) \| [^|]+ \| \w+ \| ([^|]+) \|", board, re.M)}
     out = []
     for f in glob.glob("work/specs/*.md"):
         mid = os.path.basename(f)[:-3]

@@ -1,7 +1,7 @@
 # IC-3 — Checkpoint: publish → event → revalidate → warm → new chapter visible, one render
 
 - Layer: e2e
-- Depends on: IC-2, M0-10, M0-17, M0-18, M0-21
+- Depends on: IC-2, M0-05a, M0-10, M0-17, M0-18, M0-21
 - Status: approved (owner, by merging the M0 spec set)
 - Size check: `e2e/ic3/` only
 

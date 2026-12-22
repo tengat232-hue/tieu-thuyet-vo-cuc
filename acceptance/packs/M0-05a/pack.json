@@ -1,0 +1,47 @@
+{
+  "module": "M0-05a",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_05a.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_05a.rs"
+    },
+    {
+      "src": "acceptance_m0_05a_server.rs",
+      "dest": "backend/crates/server/tests/acceptance_m0_05a_server.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_05a"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_m0_05a_server"
+    }
+  ],
+  "tests": [
+    "slots::not_repeated_after_finish",
+    "slots::cron_not_repeated_after_finish",
+    "slots::second_scheduler_and_restart",
+    "slots::enqueue_failure_keeps_slot_open",
+    "slots::clock_backwards_enqueues_nothing",
+    "slots::one_row_per_schedule",
+    "lease::stale_worker_cannot_finish",
+    "lease::stale_worker_cannot_fail",
+    "lease::covers_longest_timeout",
+    "crash::worker_process_entry",
+    "crash::aborting_job_goes_dead",
+    "crash::lost_on_last_attempt_goes_dead",
+    "crash::panicking_handler_keeps_slot",
+    "crash::reported_failures_are_not_crashes",
+    "events::jobs_retry_for_a_day",
+    "server_crate::known_migrations_match_files"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
