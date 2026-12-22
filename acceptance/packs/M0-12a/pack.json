@@ -1,0 +1,26 @@
+{
+  "module": "M0-12a",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_12a.rs",
+      "dest": "backend/crates/modules/stats/tests/acceptance_m0_12a.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "stats",
+      "test_target": "acceptance_m0_12a"
+    }
+  ],
+  "tests": [
+    "partition::app_role_rotates_and_flushes",
+    "partition::app_role_has_no_ddl",
+    "partition::other_roles_cannot_call",
+    "partition::concurrent_calls_succeed"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
