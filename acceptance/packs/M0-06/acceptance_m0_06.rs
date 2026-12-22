@@ -748,7 +748,10 @@ mod cli {
     }
 
     /// Starts `vocuc serve` on a free port and waits until /health answers 200.
-    async fn spawn_serve(t: &TestDb, extra_env: &[(&str, &str)]) -> (ChildGuard, std::net::SocketAddr) {
+    async fn spawn_serve(
+        t: &TestDb,
+        extra_env: &[(&str, &str)],
+    ) -> (ChildGuard, std::net::SocketAddr) {
         let probe = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = probe.local_addr().unwrap();
         drop(probe);
