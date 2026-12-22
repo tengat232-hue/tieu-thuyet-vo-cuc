@@ -1,0 +1,4 @@
+# Copy to /etc/nginx/vocuc/refresh-listen.conf and fill in the address the worker reaches
+# the host at (DEPLOYMENT §2). One allow line per permitted address.
+listen 192.0.2.10:8008;
+allow 192.0.2.10;
