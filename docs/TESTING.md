@@ -21,7 +21,7 @@ Contents:
 | **Acceptance packs (chief engineer, protected)** | `acceptance/packs/<ID>/` (ADR-048) | CI `acceptance` (strict: every named test must report ok) |
 | Coder's own extra tests | the coder, in addition to the pack | `just test` (CI `check-backend`, `check-frontend`) |
 | Integration tests on a real PostgreSQL 18 | the specs (TestDb, M0-04) | CI with a `postgres:18` service |
-| Property tests (proptest / fast-check, fixed seed, reference model) | specs + ALGORITHMS-MATH | `just test` |
+| Property tests (proptest / fast-check, random seeds, the failing seed is printed; reference model) | specs + ALGORITHMS-MATH | `just test` |
 | **Shared test vectors** | `testdata/vectors/*.json` (§2) | `just test` (each consumer has a `vectors::*` test) |
 | **Mutation testing** of the changed code | §3 | CI `mutation-backend`, `mutation-frontend` |
 | Run-for-real scripts | specs, under `scripts/tests/` or Playwright | CI `script-tests`, `e2e` |
@@ -132,7 +132,7 @@ Why this is meaningful: most real bugs are small, and tests that detect small fa
 |---|---|---|
 | **Critical**: counting, text, documents, events, jobs, viewer keys, verdicts; later auth, permissions, rankings, rate limits, media validation | **100% of non-equivalent mutants** | each survivor must be shown to be **equivalent** (behaviour cannot change), with a one-line argument, and the verifier agrees |
 | Other product code | **≥ 85%** | listed in the report, with a sentence each |
-| Infrastructure-only modules (scripts, compose, nginx, workflows) | not applicable | — |
+| Infrastructure-only modules (scripts, compose, nginx, workflows) | not applicable; instead the pack **injects faults** (upstream down, a full disk, a killed process, a second run) and hand-made broken versions of the reference must fail (#123) | — |
 
 M0 critical modules: M0-05, M0-07, M0-12, M0-14, M0-23, M0-28, M0-29, M0-31.
 

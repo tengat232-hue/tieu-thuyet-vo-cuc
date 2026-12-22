@@ -175,7 +175,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 Exact algorithms, formulas and their cost on this machine: [ALGORITHMS.md](ALGORITHMS.md) (ADR-044).
 
-**Search** (ADR-013): `tsvector` on title (A), pen name (B), tags (C), synopsis (D) with `simple` + `unaccent` ("vo cuc" finds "Vô Cực"); trigram similarity on the title when full-text finds few results ("kiem ton" ~ "Kiếm Tôn"); ranking = text relevance × log(popularity) × freshness, exact title match first; suggestions = prefix match, top 8, cached 60 s, < 50 ms target. Upgrade to Meilisearch behind the same port past ~50,000 stories or p95 > 200 ms.
+**Search** (ADR-013): `tsvector` on title (A), pen name (B), tags (C), synopsis (D) with `simple` + `unaccent` ("vo cuc" finds "Vô Cực"); similarity word by word on the title when full-text finds few results ("kiem ton" ~ "Kiếm Tôn"); ranking = text relevance × log(popularity) × freshness, exact title match first; suggestions = prefix match, top 8, cached 60 s, < 50 ms target. Upgrade to Meilisearch behind the same port past ~50,000 stories or p95 > 200 ms.
 
 **Hot ranking** (worker, every 10 min, ADR-012): exponentially decayed engagement with a 12-hour half-life, `hot = Σ_k ω_k · Σ_events w·2^(−age/12h)` over reads (1), follows (5), comments (3), ratings (4) and qualifying chapters (30), kept as log-domain sums updated at each flush (ALGORITHMS-MATH §3).
 - A chapter counts only if it has ≥ 1,000 words, and at most once per 6 hours, which bounds its total influence to 3.41 × its weight (stops gaming with tiny chapters).

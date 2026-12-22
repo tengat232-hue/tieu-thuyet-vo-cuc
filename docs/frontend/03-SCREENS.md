@@ -16,7 +16,7 @@ URLs are Vietnamese, lowercase, no diacritics (good for sharing and SEO). Slugs 
 | `/moi-cap-nhat` | Latest updates | ISR 60s | — |
 | `/tim-kiem?q=` | Search results | SSR, cache 30s | — |
 | `/truyen/[story]` | Story detail | ISR 300s + islands | — |
-| `/truyen/[story]/chuong-[n]` | Chapter reader | ISR on-demand | — |
+| `/truyen/{slug}/chuong-{n}` | Chapter reader | ISR on-demand | — |
 | `/tac-gia/[author]` | Author public profile | ISR 300s | — |
 | `/dang-nhap`, `/dang-ky`, `/quen-mat-khau`, `/dat-lai-mat-khau` | Auth | static + client form | guest |
 | `/tu-sach` | Bookshelf (`?tab=dang-doc|yeu-thich|lich-su`) | CSR | reader |
@@ -117,7 +117,7 @@ Laptop                                          Phone
 - **States:** story hidden by moderation → 410 page "Truyện không còn khả dụng"; unknown slug → 404 with search box.
 - **SEO:** `Book` structured data (name, author, genre, aggregateRating), canonical URL, Open Graph image = cover.
 
-### 2.4 Chapter reader `/truyen/[story]/chuong-[n]`
+### 2.4 Chapter reader `/truyen/{slug}/chuong-{n}`
 Detailed in [04-READER.md](04-READER.md).
 
 ### 2.5 Search

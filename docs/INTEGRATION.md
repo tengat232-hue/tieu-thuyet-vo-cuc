@@ -191,6 +191,7 @@ Signatures below omit `conn`/`ctx` for brevity: queries take `conn`, commands ta
 - **Fan-out:** `emit` inserts one job per subscribed handler, using the subscription table built at startup (§4), so each consumer retries independently.
 - **Envelope:** job `kind` = handler kind; `payload` = `{ "event": "<KIND>", "eventId": "<uuidv7>", "occurredAt": "<ts>", "data": { … } }`.
 - **Payload:** ids plus the few facts needed for routing. Consumers re-read the current state through facades and must not trust mutable fields in old events.
+- **Dedupe key of a job:** it names **one event or one time slot** (`event id`, `schedule:slot`). A key such as "refresh story X" is not allowed: a request that arrives while such a job is already running is dropped, and its change is never processed (#127).
 - **Delivery:** at least once, with no ordering guarantee. Handlers are idempotent: they use `eventId` as the dedupe key, or design natural idempotency.
 - **Versioning:** the kind ends with `.vN`. An incompatible change creates `.vN+1`; the producer emits both until every consumer has moved; then the old one is removed.
 - **Golden files:** every event has `backend/contracts/events/<kind>.json`. The producer's test asserts that its serialization equals the file, and each consumer's test deserializes the file (§9).
