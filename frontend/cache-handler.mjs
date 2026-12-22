@@ -10,17 +10,6 @@ import { deserialize, serialize } from "node:v8";
 const TAGS_HEADER = "x-next-cache-tags";
 const TAGS_FILE = "tags.json";
 
-/** v8 gives back plain byte arrays; Next.js expects Buffers. */
-function revive(value) {
-  if (value instanceof Uint8Array) return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-  if (value instanceof Map) return new Map([...value].map(([k, v]) => [k, revive(v)]));
-  if (Array.isArray(value)) return value.map(revive);
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, revive(v)]));
-  }
-  return value;
-}
-
 class Store {
   constructor() {
     this.root = path.resolve(process.cwd(), process.env.VOCUC_PAGE_CACHE_DIR || ".next/cache/pages");
@@ -43,7 +32,7 @@ class Store {
 
   async open() {
     try {
-      const build = (await fs.readFile(path.join(process.cwd(), ".next/BUILD_ID"), "utf8")).trim();
+      const build = await fs.readFile(path.join(process.cwd(), ".next/BUILD_ID"), "utf8");
       this.dir = path.join(this.root, build);
       await fs.mkdir(this.dir, { recursive: true });
       for (const name of await fs.readdir(this.root)) {
@@ -53,7 +42,7 @@ class Store {
       for (const name of await fs.readdir(this.dir)) {
         const file = path.join(this.dir, name);
         if (name === TAGS_FILE) this.tags = new Map(JSON.parse(await fs.readFile(file, "utf8")));
-        else if (name.endsWith(".tmp")) await fs.rm(file, { force: true });
+        else if (name.endsWith(".tmp")) await this.unlink(name);
         else files.push({ name, stat: await fs.stat(file) });
       }
       files.sort((a, b) => a.stat.mtimeMs - b.stat.mtimeMs);
@@ -92,10 +81,15 @@ class Store {
 
   async evict() {
     while (this.bytes.trial + this.bytes.protected > this.limit * 0.98) {
-      const oldest = (this.trial.size > 0 ? this.trial : this.protected).keys().next().value;
+      // Never empty here: the protected segment alone stays below the limit.
+      const oldest = this.trial.keys().next().value;
       this.remove(oldest);
-      await fs.rm(path.join(this.dir, oldest), { force: true });
+      await this.unlink(oldest);
     }
+  }
+
+  unlink(name) {
+    return fs.rm(path.join(this.dir, name), { force: true });
   }
 
   /** Changes run one after the other; a failure is reported, never thrown. */
@@ -125,11 +119,11 @@ export default class CacheHandler {
     try {
       const bytes = await fs.readFile(path.join(store.dir, name));
       size = bytes.length;
-      entry = revive(deserialize(bytes));
+      entry = deserialize(bytes);
     } catch {
       await store.change(async () => {
         store.remove(name);
-        await fs.rm(path.join(store.dir, name), { force: true });
+        await store.unlink(name);
       });
       return null;
     }
@@ -146,7 +140,7 @@ export default class CacheHandler {
     await store.change(async () => {
       if (!data) {
         store.remove(name);
-        await fs.rm(path.join(store.dir, name), { force: true });
+        await store.unlink(name);
         return;
       }
       const header = data.headers?.[TAGS_HEADER];
