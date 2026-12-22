@@ -1,4 +1,4 @@
-//! Catalog HTTP routes and OpenAPI spec (M0-09 verify stub, DO NOT MERGE).
+//! Catalog HTTP routes and `OpenAPI` spec (M0-09 verify stub, DO NOT MERGE).
 
 mod chapters;
 
