@@ -1,0 +1,33 @@
+{
+  "module": "M0-27",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_27.rs",
+      "dest": "backend/crates/kernel/tests/acceptance_m0_27.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "kernel",
+      "test_target": "acceptance_m0_27"
+    }
+  ],
+  "tests": [
+    "capability::all_names_match_domain_table",
+    "capability::roundtrip_str",
+    "capability::set_contains_insert",
+    "actor::guest_requires_login_401",
+    "actor::user_without_cap_403",
+    "actor::user_with_cap_ok",
+    "page::limit_clamped",
+    "page::default_20",
+    "page::cursor_roundtrip",
+    "page::tampered_cursor_422",
+    "page::serializes_next_cursor_camel"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
