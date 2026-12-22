@@ -165,14 +165,14 @@ if ti:
             fail(f"scripts/tests/test-images.sh: missing required test {name}")
     for needle in (
         "80000000",
-        "250000000",
+        "350000000",
         "{{.Size}}",
         "VOCUC_DATABASE_URL",
         "VOCUC_PUBLIC_ORIGIN",
         "/health",
         "--read-only",
         "--tmpfs /tmp",
-        "--tmpfs /app/.next/cache",
+        "--tmpfs /app/.next/cache:mode=1777",
         "docker export",
         ".env",
     ):

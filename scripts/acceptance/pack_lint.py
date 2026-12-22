@@ -87,6 +87,15 @@ def check_pack(mid: str) -> tuple[list[str], list[str]]:
     if not pack.get("tests"):
         errors.append(f"{mid}: pack.json lists no tests")
 
+    needs = {"cargo": ("package", "test_target"), "script": ("script",), "vitest": ("test_files",), "playwright": ("test_files",)}
+    for suite in pack.get("suites", []):
+        runner = suite.get("runner")
+        if runner not in needs:
+            errors.append(f"{mid}: unknown runner {runner!r}")
+        for key in needs.get(runner, ()):
+            if key not in suite:
+                errors.append(f"{mid}: {runner} suite has no '{key}'")
+
     listed = set(pack.get("tests", []))
     rust_fn_names: set[str] = set()
     rust_listed_names: set[str] = set()
