@@ -121,10 +121,12 @@ describe("server", () => {
       expect(res.data.slug).toBe(STORY_SLUG);
     }
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit & { next?: { tags?: string[]; revalidate?: number | false } }];
     expect(String(url)).toBe(`http://api:8080/api/v1/stories/${STORY_SLUG}`);
-    expect(init?.credentials).toBe("omit");
-    expect(headerValue(init?.headers, "cookie")).toBeUndefined();
+    expect(init.method).toBe("GET");
+    expect(init.credentials).toBe("omit");
+    expect(headerValue(init.headers, "cookie")).toBeUndefined();
+    expect("revalidate" in (init.next ?? {})).toBe(false);
   });
 
   it("passes_tags_and_revalidate", async () => {
@@ -156,7 +158,7 @@ describe("server", () => {
     expect(init2.next?.revalidate).toBe(false);
 
     // Base URL without trailing /api/v1 also resolves cleanly without duplicating the prefix.
-    process.env.VOCUC_INTERNAL_API_URL = "http://api:8080/";
+    process.env.VOCUC_INTERNAL_API_URL = "http://api:8080///";
     fetchMock.mockResolvedValueOnce(jsonResponse(SAMPLE_STORY));
     await serverApi.get("/api/v1/stories/{slug}", { slug: STORY_SLUG }, { tags: ["home"] });
     expect(String(fetchMock.mock.calls[2][0])).toBe(`http://api:8080/api/v1/stories/${STORY_SLUG}`);
@@ -190,7 +192,8 @@ describe("server", () => {
           { "x-request-id": "hdr-422" },
         ),
       )
-      .mockResolvedValueOnce(new Response("<html>502</html>", { status: 502, headers: { "x-request-id": "hdr-502" } }));
+      .mockResolvedValueOnce(new Response("<html>502</html>", { status: 502, headers: { "x-request-id": "hdr-502" } }))
+      .mockResolvedValueOnce(jsonResponse({}, 500, { "x-request-id": "hdr-500" }));
     globalThis.fetch = fetchMock;
 
     const r1 = await serverApi.get("/api/v1/stories/{slug}", { slug: "missing" }, { tags: ["home"] });
@@ -216,6 +219,15 @@ describe("server", () => {
       expect(r3.error.code).toBe("internal.error");
       expect(r3.error.requestId).toBe("hdr-502");
       expect(r3.error.status).toBe(502);
+      expect(r3.error.message).toBe(errorText("internal.error", "hdr-502"));
+    }
+
+    const r4 = await serverApi.get("/api/v1/stories/{slug}", { slug: "empty" }, { tags: ["home"] });
+    expect(r4.ok).toBe(false);
+    if (!r4.ok) {
+      expect(r4.error.code).toBe("internal.error");
+      expect(r4.error.requestId).toBe("hdr-500");
+      expect(r4.error.status).toBe(500);
     }
   });
 
@@ -280,13 +292,18 @@ describe("browser", () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(jsonResponse(SAMPLE_STORY))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response("nope", { status: 404, headers: { "x-request-id": "br-404" } }));
     globalThis.fetch = fetchMock;
 
     const rGet = await browserApi.get("/api/v1/stories/{slug}", { slug: STORY_SLUG });
     expect(rGet.ok).toBe(true);
+    if (rGet.ok) {
+      expect((rGet.data as typeof SAMPLE_STORY).slug).toBe(STORY_SLUG);
+    }
     const [getUrl, getInit] = fetchMock.mock.calls[0];
     expect(String(getUrl)).toBe(`/api/v1/stories/${STORY_SLUG}`);
+    expect(getInit?.method).toBe("GET");
     expect(getInit?.credentials).toBe("same-origin");
 
     const rPost = await browserApi.post("/api/v1/reads", {
@@ -295,6 +312,18 @@ describe("browser", () => {
       scrollPct: 50,
     });
     expect(rPost.ok).toBe(true);
+    if (rPost.ok) {
+      expect(rPost.data).toBeUndefined();
+    }
+
+    const rErr = await browserApi.get("/api/v1/stories/{slug}", { slug: "missing" });
+    expect(rErr.ok).toBe(false);
+    if (!rErr.ok) {
+      expect(rErr.error.code).toBe("internal.error");
+      expect(rErr.error.requestId).toBe("br-404");
+      expect(rErr.error.status).toBe(404);
+      expect(rErr.error.message).toBe(errorText("internal.error", "br-404"));
+    }
     const [postUrl, postInit] = fetchMock.mock.calls[1];
     expect(String(postUrl)).toBe("/api/v1/reads");
     expect(postInit?.method).toBe("POST");
@@ -345,6 +374,7 @@ describe("errors", () => {
     expect(text).toBe(`Đã có lỗi xảy ra. Mã yêu cầu: ${reqId}`);
     expect(errorText("catalog.story_not_found", reqId)).toBe(errorMessages["catalog.story_not_found"]);
     expect(errorText("catalog.story_not_found", reqId).length).toBeGreaterThan(0);
+    expect(errorText("nonexistent.code")).toBe("Đã có lỗi xảy ra. Mã yêu cầu: không rõ");
   });
 });
 
