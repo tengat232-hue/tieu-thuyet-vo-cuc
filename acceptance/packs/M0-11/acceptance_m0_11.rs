@@ -307,7 +307,10 @@ mod seed {
                     );
                 }
             }
-            assert!(saw_diacritic, "seeded text must contain Vietnamese diacritics");
+            assert!(
+                saw_diacritic,
+                "seeded text must contain Vietnamese diacritics"
+            );
         })
         .await;
     }

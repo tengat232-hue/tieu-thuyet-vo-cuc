@@ -214,7 +214,11 @@ mod cli {
             );
             let _ = std::fs::remove_dir_all(&broken_cwd);
             let _ = std::fs::remove_dir_all(&cwd);
-            assert_eq!(err_status.code(), Some(1), "unexpected DB failure must exit 1, not 2");
+            assert_eq!(
+                err_status.code(),
+                Some(1),
+                "unexpected DB failure must exit 1, not 2"
+            );
         })
         .await
         .unwrap_or_else(|_| panic!("cli::seed_small_exit_0: timed out after {TEST_TIMEOUT:?}"));
