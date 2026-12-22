@@ -1,0 +1,39 @@
+{
+  "module": "M0-14",
+  "critical": true,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_14.test.tsx",
+      "dest": "frontend/src/lib/blocks/acceptance_m0_14.test.tsx"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/blocks/acceptance_m0_14.test.tsx"
+      ]
+    }
+  ],
+  "tests": [
+    "render > paragraph_id",
+    "render > heading_quote_scene_break",
+    "render > escapes_html",
+    "render > unknown_type_skipped",
+    "render > quote_newlines_br",
+    "render > valid_chapter_golden_fixture",
+    "marks > codepoint_offsets_vietnamese",
+    "marks > emoji_before_mark",
+    "marks > overlap_bold_italic_valid",
+    "marks > text_preserved",
+    "marks > vectors_split_marks",
+    "bench > render_3000_words_under_5ms"
+  ],
+  "coder_must_add": [
+    "frontend/src/lib/blocks/marks.ts exporting Mark, MarkSpan, Segment, and splitMarks(text, marks)",
+    "frontend/src/lib/blocks/render.tsx exporting ChapterContent({ doc }) as a pure React Server Component (no 'use client', no dangerouslySetInnerHTML)"
+  ],
+  "allowed_protected_paths": []
+}
