@@ -57,8 +57,11 @@ fn test_ctx(author: UserId, at: Timestamp) -> Ctx {
     Ctx {
         actor: Actor::User {
             id: author,
-            role: RoleKey::Author,
-            caps: kernel::CapabilitySet::new(),
+            roles: vec![RoleKey("author".to_owned())],
+            capabilities: kernel::CapabilitySet::new(),
+            verified: true,
+            mfa_at: None,
+            is_owner: false,
         },
         now: at,
         request_id: RequestId("acc-m0-18-req".to_owned()),
