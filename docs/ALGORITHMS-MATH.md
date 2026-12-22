@@ -61,6 +61,8 @@ Appendix A: the script.
 - M0-18 warms pages through it (`warm_base_url`). Theorem 2 holds only for pages that are actually refreshed, so a failed refresh is retried, not ignored.
 - A refresh replaces one stored copy. nginx must therefore keep exactly **one copy per page**, not one per `Accept-Encoding` (M0-21, "One copy per page"); otherwise δ applies only to the variant the refresh asked for.
 
+**These times hold only if nginx decides them.** Next.js sends its own `Cache-Control` (`s-maxage=31536000` for a chapter), and nginx prefers that header to `proxy_cache_valid`. M0-21 therefore ignores `Cache-Control` and `Expires` from upstream (measured in #117).
+
 **Lemma (takedowns).** If `proxy_cache_valid` covers only 200 responses, a refresh that receives 404 is not stored, and **the old 200 copy survives for the full TTL**. A hidden story would then stay visible for up to an hour.
 - M0-21 therefore caches 404 and 410 for 10 seconds, so the refresh replaces the entry with the 404.
 - The refresh must also run when a page disappears: M0-18 warms hidden pages too.
