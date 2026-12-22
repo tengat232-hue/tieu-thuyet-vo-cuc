@@ -15,7 +15,8 @@ use std::time::{Duration, Instant};
 
 use catalog::api::publish_new_chapter;
 use kernel::{
-    Actor, BlockDocument, CacheTag, ChapterId, Ctx, RequestId, RoleKey, StoryId, Timestamp, UserId,
+    Actor, BlockDocument, CacheTag, ChapterId, Ctx, ParagraphId, RequestId, RoleKey, StoryId,
+    Timestamp, UserId,
 };
 use platform::jobs::{
     JobContext, JobError, JobHandlerDef, NewJob, WorkerOptions, enqueue, run_worker,
@@ -58,7 +59,7 @@ fn test_ctx(author: UserId, at: Timestamp) -> Ctx {
         actor: Actor::User {
             id: author,
             roles: vec![RoleKey("author".to_owned())],
-            capabilities: kernel::CapabilitySet::new(),
+            capabilities: kernel::CapabilitySet::default(),
             verified: true,
             mfa_at: None,
             is_owner: false,
@@ -85,7 +86,7 @@ async fn seed_visible_story(
     first_number: i32,
 ) {
     let rev_id = Uuid::now_v7();
-    let doc = BlockDocument::from_plain_text("Chương mở đầu.").expect("doc");
+    let doc = BlockDocument::from_plain_text("Chương mở đầu.", ParagraphId::new);
     let doc_json = serde_json::to_value(&doc).unwrap();
     sqlx::query("insert into catalog.author_profiles (user_id, pen_name) values ($1, 'Tác Giả')")
         .bind(author_id)
@@ -195,13 +196,11 @@ async fn run_one_job(
 }
 
 async fn latest_job_id(db: &Db, kind: &str) -> i64 {
-    sqlx::query_scalar(
-        "select id from platform.jobs where kind = $1 order by id desc limit 1",
-    )
-    .bind(kind)
-    .fetch_one(db.pool())
-    .await
-    .expect("latest job id")
+    sqlx::query_scalar("select id from platform.jobs where kind = $1 order by id desc limit 1")
+        .bind(kind)
+        .fetch_one(db.pool())
+        .await
+        .expect("latest job id")
 }
 
 fn expected_tags(story_id: StoryId, chapter_id: ChapterId) -> Vec<CacheTag> {
@@ -282,7 +281,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Chương hai.").expect("doc");
+            let doc = BlockDocument::from_plain_text("Chương hai.", ParagraphId::new);
             let ch2 = platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -361,7 +360,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.").expect("doc");
+            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
             let ch2 = platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -426,7 +425,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.").expect("doc");
+            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
             platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -467,7 +466,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.").expect("doc");
+            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
             platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -508,7 +507,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.").expect("doc");
+            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
             let ch2 = platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -550,7 +549,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.").expect("doc");
+            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
             platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -567,7 +566,10 @@ mod jobs {
                 registry.job_handlers(),
             )
             .await;
-            assert!(state.finished && !state.dead, "noop must succeed: {state:?}");
+            assert!(
+                state.finished && !state.dead,
+                "noop must succeed: {state:?}"
+            );
         })
         .await;
     }
@@ -582,15 +584,13 @@ mod jobs {
                     .unwrap_or_else(|e| panic!("read {}: {e}", path.display())),
             )
             .expect("valid golden JSON");
-            let story = StoryId::from_uuid(
-                Uuid::parse_str(golden["storyId"].as_str().unwrap()).unwrap(),
-            );
+            let story =
+                StoryId::from_uuid(Uuid::parse_str(golden["storyId"].as_str().unwrap()).unwrap());
             let ch = ChapterId::from_uuid(
                 Uuid::parse_str(golden["chapterId"].as_str().unwrap()).unwrap(),
             );
-            let author = UserId::from_uuid(
-                Uuid::parse_str(golden["authorId"].as_str().unwrap()).unwrap(),
-            );
+            let author =
+                UserId::from_uuid(Uuid::parse_str(golden["authorId"].as_str().unwrap()).unwrap());
             let number = u32::try_from(golden["number"].as_u64().unwrap()).unwrap();
             let slug = "golden-story";
 
