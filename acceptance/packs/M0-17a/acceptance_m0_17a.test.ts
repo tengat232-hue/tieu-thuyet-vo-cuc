@@ -152,6 +152,8 @@ describe("handler", () => {
     await sleep(5);
     await cache().set("/one", null, saved);
     await cache().set("/two", page("two", "chapter:2"), saved);
+    const later = Date.now() / 1000 + 3600; // as if /two had been written an hour after the tag
+    for (const file of all()) fs.utimesSync(file, later, later);
     cache = await start();
     await cache().get("/two", PAGE);
     expect(journal().map((file) => fs.readFileSync(file, "utf8")).join(), "older than every entry").not.toContain("chapter:1");
