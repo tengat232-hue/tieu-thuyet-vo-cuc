@@ -1,0 +1,47 @@
+{
+  "module": "IC-2",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "stack.ts",
+      "dest": "frontend/e2e-stack/stack.ts"
+    },
+    {
+      "src": "ic2.setup.ts",
+      "dest": "frontend/e2e-stack/ic2.setup.ts"
+    },
+    {
+      "src": "ic2.config.ts",
+      "dest": "frontend/e2e-stack/ic2.config.ts"
+    },
+    {
+      "src": "ic2.spec.ts",
+      "dest": "frontend/e2e-stack/ic2.spec.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "playwright",
+      "cwd": "frontend",
+      "config": "e2e-stack/ic2.config.ts",
+      "test_files": [
+        "ic2.spec.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "ic2 > story_matches_api [laptop-1440]",
+    "ic2 > story_matches_api [pixel7-chromium]",
+    "ic2 > chapter_matches_api [laptop-1440]",
+    "ic2 > chapter_matches_api [pixel7-chromium]",
+    "ic2 > second_request_isr [laptop-1440]",
+    "ic2 > second_request_isr [pixel7-chromium]",
+    "ic2 > no_cookie_forwarded [laptop-1440]",
+    "ic2 > no_cookie_forwarded [pixel7-chromium]",
+    "ic2 > beacon_204 [laptop-1440]",
+    "ic2 > beacon_204 [pixel7-chromium]"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
