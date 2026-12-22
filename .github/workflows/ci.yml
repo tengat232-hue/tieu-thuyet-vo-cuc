@@ -395,7 +395,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           VOCUC_REPO_ROOT: ${{ github.workspace }}
         run: |
-          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||' | paste -sd, -)
+          # Next.js folders such as (public) and [story] are glob syntax: unescaped,
+          # they match nothing and those files would silently skip the gate.
+          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||; s/[][()]/?/g' | paste -sd, -)
           echo "mutating: $mutate"
           pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
           python3 - "$HEAD_REF" <<'PY'

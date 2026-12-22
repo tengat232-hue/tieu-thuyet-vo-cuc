@@ -452,8 +452,8 @@ Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendm
 | 22 | M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | any | `module/m0-13-next-skeleton` | READY |
 | 23 | M0-32 | API client, generated types, cache tags, error codes | fe | M0-13, M0-09 | any | `module/m0-32-api-client` | READY |
 | 24 | M0-14 | Chapter block renderer | fe | M0-32 | any | `module/m0-14-renderer` | READY |
-| 25 | M0-15 | Story page (ISR) | fe | M0-32 | any | `module/m0-15-story-page` | READY |
-| 26 | M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-31, M0-32 | any | `module/m0-16-chapter-page` | READY |
+| 25 | M0-15 | Story page (ISR) | fe | M0-17, M0-32 | any | `module/m0-15-story-page` | READY |
+| 26 | M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-15, M0-31, M0-32 | any | `module/m0-16-chapter-page` | READY |
 | 27 | M0-17 | Revalidation route `POST /api/revalidate` | fe | M0-32 | any | `module/m0-17-revalidate-route` | READY |
 | 28 | M0-19 | Container images (arm64) + release workflow | ops | M0-06, M0-13 | any | `module/m0-19-images` | READY |
 | 29 | M0-20 | Compose stack: limits, health checks, log rotation | ops | M0-19 | any | `module/m0-20-compose` | READY |
