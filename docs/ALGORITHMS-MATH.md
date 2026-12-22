@@ -315,9 +315,18 @@ Days to 90% full = (0.9·capacity − ℓ_t)/b_t, when b_t > 0.
 - Each scenario collects at least **2,000 samples per judged endpoint**. The number follows from the request rate, not from habit: 300 readers who think for 55 s on average make 5.45 page views per second, so L1 needs three runs of 10 minutes (about 2,450 story pages and 7,360 chapters).
 - A stage **passes only if the upper end of the interval** is under the target.
 
-**Requests in a queue are not independent.** The interval above assumes that they are. Simulated on an M/M/1 queue (250 runs of 3,000 samples), its upper end lay below the true p95 in 2% of the runs for independent samples, in 46% at a utilisation of 0.7 and in 62% at 0.9: near saturation, the rule passes systems that should fail. Therefore a stage must also pass two more checks:
-- **Batch means:** cut the samples, in time order, into 10 equal batches; take the p95 of each; the interval is mean ± 2.262·s/√10 (Student's t, 9 degrees of freedom). Its upper end must be under the target too. The miss rate falls to 5% at 0.5 and 15% at 0.7, but stays at 44% at 0.9.
-- **Headroom:** no container may use more than 70% of its CPU limit during the stage (ALGORITHMS.md §2). This covers the region where no statistic of this size is reliable. A stage without CPU figures cannot pass.
+**Requests in a queue are not independent.** The interval above assumes that they are. Near saturation it passes systems that should fail. Simulated on an M/M/1 queue whose true p95 is exactly the target (1,500 runs of 3,000 samples), share of runs that pass wrongly:
+
+| Utilisation | interval rule | batch means | both |
+|---|---|---|---|
+| independent samples | 2% | 8% | 2% |
+| 0.5 | 25% | 8% | 8% |
+| 0.7 | 40% | 17% | 17% |
+| 0.9 | 63% | 73% | 63% |
+
+ Therefore a stage must also pass two more checks:
+- **Batch means:** cut the samples, in time order, into 10 equal batches; take the p95 of each; the interval is mean ± 2.262·s/√10 (Student's t, 9 degrees of freedom). Its upper end must be under the target too.
+- **Headroom:** no container may use more than 70% of its CPU limit during the stage (ALGORITHMS.md §2). Above that, no statistic of this size is reliable, as the last row shows. A stage without CPU figures cannot pass.
 
 **Open or closed model (coordinated omission).** A closed test with N virtual users sends each user's next request only after the previous one returns. By the interactive response-time law, throughput is X = N / (R + Z), where R is the response time and Z the think time.
 - **When Z ≫ R** (readers who think for 20–90 s while R < 1 s), a slower server barely lowers X, so a closed model with think time is a faithful model of readers.
