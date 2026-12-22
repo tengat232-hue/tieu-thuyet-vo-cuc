@@ -21,7 +21,7 @@ export async function POST(req: Request): Promise<Response> {
   }
   const tags = body.tags as string[];
   for (const tag of tags) {
-    revalidateTag(tag);
+    revalidateTag(tag, { expire: 0 });
   }
   const durationMs = Math.round(performance.now() - started);
   console.info(`revalidated ${tags.length} tags in ${durationMs}ms`);
