@@ -221,7 +221,7 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn strip_line_comment(line: &str, marker: &str) -> &str {
+fn strip_line_comment<'a>(line: &'a str, marker: &str) -> &'a str {
     line.split(marker).next().unwrap_or(line)
 }
 
