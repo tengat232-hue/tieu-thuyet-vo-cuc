@@ -20,6 +20,7 @@ use sqlx::PgConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::Db;
+use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
 
@@ -77,6 +78,7 @@ pub struct JobContext {
     pub clock: Arc<dyn Clock>,
     pub job_id: i64,
     pub attempt: u16,
+    pub ports: Arc<Ports>,
 }
 
 pub type HandlerFn =
@@ -271,10 +273,21 @@ fn cleanup_handler(
     })
 }
 
-/// Run the worker loop until `shutdown` is cancelled; in-flight jobs
-/// are awaited (up to their handler timeout), no new ones claimed.
+/// Run the worker loop with `Noop` default ports (preserves M0-05/M0-29 signature).
 pub async fn run_worker(
     db: Db,
+    registry: Vec<JobHandlerDef>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    run_worker_with_ports(db, Arc::new(Ports::default()), registry, opts, shutdown).await;
+}
+
+/// Run the worker loop until `shutdown` is cancelled; in-flight jobs
+/// are awaited (up to their handler timeout), no new ones claimed.
+pub async fn run_worker_with_ports(
+    db: Db,
+    ports: Arc<Ports>,
     registry: Vec<JobHandlerDef>,
     opts: WorkerOptions,
     shutdown: CancellationToken,
@@ -292,6 +305,7 @@ pub async fn run_worker(
     let mut tasks = tokio::task::JoinSet::new();
     for slot in 0..concurrency {
         let db = db.clone();
+        let ports = Arc::clone(&ports);
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
         let shutdown = shutdown.clone();
@@ -311,6 +325,7 @@ pub async fn run_worker(
                                     clock: Arc::clone(&clock),
                                     job_id: job.id,
                                     attempt,
+                                    ports: Arc::clone(&ports),
                                 };
                                 match tokio::time::timeout(
                                     timeout,

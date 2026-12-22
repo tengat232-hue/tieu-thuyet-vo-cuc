@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kernel::SystemClock;
-use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker};
+use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_ports};
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
@@ -106,8 +106,9 @@ async fn worker() -> anyhow::Result<()> {
         Arc::clone(&state.clock),
         token.clone(),
     ));
-    run_worker(
+    run_worker_with_ports(
         state.db.clone(),
+        Arc::clone(&state.ports),
         state.registry.job_handlers(),
         WorkerOptions::default(),
         token,
