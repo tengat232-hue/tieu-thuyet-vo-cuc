@@ -68,6 +68,90 @@ fn origin_allowed(origin: &str) -> bool {
     host == "localhost" || host == "127.0.0.1" || host.contains("duckdns.org")
 }
 
+async fn insert_chapters(
+    conn: &mut sqlx::PgConnection,
+    opts: &SeedOptions,
+    syllables: &'static [&'static str],
+    rng: &mut Rng,
+    story_id: StoryId,
+    author: Uuid,
+    base_time: time::OffsetDateTime,
+) -> Result<(), AppError> {
+    let pick = |rng: &mut Rng| syllables[rng.below(syllables.len())];
+    // Chapters in chunks of 1,000.
+    let mut done = 0;
+    while done < opts.chapters {
+        let chunk = (opts.chapters - done).min(1_000);
+        let mut chapter_ids = Vec::with_capacity(chunk);
+        let mut story_ids = Vec::with_capacity(chunk);
+        let mut numbers = Vec::with_capacity(chunk);
+        let mut titles = Vec::with_capacity(chunk);
+        let mut published = Vec::with_capacity(chunk);
+        let mut revision_ids = Vec::with_capacity(chunk);
+        let mut word_counts = Vec::with_capacity(chunk);
+        let mut contents = Vec::with_capacity(chunk);
+        for j in 0..chunk {
+            let number = done + j + 1;
+            let text = (0..opts.words)
+                .map(|_| pick(rng))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut counter = 0_u64;
+            let doc = BlockDocument::from_plain_text(&text, || {
+                counter += 1;
+                kernel::ParagraphId::new(format!("p{counter}"))
+            });
+            chapter_ids.push(ChapterId::new().as_uuid());
+            story_ids.push(story_id.as_uuid());
+            numbers.push(i32::try_from(number).unwrap_or(0));
+            titles.push(format!("Chương {number}"));
+            published.push(base_time + Duration::from_hours(u64::try_from(number).unwrap_or(0)));
+            revision_ids.push(kernel::RevisionId::new().as_uuid());
+            word_counts.push(i32::try_from(doc.word_count()).unwrap_or(0));
+            contents.push(serde_json::to_value(&doc).map_err(|e| AppError::internal(e.into()))?);
+        }
+        sqlx::query(
+            "insert into catalog.chapters \
+     (id, story_id, number, title, state, published_at, \
+      current_revision_id, word_count) \
+     select id, story_id, number, title, 'published', published_at, \
+            revision_id, word_count \
+     from unnest($1::uuid[], $2::uuid[], $3::int[], $4::text[], \
+                 $5::timestamptz[], $6::uuid[], $7::int[]) \
+          as t(id, story_id, number, title, published_at, revision_id, word_count)",
+        )
+        .bind(&chapter_ids)
+        .bind(&story_ids)
+        .bind(&numbers)
+        .bind(&titles)
+        .bind(&published)
+        .bind(&revision_ids)
+        .bind(&word_counts)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+        let created_by: Vec<Uuid> = vec![author; chunk];
+        let revision_nos: Vec<i32> = vec![1; chunk];
+        sqlx::query(
+            "insert into catalog.chapter_revisions \
+     (id, chapter_id, revision_no, content, word_count, created_by) \
+     select * from unnest($1::uuid[], $2::uuid[], $3::int[], \
+                          $4::jsonb[], $5::int[], $6::uuid[])",
+        )
+        .bind(&revision_ids)
+        .bind(&chapter_ids)
+        .bind(&revision_nos)
+        .bind(&contents)
+        .bind(&word_counts)
+        .bind(&created_by)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+        done += chunk;
+    }
+
+    Ok(())
+}
 async fn seed_tx(
     conn: &mut sqlx::PgConnection,
     opts: &SeedOptions,
@@ -164,79 +248,7 @@ async fn seed_tx(
         .await
         .map_err(db_err)?;
 
-        // Chapters in chunks of 1,000.
-        let mut done = 0;
-        while done < opts.chapters {
-            let chunk = (opts.chapters - done).min(1_000);
-            let mut chapter_ids = Vec::with_capacity(chunk);
-            let mut story_ids = Vec::with_capacity(chunk);
-            let mut numbers = Vec::with_capacity(chunk);
-            let mut titles = Vec::with_capacity(chunk);
-            let mut published = Vec::with_capacity(chunk);
-            let mut revision_ids = Vec::with_capacity(chunk);
-            let mut word_counts = Vec::with_capacity(chunk);
-            let mut contents = Vec::with_capacity(chunk);
-            for j in 0..chunk {
-                let number = done + j + 1;
-                let text = (0..chapter_words)
-                    .map(|_| pick(rng))
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                let mut counter = 0_u64;
-                let doc = BlockDocument::from_plain_text(&text, || {
-                    counter += 1;
-                    kernel::ParagraphId::new(format!("p{counter}"))
-                });
-                chapter_ids.push(ChapterId::new().as_uuid());
-                story_ids.push(story_id.as_uuid());
-                numbers.push(i32::try_from(number).unwrap_or(0));
-                titles.push(format!("Chương {number}"));
-                published
-                    .push(base_time + Duration::from_hours(u64::try_from(number).unwrap_or(0)));
-                revision_ids.push(kernel::RevisionId::new().as_uuid());
-                word_counts.push(i32::try_from(doc.word_count()).unwrap_or(0));
-                contents
-                    .push(serde_json::to_value(&doc).map_err(|e| AppError::internal(e.into()))?);
-            }
-            sqlx::query(
-                "insert into catalog.chapters \
-             (id, story_id, number, title, state, published_at, \
-              current_revision_id, word_count) \
-             select id, story_id, number, title, 'published', published_at, \
-                    revision_id, word_count \
-             from unnest($1::uuid[], $2::uuid[], $3::int[], $4::text[], \
-                         $5::timestamptz[], $6::uuid[], $7::int[]) \
-                  as t(id, story_id, number, title, published_at, revision_id, word_count)",
-            )
-            .bind(&chapter_ids)
-            .bind(&story_ids)
-            .bind(&numbers)
-            .bind(&titles)
-            .bind(&published)
-            .bind(&revision_ids)
-            .bind(&word_counts)
-            .execute(&mut *conn)
-            .await
-            .map_err(db_err)?;
-            let created_by: Vec<Uuid> = vec![author; chunk];
-            let revision_nos: Vec<i32> = vec![1; chunk];
-            sqlx::query(
-                "insert into catalog.chapter_revisions \
-             (id, chapter_id, revision_no, content, word_count, created_by) \
-             select * from unnest($1::uuid[], $2::uuid[], $3::int[], \
-                                  $4::jsonb[], $5::int[], $6::uuid[])",
-            )
-            .bind(&revision_ids)
-            .bind(&chapter_ids)
-            .bind(&revision_nos)
-            .bind(&contents)
-            .bind(&word_counts)
-            .bind(&created_by)
-            .execute(&mut *conn)
-            .await
-            .map_err(db_err)?;
-            done += chunk;
-        }
+        insert_chapters(conn, opts, syllables, rng, story_id, author, base_time).await?;
 
         let rank = story_index + 1;
         manifest.push(SeedManifestEntry {
