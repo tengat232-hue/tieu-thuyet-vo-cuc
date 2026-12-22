@@ -16,7 +16,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 diagnose() {  # on any failure: versions and the logs of the deploy user's services
   local code=$?; [ "$code" -ne 0 ] || return 0
   { echo "== diagnosis (exit $code)"; docker --version; rootlesskit --version; uname -r
-    sudo journalctl _UID="${ID:-0}" -n 80 --no-pager -o cat
+    sudo journalctl _UID="${ID:-0}" -n 300 --no-pager -o cat | grep -v level=info | tail -n 60
+    sudo ls -la "/home/$U/vocuc/prod"
+    as '~/vocuc/bin/vdocker ps -a'
     sudo tail -n 40 "/home/$U/vocuc/prod/deploy.log"; } >&2 || true
 }
 trap diagnose EXIT
