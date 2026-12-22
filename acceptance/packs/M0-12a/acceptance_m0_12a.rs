@@ -54,9 +54,11 @@ impl ProductionDb {
                 &format!(
                     "do $$ begin
                      perform pg_advisory_xact_lock(120012); -- tests run at the same time
-                     create role {role} login password '{PASSWORD}';
-                     exception when duplicate_object or unique_violation then
+                     begin
+                         create role {role} login password '{PASSWORD}';
+                     exception when duplicate_object then
                          alter role {role} login password '{PASSWORD}';
+                     end;
                      end $$"
                 ),
             )
