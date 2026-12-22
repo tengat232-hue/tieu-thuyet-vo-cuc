@@ -59,7 +59,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-20 | Compose stack: limits, health checks, log rotation | ops | M0-19, M0-12a, M0-17a | — | [M0-20](specs/M0-20.md) |
 | M0-21 | nginx server block for the test site (repo file, container-tested) | ops | M0-13 | — | [M0-21](specs/M0-21.md) |
 | IC-1 | Checkpoint: seeded data through the API matches OpenAPI | e2e | M0-08, M0-09, M0-11 | — | [IC-1](specs/IC-1.md) |
-| IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16 | — | [IC-2](specs/IC-2.md) |
+| IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16, M0-20 | — | [IC-2](specs/IC-2.md) |
 | IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-05a, M0-10, M0-17, M0-18, M0-21 | — | [IC-3](specs/IC-3.md) |
 | IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | IC-1, M0-31 | — | [IC-4](specs/IC-4.md) |
 | M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11 | execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |

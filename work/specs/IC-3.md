@@ -3,7 +3,7 @@
 - Layer: e2e
 - Depends on: IC-2, M0-05a, M0-10, M0-17, M0-18, M0-21
 - Status: approved (owner, by merging the M0 spec set)
-- Size check: `e2e/ic3/` only
+- Size check: the pack holds every test; the module installs it, runs it and fixes nothing
 
 ## Goal
 This checkpoint proves the most important cross-module flow of the architecture (ARCHITECTURE §6.1 rule 3) end to end, through every channel: CLI, transaction, outbox event, worker, port, Next.js route, ISR, warm-up and the nginx page cache.
@@ -20,7 +20,8 @@ This checkpoint proves the most important cross-module flow of the architecture 
 - The web container log: the chapter page logs one JSON line `render chapter` with `chapterId` per server render (M0-16).
 
 ## What to provide
-- `e2e/ic3/publish.spec.ts`:
+- Nothing but the installed pack and the report. A failing checkpoint is reported against the module that causes it (`BLOCKED: dependency <ID>`), never patched here.
+- What the pack does, `frontend/e2e-stack/ic3.test.ts` (Vitest, no browser):
   1. load story page S and the current last chapter twice, with `Accept-Encoding: gzip` and without it, until `X-Cache-Status` is `HIT`;
   2. request the next chapter **before it exists**, twice, and assert 404; then run `vocuc publish` for S;
   3. poll the jobs table until `catalog.revalidate_pages` has finished (≤ 10 s);
@@ -33,7 +34,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
   10. **an old story is not rendered again.** On a seeded story with 100 chapters, request every chapter page once, publish one chapter, wait for the job, then request all 101 pages again. Count the `render chapter` lines since the publish: **at most 3** (the new chapter and its published neighbours). Send these requests **directly to the web container**, not through nginx: a `HIT` in nginx would hide the renders this step looks for.
 
 ## File scope
-`e2e/ic3/**`
+`frontend/e2e-stack/**`
 
 ## Acceptance criteria
 1. The new chapter is visible on the story page within 10 s of publishing, without restarting anything, and its own page returns 200 although it was requested and answered 404 before the publish.
@@ -53,7 +54,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 - `ic3.hidden_chapter_gone_through_nginx`
 - `ic3.publish_keeps_other_chapters_cached`
 - `ic3.no_dead_jobs`
-- Run for real: `just e2e`; paste the timeline (publish time → job done → page visible) and the render count.
+- Run for real: `python3 scripts/acceptance/packs.py run IC-3`; paste the timeline (publish time → job done → page visible) and the render count.
 
 ## Out of scope
 - The CDN (Release 1); load (L4 in M0-24).
