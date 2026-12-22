@@ -52,9 +52,8 @@ fn revalidate_pages(
             .acquire()
             .await
             .map_err(|e| JobError::Retry(anyhow::Error::from(e)))?;
-        let Affected { tags, pages } = affected(&mut conn, &event)
-            .await
-            .map_err(JobError::Retry)?;
+        let Affected { tags, pages } =
+            affected(&mut conn, &event).await.map_err(JobError::Retry)?;
         drop(conn);
 
         ctx.ports
