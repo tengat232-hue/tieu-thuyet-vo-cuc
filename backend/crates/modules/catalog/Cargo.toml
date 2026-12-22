@@ -32,7 +32,6 @@ http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
 kernel = { path = "../../kernel" }
 time.workspace = true
-tracing = "0.1"
 url = "2"
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true

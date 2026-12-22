@@ -273,6 +273,7 @@ name = "catalog"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "http-body-util",
  "kernel",
@@ -282,8 +283,10 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "tokio-util",
  "tower",
  "tracing",
+ "tracing-subscriber",
  "url",
  "utoipa",
  "uuid",
