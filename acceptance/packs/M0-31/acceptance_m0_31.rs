@@ -681,7 +681,8 @@ mod viewer {
         }
 
         for ucase in doc["user_cases"].as_array().expect("user_cases array") {
-            let uid = UserId::from_uuid(Uuid::parse_str(ucase["user_id"].as_str().unwrap()).unwrap());
+            let uid =
+                UserId::from_uuid(Uuid::parse_str(ucase["user_id"].as_str().unwrap()).unwrap());
             let expected = hex::decode(ucase["expected_hex"].as_str().unwrap()).unwrap();
             let actor = Actor::User {
                 id: uid,
