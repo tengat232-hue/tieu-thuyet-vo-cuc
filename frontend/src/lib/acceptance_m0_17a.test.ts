@@ -232,7 +232,7 @@ describe("handler", () => {
     const keys = Array.from({ length: 20 }, (_, i) => `/page-${i}`);
     const files: string[] = [];
     for (const key of keys) {
-      const known = new Set(files);
+      const known = new Set([...files, "tags.log"]);
       await cache().set(key, page(key, "latest", 50_000), saved);
       const all = fs.readdirSync(path.join(dir, "build-1")).filter((name) => !known.has(name));
       files.push(...all);
