@@ -144,8 +144,31 @@ mod cli {
                 "http://localhost:3000",
                 &cwd,
             );
-            let _ = std::fs::remove_dir_all(&cwd);
             assert_eq!(dup_status.code(), Some(2), "non-empty db must exit 2");
+
+            // Third run with --force-append must succeed and add 1 story / 1 chapter.
+            let (app_status, app_out, app_err) = run_cli(
+                &[
+                    "seed",
+                    "--test-data",
+                    "--force-append",
+                    "--stories",
+                    "1",
+                    "--chapters",
+                    "1",
+                    "--words",
+                    "100",
+                    "--seed",
+                    "8",
+                ],
+                &db_url,
+                "http://localhost:3000",
+                &cwd,
+            );
+            assert!(
+                app_status.success(),
+                "force-append failed: status={app_status} stdout={app_out:?} stderr={app_err:?}"
+            );
 
             let mut conn = t.db.pool().acquire().await.unwrap();
             let stories: i64 = sqlx::query_scalar("select count(*) from catalog.stories")
@@ -156,8 +179,42 @@ mod cli {
                 .fetch_one(&mut *conn)
                 .await
                 .unwrap();
-            assert_eq!(stories, 5);
-            assert_eq!(chapters, 15);
+            assert_eq!(stories, 6);
+            assert_eq!(chapters, 16);
+            drop(conn);
+
+            // Runtime DB error (missing table) must exit 1, not 2.
+            let broken = TestDb::new().await;
+            let mut bconn = broken.db.pool().acquire().await.unwrap();
+            sqlx::query("drop table catalog.stories cascade")
+                .execute(&mut *bconn)
+                .await
+                .expect("drop catalog.stories");
+            drop(bconn);
+            let broken_url = url_with_db(&admin_url(), broken.name());
+            let broken_cwd =
+                std::env::temp_dir().join(format!("vocuc-m0-11-broken-{}", Uuid::now_v7()));
+            std::fs::create_dir_all(&broken_cwd).expect("create broken cwd");
+            let (err_status, _, _) = run_cli(
+                &[
+                    "seed",
+                    "--test-data",
+                    "--stories",
+                    "1",
+                    "--chapters",
+                    "1",
+                    "--words",
+                    "100",
+                    "--seed",
+                    "9",
+                ],
+                &broken_url,
+                "http://localhost:3000",
+                &broken_cwd,
+            );
+            let _ = std::fs::remove_dir_all(&broken_cwd);
+            let _ = std::fs::remove_dir_all(&cwd);
+            assert_eq!(err_status.code(), Some(1), "unexpected DB failure must exit 1, not 2");
         })
         .await
         .unwrap_or_else(|_| panic!("cli::seed_small_exit_0: timed out after {TEST_TIMEOUT:?}"));
