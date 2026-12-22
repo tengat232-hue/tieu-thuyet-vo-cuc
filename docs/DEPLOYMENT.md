@@ -68,7 +68,7 @@ Free today ≈ 9.7 GB RAM; other services keep their share plus room to grow.
 
 | Service | CPU limit | Memory limit | Settings |
 |---|---|---|---|
-| next | 1.0 | 1.5 GB | Next.js standalone output; Node heap cap ≈ 1 GB; ISR cache on `vocuc_isr` volume so restarts keep it |
+| next | 1.0 | 1.5 GB | Next.js standalone output; Node heap cap ≈ 1 GB; page cache of at most 2 GB (M0-17a) on the `isr_cache` volume, so restarts keep it |
 | api | 0.7 | 512 MB | DB pool 20 |
 | postgres | 0.7 | 3 GB | see §5.3; `oom_score_adj` lowered so the kernel kills other processes before Postgres |
 | worker | 0.3 | 384 MB | jobs, scheduler, libvips image processing (bounded to 2 images at once), backup trigger (WAL-G runs inside the postgres container) |
@@ -83,6 +83,9 @@ CPU limits sum to 2.7 of 3 cores; other services are mostly idle today, but they
 ### 5.1 Rules for every service
 - Images pulled from GitHub Container Registry (`ghcr.io/<owner>/vocuc-*`), pinned by version tag + digest, `linux/arm64`.
 - `restart: unless-stopped`, a `healthcheck`, and `depends_on: condition: service_healthy` (api and worker wait for postgres; next waits for api).
+- **The API image has no shell and no curl**, so its health check is `vocuc healthcheck` (M0-20).
+- **Stop time:** `stop_grace_period` ≥ 30 s for api and worker, ≥ 60 s for postgres. Docker's default of 10 s would cut off the last write of read counts.
+- **Client address:** requests from the host reach the api from the network's gateway address, so that address is `VOCUC_TRUSTED_PROXY`.
 - **Log rotation per service**: `json-file` with `max-size: 10m`, `max-file: 3`. Set in Compose, not in `/etc/docker/daemon.json`: changing the daemon config would require restarting Docker and therefore the other workloads.
 - **SELinux:** prefer named volumes; any bind mount gets the `:Z` (private) label, otherwise containers get "permission denied" under enforcing mode.
 - Secrets only via `/srv/vocuc/.env` (owner root, mode 600), never in the image or the repo; `.env.example` documents every variable.
