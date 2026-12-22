@@ -243,7 +243,16 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Publish").await;
-                seed_story(&mut conn, story, "truyen-publish", author, "approved", 1, None).await;
+                seed_story(
+                    &mut conn,
+                    story,
+                    "truyen-publish",
+                    author,
+                    "approved",
+                    1,
+                    None,
+                )
+                .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -353,7 +362,16 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Counter").await;
-                seed_story(&mut conn, story, "truyen-counter", author, "approved", 1, None).await;
+                seed_story(
+                    &mut conn,
+                    story,
+                    "truyen-counter",
+                    author,
+                    "approved",
+                    1,
+                    None,
+                )
+                .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -415,7 +433,16 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Rollback").await;
-                seed_story(&mut conn, story, "truyen-rollback", author, "approved", 1, None).await;
+                seed_story(
+                    &mut conn,
+                    story,
+                    "truyen-rollback",
+                    author,
+                    "approved",
+                    1,
+                    None,
+                )
+                .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
                 sqlx::query(
                     "create function fail_emit_job() returns trigger language plpgsql as $$ \
@@ -486,8 +513,16 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Concurrent").await;
-                seed_story(&mut conn, story, "truyen-concurrent", author, "approved", 1, None)
-                    .await;
+                seed_story(
+                    &mut conn,
+                    story,
+                    "truyen-concurrent",
+                    author,
+                    "approved",
+                    1,
+                    None,
+                )
+                .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
@@ -577,7 +612,16 @@ mod publish {
             {
                 let mut conn = t.db.pool().acquire().await.unwrap();
                 seed_author(&mut conn, author, "Tác Giả Invalid").await;
-                seed_story(&mut conn, story, "truyen-invalid", author, "approved", 1, None).await;
+                seed_story(
+                    &mut conn,
+                    story,
+                    "truyen-invalid",
+                    author,
+                    "approved",
+                    1,
+                    None,
+                )
+                .await;
                 seed_chapter_one(&mut conn, story, author, t1, 100).await;
             }
 
