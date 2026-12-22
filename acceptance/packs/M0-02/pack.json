@@ -1,0 +1,32 @@
+{
+  "module": "M0-02",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_02.rs",
+      "dest": "backend/crates/kernel/tests/acceptance_m0_02.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "kernel",
+      "test_target": "acceptance_m0_02"
+    }
+  ],
+  "tests": [
+    "ids::uuidv7_version",
+    "ids::roundtrip_string",
+    "ids::serde_as_string",
+    "ids::distinct_types_do_not_mix",
+    "ids::sqlx_roundtrip_uuid",
+    "time::serializes_utc_z",
+    "time::offset_input_normalised_to_utc",
+    "clock::fixed_advances",
+    "error::display_hides_source",
+    "error::constructors_set_status"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}

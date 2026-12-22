@@ -1,0 +1,39 @@
+{
+  "module": "M0-33",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_33.rs",
+      "dest": "backend/crates/archtest/tests/acceptance_m0_33.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "archtest",
+      "test_target": "acceptance_m0_33"
+    }
+  ],
+  "tests": [
+    "allowed_dependencies",
+    "public_surface",
+    "sql_schema_ownership",
+    "migration_naming",
+    "no_http_in_kernel",
+    "allowed_dependencies_rejects_fixture",
+    "public_surface_rejects_fixture",
+    "sql_schema_rejects_fixture",
+    "migration_naming_rejects_fixture",
+    "kernel_io_rejects_fixture"
+  ],
+  "coder_must_add": [
+    "backend/crates/archtest/Cargo.toml (dev-only workspace crate with dependencies: regex = \"1\", serde_json.workspace = true, syn = { version = \"2\", features = [\"full\"] })",
+    "backend/Cargo.toml: add \"crates/archtest\" to [workspace] members",
+    "backend/crates/kernel/Cargo.toml: declare sqlx = { version = \"0.8\", default-features = false, features = [\"postgres\", \"uuid\", \"time\"] } in [dependencies] and sqlx.workspace = true in [dev-dependencies]",
+    "justfile check-be: run cargo test -p archtest"
+  ],
+  "allowed_protected_paths": [
+    "justfile"
+  ]
+}

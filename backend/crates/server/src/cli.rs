@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use kernel::SystemClock;
 use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker};
-use platform::{AppState, Config, Db, Ports, Registry};
+use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
 use crate::modules::MODULES;
@@ -37,6 +37,9 @@ async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
         db,
     })
 }
+
+/// How long `serve` waits for module background tasks after the HTTP drain (M0-31 contract).
+const BACKGROUND_GRACE: Duration = Duration::from_secs(10);
 
 fn shutdown_token() -> CancellationToken {
     let token = CancellationToken::new();
@@ -73,6 +76,7 @@ async fn serve() -> anyhow::Result<()> {
             ),
         );
     }
+    let background = BackgroundTasks::start(MODULES, &state);
     let app = crate::http::build_router(state, MODULES, extra);
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
@@ -82,6 +86,10 @@ async fn serve() -> anyhow::Result<()> {
     )
     .with_graceful_shutdown(async move { token.cancelled().await })
     .await?;
+    // After the HTTP drain, so work handed over by the last requests is still flushed.
+    for task in background.stop(BACKGROUND_GRACE).await {
+        tracing::warn!(task, "background task did not stop in time; aborted");
+    }
     Ok(())
 }
 
@@ -178,8 +186,11 @@ pub async fn run(args: &[String]) -> i32 {
         }
         Some("check") => check().await,
         Some("seed") => seed(&args[2..]).await,
+        Some("publish") => report(publish(&args[2..]).await),
         _ => {
-            eprintln!("usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data>");
+            eprintln!(
+                "usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
+            );
             2
         }
     }
@@ -249,4 +260,70 @@ async fn seed(args: &[String]) -> i32 {
             1
         }
     }
+}
+
+async fn publish(args: &[String]) -> anyhow::Result<()> {
+    let mut slug = None;
+    let mut title = None;
+    let mut file = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--story" => {
+                slug = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--title" => {
+                title = args.get(i + 1).cloned();
+                i += 2;
+            }
+            "--file" => {
+                file = args.get(i + 1).cloned();
+                i += 2;
+            }
+            other => anyhow::bail!("unknown publish argument: {other}"),
+        }
+    }
+    let slug = slug.ok_or_else(|| anyhow::anyhow!("--story required"))?;
+    let title = title.ok_or_else(|| anyhow::anyhow!("--title required"))?;
+    let file = file.ok_or_else(|| anyhow::anyhow!("--file required"))?;
+    let text = std::fs::read_to_string(&file)?;
+    let mut counter = 0_u64;
+    let content = kernel::BlockDocument::from_plain_text(&text, || {
+        counter += 1;
+        kernel::ParagraphId::new(format!("p{counter}"))
+    });
+    let config = Config::from_env()?;
+    let state = state_from_config(config).await?;
+    let mut conn = state.db.pool().acquire().await?;
+    let story = catalog::api::public_story_by_slug(&mut conn, &slug)
+        .await
+        .map_err(anyhow::Error::from)?
+        .ok_or_else(|| anyhow::anyhow!("catalog.story_not_found"))?;
+    drop(conn);
+    let ctx = kernel::Ctx {
+        actor: kernel::Actor::Guest { device: None },
+        request_id: kernel::RequestId("cli-publish".to_owned()),
+        now: kernel::Timestamp::now(),
+    };
+    let registry = platform::Registry::build(MODULES).map_err(anyhow::Error::from)?;
+    let (chapter, event_id) = platform::with_tx(&state.db, |conn| {
+        Box::pin(async move {
+            catalog::api::publish_new_chapter_with_event(
+                conn, &ctx, &registry, story.id, &title, content,
+            )
+            .await
+        })
+    })
+    .await
+    .map_err(anyhow::Error::from)?;
+    println!(
+        "{}",
+        serde_json::json!({
+            "chapterId": chapter.id.to_string(),
+            "number": chapter.number.unwrap_or(0),
+            "eventId": event_id.to_string(),
+        })
+    );
+    Ok(())
 }

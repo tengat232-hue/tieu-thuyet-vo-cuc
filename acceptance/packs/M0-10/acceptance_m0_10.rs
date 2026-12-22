@@ -111,6 +111,7 @@ fn registry_with_subscriber() -> Registry {
         subscriptions: SUBS,
         schedules: &[],
         error_codes: &[],
+        background: &[],
     };
     Registry::build(&[module]).expect("subscriber registry")
 }
