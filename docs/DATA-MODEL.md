@@ -128,7 +128,8 @@ Search uses `stories.search` (no extra table); the query runs inside catalog (`c
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `jobs` | `id` bigint identity, `kind`, `payload` jsonb, `dedupe_key` null, `run_at`, `attempts`, `max_attempts`, `locked_by`, `locked_until`, `last_error`, `created_at`, `finished_at` | partial idx `(run_at) where finished_at is null`; unique `dedupe_key where finished_at is null`; finished jobs deleted after 7 days |
+| `jobs` | `id` bigint identity, `kind`, `payload` jsonb, `dedupe_key` null, `run_at`, `attempts` (grows at claim; also the fencing token), `max_attempts`, `lost_runs`, `locked_by`, `locked_until`, `last_error`, `created_at`, `finished_at` | partial idx `(run_at) where finished_at is null`; unique `dedupe_key where finished_at is null`; finished jobs deleted after 7 days |
+| `schedule_slots` | `schedule` text PK, `last_slot` bigint, `updated_at` | one row per schedule; a slot is taken in the transaction that enqueues its job (M0-05a) |
 | `idempotency_keys` | `key`, `user_id`, `request_hash`, `response_status`, `response_body`, `created_at` | pk `(user_id, key)`; 24 h retention |
 
 ## 12. Database roles and migrations
