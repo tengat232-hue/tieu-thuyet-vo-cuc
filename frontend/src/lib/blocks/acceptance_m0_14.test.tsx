@@ -255,6 +255,7 @@ describe("bench", () => {
       expect(html.length).toBeGreaterThan(1000);
     }
     samples.sort((a, b) => a - b);
+    console.log("render 3000 words, ms:", samples.map((ms) => ms.toFixed(2)).join(" "));
     const median = samples[Math.floor(samples.length / 2)];
     // Strictly enforce < 5 ms uninstrumented (M0-14 AC #5); allow 60 ms only under Stryker instrumentation.
     const underStryker =
