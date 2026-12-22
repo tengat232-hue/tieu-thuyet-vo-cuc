@@ -591,12 +591,17 @@ mod http {
             let t = TestDb::new().await;
             let app = build_app(t.db.clone(), &url_with_db(&admin_url(), t.name()));
 
-            // Boundary valid numbers reach the DB and return 404 (not 422).
-            for valid in ["1", "100000"] {
+            // Boundary valid numbers and slugs reach the DB and return 404 (not 422).
+            let max_slug = "a".repeat(80);
+            for (slug, valid) in [
+                ("valid-slug", "1"),
+                ("story-1", "100000"),
+                (max_slug.as_str(), "1"),
+            ] {
                 let (status, _, body) =
-                    get_json(app.clone(), &format!("/api/v1/stories/valid-slug/chapters/{valid}"))
+                    get_json(app.clone(), &format!("/api/v1/stories/{slug}/chapters/{valid}"))
                         .await;
-                assert_eq!(status, StatusCode::NOT_FOUND, "valid number {valid}");
+                assert_eq!(status, StatusCode::NOT_FOUND, "valid {slug}/{valid}");
                 assert_eq!(body["error"]["code"], "catalog.story_not_found");
             }
 
@@ -624,10 +629,16 @@ mod http {
                 );
             }
 
-            let (status, _, body) = get_json(app, "/api/v1/stories/Bad_Slug/chapters/1").await;
-            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-            assert_eq!(body["error"]["code"], "catalog.bad_slug");
-            assert!(body["error"]["fields"].get("slug").is_some());
+            for bad_slug in ["Bad_Slug", "a".repeat(81).as_str()] {
+                let (status, _, body) = get_json(
+                    app.clone(),
+                    &format!("/api/v1/stories/{bad_slug}/chapters/1"),
+                )
+                .await;
+                assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "bad {bad_slug}");
+                assert_eq!(body["error"]["code"], "catalog.bad_slug");
+                assert!(body["error"]["fields"].get("slug").is_some());
+            }
         })
         .await;
     }
