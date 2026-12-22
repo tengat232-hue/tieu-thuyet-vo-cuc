@@ -48,6 +48,7 @@
     "nginx > api_not_cached",
     "nginx > page_limit_per_address",
     "nginx > assets_not_limited",
+    "nginx > old_release_files_survive_a_deploy",
     "nginx > write_limit_per_address",
     "nginx > load_test_key_lifts_limits",
     "nginx > stale_when_web_fails",
