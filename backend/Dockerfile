@@ -8,7 +8,7 @@ COPY . .
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS build
-COPY --from=plan /src/recipe.json rust-toolchain.toml ./
+COPY --from=plan /src/recipe.json /src/rust-toolchain.toml ./
 RUN cargo chef cook --release --recipe-path recipe.json -p server
 COPY . .
 RUN cargo build --release -p server --bin vocuc && strip target/release/vocuc
