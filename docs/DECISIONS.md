@@ -443,6 +443,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Why not a self-hosted runner:** on a public repository a runner on the server executes workflow code on the host; a pull agent executes nothing from GitHub except container images under fixed limits.
 - **Scope.** Test site only. Production keeps a per-release owner go-ahead (gate f) when it exists.
 - **Amendment (owner, 2026-12-20): deploys are manual.** Deploying on every merge restarted the site on this small shared machine too often, and the agent polled every minute. `release.yml` now runs only on *Run workflow*. The timer is disabled, and `install.sh` leaves it off unless given `--auto`. The owner deploys with `systemctl start vocuc-test-deploy.service` after a release build. The pull model and its security properties are unchanged.
+- **Amendment (owner, 2026-12-22): no root.** The agent and the containers run as the deploy user on a rootless Docker engine, in `~/vocuc`, started with `systemctl --user start vocuc-test-deploy.service`. This replaces `/srv/vocuc-test`, `/usr/local/bin/vocuc-test-deploy` and the system units named above. The scripts refuse to run as root or on a root engine. See DEPLOYMENT §2 and §8.
 
 ## ADR-047 — Test vectors and mutation testing
 

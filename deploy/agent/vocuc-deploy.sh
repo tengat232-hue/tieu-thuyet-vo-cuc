@@ -1,18 +1,29 @@
 #!/usr/bin/env bash
 # Pull-based deploy agent for the test site (ADR-046).
-# Runs as root from a systemd timer every 60 s. Nothing pushes into the server:
+# Runs as an ordinary user, on that user's rootless Docker engine, from a systemd user unit.
+# It refuses to run as root or on a root engine. Nothing pushes into the server:
 # it only pulls public images from GHCR and recreates a service when its digest changed.
 # Rollback: if the new container is not healthy within the timeout, the previous digest is restored.
 set -euo pipefail
 
-ROOT=/srv/vocuc-test
+die() { echo "vocuc-deploy: $*" >&2; exit 1; }
+[ "$(id -u)" -ne 0 ] || die "do not run as root"
+umask 077
+
+docker() { "$HOME/vocuc/bin/vdocker" "$@"; }
+case "$(docker info --format '{{.SecurityOptions}}' 2>/dev/null)" in
+  *name=rootless*) ;;
+  *) die "the rootless Docker engine is not available" ;;
+esac
+
+ROOT="$HOME/vocuc/test"
 CONF="$ROOT/agent.conf"        # SERVICES="web", IMAGE_web=ghcr.io/...:main, WAIT_TIMEOUT=120
 STATE="$ROOT/state.env"        # VOCUC_WEB_IMAGE=ghcr.io/...@sha256:...  (digest pins, written only here)
 LOG="$ROOT/deploy.log"
 
 log() { local m; m="$(date -u +%FT%TZ) $*"; echo "$m"; echo "$m" >> "$LOG"; }
 
-exec 9>/run/vocuc-test-deploy.lock
+exec 9>"${XDG_RUNTIME_DIR:?}/vocuc-test-deploy.lock"
 flock -n 9 || exit 0             # a deploy is already running
 
 # shellcheck source=/dev/null
@@ -21,7 +32,7 @@ source "$CONF"
 touch "$STATE"
 cd "$ROOT"
 
-compose() { docker compose -f "$ROOT/compose.yml" --env-file "$STATE" "$@"; }
+compose() { docker compose -f "$ROOT/compose.yml" --env-file "$CONF" --env-file "$STATE" "$@"; }
 
 get_pin() { grep -E "^$1=" "$STATE" | tail -1 | cut -d= -f2- || true; }
 set_pin() {  # set_pin VAR VALUE  (atomic rewrite)

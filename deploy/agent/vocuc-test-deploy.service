@@ -1,11 +1,11 @@
 [Unit]
-Description=Tieu Thuyet Vo Cuc pull-based deploy (ADR-046)
-After=docker.service network-online.target
+Description=Tieu Thuyet Vo Cuc pull-based deploy (ADR-046), rootless
+After=docker.service
 Requires=docker.service
-Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/vocuc-test-deploy
+ExecStart=%h/vocuc/bin/vocuc-test-deploy
+NoNewPrivileges=yes
 Nice=10
 TimeoutStartSec=600

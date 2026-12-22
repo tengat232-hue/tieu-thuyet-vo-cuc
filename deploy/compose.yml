@@ -1,5 +1,6 @@
-# Compose project "vocuc-test" on the test site (production will use "vocuc", DEPLOYMENT §13). Installed to /srv/vocuc-test/compose.yml by deploy/agent/install.sh.
-# Image references are pinned by digest in /srv/vocuc-test/state.env, written only by the deploy agent.
+# Compose project "vocuc-test" on the test site (production will use "vocuc", DEPLOYMENT §13). Installed to ~/vocuc/test/compose.yml by deploy/agent/install.sh.
+# Runs on the deploy user's rootless Docker engine, never on the root engine (ADR-046, amendment 2026-12-22).
+# Image references are pinned by digest in ~/vocuc/test/state.env, written only by the deploy agent.
 # M0-20 extends this file with api, worker and postgres (same rules: limits, health checks, 127.0.0.1 ports).
 name: vocuc-test
 services:
@@ -7,7 +8,7 @@ services:
     image: ${VOCUC_WEB_IMAGE:-ghcr.io/tengat232-hue/vocuc-web:main}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:8080"
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
     read_only: true
     tmpfs:
       - /tmp

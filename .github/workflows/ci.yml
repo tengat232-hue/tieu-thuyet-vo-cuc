@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck deploy/agent/*.sh
+        run: shellcheck deploy/agent/*.sh deploy/agent/vdocker scripts/tests/test-deploy-agent.sh
       - name: compose config
         run: docker compose -f deploy/compose.yml config --quiet
       - name: build and smoke-test the web image (no push)

@@ -34,11 +34,14 @@ Internet ─▶ Cloudflare (free) ─▶ host nginx :443 (shared with the other 
 Docker Compose project "vocuc" (own bridge network, no public ports):
   next ── api ── postgres
   worker ───────┘   (jobs, scheduler, media processing, emails, backups trigger)
-Host: /srv/vocuc/{compose.yaml, .env (600, root)} — compose file and nginx template come from deploy/ in the repo
+Host: ~/vocuc/{test,prod}/{compose.yml, .env (600)} of the deploy user — compose file and nginx template come from deploy/ in the repo
 Named volumes: vocuc_pg, vocuc_isr, vocuc_media (no Redis — ADR-005)
 ```
 
 Design decisions:
+- **Nothing of this project runs as root (owner, 2026-12-22).** The stack runs on a **rootless Docker engine** owned by the deploy user (`opc` on the test site), set up as in `deploy/agent/README.md`. The system Docker engine and the `docker` group are never used: both are root-equivalent. Measured on this host: container processes run as UID 100100, and root inside a container maps to `opc`, not to root.
+- **What still needs root**, each step only with the owner's approval: the nginx server block, certificates, and one systemd setting that allows CPU limits (`deploy/agent/user-delegate.conf`).
+- **Container → host traffic differs in rootless mode** (tested 2026-12-22). `host.docker.internal:host-gateway` is refused, and the host's loopback is unreachable, which is what we want. The host's own private address works, and the host sees the connection as coming from **itself**, not from the Compose network. This decides how the worker reaches the refresh listener (M0-20, M0-21).
 - **Host nginx is the origin proxy** (replaces Caddy from earlier drafts). One proxy for the whole machine; certbot keeps working for every site.
 - Containers reach nothing public; the host reaches `next` and `api` through ports published on `127.0.0.1` only. Docker-published ports bypass firewalld, so **never** publish on `0.0.0.0`.
 - Object storage starts as a named volume (`vocuc_media`) behind the `ObjectStore` port. Files are served by the API's static-file handler at `/media/` and cached by nginx and Cloudflare — host nginx does **not** read the volume directly, because with SELinux enforcing the host web server cannot read container-labelled files without a custom policy. Moving media to R2 later is a configuration change (ARCHITECTURE §10).
@@ -85,12 +88,12 @@ CPU limits sum to 2.7 of 3 cores; other services are mostly idle today, but they
 - `restart: unless-stopped`, a `healthcheck`, and `depends_on: condition: service_healthy` (api and worker wait for postgres; next waits for api).
 - **Log rotation per service**: `json-file` with `max-size: 10m`, `max-file: 3`. Set in Compose, not in `/etc/docker/daemon.json`: changing the daemon config would require restarting Docker and therefore the other workloads.
 - **SELinux:** prefer named volumes; any bind mount gets the `:Z` (private) label, otherwise containers get "permission denied" under enforcing mode.
-- Secrets only via `/srv/vocuc/.env` (owner root, mode 600), never in the image or the repo; `.env.example` documents every variable.
+- Secrets only via `~/vocuc/{test,prod}/.env` (deploy user, mode 600), never in the image or the repo; `.env.example` documents every variable.
 - Run containers as non-root users inside the images; read-only root filesystem where possible (`api`, `next`), `no-new-privileges`.
 - One project network; `postgres` and `worker` attached only to it, no `ports:` entries.
 
 ### 5.2 Startup on boot
-Docker is enabled at boot and `restart: unless-stopped` brings the stack back after a reboot. No extra systemd unit is needed.
+The rootless engine is a systemd **user** service. It starts at boot because lingering is on for the deploy user (`loginctl show-user opc -p Linger`), and `restart: unless-stopped` then brings the stack back.
 
 ### 5.3 PostgreSQL settings for a 3 GB container on network block storage
 `shared_buffers 1GB` · `effective_cache_size 2GB` · `work_mem 8MB` · `maintenance_work_mem 128MB` · `max_connections 50` · `random_page_cost 1.1` · `effective_io_concurrency 100` · `wal_compression on` · `checkpoint_timeout 15min` · `max_wal_size 2GB` · `statement_timeout 5s` for the API role · `idle_in_transaction_session_timeout 30s`. No connection pooler needed at this size (API pool 20 + jobs).
@@ -125,7 +128,8 @@ These are low-risk for the other services but still machine-wide, so each needs 
 ## 8. Isolation on a shared host
 
 The machine also runs AI-agent services, some as root. Anything running as root (and anything in the `docker` group, which is root-equivalent) can read the project's database volume and secrets. Minimum measures:
-- `/srv/vocuc/.env` root-owned, mode 600; no secrets in shell history, logs or the repo.
+- `.env` files mode 600 in a directory of mode 700; no secrets in shell history, logs or the repo.
+- **Known limit:** on the test site the deploy user is `opc`, which also has passwordless `sudo` and is in the `docker` group, and other agents run as `opc`. Whoever controls `opc` controls the host and can read these files. Rootless containers stop a container escape from landing on root directly, but not this. **Before real user data exists, production needs its own user without `sudo` and without the `docker` group. [owner decision]**
 - PostgreSQL reachable only on the project's Docker network; separate DB roles for the API (least privilege) and for migrations.
 - Backups encrypted before leaving the machine (§11).
 - Do not give agents on this machine standing access to production secrets; the deploy step is run with explicit owner approval.
@@ -152,7 +156,7 @@ Longer term, production data should not share a host with experimental agents. I
 
 - **Database:** continuous WAL archiving + daily base backup with WAL-G (S3 API) to **Cloudflare R2** (free tier 10 GB), encrypted; retention 7 daily + 4 weekly. Target RPO ≤ 1 hour initially (SECURITY.md T9), achievable with WAL archiving.
 - **Media volume:** daily sync to R2 (covers are small WebP files).
-- **Configuration:** `/srv/vocuc/compose.yaml` comes from the repo; `.env` backed up encrypted to R2 separately.
+- **Configuration:** `compose.yml` comes from the repo; `.env` backed up encrypted to R2 separately.
 - **Machine level:** enable Oracle's block-volume backup policy for the boot volume (weekly) as a second, independent copy.
 - **Restore drill** before launch and weekly automated restore test (§10). A backup that has not been restored is not a backup.
 
@@ -188,7 +192,7 @@ Longer term, production data should not share a host with experimental agents. I
 | Search engines | **blocked**: `X-Robots-Tag: noindex, nofollow` on every response + `robots.txt` disallow all, so test content never competes with the real site in Google | indexed |
 | Access | HTTP basic auth in nginx while content is not ready for anyone but the owner (credentials in the server's env, never in the repo) | public |
 | Data | seeded test data only; **never a copy of production user data** | real data |
-| Compose project / env | `vocuc-test`, `/srv/vocuc-test/.env` (mode 600) | `vocuc`, `/srv/vocuc/.env` |
+| Compose project / env | `vocuc-test`, `~/vocuc/test/.env` (mode 600) | `vocuc`, `~/vocuc/prod/.env` of a separate user (§8) |
 | Images | same images and tags as production (what is tested is what ships) | same |
 
 ### 13.3 Server setup for the test site

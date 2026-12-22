@@ -2,7 +2,7 @@ name: release
 
 # Manual only (owner decision 2026-12-20, ADR-046 amendment): merges to main are NOT built or
 # deployed. To deploy: Actions -> release -> Run workflow, then on the server
-# `systemctl start vocuc-test-deploy.service` (one pull; no timer). Tick "wait" to have this
+# as the deploy user: `systemctl --user start vocuc-test-deploy.service` (one pull; no timer). Tick "wait" to have this
 # workflow confirm the site switched.
 on:
   workflow_dispatch:
@@ -77,5 +77,5 @@ jobs:
             if [ "$live" = "$GITHUB_SHA" ]; then echo "live: $live"; exit 0; fi
             echo "attempt $i: live=${live:-unreachable}, want $GITHUB_SHA"; sleep 10
           done
-          echo "::error::test site did not switch to $GITHUB_SHA within 10 minutes (see journalctl -u vocuc-test-deploy on the server)"
+          echo "::error::test site did not switch to $GITHUB_SHA within 10 minutes (see journalctl --user -u vocuc-test-deploy on the server)"
           exit 1
