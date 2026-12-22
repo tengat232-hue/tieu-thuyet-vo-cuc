@@ -1,0 +1,30 @@
+{
+  "module": "IC-4",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "reads.test.ts",
+      "dest": "e2e/ic4/reads.test.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "--config",
+        "../e2e/vitest.config.ts",
+        "../e2e/ic4/reads.test.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "ic4 > exact_unique_counts",
+    "ic4 > resend_adds_zero",
+    "ic4 > graceful_restart_no_loss",
+    "ic4 > story_chapter_sums_agree"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}

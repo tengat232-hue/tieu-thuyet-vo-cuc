@@ -238,10 +238,12 @@ Tags use **ids, never slugs**, because slugs can change. They are built only thr
 | Tag | Covers |
 |---|---|
 | `story:{storyId}` | story detail page and its "Mạch truyện" thread |
-| `chapter:{chapterId}` | one chapter page |
-| `story-chapters:{storyId}` | chapter lists and previous/next links of all chapters of a story |
+| `chapter:{chapterId}` | one chapter page, including its previous/next links |
+| `story-chapters:{storyId}` | **every** chapter page of a story, and its chapter list. Only for a change that shows on all of them: story title, slug or visibility |
 | `genre:{genreId}` · `tag:{tagId}` | listing pages |
-| `home` · `rankings:{kind}` · `latest` · `announcement` | shared pages and blocks |
+| `home` · `rankings:{kind}` · `latest` · `announcement` | shared pages and blocks. `latest` is also on every **not-found** story and chapter page, so a publish replaces a 404 that was cached too early |
+
+**A publish never revalidates `story-chapters`.** It changes at most three chapter pages: the new one and its two published neighbours. The handler names those by `chapter:{id}` (M0-18). For the same reason a chapter page must not carry `story:{storyId}`, which every publish revalidates (M0-16).
 
 This replaces `story:<slug>` and `chapter:<storyId>:<n>` in FRONTEND-ARCHITECTURE §2–3.
 

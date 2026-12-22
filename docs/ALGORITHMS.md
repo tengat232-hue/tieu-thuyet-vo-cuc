@@ -209,6 +209,7 @@ Cost at 100,000 readers ≈ 10⁸ hash operations at worst, about 1–2 minutes 
   - 50,000 chapters × about 40 KB of HTML ≈ 2 GB;
   - `cacheMaxMemorySize` = 64 MB holds the hottest pages in memory.
 - The cost of serving a chapter is therefore one render per publish or edit, not one per reader.
+- A publish expires at most 3 chapter pages (the new one and its published neighbours), whatever the length of the story. *Calculated* with the assumed 60 ms per render, for a story of 1,000 chapters: 3 × 60 ms = 0.18 CPU-seconds, against 60 CPU-seconds on the 1-CPU `web` container if every chapter page expired and was read again.
 
 **Compress once.**
 - The response is compressed by the upstream (Next.js gzip for HTML, the API's gzip or brotli for JSON). nginx stores the **compressed** bytes in its micro-cache, one gzip copy per page (M0-21), and never recompresses on a hit.

@@ -51,7 +51,7 @@ def status(mid: str) -> str:
 def claimed() -> set[str]:
     out = subprocess.run(["git", "ls-remote", "--heads", "origin", "module/*"], cwd=ROOT,
                          text=True, capture_output=True).stdout
-    return {m.group(1).upper() for m in re.finditer(r"refs/heads/module/((?:m0|ic)-\d+[a-z]?)", out)}
+    return {m.group(1).upper() + m.group(2) for m in re.finditer(r"refs/heads/module/((?:m0|ic)-\d+)([a-z]?)", out)}
 
 
 def main() -> None:

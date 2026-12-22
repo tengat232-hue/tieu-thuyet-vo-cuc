@@ -128,13 +128,14 @@ Search uses `stories.search` (no extra table); the query runs inside catalog (`c
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `jobs` | `id` bigint identity, `kind`, `payload` jsonb, `dedupe_key` null, `run_at`, `attempts`, `max_attempts`, `locked_by`, `locked_until`, `last_error`, `created_at`, `finished_at` | partial idx `(run_at) where finished_at is null`; unique `dedupe_key where finished_at is null`; finished jobs deleted after 7 days |
+| `jobs` | `id` bigint identity, `kind`, `payload` jsonb, `dedupe_key` null, `run_at`, `attempts` (grows at claim; also the fencing token), `max_attempts`, `lost_runs`, `locked_by`, `locked_until`, `last_error`, `created_at`, `finished_at` | partial idx `(run_at) where finished_at is null`; unique `dedupe_key where finished_at is null`; finished jobs deleted after 7 days |
+| `schedule_slots` | `schedule` text PK, `last_slot` bigint, `updated_at` | one row per schedule; a slot is taken in the transaction that enqueues its job (M0-05a) |
 | `idempotency_keys` | `key`, `user_id`, `request_hash`, `response_status`, `response_body`, `created_at` | pk `(user_id, key)`; 24 h retention |
 
 ## 12. Database roles and migrations
 
 - Schemas: **one PostgreSQL schema per module** (`identity`, `catalog`, `library`, `community`, `stats`, `discovery`, `moderation`, `governance`, `notify`, `media`, `platform`); tables in this document live in their module's schema (e.g. `catalog.stories`). CI checks that each module's SQL references only its own schema (INTEGRATION §9).
-- Roles: `vocuc_migrator` (owns schema, used only by `vocuc migrate`), `vocuc_app` (DML on module tables, INSERT/SELECT only on `audit_log`), `vocuc_readonly` (backups verification, ad-hoc analysis).
+- Roles: `vocuc_migrator` (owns schema, used only by `vocuc migrate`), `vocuc_app` (DML on module tables, INSERT/SELECT only on `audit_log`), `vocuc_readonly` (backups verification, ad-hoc analysis). The rights come from default privileges set by the role script before the first migration (M0-20), so migrations never grant table rights. Work that needs DDL at run time (read partitions) goes through a `security definer` function (M0-12a).
 - Migrations: one ordered SQLx migrations directory, file names prefixed by module (`0007_catalog_chapters.sql`). Every migration is **backward compatible** with the previous release (expand → deploy → contract), run as a separate step before deploying (DEPLOYMENT.md §6).
 - Seeds: genres (29 Vietnamese genres, may reuse v1 seed data), system roles and capabilities, default settings and flags. Test data seeding is a separate command, never run in production.
 

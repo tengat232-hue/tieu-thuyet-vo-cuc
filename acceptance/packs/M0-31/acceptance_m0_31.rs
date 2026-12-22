@@ -591,6 +591,186 @@ mod reads {
 mod runtime {
     use super::*;
 
+    fn start_flush(state: AppState) -> (CancellationToken, tokio::task::JoinHandle<()>) {
+        let def = stats::module()
+            .background
+            .iter()
+            .find(|b| b.name == "stats.flush")
+            .expect("stats.flush background task");
+        let token = CancellationToken::new();
+        let task = tokio::spawn((def.run)(state, token.clone()));
+        (token, task)
+    }
+
+    async fn stop(token: CancellationToken, task: tokio::task::JoinHandle<()>) {
+        token.cancel();
+        tokio::time::timeout(Duration::from_secs(5), task)
+            .await
+            .expect("stats.flush stop timed out")
+            .expect("stats.flush joined");
+    }
+
+    async fn read(app: &Router, chapter: ChapterId, cookie: &str) {
+        let (status, _, _) = post_beacon(
+            app.clone(),
+            beacon_json(chapter, 5_000, 90),
+            "application/json",
+            None,
+            Some(cookie),
+            "203.0.113.88",
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+
+    async fn wait_for_reads(db: &Db, chapter: ChapterId, expected: i64) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let reads = chapter_reads(db, chapter).await;
+            if reads == expected {
+                return;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "expected {expected} reads, got {reads}"
+            );
+            // pack-lint: allow-sleep polling chapter_stats_daily with 10s deadline
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    async fn new_chapter(db: &Db) -> ChapterId {
+        let chapter = ChapterId::new();
+        let mut conn = db.pool().acquire().await.unwrap();
+        seed_chapter(&mut conn, chapter).await;
+        chapter
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn start_creates_partitions() {
+        run_with_timeout("runtime::start_creates_partitions", async {
+            let _guard = RUNTIME_LOCK.lock().await;
+            let t = TestDb::new().await;
+            let ch = new_chapter(&t.db).await;
+            let state = build_state(t.db.clone(), &url_with_db(&admin_url(), t.name()), 1);
+            let app = build_app(state.clone());
+            let (token, task) = start_flush(state);
+            read(&app, ch, &dev_cookie(&rand_cookie())).await;
+            wait_for_reads(&t.db, ch, 1).await;
+            stop(token, task).await;
+            assert_eq!(chapter_reads(&t.db, ch).await, 1);
+        })
+        .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn failed_flush_is_retried() {
+        run_with_timeout("runtime::failed_flush_is_retried", async {
+            let _guard = RUNTIME_LOCK.lock().await;
+            let t = TestDb::new().await;
+            ensure_today_partitions(&t.db).await;
+            let ch = new_chapter(&t.db).await;
+            // The last statement of the flush fails, after rows were already inserted.
+            sqlx::query("alter table stats.story_stats_daily rename to acc_away")
+                .execute(t.db.pool())
+                .await
+                .unwrap();
+            let state = build_state(t.db.clone(), &url_with_db(&admin_url(), t.name()), 1);
+            let app = build_app(state.clone());
+            let (token, task) = start_flush(state);
+            let first = dev_cookie(&rand_cookie());
+            read(&app, ch, &first).await;
+            // This reader never comes back: only the kept batch can still count the read.
+            read(&app, ch, &dev_cookie(&rand_cookie())).await;
+            // pack-lint: allow-sleep at least two flush intervals must fail
+            tokio::time::sleep(Duration::from_millis(2_500)).await;
+            read(&app, ch, &first).await;
+            read(&app, ch, &dev_cookie(&rand_cookie())).await;
+            assert_eq!(chapter_reads(&t.db, ch).await, 0);
+            sqlx::query("alter table stats.acc_away rename to story_stats_daily")
+                .execute(t.db.pool())
+                .await
+                .unwrap();
+            wait_for_reads(&t.db, ch, 3).await;
+            stop(token, task).await;
+            assert_eq!(chapter_reads(&t.db, ch).await, 3, "each read counts once");
+        })
+        .await;
+    }
+
+    #[derive(Clone, Default)]
+    struct LogBuffer(Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for LogBuffer {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn old_entries_dropped_and_logged() {
+        run_with_timeout("runtime::old_entries_dropped_and_logged", async {
+            let _guard = RUNTIME_LOCK.lock().await;
+            let log = LogBuffer::default();
+            let writer = log.clone();
+            tracing_subscriber::fmt()
+                .json()
+                .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
+                .with_writer(move || writer.clone())
+                .init();
+            let t = TestDb::new().await;
+            let ch = new_chapter(&t.db).await;
+            let state = build_state(t.db.clone(), &url_with_db(&admin_url(), t.name()), 1);
+            let mut old = state.clone();
+            let four_days_ago =
+                kernel::Timestamp::now().as_offset() - Duration::from_secs(4 * 86_400);
+            old.clock = Arc::new(kernel::FixedClock::new(
+                serde_json::from_value(json!(
+                    four_days_ago
+                        .format(&time::format_description::well_known::Rfc3339)
+                        .unwrap()
+                ))
+                .unwrap(),
+            ));
+            for _ in 0..3 {
+                read(&build_app(old.clone()), ch, &dev_cookie(&rand_cookie())).await;
+            }
+            read(&build_app(state.clone()), ch, &dev_cookie(&rand_cookie())).await;
+            let (token, task) = start_flush(state.clone());
+            wait_for_reads(&t.db, ch, 1).await;
+            stop(token, task).await;
+
+            // The last flush cannot be tried again: what it loses is reported.
+            sqlx::query("alter table stats.story_stats_daily rename to acc_away")
+                .execute(t.db.pool())
+                .await
+                .unwrap();
+            for _ in 0..2 {
+                read(&build_app(state.clone()), ch, &dev_cookie(&rand_cookie())).await;
+            }
+            let (token, task) = start_flush(state);
+            stop(token, task).await;
+
+            let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+            let dropped: Vec<i64> = text
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .filter_map(|line| line["fields"]["dropped"].as_i64())
+                .collect();
+            assert_eq!(
+                dropped,
+                vec![3, 2],
+                "one warning for each flush that lost reads: {text}"
+            );
+        })
+        .await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn flush_on_shutdown() {
         run_with_timeout("runtime::flush_on_shutdown", async {

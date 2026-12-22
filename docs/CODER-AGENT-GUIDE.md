@@ -404,7 +404,7 @@ Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendm
 |---|---|---|---|
 | M0-05a | `module/m0-05a-job-leases` | M0-19 | `module/m0-19-images` |
 | M0-11a | `module/m0-11a-seed-targets` | M0-20 | `module/m0-20-compose` |
-| M0-12a | `module/m0-12a-stats-restore` | M0-21 | `module/m0-21-nginx` |
+| M0-12a | `module/m0-12a-read-partitions` | M0-21 | `module/m0-21-nginx` |
 | M0-14 | `module/m0-14-renderer` | M0-22 | `module/m0-22-deploy` |
 | M0-15 | `module/m0-15-story-page` | M0-23 | `module/m0-23-k6` |
 | M0-16 | `module/m0-16-chapter-page` | M0-24 | `module/m0-24-load-run` |
