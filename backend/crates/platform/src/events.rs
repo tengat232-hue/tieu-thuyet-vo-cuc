@@ -47,7 +47,7 @@ pub async fn emit_with_id<E: Event>(
                 payload: payload.clone(),
                 run_at: None,
                 dedupe_key: Some(format!("{event_id}:{handler_kind}")),
-                max_attempts: 8,
+                max_attempts: 60,
             },
         )
         .await?;
