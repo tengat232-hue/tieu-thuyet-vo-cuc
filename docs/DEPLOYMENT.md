@@ -58,7 +58,7 @@ Behind Cloudflare every request arrives from a Cloudflare address. With the glob
 
 ### 3.3 Proxying, caching and resilience
 - `/` → `next`, `/api/v1/` → `api`, `/media/` → `api` static-file handler, cached by nginx for 30 days (immutable file names, hotlink check), keepalive upstreams, HTTP/2, gzip (Cloudflare adds Brotli at the edge).
-- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, TTL 30s, bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_502 http_503` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. Cost: published edits can take up to 30s longer to appear (acceptable; new chapter URLs are not affected). Cache size cap 1 GB on disk.
+- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, TTL by page class (ALGORITHMS-MATH §1), bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. Published edits appear when the refresh job has replaced the copy (seconds). Cache size cap 1 GB on disk.
 - Maintenance page: static HTML served by nginx when both `next` and the micro-cache have nothing (`error_page 502 503 504`).
 - Security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`) set in this server block (they were assigned to Caddy before).
 
