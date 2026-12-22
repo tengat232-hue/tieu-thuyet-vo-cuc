@@ -94,7 +94,7 @@ Errors anywhere become the standard envelope with the request ID. Panics are cau
 
 | Job kind | Trigger | Handler (module) | Notes |
 |---|---|---|---|
-| `chapter.published` | publish / schedule reached | catalog | revalidate story, chapter, home, genre pages → purge same URLs at Cloudflare → warm them → enqueue `notify.new_chapter` batches spread over 1–2 min |
+| `chapter.published` | publish / schedule reached | catalog | revalidate story, chapter and its published neighbours, home, genre pages → purge same URLs at Cloudflare → warm them → enqueue `notify.new_chapter` batches spread over 1–2 min |
 | `chapter.publish_due` | scheduler, every minute | catalog | publishes chapters whose `scheduled_at` passed |
 | `story.changed` | story edit / visibility change | catalog | revalidate + purge story, listing pages |
 | `notify.new_chapter` | from `chapter.published` | notify | in-app notifications for a batch of followers (1,000 per job) |
