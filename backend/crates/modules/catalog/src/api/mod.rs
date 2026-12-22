@@ -330,6 +330,7 @@ pub const fn module() -> ModuleDef {
             "catalog.chapter_not_found",
             "catalog.bad_slug",
         ],
+        background: &[],
     }
 }
 

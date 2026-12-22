@@ -3,6 +3,7 @@
 pub mod config;
 pub mod db;
 pub mod events;
+pub mod http;
 pub mod jobs;
 pub mod module;
 pub mod ports;
@@ -14,6 +15,8 @@ pub mod testing;
 pub use config::{Config, ConfigError, Mode, Secret};
 pub use db::{Db, MigrateReport, migrate, with_tx};
 pub use events::{emit, emit_with_id};
-pub use module::{ModuleDef, Registry, RegistryError, SubscriptionDef};
+pub use module::{
+    BackgroundDef, BackgroundTasks, ModuleDef, Registry, RegistryError, SubscriptionDef,
+};
 pub use state::{AppState, Ports};
 pub use telemetry::{init_telemetry, json_subscriber};
