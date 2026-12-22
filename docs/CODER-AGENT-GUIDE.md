@@ -351,7 +351,7 @@ Verdict: VERIFIED | CHANGES REQUESTED (items: …)
 
 Only after `VERIFIED` may the owner merge.
 
-Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendment). An unverified merge still breaks `main` for every other agent.
+Merges do not deploy: the owner deploys by hand (ADR-046 amendment). An unverified merge still breaks `main` for every other agent.
 
 ---
 

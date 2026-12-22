@@ -5,7 +5,7 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=%h/vocuc/bin/vocuc-test-deploy
+ExecStart=%h/vocuc/bin/vocuc-deploy
 NoNewPrivileges=yes
 Nice=10
 TimeoutStartSec=600

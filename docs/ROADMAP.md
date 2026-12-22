@@ -30,7 +30,7 @@ The skeleton is **kept**, not thrown away: it becomes the foundation that Phase 
 
 ### 2.2 What it measures
 
-Load generator: k6 running **outside** the VPS (for example a GitHub Actions runner or another machine), so the test does not steal CPU from the system under test. Server metrics from Performance Co-Pilot and `docker stats`.
+Load generator: k6 running **outside** the test site (for example a GitHub Actions runner or another machine), never against the production VPS (DEPLOYMENT §13), so the test does not steal CPU from the system under test. Server metrics from Performance Co-Pilot and `docker stats`.
 
 | # | Scenario | Measured | Pass bar |
 |---|---|---|---|

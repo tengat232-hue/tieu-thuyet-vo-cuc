@@ -7,7 +7,7 @@ die() { echo "install: $*" >&2; exit 1; }
 [ "$(id -u)" -ne 0 ] || die "do not run as root; run it as the deploy user"
 
 here="$(cd "$(dirname "$0")" && pwd)"
-base="$HOME/vocuc"; root="$base/test"; units="$HOME/.config/systemd/user"
+base="$HOME/vocuc"; root="$base/prod"; units="$HOME/.config/systemd/user"
 VDOCKER="${VOCUC_VDOCKER:-$here/vdocker}"
 
 # Check everything before changing anything.
@@ -21,16 +21,16 @@ case "$info" in *cpu=true*) ;; *) die "CPU limits are not available to this user
 install -d -m 700 "$base" "$base/bin" "$root"
 install -d "$units"
 install -m 700 "$here/vdocker" "$base/bin/vdocker"
-install -m 700 "$here/vocuc-deploy.sh" "$base/bin/vocuc-test-deploy"
+install -m 700 "$here/vocuc-deploy.sh" "$base/bin/vocuc-deploy"
 install -m 600 "$here/../compose.yml" "$root/compose.yml"
 [ -f "$root/agent.conf" ] || install -m 600 "$here/agent.conf.example" "$root/agent.conf"
-install -m 644 "$here/vocuc-test-deploy.service" "$here/vocuc-test-deploy.timer" "$units/"
+install -m 644 "$here/vocuc-deploy.service" "$here/vocuc-deploy.timer" "$units/"
 systemctl --user daemon-reload
 # Deploys are manual (ADR-046 amendment): the timer is installed but not enabled.
 # Pass --auto to turn automatic deploys back on (owner decision only).
 if [ "${1:-}" = "--auto" ]; then
-  systemctl --user enable --now vocuc-test-deploy.timer
+  systemctl --user enable --now vocuc-deploy.timer
 else
-  systemctl --user disable --now vocuc-test-deploy.timer 2>/dev/null || true
+  systemctl --user disable --now vocuc-deploy.timer 2>/dev/null || true
 fi
-echo "installed; logs: journalctl --user -u vocuc-test-deploy  or  $root/deploy.log"
+echo "installed; logs: journalctl --user -u vocuc-deploy  or  $root/deploy.log"

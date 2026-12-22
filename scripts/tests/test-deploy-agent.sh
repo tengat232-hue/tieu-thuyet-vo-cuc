@@ -23,7 +23,7 @@ case "$*" in
   "image prune"*)  ;;
   "compose "*" ps "*) cat "$FAKE/running" ;;
   "compose "*" up "*)
-    image="$(grep '^VOCUC_WEB_IMAGE=' "$HOME/vocuc/test/state.env" | cut -d= -f2-)"
+    image="$(grep '^VOCUC_WEB_IMAGE=' "$HOME/vocuc/prod/state.env" | cut -d= -f2-)"
     echo "$image" >> "$FAKE/up"; echo cid > "$FAKE/running"
     ! grep -qxF "$image" "$FAKE/unhealthy" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
@@ -48,8 +48,8 @@ reset() {  # a new user with a healthy rootless engine offering image NEW
 }
 install_agent() { PATH="$tmp/bin:$PATH" VOCUC_VDOCKER="$tmp/vdocker" bash "$agent/install.sh" "$@" > "$tmp/out" 2>&1; }
 installed() { install_agent "$@" || fail "install failed"; cp "$tmp/vdocker" "$HOME/vocuc/bin/vdocker"; }
-deploy() { bash "$HOME/vocuc/bin/vocuc-test-deploy" > "$tmp/out" 2>&1; }
-pin() { grep '^VOCUC_WEB_IMAGE=' "$HOME/vocuc/test/state.env" | cut -d= -f2-; }
+deploy() { bash "$HOME/vocuc/bin/vocuc-deploy" > "$tmp/out" 2>&1; }
+pin() { grep '^VOCUC_WEB_IMAGE=' "$HOME/vocuc/prod/state.env" | cut -d= -f2-; }
 
 reset every_script_refuses_root
 installed
@@ -58,7 +58,7 @@ for s in install.sh uninstall.sh vocuc-deploy.sh vdocker; do
   grep -q "not run as root" "$tmp/out" || fail "$s failed for another reason"
 done
 [ ! -s "$FAKE/up" ] || fail "a container was started"
-[ -f "$HOME/vocuc/bin/vocuc-test-deploy" ] || fail "uninstall removed files as root"
+[ -f "$HOME/vocuc/bin/vocuc-deploy" ] || fail "uninstall removed files as root"
 ok
 
 reset install_checks_before_changing_anything
@@ -72,13 +72,13 @@ ok
 
 reset install_is_private_and_manual
 installed
-[ "$(stat -c %a "$HOME/vocuc" "$HOME/vocuc/test" "$HOME/vocuc/test/agent.conf" "$HOME/vocuc/test/compose.yml" | tr '\n' ' ')" = "700 700 600 600 " ] || fail "wrong modes"
+[ "$(stat -c %a "$HOME/vocuc" "$HOME/vocuc/prod" "$HOME/vocuc/prod/agent.conf" "$HOME/vocuc/prod/compose.yml" | tr '\n' ' ')" = "700 700 600 600 " ] || fail "wrong modes"
 if grep -q -- '--user enable' "$FAKE/systemctl"; then fail "the timer was enabled"; fi
 if grep -qv '^--user' "$FAKE/systemctl"; then fail "a system unit was touched"; fi
-sed -i 's/^WEB_PORT=.*/WEB_PORT=3001/' "$HOME/vocuc/test/agent.conf"; installed
-grep -q '^WEB_PORT=3001$' "$HOME/vocuc/test/agent.conf" || fail "an update overwrote agent.conf"
+sed -i 's/^WAIT_TIMEOUT=.*/WAIT_TIMEOUT=77/' "$HOME/vocuc/prod/agent.conf"; installed
+grep -q '^WAIT_TIMEOUT=77$' "$HOME/vocuc/prod/agent.conf" || fail "an update overwrote agent.conf"
 installed --auto
-grep -qx -- '--user enable --now vocuc-test-deploy.timer' "$FAKE/systemctl" || fail "--auto did not enable the timer"
+grep -qx -- '--user enable --now vocuc-deploy.timer' "$FAKE/systemctl" || fail "--auto did not enable the timer"
 ok
 
 reset deploy_refuses_root_engine
@@ -92,7 +92,7 @@ installed; deploy || fail "deploy failed"
 [ "$(pin)" = "$NEW" ] || fail "pinned $(pin)"
 deploy || fail "second deploy failed"
 [ "$(wc -l < "$FAKE/up")" -eq 1 ] || fail "an unchanged image was redeployed"
-[ "$(stat -c %a "$HOME/vocuc/test/state.env")" = 600 ] || fail "state.env is readable by others"
+[ "$(stat -c %a "$HOME/vocuc/prod/state.env")" = 600 ] || fail "state.env is readable by others"
 ok
 
 reset unhealthy_rolls_back_and_is_not_retried

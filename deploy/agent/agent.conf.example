@@ -1,6 +1,4 @@
-# ~/vocuc/test/agent.conf — read by vocuc-deploy.sh and by Compose. Not secret.
+# ~/vocuc/prod/agent.conf — read by vocuc-deploy.sh. Not secret.
 SERVICES="web"
 IMAGE_web=ghcr.io/tengat232-hue/vocuc-web:main
 WAIT_TIMEOUT=120
-# Local port that nginx proxies to.
-WEB_PORT=3000
