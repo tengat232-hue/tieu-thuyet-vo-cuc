@@ -762,7 +762,11 @@ mod runtime {
                 .filter_map(|line| serde_json::from_str::<Value>(line).ok())
                 .filter_map(|line| line["fields"]["dropped"].as_i64())
                 .collect();
-            assert_eq!(dropped, vec![3, 2], "one warning for each flush that lost reads: {text}");
+            assert_eq!(
+                dropped,
+                vec![3, 2],
+                "one warning for each flush that lost reads: {text}"
+            );
         })
         .await;
     }
