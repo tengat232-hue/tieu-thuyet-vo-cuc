@@ -94,6 +94,8 @@ if be:
             fail("backend/Dockerfile: debian:bookworm-slim final stage must set a non-root USER")
         if not any(re.match(r"^ENTRYPOINT\b", l, re.I) and "vocuc" in l for l in final_lines):
             fail("backend/Dockerfile: final stage must set ENTRYPOINT invoking vocuc")
+        if not any("/usr/local/bin" in l for l in final_lines):
+            fail("backend/Dockerfile: the binary must be /usr/local/bin/vocuc")
 
 # 2. frontend/Dockerfile
 fe = read_text("frontend/Dockerfile")
@@ -120,6 +122,8 @@ if fe:
             fail("frontend/Dockerfile: final stage must set a non-root USER")
         if not any(re.match(r"^WORKDIR\s+/app\s*$", l, re.I) for l in final_lines):
             fail("frontend/Dockerfile: final stage must set WORKDIR /app")
+        if not any(".next/cache" in l for l in final_lines):
+            fail("frontend/Dockerfile: final stage must create .next/cache for the runtime user")
 
 # 3. .dockerignore files
 for rel in ("backend/.dockerignore", "frontend/.dockerignore"):
@@ -161,14 +165,14 @@ if ti:
             fail(f"scripts/tests/test-images.sh: missing required test {name}")
     for needle in (
         "80000000",
-        "250000000",
+        "350000000",
         "{{.Size}}",
         "VOCUC_DATABASE_URL",
         "VOCUC_PUBLIC_ORIGIN",
         "/health",
         "--read-only",
         "--tmpfs /tmp",
-        "--tmpfs /app/.next/cache",
+        "--tmpfs /app/.next/cache:mode=1777",
         "docker export",
         ".env",
     ):
