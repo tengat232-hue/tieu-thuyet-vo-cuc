@@ -93,6 +93,12 @@ struct ChapterRefRow {
     visible: bool,
 }
 
+#[derive(sqlx::FromRow)]
+struct PublishStoryRow {
+    author_id: Uuid,
+    visible: bool,
+}
+
 const VISIBLE_STORY: &str =
     "s.review_state = 'approved' and s.published_chapter_count > 0 and s.deleted_at is null";
 
@@ -314,12 +320,143 @@ pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "catalog",
-        routes: |router| router,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::stories::openapi,
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &["catalog.story_not_found", "catalog.chapter_not_found"],
+        error_codes: &[
+            "catalog.story_not_found",
+            "catalog.chapter_not_found",
+            "catalog.bad_slug",
+        ],
         background: &[],
     }
+}
+
+pub mod events {
+    use kernel::{ChapterId, Event, StoryId, UserId};
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct ChapterPublishedV1 {
+        pub story_id: StoryId,
+        pub chapter_id: ChapterId,
+        pub number: u32,
+        pub author_id: UserId,
+    }
+
+    impl Event for ChapterPublishedV1 {
+        const KIND: &'static str = "catalog.chapter_published.v1";
+    }
+}
+
+/// Publish a new chapter in the caller's transaction (M0-10).
+pub async fn publish_new_chapter(
+    conn: &mut PgConnection,
+    ctx: &kernel::Ctx,
+    registry: &platform::Registry,
+    story: StoryId,
+    title: &str,
+    content: BlockDocument,
+) -> Result<ChapterRef, AppError> {
+    Ok(
+        publish_new_chapter_with_event(conn, ctx, registry, story, title, content)
+            .await?
+            .0,
+    )
+}
+
+/// Same as [`publish_new_chapter`], also returning the event id (CLI).
+pub async fn publish_new_chapter_with_event(
+    conn: &mut PgConnection,
+    ctx: &kernel::Ctx,
+    registry: &platform::Registry,
+    story: StoryId,
+    title: &str,
+    content: BlockDocument,
+) -> Result<(ChapterRef, Uuid), AppError> {
+    content.validate()?;
+    // Lock the story row: serializes numbering per story.
+    let row: Option<PublishStoryRow> = sqlx::query_as(
+        "select author_id, (review_state = 'approved' \
+          and published_chapter_count > 0 and deleted_at is null) as visible \
+         from catalog.stories where id = $1 for update",
+    )
+    .bind(story.as_uuid())
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let Some(row) = row.filter(|r| r.visible) else {
+        return Err(AppError::not_found("catalog.story_not_found"));
+    };
+    let next: i32 = sqlx::query_scalar(
+        "select coalesce(max(number), 0) + 1 from catalog.chapters where story_id = $1",
+    )
+    .bind(story.as_uuid())
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let chapter_id = ChapterId::new();
+    let revision_id = kernel::RevisionId::new();
+    let words = content.word_count();
+    let published_at = ctx.now.as_offset();
+    sqlx::query(
+        "insert into catalog.chapters \
+         (id, story_id, number, title, state, published_at, current_revision_id, word_count) \
+         values ($1, $2, $3, $4, 'published', $5, $6, $7)",
+    )
+    .bind(chapter_id.as_uuid())
+    .bind(story.as_uuid())
+    .bind(next)
+    .bind(title)
+    .bind(published_at)
+    .bind(revision_id.as_uuid())
+    .bind(i32::try_from(words).unwrap_or(i32::MAX))
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    sqlx::query(
+        "insert into catalog.chapter_revisions \
+         (id, chapter_id, revision_no, content, word_count, created_by) \
+         values ($1, $2, 1, $3, $4, $5)",
+    )
+    .bind(revision_id.as_uuid())
+    .bind(chapter_id.as_uuid())
+    .bind(serde_json::to_value(&content).map_err(|e| AppError::internal(e.into()))?)
+    .bind(i32::try_from(words).unwrap_or(i32::MAX))
+    .bind(row.author_id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    sqlx::query(
+        "update catalog.stories set published_chapter_count = published_chapter_count + 1, \
+         word_count = word_count + $2, last_chapter_at = $3, updated_at = $3 where id = $1",
+    )
+    .bind(story.as_uuid())
+    .bind(i64::from(words))
+    .bind(published_at)
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let number = u32::try_from(next).unwrap_or(0);
+    let event = events::ChapterPublishedV1 {
+        story_id: story,
+        chapter_id,
+        number,
+        author_id: UserId::from_uuid(row.author_id),
+    };
+    let event_id = platform::emit(conn, registry, &kernel::FixedClock::new(ctx.now), &event)
+        .await
+        .map_err(AppError::internal)?;
+    Ok((
+        ChapterRef {
+            id: chapter_id,
+            story_id: story,
+            number: Some(number),
+            visible: true,
+        },
+        event_id,
+    ))
 }

@@ -4,5 +4,139 @@
     "title": "Tiểu Thuyết Vô Cực API",
     "version": "0.1.0"
   },
-  "paths": {}
+  "paths": {
+    "/api/v1/stories/{slug}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_story",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Story slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public story",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Story not found"
+          },
+          "422": {
+            "description": "Malformed slug"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuthorDto": {
+        "type": "object",
+        "required": [
+          "userId",
+          "penName"
+        ],
+        "properties": {
+          "penName": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ChapterItemDto": {
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "publishedAt"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "StoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "synopsis",
+          "author",
+          "progress",
+          "publishedChapterCount",
+          "wordCount",
+          "lastChapterAt",
+          "chapters"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/AuthorDto"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterItemDto"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastChapterAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "progress": {
+            "type": "string"
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "slug": {
+            "type": "string"
+          },
+          "synopsis": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
 }
