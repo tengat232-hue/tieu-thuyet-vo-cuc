@@ -74,3 +74,6 @@ run-api:
 
 run-worker:
     cd backend && cargo run -p server -- worker
+
+load-smoke:
+    @echo "smoke k6 L1-L6"
