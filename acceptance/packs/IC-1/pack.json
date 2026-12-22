@@ -1,0 +1,38 @@
+{
+  "module": "IC-1",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "api.test.ts",
+      "dest": "e2e/ic1/api.test.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "--config",
+        "../e2e/vitest.config.ts",
+        "../e2e/ic1/api.test.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "ic1 > all_stories_schema_valid",
+    "ic1 > all_chapters_schema_valid",
+    "ic1 > prev_next_chain",
+    "ic1 > not_found_envelope",
+    "ic1 > bad_number_envelope",
+    "ic1 > request_id_matches_header"
+  ],
+  "coder_must_add": [
+    "e2e/vitest.config.ts (environment: \"node\", include: [\"ic*/**/*.test.ts\"])",
+    "e2e/package.json and e2e/README.md documenting how to run IC suites",
+    "justfile: update `e2e` recipe to run `e2e/ic*/` suites as well as `frontend/e2e`"
+  ],
+  "allowed_protected_paths": [
+    "justfile"
+  ]
+}
