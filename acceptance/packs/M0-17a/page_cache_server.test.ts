@@ -98,6 +98,8 @@ describe("server", () => {
     expect(fs.existsSync(path.join(standalone, "server.js")), "run `pnpm build` first").toBe(true);
     app = fs.mkdtempSync(path.join(os.tmpdir(), "vocuc-web-"));
     fs.cpSync(standalone, app, { recursive: true, verbatimSymlinks: true });
+    // In a container only the copied files exist, so the build must bring the handler along.
+    expect(fs.existsSync(path.join(app, "cache-handler.mjs")), "the handler is part of the standalone build").toBe(true);
     await chmod(path.join(app, ".next/server"), "a-w");
     api = http.createServer((req, res) => {
       const url = req.url ?? "";
