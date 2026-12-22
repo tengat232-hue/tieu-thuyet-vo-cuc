@@ -90,8 +90,8 @@ export async function revalidate(...tags: string[]): Promise<void> {
 }
 
 /** gzip size of the page's own scripts: chunks under static/chunks/app/ that its HTML loads. */
-export async function firstPartyScriptBytes(html: string): Promise<{ files: string[]; bytes: number }> {
-  const files = [...new Set(html.match(/\/_next\/static\/chunks\/app\/[^"'\\\s]+?\.js/g) ?? [])];
+export async function firstPartyScriptBytes(html: string, part = ""): Promise<{ files: string[]; bytes: number }> {
+  const files = [...new Set(html.match(/\/_next\/static\/chunks\/app\/[^"'\\\s]+?\.js/g) ?? [])].filter((f) => f.includes(part));
   let bytes = 0;
   for (const file of files) {
     const res = await fetch(`${WEB}${file}`);

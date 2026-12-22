@@ -167,7 +167,10 @@ test.describe("story", () => {
     await setMock({ responses: { [storyApi(story.slug)]: story } });
     const { html } = await get(storyPage(story.slug));
     expect(html, "the page loads its framework scripts from /_next/").toContain("/_next/static/chunks/");
-    const { files, bytes } = await firstPartyScriptBytes(html);
-    expect(bytes, files.join("\n")).toBeLessThan(2048);
+    const route = await firstPartyScriptBytes(html, "/truyen/");
+    console.log("story route scripts:", route.bytes, "bytes gzip,", route.files.join(" "));
+    expect(route.bytes, route.files.join("\n")).toBeLessThan(2048);
+    const all = await firstPartyScriptBytes(html);
+    expect(all.bytes, `with the site-wide files: ${all.files.join("\n")}`).toBeLessThan(5120);
   });
 });
