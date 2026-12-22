@@ -202,7 +202,16 @@ jobs:
         run: |
           git diff origin/main...HEAD -- backend > pr.diff
           git diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
-          if grep -q '\.rs' pr.diff; then echo "rust=true" >> "$GITHUB_OUTPUT"; else echo "rust=false" >> "$GITHUB_OUTPUT"; fi
+          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- backend \
+            | grep -E '\.rs$' \
+            | grep -vE '(^|/)tests/|_test\.rs$' \
+            || true)
+          if [ -n "$files" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+            echo "skip: no changed non-test Rust files under backend/"
+          fi
       - uses: taiki-e/install-action@v2
         if: steps.diff.outputs.rust == 'true'
         with:
