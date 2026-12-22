@@ -1,0 +1,49 @@
+{
+  "module": "M0-32",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_32.test.ts",
+      "dest": "frontend/src/lib/api/acceptance_m0_32.test.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/api/acceptance_m0_32.test.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "server > no_cookie_header",
+    "server > passes_tags_and_revalidate",
+    "server > maps_error_envelope",
+    "server > network_error_code",
+    "server > timeout_5s",
+    "browser > same_origin_credentials",
+    "browser > beacon_uses_sendBeacon",
+    "errors > unknown_code_fallback_with_request_id",
+    "contracts > detects_tag_drift",
+    "contracts > detects_missing_error_text",
+    "contracts > cli_matches_tags_and_errors",
+    "types > wrong_field_fails"
+  ],
+  "coder_must_add": [
+    "backend/crates/server/src/cli.rs: add `cache-tags --json` (kernel::CacheTag::all_patterns()) and `error-codes --json` (sorted Registry::error_codes()) subcommands",
+    "frontend/src/lib/api/schema.ts: generated via `openapi-typescript ../backend/openapi.json -o src/lib/api/schema.ts`",
+    "frontend/src/lib/api/errors.ts: export ApiError, ApiResult, and errorText(code, requestId?)",
+    "frontend/src/i18n/vi.ts: export errorMessages Record<string, string> covering all backend error codes, server.*, internal.error, stats.bad_beacon, stats.bad_origin, and network.unavailable",
+    "frontend/src/lib/cache-tags.ts: export TAG_PATTERNS and tags builders matching kernel::CacheTag::all_patterns()",
+    "frontend/src/lib/api/server.ts: export serverApi.get(path, params, { tags, revalidate? }) using VOCUC_INTERNAL_API_URL, credentials: \"omit\", no cookie header, 5 s AbortController timeout",
+    "frontend/src/lib/api/browser.ts: export browserApi.{get, post, beacon} using same-origin /api/v1 and credentials: \"same-origin\"",
+    "frontend/scripts/check-contracts.mjs: check schema drift (when no fixture flags passed), TAG_PATTERNS vs vocuc cache-tags --json, and errorMessages vs vocuc error-codes --json; support --cache-tags-file, --error-codes-file, --tags-file, --vi-file flags for fixture drift tests",
+    "frontend/package.json: exact-pinned openapi-typescript devDependency plus scripts `gen:api` and `check:contracts`",
+    "justfile: check-drift calls `(cd frontend && pnpm check:contracts)`"
+  ],
+  "allowed_protected_paths": [
+    "justfile"
+  ]
+}
