@@ -60,10 +60,24 @@ describe("revalidate", () => {
       expect(await res.json()).toEqual({ revalidated: tags.length });
       expect(revalidateTagMock).toHaveBeenCalledTimes(tags.length);
       for (const tag of tags) {
-        expect(revalidateTagMock).toHaveBeenCalledWith(tag);
+        expect(revalidateTagMock).toHaveBeenCalledWith(tag, { expire: 0 });
       }
       const logged = logSpy.mock.calls.flat().join(" ");
       expect(logged).not.toContain(SECRET);
+      expect(logged).toContain(String(tags.length));
+      const msMatch = /(\d+)ms/.exec(logged);
+      expect(msMatch).not.toBeNull();
+      expect(Number(msMatch?.[1] ?? 9999)).toBeLessThan(1000);
+
+      // Boundary counts: 1 tag and 50 tags are both accepted.
+      revalidateTagMock.mockClear();
+      const oneRes = await POST(postReq({ tags: ["home"] }, `Bearer ${SECRET}`));
+      expect(oneRes.status).toBe(200);
+      expect(await oneRes.json()).toEqual({ revalidated: 1 });
+      const fifty = Array.from({ length: 50 }, () => "latest");
+      const fiftyRes = await POST(postReq({ tags: fifty }, `Bearer ${SECRET}`));
+      expect(fiftyRes.status).toBe(200);
+      expect(await fiftyRes.json()).toEqual({ revalidated: 50 });
     } finally {
       logSpy.mockRestore();
     }
@@ -85,12 +99,32 @@ describe("revalidate", () => {
 
   it("invalid_tag_422", async () => {
     const res = await POST(
-      postReq({ tags: ["home", "bad:tag", "../secret", "story:"] }, `Bearer ${SECRET}`),
+      postReq(
+        {
+          tags: [
+            "home",
+            "bad:tag",
+            "../secret",
+            "story:",
+            "xhome",
+            "homex",
+            `story:${UUID1}/evil`,
+          ],
+        },
+        `Bearer ${SECRET}`,
+      ),
     );
     expect(res.status).toBe(422);
     const data = (await res.json()) as { error: string; bad: string[] };
     expect(data.error).toBe("invalid_tags");
-    expect(data.bad).toEqual(["bad:tag", "../secret", "story:"]);
+    expect(data.bad).toEqual([
+      "bad:tag",
+      "../secret",
+      "story:",
+      "xhome",
+      "homex",
+      `story:${UUID1}/evil`,
+    ]);
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 
@@ -98,16 +132,14 @@ describe("revalidate", () => {
     const tags = Array.from({ length: 51 }, (_, i) => (i % 2 === 0 ? "home" : "latest"));
     const res = await POST(postReq({ tags }, `Bearer ${SECRET}`));
     expect(res.status).toBe(422);
-    const data = (await res.json()) as { error: string };
-    expect(data.error).toBe("invalid_tags");
+    expect(await res.json()).toEqual({ error: "invalid_tags", bad: [] });
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 
   it("empty_422", async () => {
     const res = await POST(postReq({ tags: [] }, `Bearer ${SECRET}`));
     expect(res.status).toBe(422);
-    const data = (await res.json()) as { error: string };
-    expect(data.error).toBe("invalid_tags");
+    expect(await res.json()).toEqual({ error: "invalid_tags", bad: [] });
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 
@@ -122,6 +154,7 @@ describe("revalidate", () => {
   it("get_405", async () => {
     const res = await GET();
     expect(res.status).toBe(405);
+    expect(await res.json()).toEqual({ error: "method_not_allowed" });
   });
 });
 
@@ -139,6 +172,10 @@ describe("validate", () => {
     expect(validateTags(["unknown", 42 as unknown as string])).toEqual({
       ok: false,
       bad: ["unknown", "42"],
+    });
+    expect(validateTags([{ toString: () => "home" } as unknown as string])).toEqual({
+      ok: false,
+      bad: ["home"],
     });
   });
 });
