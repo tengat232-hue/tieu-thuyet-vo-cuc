@@ -322,3 +322,5 @@ pub const fn module() -> ModuleDef {
         error_codes: &["catalog.story_not_found", "catalog.chapter_not_found"],
     }
 }
+
+pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test_data};

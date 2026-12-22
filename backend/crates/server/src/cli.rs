@@ -177,8 +177,9 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("check") => check().await,
+        Some("seed") => seed(&args[2..]).await,
         _ => {
-            eprintln!("usage: vocuc <serve|worker|migrate|openapi|check>");
+            eprintln!("usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data>");
             2
         }
     }
@@ -189,6 +190,62 @@ fn report(result: anyhow::Result<()>) -> i32 {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("{e:#}");
+            1
+        }
+    }
+}
+
+async fn seed(args: &[String]) -> i32 {
+    if !args.iter().any(|a| a == "--test-data") {
+        eprintln!(
+            "usage: vocuc seed --test-data [--stories N] [--chapters N] [--words N] [--seed N] [--force-append]"
+        );
+        return 2;
+    }
+    let num = |flag: &str, default: usize| -> usize {
+        args.windows(2)
+            .find(|w| w[0] == flag)
+            .and_then(|w| w[1].parse().ok())
+            .unwrap_or(default)
+    };
+    let config = match Config::from_env() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let origin = config.public_origin.to_string();
+    let db = match Db::connect(&config).await {
+        Ok(db) => db,
+        Err(e) => {
+            eprintln!("seed failed: {e:#}");
+            return 1;
+        }
+    };
+    let opts = catalog::api::SeedOptions {
+        stories: num("--stories", 500),
+        chapters: num("--chapters", 100),
+        words: num("--words", 3000),
+        seed: num("--seed", 42) as u64,
+        public_origin: origin,
+        force_append: args.iter().any(|a| a == "--force-append"),
+        manifest_path: std::path::PathBuf::from("seed-manifest.json"),
+    };
+    match catalog::api::seed_test_data(&db, &opts).await {
+        Ok(report) => {
+            println!(
+                "seeded {} stories, {} chapters",
+                report.stories, report.chapters
+            );
+            0
+        }
+        Err(e) if e.status == 403 || e.status == 409 || e.status == 422 => {
+            eprintln!("seed refused: {e}");
+            2
+        }
+        Err(e) => {
+            eprintln!("seed failed: {e}");
             1
         }
     }
