@@ -3,6 +3,7 @@
 #   vocuc-deploy             install the newest release (api + web of one commit)
 #   vocuc-deploy --rollback  go back to the release before the current one
 # state.env names the last release that became healthy and is written last, so a crash never pins a bad one.
+# shellcheck disable=SC2012,SC2015
 set -euo pipefail
 
 die() { echo "vocuc-deploy: $*" >&2; exit 1; }
@@ -23,7 +24,8 @@ MARGIN=5000000000   # bytes that stay free after a dump
 log() { local m; m="$(date -u +%FT%TZ) $*"; echo "$m"; echo "$m" >> "$LOG"; }
 stop() { log "$*"; exit 1; }
 
-[ "$(stat -c %a "$ROOT/.env" 2>/dev/null)" = 600 ] || die "$ROOT/.env is missing or its mode is not 600"
+mode="$(stat -c %a "$ROOT/.env")" || die "$ROOT/.env is missing"
+[ "$mode" = 600 ] || die "$ROOT/.env has mode $mode, not 600"
 exec 9>"${XDG_RUNTIME_DIR:?}/vocuc-deploy.lock"
 flock -n 9 || { [ -z "${1:-}" ] && exit 0; die "a deploy is running"; }
 
