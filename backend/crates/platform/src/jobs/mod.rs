@@ -221,18 +221,16 @@ async fn claim(db: &Db, worker_id: &str, lock_for: Duration) -> anyhow::Result<O
     .bind(lock_secs)
     .fetch_optional(db.pool())
     .await?;
-    Ok(
-        row.map(
-            |(id, kind, payload, attempts, max_attempts, lost_runs)| Claimed {
-                id,
-                kind,
-                payload,
-                attempts,
-                max_attempts,
-                lost_runs,
-            },
-        ),
-    )
+    Ok(row.map(
+        |(id, kind, payload, attempts, max_attempts, lost_runs)| Claimed {
+            id,
+            kind,
+            payload,
+            attempts,
+            max_attempts,
+            lost_runs,
+        },
+    ))
 }
 
 /// Reports only when this run still owns the job: `attempts` is the fencing token.
