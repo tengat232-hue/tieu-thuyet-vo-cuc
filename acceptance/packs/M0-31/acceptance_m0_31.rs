@@ -242,6 +242,14 @@ mod reads {
             assert!(op["responses"]["413"].is_object());
             assert!(op["responses"]["422"].is_object());
 
+            let mod_doc: Value =
+                serde_json::to_value((def.openapi)()).expect("serialize module openapi");
+            let mod_op = &mod_doc["paths"]["/api/v1/reads"]["post"];
+            assert!(mod_op["responses"]["204"].is_object());
+            assert!(mod_op["responses"]["403"].is_object());
+            assert!(mod_op["responses"]["413"].is_object());
+            assert!(mod_op["responses"]["422"].is_object());
+
             let t = TestDb::new().await;
             let state = build_state(t.db.clone(), &url_with_db(&admin_url(), t.name()), 60);
             let app = build_app(state);
@@ -664,6 +672,94 @@ mod runtime {
                 .expect("stats.flush joined");
         })
         .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cap_triggers_immediate_flush() {
+        let fut = async {
+            let _guard = RUNTIME_LOCK.lock().await;
+            let t = TestDb::new().await;
+            ensure_today_partitions(&t.db).await;
+            let ch = ChapterId::new();
+            let mut conn = t.db.pool().acquire().await.unwrap();
+            seed_chapter(&mut conn, ch).await;
+            drop(conn);
+
+            // Long interval ensures only cap-triggered notify can flush.
+            let state = build_state(t.db.clone(), &url_with_db(&admin_url(), t.name()), 3600);
+            flush_via_cancel(state.clone()).await;
+
+            let app = build_app(state.clone());
+            let def = stats::module()
+                .background
+                .iter()
+                .find(|b| b.name == "stats.flush")
+                .expect("stats.flush background task");
+            let token = CancellationToken::new();
+            let task = tokio::spawn((def.run)(state, token.clone()));
+
+            let body = axum::body::Bytes::from(beacon_json(ch, 5_000, 50));
+            let ct = axum::http::HeaderValue::from_static("application/json");
+            let ip = ClientIp("203.0.113.77".parse().unwrap());
+            let send_one = |i: u64| {
+                let app = app.clone();
+                let body = body.clone();
+                let ct = ct.clone();
+                async move {
+                    let mut raw = [0u8; 16];
+                    raw[..8].copy_from_slice(&0xCA01_u64.to_le_bytes());
+                    raw[8..16].copy_from_slice(&i.to_le_bytes());
+                    let cookie = format!("vc_dev={}", URL_SAFE_NO_PAD.encode(raw));
+                    let req = Request::builder()
+                        .method("POST")
+                        .uri("/api/v1/reads")
+                        .header(header::CONTENT_TYPE, ct)
+                        .header(header::COOKIE, cookie)
+                        .extension(ip)
+                        .body(Body::from(body))
+                        .unwrap();
+                    app.oneshot(req).await.unwrap().status()
+                }
+            };
+
+            for i in 0u64..50 {
+                assert_eq!(send_one(i).await, StatusCode::NO_CONTENT);
+            }
+            // pack-lint: allow-sleep verify cap has not triggered an early flush
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            assert_eq!(
+                chapter_reads(&t.db, ch).await,
+                0,
+                "flush must not fire before aggregator cap is reached"
+            );
+
+            let cap = stats::api::MAX_PENDING_ENTRIES as u64;
+            for i in 50..=(cap + 100) {
+                assert_eq!(send_one(i).await, StatusCode::NO_CONTENT);
+            }
+
+            let deadline = Instant::now() + Duration::from_secs(15);
+            loop {
+                let reads = chapter_reads(&t.db, ch).await;
+                if reads >= 199_000 {
+                    break;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "cap-triggered flush did not persist batch (last reads={reads})"
+                );
+                // pack-lint: allow-sleep polling chapter_stats_daily with 15s deadline
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            token.cancel();
+            tokio::time::timeout(Duration::from_secs(5), task)
+                .await
+                .expect("stats.flush stop timed out")
+                .expect("stats.flush joined");
+        };
+        tokio::time::timeout(Duration::from_secs(120), fut)
+            .await
+            .expect("runtime::cap_triggers_immediate_flush timed out after 120s");
     }
 }
 
