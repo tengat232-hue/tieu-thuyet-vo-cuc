@@ -1,0 +1,44 @@
+{
+  "module": "M0-11",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_11.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_m0_11.rs"
+    },
+    {
+      "src": "acceptance_m0_11_cli.rs",
+      "dest": "backend/crates/server/tests/acceptance_m0_11_cli.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_m0_11"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_m0_11_cli"
+    }
+  ],
+  "tests": [
+    "seed::small_run_counts",
+    "seed::deterministic_same_seed",
+    "seed::different_seed_differs",
+    "seed::words_within_range",
+    "seed::documents_valid",
+    "seed::refuses_production_origin",
+    "seed::refuses_non_empty_db",
+    "seed::manifest_weights_sum_1",
+    "cli::seed_small_exit_0"
+  ],
+  "coder_must_add": [
+    "backend/crates/modules/catalog/data/vi_syllables.txt (>= 2,000 non-empty Vietnamese syllables with diacritics)",
+    "catalog::api::{SeedOptions, SeedManifestEntry, SeedReport, seed_test_data}",
+    "vocuc seed --test-data [--stories N] [--chapters N] [--words N] [--seed N] [--force-append] subcommand in backend/crates/server/src/cli.rs (writes seed-manifest.json in cwd; exits 2 on refused origin or non-empty DB without --force-append)"
+  ],
+  "allowed_protected_paths": []
+}
