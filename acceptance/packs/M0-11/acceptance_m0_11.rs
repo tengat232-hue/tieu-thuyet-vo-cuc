@@ -421,7 +421,11 @@ mod seed {
             for (idx, item) in items.iter().enumerate() {
                 let slug = item["slug"].as_str().expect("slug string");
                 let weight = item["weight"].as_f64().expect("weight f64");
-                assert_eq!(slug, kernel::slugify(slug), "manifest slug must be slugified");
+                assert_eq!(
+                    slug,
+                    kernel::slugify(slug),
+                    "manifest slug must be slugified"
+                );
                 assert!(weight > 0.0 && weight <= prev, "Zipf descending weights");
                 let expected = raw_zipf[idx] / zipf_norm;
                 assert!(
