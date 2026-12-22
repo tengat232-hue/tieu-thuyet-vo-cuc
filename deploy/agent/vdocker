@@ -3,6 +3,7 @@
 set -euo pipefail
 [ "$(id -u)" -ne 0 ] || { echo "vdocker: do not run as root" >&2; exit 1; }
 export DOCKER_CONFIG="$HOME/vocuc/docker-cli"
-export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+export DOCKER_HOST
 unset DOCKER_CONTEXT
 exec /usr/bin/docker "$@"

@@ -31,9 +31,12 @@ esac
 S
 chmod +x "$tmp/vdocker"
 mkdir "$tmp/bin" "$tmp/rootbin"
+# shellcheck disable=SC2016  # these lines must expand inside the fake commands, not here
+{
 printf '#!/bin/sh\necho "$*" >> "$FAKE/systemctl"\n' > "$tmp/bin/systemctl"
 printf '#!/bin/sh\ncat "$FAKE/linger"\n' > "$tmp/bin/loginctl"
 printf '#!/bin/sh\n[ "$1" = -u ] && echo 0 || echo root\n' > "$tmp/rootbin/id"
+}
 chmod +x "$tmp"/bin/* "$tmp"/rootbin/*
 
 reset() {  # a new user with a healthy rootless engine offering image NEW
@@ -44,7 +47,7 @@ reset() {  # a new user with a healthy rootless engine offering image NEW
   : > "$FAKE/running"; : > "$FAKE/unhealthy"; : > "$FAKE/up"; : > "$FAKE/systemctl"
 }
 install_agent() { PATH="$tmp/bin:$PATH" VOCUC_VDOCKER="$tmp/vdocker" bash "$agent/install.sh" "$@" > "$tmp/out" 2>&1; }
-installed() { install_agent || fail "install failed"; cp "$tmp/vdocker" "$HOME/vocuc/bin/vdocker"; }
+installed() { install_agent "$@" || fail "install failed"; cp "$tmp/vdocker" "$HOME/vocuc/bin/vdocker"; }
 deploy() { bash "$HOME/vocuc/bin/vocuc-test-deploy" > "$tmp/out" 2>&1; }
 pin() { grep '^VOCUC_WEB_IMAGE=' "$HOME/vocuc/test/state.env" | cut -d= -f2-; }
 
@@ -74,6 +77,8 @@ if grep -q -- '--user enable' "$FAKE/systemctl"; then fail "the timer was enable
 if grep -qv '^--user' "$FAKE/systemctl"; then fail "a system unit was touched"; fi
 sed -i 's/^WEB_PORT=.*/WEB_PORT=3001/' "$HOME/vocuc/test/agent.conf"; installed
 grep -q '^WEB_PORT=3001$' "$HOME/vocuc/test/agent.conf" || fail "an update overwrote agent.conf"
+installed --auto
+grep -qx -- '--user enable --now vocuc-test-deploy.timer' "$FAKE/systemctl" || fail "--auto did not enable the timer"
 ok
 
 reset deploy_refuses_root_engine
