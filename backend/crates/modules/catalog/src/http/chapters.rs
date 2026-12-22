@@ -116,7 +116,9 @@ pub fn openapi() -> OpenApi {
     let op = OperationBuilder::new()
         .response(
             "200",
-            ResponseBuilder::new().description("Published chapter").build(),
+            ResponseBuilder::new()
+                .description("Published chapter")
+                .build(),
         )
         .response(
             "404",

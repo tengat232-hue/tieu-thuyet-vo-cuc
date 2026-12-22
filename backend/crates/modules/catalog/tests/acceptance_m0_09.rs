@@ -514,7 +514,10 @@ mod http {
                 ("deleted-one", "approved", 1, Some(ts(1_700_000_000))),
             ] {
                 let sid = StoryId::new();
-                seed_story(&mut conn, sid, slug, author_id, slug, state, pub_cnt, deleted).await;
+                seed_story(
+                    &mut conn, sid, slug, author_id, slug, state, pub_cnt, deleted,
+                )
+                .await;
                 seed_chapter(
                     &mut conn,
                     ChapterId::new(),
@@ -598,9 +601,11 @@ mod http {
                 ("story-1", "100000"),
                 (max_slug.as_str(), "1"),
             ] {
-                let (status, _, body) =
-                    get_json(app.clone(), &format!("/api/v1/stories/{slug}/chapters/{valid}"))
-                        .await;
+                let (status, _, body) = get_json(
+                    app.clone(),
+                    &format!("/api/v1/stories/{slug}/chapters/{valid}"),
+                )
+                .await;
                 assert_eq!(status, StatusCode::NOT_FOUND, "valid {slug}/{valid}");
                 assert_eq!(body["error"]["code"], "catalog.story_not_found");
             }
