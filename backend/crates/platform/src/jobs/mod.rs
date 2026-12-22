@@ -84,6 +84,7 @@ pub struct JobContext {
     pub clock: Arc<dyn Clock>,
     pub job_id: i64,
     pub attempt: u16,
+    pub ports: Arc<crate::state::Ports>,
 }
 
 pub type HandlerFn =
@@ -284,6 +285,7 @@ async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, perma
 async fn run_job(
     db: &Db,
     clock: &Arc<dyn Clock>,
+    ports: &Arc<crate::state::Ports>,
     handlers: &HashMap<&'static str, (HandlerFn, Duration)>,
     job: &Claimed,
 ) -> Result<(), (String, bool)> {
@@ -300,6 +302,7 @@ async fn run_job(
         clock: Arc::clone(clock),
         job_id: job.id,
         attempt: u16::try_from(job.attempts).unwrap_or(u16::MAX),
+        ports: Arc::clone(ports),
     };
     let payload = job.payload.clone();
     // The call itself is inside the future: a handler may panic before it returns one.
@@ -341,6 +344,23 @@ pub async fn run_worker(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
+    run_worker_with_ports(
+        db,
+        Arc::new(crate::state::Ports::default()),
+        registry,
+        opts,
+        shutdown,
+    )
+    .await;
+}
+
+pub async fn run_worker_with_ports(
+    db: Db,
+    ports: Arc<crate::state::Ports>,
+    registry: Vec<JobHandlerDef>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
     let mut handlers: HashMap<&'static str, (HandlerFn, Duration)> = registry
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
@@ -361,6 +381,7 @@ pub async fn run_worker(
         let db = db.clone();
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
+        let ports = Arc::clone(&ports);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
             let worker_id = format!("worker-{}-{slot}", std::process::id());
@@ -369,7 +390,7 @@ pub async fn run_worker(
                     break;
                 }
                 match claim(&db, &worker_id, lease).await {
-                    Ok(Some(job)) => match run_job(&db, &clock, &handlers, &job).await {
+                    Ok(Some(job)) => match run_job(&db, &clock, &ports, &handlers, &job).await {
                         Ok(()) => finish_ok(&db, &worker_id, &job).await,
                         Err((error, permanent)) => {
                             finish_fail(&db, &worker_id, &job, &error, permanent).await;
