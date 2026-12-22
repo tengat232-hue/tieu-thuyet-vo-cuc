@@ -29,7 +29,8 @@ This checkpoint proves the most important cross-module flow of the architecture 
   6. fire 200 concurrent requests at the new chapter and assert still exactly 1 render;
   7. assert that the previous last chapter's "next" link now points to the new chapter, for both kinds of client and without waiting for the 1 h TTL;
   8. publish a second chapter and repeat steps 3, 4 and 7. The first refresh alone does not reveal a stale second copy (M0-21, "One copy per page");
-  9. set the newest chapter's `state` to `hidden` in SQL, enqueue the same event envelope again, wait for the job, and assert that its page returns 404 to both kinds of client.
+  9. set the newest chapter's `state` to `hidden` in SQL, enqueue the same event envelope again, wait for the job, and assert that its page returns 404 to both kinds of client;
+  10. **an old story is not rendered again.** On a seeded story with 100 chapters, request every chapter page once, publish one chapter, wait for the job, then request all 101 pages again. Count the `render chapter` lines since the publish: **at most 3** (the new chapter and its published neighbours). Send these requests **directly to the web container**, not through nginx: a `HIT` in nginx would hide the renders this step looks for.
 
 ## File scope
 `e2e/ic3/**`
@@ -40,6 +41,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 3. The previous chapter's next link is updated within 10 s, as seen through nginx, after the first and after the second publish.
 4. The jobs table shows the handler finished, with no dead jobs.
 5. A hidden chapter returns 404 through nginx within 10 s of its job being enqueued.
+6. One publish in a 100-chapter story causes at most 3 chapter-page renders, even when every chapter is requested again.
 
 ## Required tests
 - `ic3.visible_within_10s`
@@ -48,6 +50,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 - `ic3.prev_chapter_next_link_updated`
 - `ic3.second_publish_updates_both_clients`
 - `ic3.hidden_chapter_gone_through_nginx`
+- `ic3.publish_keeps_other_chapters_cached`
 - `ic3.no_dead_jobs`
 - Run for real: `just e2e`; paste the timeline (publish time → job done → page visible) and the render count.
 
