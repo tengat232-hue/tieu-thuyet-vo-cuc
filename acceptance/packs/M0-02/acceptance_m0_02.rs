@@ -140,7 +140,8 @@ mod time {
             serde_json::to_string(&plus).expect("serialize"),
             "\"2026-12-19T10:00:00Z\""
         );
-        let minus: Timestamp = serde_json::from_str("\"2026-12-19T05:00:00-05:00\"").expect("parse");
+        let minus: Timestamp =
+            serde_json::from_str("\"2026-12-19T05:00:00-05:00\"").expect("parse");
         assert_eq!(minus, plus);
     }
 }
