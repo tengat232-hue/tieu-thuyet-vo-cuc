@@ -157,17 +157,26 @@ mod seed {
             let t2 = TestDb::new().await;
             let m1 = temp_manifest("det1");
             let m2 = temp_manifest("det2");
-            let r1 = seed_test_data(&t1.db, &opts(42, "http://127.0.0.1:3000", false, m1.clone()))
-                .await
-                .expect("run 1");
-            let r2 = seed_test_data(&t2.db, &opts(42, "http://127.0.0.1:3000", false, m2.clone()))
-                .await
-                .expect("run 2");
+            let r1 = seed_test_data(
+                &t1.db,
+                &opts(42, "http://127.0.0.1:3000", false, m1.clone()),
+            )
+            .await
+            .expect("run 1");
+            let r2 = seed_test_data(
+                &t2.db,
+                &opts(42, "http://127.0.0.1:3000", false, m2.clone()),
+            )
+            .await
+            .expect("run 2");
             let _ = std::fs::remove_file(&m1);
             let _ = std::fs::remove_file(&m2);
 
             assert_eq!(slug_list(&t1.db).await, slug_list(&t2.db).await);
-            assert_eq!(first_chapter_text(&t1.db).await, first_chapter_text(&t2.db).await);
+            assert_eq!(
+                first_chapter_text(&t1.db).await,
+                first_chapter_text(&t2.db).await
+            );
             assert_eq!(r1.manifest, r2.manifest);
         })
         .await;
@@ -180,12 +189,18 @@ mod seed {
             let t2 = TestDb::new().await;
             let m1 = temp_manifest("diff1");
             let m2 = temp_manifest("diff2");
-            seed_test_data(&t1.db, &opts(42, "http://localhost:3000", false, m1.clone()))
-                .await
-                .expect("seed 42");
-            seed_test_data(&t2.db, &opts(99, "http://localhost:3000", false, m2.clone()))
-                .await
-                .expect("seed 99");
+            seed_test_data(
+                &t1.db,
+                &opts(42, "http://localhost:3000", false, m1.clone()),
+            )
+            .await
+            .expect("seed 42");
+            seed_test_data(
+                &t2.db,
+                &opts(99, "http://localhost:3000", false, m2.clone()),
+            )
+            .await
+            .expect("seed 99");
             let _ = std::fs::remove_file(&m1);
             let _ = std::fs::remove_file(&m2);
 
@@ -273,7 +288,10 @@ mod seed {
                     .await
                     .expect_err("non-test origin must be refused");
                 let _ = std::fs::remove_file(&m);
-                assert!(err.status == 403 || err.status == 422, "bad={bad} err={err}");
+                assert!(
+                    err.status == 403 || err.status == 422,
+                    "bad={bad} err={err}"
+                );
             }
             let mut conn = t.db.pool().acquire().await.unwrap();
             let cnt: i64 = sqlx::query_scalar("select count(*) from catalog.stories")
@@ -287,12 +305,7 @@ mod seed {
             let m_ok = temp_manifest("duckdns");
             let ok = seed_test_data(
                 &t.db,
-                &opts(
-                    1,
-                    "https://thuvienvocuc.duckdns.org",
-                    false,
-                    m_ok.clone(),
-                ),
+                &opts(1, "https://thuvienvocuc.duckdns.org", false, m_ok.clone()),
             )
             .await;
             let _ = std::fs::remove_file(&m_ok);
