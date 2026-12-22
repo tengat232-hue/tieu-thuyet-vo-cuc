@@ -3,12 +3,15 @@
  * Next.js creates a CacheHandler per request, so all state lives in `store`.
  */
 import { createHash } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { deserialize, serialize } from "node:v8";
 
 const TAGS_HEADER = "x-next-cache-tags";
-const TAGS_FILE = "tags.json";
+const TAGS_FILE = "tags.log";
+
+const tagLine = ([tag, time]) => `${JSON.stringify([tag, time])}\n`;
 
 class Store {
   constructor() {
@@ -21,7 +24,10 @@ class Store {
     this.tags = new Map();
     this.lastLog = 0;
     this.queue = Promise.resolve();
-    this.ready = this.open();
+    this.isReady = false;
+    this.ready = this.open().then(() => {
+      this.isReady = true;
+    });
   }
 
   report(error) {
@@ -41,14 +47,28 @@ class Store {
       const files = [];
       for (const name of await fs.readdir(this.dir)) {
         const file = path.join(this.dir, name);
-        if (name === TAGS_FILE) this.tags = new Map(JSON.parse(await fs.readFile(file, "utf8")));
+        if (name === TAGS_FILE) this.readTags(await fs.readFile(file, "utf8"));
         else if (name.endsWith(".tmp")) await this.unlink(name);
         else files.push({ name, stat: await fs.stat(file) });
       }
       files.sort((a, b) => a.stat.mtimeMs - b.stat.mtimeMs);
       for (const { name, stat } of files) this.add("trial", name, stat.size);
+      const oldest = files[0]?.stat.mtimeMs ?? Infinity;
+      for (const [tag, time] of this.tags) if (time < oldest - 5000) this.tags.delete(tag);
+      await this.write(TAGS_FILE, [...this.tags].map(tagLine).join(""));
     } catch (error) {
       this.report(error);
+    }
+  }
+
+  readTags(text) {
+    for (const line of text.split("\n").slice(0, -1)) {
+      try {
+        const [tag, time] = JSON.parse(line);
+        this.tags.set(tag, time);
+      } catch {
+        // A crash can leave half a line.
+      }
     }
   }
 
@@ -154,10 +174,16 @@ export default class CacheHandler {
   }
 
   async revalidateTag(tags) {
-    await store.ready;
+    // No await once the directory is known: Next.js sends its answer without waiting for this promise.
+    if (!store.isReady) await store.ready;
     const now = Math.ceil(performance.timeOrigin + performance.now());
-    for (const tag of list(tags)) store.tags.set(tag, now);
-    await store.change(() => store.write(TAGS_FILE, JSON.stringify([...store.tags])));
+    const lines = list(tags).map((tag) => [tag, now]);
+    for (const [tag] of lines) store.tags.set(tag, now);
+    try {
+      appendFileSync(path.join(store.dir, TAGS_FILE), lines.map(tagLine).join(""));
+    } catch (error) {
+      store.report(error);
+    }
   }
 
   resetRequestCache() {}
