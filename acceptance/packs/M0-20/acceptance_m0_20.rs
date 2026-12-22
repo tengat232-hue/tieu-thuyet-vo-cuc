@@ -70,7 +70,7 @@ mod healthcheck {
             stream.set_nodelay(true).unwrap();
             for part in ["HT", "TP/1.1 2", "00 OK\r\ncontent-length: 0\r\n\r\n"] {
                 let _ = stream.write_all(part.as_bytes());
-                thread::sleep(Duration::from_millis(100));
+                thread::sleep(Duration::from_millis(100)); // pack-lint: allow-sleep sends the answer in pieces
             }
         });
         assert_eq!(check(port).status.code(), Some(0));
@@ -114,12 +114,12 @@ mod healthcheck {
     fn hanging_server_is_one_within_the_limit() {
         // One server never answers; the other sends a byte at a time, for ever.
         let (silent, _keep) = server(|stream| {
-            thread::sleep(Duration::from_secs(20));
+            thread::sleep(Duration::from_secs(20)); // pack-lint: allow-sleep a server that never answers
             drop(stream);
         });
         let (trickle, _keep_too) = server(|mut stream| {
             while stream.write_all(b"H").is_ok() {
-                thread::sleep(Duration::from_millis(200));
+                thread::sleep(Duration::from_millis(200)); // pack-lint: allow-sleep sends for ever
             }
         });
         for port in [silent, trickle] {
