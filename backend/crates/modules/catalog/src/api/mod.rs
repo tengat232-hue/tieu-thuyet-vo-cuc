@@ -334,6 +334,7 @@ pub const fn module() -> ModuleDef {
     }
 }
 
+pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test_data};
 pub mod events {
     use kernel::{ChapterId, Event, StoryId, UserId};
     use serde::{Deserialize, Serialize};
