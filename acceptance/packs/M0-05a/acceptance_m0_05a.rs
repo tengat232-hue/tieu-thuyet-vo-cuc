@@ -444,8 +444,51 @@ mod slots {
 mod lease {
     use super::*;
 
+    #[derive(Clone, Default)]
+    struct Log(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Log {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// One log for the whole test binary; tests read only the lines of their own job.
+    fn log() -> &'static Log {
+        static LOG: OnceLock<Log> = OnceLock::new();
+        LOG.get_or_init(|| {
+            let log = Log::default();
+            let writer = log.clone();
+            tracing_subscriber::fmt()
+                .json()
+                .with_max_level(tracing_subscriber::filter::LevelFilter::WARN)
+                .with_writer(move || writer.clone())
+                .init();
+            log
+        })
+    }
+
+    fn warnings_about(job_id: i64) -> usize {
+        let text = String::from_utf8(log().0.lock().unwrap().clone()).unwrap();
+        text.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|line| line["level"] == "WARN" && line["fields"]["job_id"] == job_id)
+            .count()
+    }
+
     async fn stale_worker_changes_nothing(then: &'static str, name: &'static str) -> (Row, Row) {
+        // Every database numbers its jobs from 1, but the log is shared: use separate ranges.
+        static NEXT_ID: AtomicI64 = AtomicI64::new(1_000_000);
+        let first_id = NEXT_ID.fetch_add(1_000, Ordering::SeqCst);
+        let restart = format!("alter table platform.jobs alter column id restart with {first_id}");
+        log();
         let t = TestDb::new().await;
+        exec(&t.db, &restart).await;
         let (started, release) = gate(name);
         let id = add(&t.db, "acc.gated", json!({ "gate": name, "then": then }), 3).await;
         let mut tasks = Tasks::new();
@@ -473,6 +516,8 @@ mod lease {
         })
         .await;
         tasks.stop().await;
+        assert_eq!(warnings_about(id), 1, "the dropped result is logged");
+        assert_eq!(warnings_about(after), 0, "a normal result is not");
         (taken_over, row(&t.db, id).await)
     }
 

@@ -340,17 +340,7 @@ mod seed {
                 .await
                 .unwrap();
             assert_eq!(cnt, 0);
-            drop(conn);
-
-            // duckdns.org test site host is allowed.
-            let m_ok = temp_manifest("duckdns");
-            let ok = seed_test_data(
-                &t.db,
-                &opts(1, "https://thuvienvocuc.duckdns.org", false, m_ok.clone()),
-            )
-            .await;
-            let _ = std::fs::remove_file(&m_ok);
-            assert!(ok.is_ok(), "duckdns.org must be allowed: {ok:?}");
+            // Which addresses count as a test site is decided and tested by M0-11a.
         })
         .await;
     }
