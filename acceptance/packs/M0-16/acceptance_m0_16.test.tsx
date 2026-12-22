@@ -3,6 +3,7 @@
  * Written by the chief engineer (ADR-048). PROTECTED: a module branch must not change it.
  */
 import { act, cleanup, render } from "@testing-library/react";
+import type { ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -463,8 +464,8 @@ describe("chapter-page", () => {
   });
 
   it("error_page_speaks_vietnamese", () => {
-    const failure = { error: new Error("bí mật nội bộ"), reset: () => {} };
-    const html = renderToStaticMarkup(<ChapterError {...failure} />);
+    const ErrorPage = ChapterError as ComponentType<{ error: Error; reset: () => void }>;
+    const html = renderToStaticMarkup(<ErrorPage error={new Error("bí mật nội bộ")} reset={() => {}} />);
     expect(html).toMatch(/lỗi/i);
     expect(html, "never shows the internal message").not.toContain("bí mật");
   });
