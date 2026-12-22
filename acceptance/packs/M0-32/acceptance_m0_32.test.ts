@@ -547,8 +547,11 @@ describe("types", () => {
     "wrong_field_fails",
     () => {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vocuc-m0-32-tsc-"));
-      const tscBin = path.resolve(process.cwd(), "node_modules/.bin/tsc");
-      const serverPath = path.resolve(process.cwd(), "src/lib/api/server.ts");
+      const frontendRoot = process.env.VOCUC_REPO_ROOT
+        ? path.join(process.env.VOCUC_REPO_ROOT, "frontend")
+        : process.cwd();
+      const tscBin = path.resolve(frontendRoot, "node_modules/.bin/tsc");
+      const serverPath = path.resolve(frontendRoot, "src/lib/api/server.ts");
       try {
         const writeFixture = (fileName: string, body: string) => {
           const tsconfigPath = path.join(tmp, `${fileName}.tsconfig.json`);
@@ -564,7 +567,7 @@ describe("types", () => {
                 strict: true,
                 noEmit: true,
                 skipLibCheck: true,
-                typeRoots: [path.resolve(process.cwd(), "node_modules/@types")],
+                typeRoots: [path.resolve(frontendRoot, "node_modules/@types")],
                 types: ["node"],
               },
               files: [targetPath],
