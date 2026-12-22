@@ -278,6 +278,7 @@ dependencies = [
  "http-body-util",
  "kernel",
  "platform",
+ "rand_chacha",
  "serde",
  "serde_json",
  "sqlx",

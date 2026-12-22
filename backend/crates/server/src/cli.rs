@@ -278,6 +278,12 @@ async fn seed(args: &[String]) -> i32 {
             return 1;
         }
     };
+    let manifest = args
+        .iter()
+        .position(|a| a == "--manifest")
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+        .unwrap_or_else(|| "seed-manifest.json".to_owned());
     let opts = catalog::api::SeedOptions {
         stories: num("--stories", 500),
         chapters: num("--chapters", 100),
@@ -285,11 +291,14 @@ async fn seed(args: &[String]) -> i32 {
         seed: num("--seed", 42) as u64,
         public_origin: origin,
         force_append: args.iter().any(|a| a == "--force-append"),
-        manifest_path: std::path::PathBuf::from("seed-manifest.json"),
+        manifest_path: std::path::PathBuf::from(&manifest),
     };
     match catalog::api::seed_test_data(&db, &opts).await {
         Ok(report) => {
-            println!(
+            if manifest == "-" {
+                println!("{}", serde_json::json!({ "stories": report.manifest }));
+            }
+            eprintln!(
                 "seeded {} stories, {} chapters",
                 report.stories, report.chapters
             );
