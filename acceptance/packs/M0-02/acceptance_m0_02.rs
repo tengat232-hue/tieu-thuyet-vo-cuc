@@ -97,7 +97,10 @@ mod ids {
     #[test]
     fn serde_as_string() {
         let u = UserId::new();
-        assert_eq!(serde_json::to_string(&u).expect("serialize"), format!(""{u}""));
+        assert_eq!(
+            serde_json::to_string(&u).expect("serialize"),
+            format!("\"{u}\"")
+        );
         check_serde!(UserId);
         check_serde!(StoryId);
         check_serde!(ChapterId);
