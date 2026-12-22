@@ -47,8 +47,8 @@ describe("handler", () => {
     vi.stubEnv("VOCUC_PAGE_CACHE_MB", String(limitMb));
     vi.resetModules();
     // A literal path, so the mutation tool knows that these tests cover the file.
-    const module: unknown = await import("../../cache-handler.mjs");
-    const CacheHandler = (module as { default: HandlerClass }).default;
+    const loaded: unknown = await import("../../cache-handler.mjs");
+    const CacheHandler = (loaded as { default: HandlerClass }).default;
     return () => new CacheHandler({ dev: false, flushToDisk: true, serverDistDir: path.join(work, ".next/server") });
   }
 
@@ -197,8 +197,30 @@ describe("handler", () => {
     for (const f of files) fs.truncateSync(path.join(f.parentPath, f.name), 20);
     const again = await start();
     expect(await again().get("/a", PAGE)).toBeNull();
+    expect(sizeOf(dir), "the damaged file is deleted").toBe(0);
     await again().set("/a", page("b"), saved);
     expect((await again().get("/a", PAGE))?.value.html).toBe("b");
+  });
+
+  it("restart_keeps_order_and_drops_temporary_files", async () => {
+    const cache = await start("build-1", 2);
+    const keys = Array.from({ length: 20 }, (_, i) => `/page-${i}`);
+    const files: string[] = [];
+    for (const key of keys) {
+      const known = new Set(files);
+      await cache().set(key, page(key, "latest", 50_000), saved);
+      const all = fs.readdirSync(path.join(dir, "build-1")).filter((name) => !known.has(name));
+      files.push(...all);
+    }
+    expect(files, "one file per entry").toHaveLength(20);
+    // The names are hashes, so only the file times can tell the order: here the last page is the oldest.
+    files.forEach((name, i) => fs.utimesSync(path.join(dir, "build-1", name), 2_000_000_000 - i, 2_000_000_000 - i));
+    fs.writeFileSync(path.join(dir, "build-1", "crashed.tmp"), Buffer.alloc(100_000));
+    const again = await start("build-1", 2);
+    for (let i = 0; i < 25; i++) await again().set(`/new-${i}`, page("x", "latest", 50_000), saved);
+    expect(fs.existsSync(path.join(dir, "build-1", "crashed.tmp"))).toBe(false);
+    expect(await again().get("/page-19", PAGE), "the oldest file went first").toBeNull();
+    expect(await again().get("/page-0", PAGE), "the newest file stayed").not.toBeNull();
   });
 
   it("old_builds_are_deleted", async () => {
