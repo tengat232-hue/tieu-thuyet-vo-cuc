@@ -37,16 +37,18 @@ pub struct SeedReport {
     pub manifest: Vec<SeedManifestEntry>,
 }
 
-struct Rng(u64);
+struct Rng {
+    seed: u64,
+    step: u64,
+}
 
 impl Rng {
     fn next_u64(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        std::hash::Hasher::write_u64(&mut hasher, self.seed);
+        std::hash::Hasher::write_u64(&mut hasher, self.step);
+        self.step = self.step.wrapping_add(1);
+        std::hash::Hasher::finish(&hasher)
     }
 
     fn pick<'a>(&mut self, items: &'a [&'a str]) -> &'a str {
@@ -152,7 +154,7 @@ pub async fn seed_test_data(db: &Db, opts: &SeedOptions) -> Result<SeedReport, A
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
-    let mut rng = Rng(opts.seed.max(1));
+    let mut rng = Rng { seed: opts.seed, step: 0 };
     let weights = zipf_weights(opts.stories);
     let author = UserId::new();
     let suffix = opts.seed;

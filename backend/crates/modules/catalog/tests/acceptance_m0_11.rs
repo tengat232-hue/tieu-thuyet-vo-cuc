@@ -256,6 +256,16 @@ mod seed {
                 .expect("seed");
             let _ = std::fs::remove_file(&m);
 
+            let wordlist = repo_root().join("backend/crates/modules/catalog/data/vi_syllables.txt");
+            let raw = std::fs::read_to_string(&wordlist)
+                .unwrap_or_else(|e| panic!("missing {}: {e}", wordlist.display()));
+            let vocab: BTreeSet<String> = raw
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(str::to_lowercase)
+                .collect();
+
             let mut conn = t.db.pool().acquire().await.unwrap();
             let docs: Vec<(i32, Value)> = sqlx::query_as(
                 "select r.revision_no, r.content from catalog.chapters c \
@@ -265,11 +275,39 @@ mod seed {
             .await
             .unwrap();
             assert_eq!(docs.len(), 15);
-            for (rev_no, content) in docs {
+            let mut saw_diacritic = false;
+            for (idx, (rev_no, content)) in docs.into_iter().enumerate() {
                 assert_eq!(rev_no, 1);
                 let doc: BlockDocument = serde_json::from_value(content).expect("BlockDocument");
                 doc.validate().expect("seeded BlockDocument must validate");
+                let mut distinct = BTreeSet::new();
+                for block in &doc.blocks {
+                    for raw_word in block.text.split_whitespace() {
+                        let word = raw_word
+                            .trim_matches(|c: char| !c.is_alphabetic())
+                            .to_lowercase();
+                        if word.is_empty() {
+                            continue;
+                        }
+                        assert!(
+                            vocab.contains(&word),
+                            "word {word:?} must come from vi_syllables.txt"
+                        );
+                        if !word.is_ascii() {
+                            saw_diacritic = true;
+                        }
+                        distinct.insert(word);
+                    }
+                }
+                if idx == 0 {
+                    assert!(
+                        distinct.len() >= 20,
+                        "expected >= 20 distinct syllables in chapter, got {}",
+                        distinct.len()
+                    );
+                }
             }
+            assert!(saw_diacritic, "seeded text must contain Vietnamese diacritics");
         })
         .await;
     }
