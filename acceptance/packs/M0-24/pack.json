@@ -1,0 +1,16 @@
+{
+  "module": "M0-24",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "test-collect-metrics.sh", "dest": "scripts/tests/test-collect-metrics.sh" },
+    { "src": "acceptance_m0_24.test.mjs", "dest": "load/test/acceptance_m0_24.test.mjs" }
+  ],
+  "suites": [
+    { "runner": "script", "script": "scripts/tests/test-collect-metrics.sh" },
+    { "runner": "script", "script": "acceptance/packs/M0-24/acceptance_m0_24.sh" }
+  ],
+  "tests": ["test-collect-metrics", "acceptance_m0_24"],
+  "coder_must_add": ["scripts/collect-metrics.sh, load/report.mjs"],
+  "allowed_protected_paths": []
+}

@@ -1,0 +1,75 @@
+name: load
+
+# Load tests L1–L6 (M0-23, M0-24) against the test site. By hand only, with the owner's "go" for each run.
+# The repository is public, and so are its logs and artifacts: the address of the test site comes from a
+# secret, k6 prints nothing, and only time, value, endpoint and status of each request are kept.
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Scenario"
+        type: choice
+        options: [l1-origin-300, l2-origin-1000, l3-cold, l4-spike, l5-beacons, l6-restart]
+        required: true
+      run:
+        description: "Number of the run (L1 needs 1, 2 and 3)"
+        default: "1"
+        required: true
+      cache:
+        description: "State of the page caches"
+        type: choice
+        options: [warm, cold]
+        required: true
+      publish_at:
+        description: "L4 only: when the chapter is published (ISO time, UTC)"
+        default: ""
+
+concurrency:
+  group: load
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    name: ${{ inputs.scenario }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: grafana/setup-k6-action@v1
+      - name: run the scenario
+        env:
+          BASE_URL: ${{ secrets.TEST_SITE_URL }}
+          BASIC_AUTH: ${{ secrets.TEST_SITE_BASIC_AUTH }}
+          LOAD_TEST_KEY: ${{ secrets.TEST_SITE_LOAD_TEST_KEY }}
+          CACHE_STATE: ${{ inputs.cache }}
+          PUBLISH_AT: ${{ inputs.publish_at }}
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          case "$BASE_URL" in
+            https://*) ;;
+            *) echo "::error::the secret TEST_SITE_URL is missing or not https"; exit 1 ;;
+          esac
+          # The production server is never a target (DEPLOYMENT §13.1). The scripts check it again.
+          if grep -qi 'thuvienvocuc\.duckdns\.org' <<< "$BASE_URL"; then
+            echo "::error::this is the production address"; exit 1
+          fi
+          mkdir -p out
+          code=0
+          k6 run --quiet --no-usage-report --out "json=raw.json" "load/$SCENARIO.js" > k6.txt 2>&1 || code=$?
+          # 99: a threshold was missed. The report judges that; everything else is a failed run.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 99 ]; then
+            echo "::error::k6 stopped with code $code"; exit 1
+          fi
+      - name: keep only what the report needs
+        run: |
+          jq -c 'select(.type == "Point" and (.metric == "http_req_duration" or .metric == "http_req_failed"))
+                 | {type, metric, data: {time: .data.time, value: .data.value,
+                    tags: {endpoint: .data.tags.endpoint, status: .data.tags.status}}}' raw.json | gzip > out/k6.jsonl.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.scenario }}-${{ inputs.run }}-${{ inputs.cache }}
+          path: out/
+          retention-days: 30

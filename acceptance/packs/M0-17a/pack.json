@@ -38,6 +38,8 @@
     "handler > set_replaces_and_null_removes",
     "handler > keys_cannot_leave_the_directory",
     "handler > revalidated_tag_hides_page_even_after_restart",
+    "handler > first_call_after_a_restart_can_be_a_tag",
+    "handler > tags_are_saved_at_once_and_stay_few",
     "handler > fetch_entries_use_context_tags",
     "handler > size_never_stays_above_limit",
     "handler > popular_pages_survive_a_scan",

@@ -121,8 +121,8 @@ describe("handler", () => {
     await cache().set("/one", page("one", "story:1,chapter:9"), saved);
     await cache().set("/two", page("two", "story:2,chapter:10"), saved);
     await sleep(5);
-    await cache().revalidateTag(["chapter:9", "home"], { expire: 0 });
-    for (let run = 0; run < 2; run++) {
+    await cache().revalidateTag(["home", "chapter:9"], { expire: 0 });
+    for (let run = 0; run < 3; run++) {
       expect(await cache().get("/one", PAGE), `run ${run}`).toBeNull();
       expect((await cache().get("/two", PAGE))?.value.html, `run ${run}`).toBe("two");
       cache = await start();
@@ -133,6 +133,42 @@ describe("handler", () => {
     await sleep(5);
     await cache().revalidateTag("story:2");
     expect(await cache().get("/two", PAGE), "a single tag as a string").toBeNull();
+  });
+
+  it("first_call_after_a_restart_can_be_a_tag", async () => {
+    let cache = await start();
+    await cache().set("/one", page("one", "chapter:9"), saved);
+    await sleep(5);
+    cache = await start();
+    await cache().revalidateTag("chapter:9"); // nothing has read the directory yet
+    expect(await cache().get("/one", PAGE)).toBeNull();
+    cache = await start();
+    expect(await cache().get("/one", PAGE), "after another restart").toBeNull();
+  });
+
+  it("tags_are_saved_at_once_and_stay_few", async () => {
+    let cache = await start();
+    await cache().set("/one", page("one", "chapter:1"), saved);
+    await sleep(5);
+    const all = () => fs.readdirSync(path.join(dir, "build-1")).map((name) => path.join(dir, "build-1", name));
+    const journal = () => all().filter((file) => fs.readFileSync(file).includes("chapter:") && !fs.readFileSync(file).includes("APP_PAGE"));
+    void cache().revalidateTag("chapter:1");
+    expect(journal().map((file) => fs.readFileSync(file, "utf8")).join(), "written before the first await").toContain("chapter:1");
+    for (let i = 0; i < 500; i++) await cache().revalidateTag(["chapter:1", "latest"]);
+    await cache().revalidateTag(`chapter:${"9".repeat(12)}`);
+    const before = sizeOf(dir);
+    cache = await start();
+    expect(await cache().get("/one", PAGE)).toBeNull();
+    expect(sizeOf(dir), "one line per tag after a restart").toBeLessThan(before / 5);
+    await sleep(5);
+    await cache().set("/one", null, saved);
+    await cache().set("/two", page("two", "chapter:2"), saved);
+    const later = Date.now() / 1000 + 3600; // as if /two had been written an hour after the tag
+    for (const file of all()) fs.utimesSync(file, later, later);
+    cache = await start();
+    await cache().get("/two", PAGE);
+    expect(journal().map((file) => fs.readFileSync(file, "utf8")).join(), "older than every entry").not.toContain("chapter:1");
+    expect((await cache().get("/two", PAGE))?.value.html).toBe("two");
   });
 
   it("fetch_entries_use_context_tags", async () => {
@@ -207,7 +243,7 @@ describe("handler", () => {
     const keys = Array.from({ length: 20 }, (_, i) => `/page-${i}`);
     const files: string[] = [];
     for (const key of keys) {
-      const known = new Set(files);
+      const known = new Set([...files, "tags.log"]);
       await cache().set(key, page(key, "latest", 50_000), saved);
       const all = fs.readdirSync(path.join(dir, "build-1")).filter((name) => !known.has(name));
       files.push(...all);
@@ -216,6 +252,7 @@ describe("handler", () => {
     // The names are hashes, so only the file times can tell the order: here the last page is the oldest.
     files.forEach((name, i) => fs.utimesSync(path.join(dir, "build-1", name), 2_000_000_000 - i, 2_000_000_000 - i));
     fs.writeFileSync(path.join(dir, "build-1", "crashed.tmp"), Buffer.alloc(100_000));
+    fs.utimesSync(path.join(dir, "build-1", "crashed.tmp"), 2_000_000_001, 2_000_000_001);
     const again = await start("build-1", 2);
     for (let i = 0; i < 25; i++) await again().set(`/new-${i}`, page("x", "latest", 50_000), saved);
     expect(fs.existsSync(path.join(dir, "build-1", "crashed.tmp"))).toBe(false);

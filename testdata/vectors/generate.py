@@ -256,6 +256,26 @@ write("load.percentile_interval.json", {
     "consumers": ["M0-23 verdict.vectors_percentile_interval"],
     "cases": [{"n": n, "p": 0.95, "expected_ranks": list(p_interval(n))} for n in (100, 500, 2000, 10000, 60000)]})
 
+def quantile(xs, p):  # nearest rank
+    s = sorted(xs)
+    return s[max(1, math.ceil(p * len(s) - 1e-9)) - 1]
+def batch_means(xs, p=0.95, k=10, t=2.262):
+    n = len(xs)
+    q = [quantile(xs[i * n // k:(i + 1) * n // k], p) for i in range(k)]
+    mean = math.fsum(q) / k
+    half = t * math.sqrt(math.fsum((x - mean) ** 2 for x in q) / (k - 1) / k)
+    return [mean - half, mean + half]
+def slow_wave(n):  # latency that drifts, as it does near saturation; integers only, so every language agrees
+    out, x = [], 12345
+    for i in range(n):
+        x = (x * 1103515245 + 12345) % 2147483648
+        out.append(50 + (x >> 16) % 100 + (300 if (i // 37) % 5 == 0 else 0))
+    return out
+write("load.batch_means.json", {
+    "rule": "samples in time order; batch i of 10 is samples[floor(i*n/10) : floor((i+1)*n/10)]; quantile of a batch by nearest rank ceil(p*m); interval = mean of the 10 quantiles -/+ 2.262 * s / sqrt(10), with s the sample standard deviation (n-1)",
+    "consumers": ["M0-23 verdict.vectors_batch_means"],
+    "cases": [{"p": p, "samples": slow_wave(n), "expected": batch_means(slow_wave(n), p)} for n, p in ((100, 0.95), (237, 0.95), (1000, 0.95), (237, 0.5))]})
+
 # ---------------------------------------------------------------- Release 1 mathematics (ALGORITHMS-MATH)
 def wilson(k, n, z=1.96):
     if n == 0: return 0.0

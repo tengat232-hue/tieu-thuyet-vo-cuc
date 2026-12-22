@@ -69,7 +69,7 @@ v2 is designed **from scratch**; the v1 code in `legacy/v1-backend/` is referenc
 - [docs/architecture-diagram.svg](docs/architecture-diagram.svg) — overall picture.
 - [reports/](reports/) — phase and module reports (start: [00-backend-audit.md](reports/00-backend-audit.md)).
 
-**Test site:** https://thuvienvocuc.duckdns.org (staging, not indexed; see [DEPLOYMENT.md §13](docs/DEPLOYMENT.md)). Production will use a real domain behind Cloudflare.
+**Site:** https://thuvienvocuc.duckdns.org (production server, not indexed until launch). Tests run in GitHub CI and on a separate test site, never on this server ([DEPLOYMENT.md §13](docs/DEPLOYMENT.md)). A real domain behind Cloudflare comes later.
 
 ## Repository layout
 

@@ -62,7 +62,7 @@ Status: DRAFT for owner approval. Threats, controls and rules for v2. Related de
 
 ## 7. Secrets and operations
 
-- Secrets only in `/srv/vocuc*/.env` (root, mode 600) and GitHub Actions secrets for CI; `deploy/env.example` documents names only.
+- Secrets only in the deploy user's `~/vocuc/{test,prod}/.env` (mode 600, directory mode 700) and GitHub Actions secrets for CI; `deploy/env.example` documents names only.
 - Logs never contain passwords, tokens, cookies, emails in full or request bodies.
 - Dependencies: `cargo audit` and `pnpm audit` in CI; Dependabot weekly; container images rebuilt monthly for base-image security updates.
 - Backups encrypted before leaving the host (DEPLOYMENT.md §11).

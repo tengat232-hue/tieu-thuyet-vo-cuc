@@ -51,7 +51,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 043 | Release 1 organised in epics, split into modules just in time after IC-3 | Proposed |
 | 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Accepted (owner, 2026-12-20) |
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
-| 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
+| 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent (amended: manual, rootless, and this VPS is production only) | Accepted (owner, 2026-12-20; amended 2026-12-22) |
 | 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Accepted (owner, 2026-12-20) |
 | 048 | The chief engineer writes protected acceptance packs; a guard (run from `main`) blocks test loosening; mutation gate; resource budgets as tests | Accepted (owner, 2026-12-20) |
 
@@ -443,6 +443,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Why not a self-hosted runner:** on a public repository a runner on the server executes workflow code on the host; a pull agent executes nothing from GitHub except container images under fixed limits.
 - **Scope.** Test site only. Production keeps a per-release owner go-ahead (gate f) when it exists.
 - **Amendment (owner, 2026-12-20): deploys are manual.** Deploying on every merge restarted the site on this small shared machine too often, and the agent polled every minute. `release.yml` now runs only on *Run workflow*. The timer is disabled, and `install.sh` leaves it off unless given `--auto`. The owner deploys with `systemctl start vocuc-test-deploy.service` after a release build. The pull model and its security properties are unchanged.
+- **Amendment (owner, 2026-12-22): no root.** The agent and the containers run as the deploy user on a rootless Docker engine, in `~/vocuc`, started with `systemctl --user start vocuc-deploy.service`. This replaces `/srv/vocuc-test`, `/usr/local/bin/vocuc-test-deploy` and the system units named above. The scripts refuse to run as root or on a root engine. See DEPLOYMENT §2 and §8.
+- **Amendment (owner, 2026-12-22): this VPS is production only.** It is not a test environment, so "test site" now means a separate machine provided by the owner (DEPLOYMENT §13). The deploy path is tested in GitHub CI on a real rootless engine, and `release.yml` refuses a commit whose CI has not passed. The names change from `vocuc-test` to `vocuc`.
 
 ## ADR-047 — Test vectors and mutation testing
 

@@ -156,7 +156,7 @@ Read math: 1,000 concurrent readers ≈ 50–150 page views/s at peak. With Clou
 3. **New-chapter spike handling**: revalidate → purge → warm → then notify followers in batches over 1–2 minutes.
 4. **One personal request per page, none for guests**; shared data (comment counts, rating summary) is publicly cacheable.
 5. **Write less**: progress sync at most every 60 s + on page hide; reads aggregated in memory and flushed every 60 s; counters updated by jobs.
-6. **Origin must survive without the CDN**: load test also runs directly against the VPS at a reduced target (indicative 300 concurrent); the test site has no CDN by design.
+6. **Origin must survive without the CDN**: load test also runs directly against an origin without a CDN at a reduced target (indicative 300 concurrent). It runs on the test site, a machine similar to the VPS, never on the VPS itself (DEPLOYMENT §13).
 
 Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter page < 800 ms, error rate < 0.1%, no container out-of-memory. Profile: new-chapter spike, logged-in progress syncing, mobile latency, hover prefetch, ~10% bot traffic, plus the origin-only run.
 

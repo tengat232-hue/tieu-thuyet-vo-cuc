@@ -29,7 +29,7 @@ export default async function setup(): Promise<() => Promise<void>> {
   };
   await new Promise<void>((resolve) => server.listen(FRONT, "127.0.0.1", resolve));
   try {
-    up({ api: API, web: WEB });
+    up({ api: API, web: WEB }, `http://127.0.0.1:${FRONT}`);
     seed("--stories", "8", "--chapters", "3", "--words", "400");
   } catch (error) {
     await stop();
