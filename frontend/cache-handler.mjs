@@ -62,12 +62,12 @@ class Store {
   }
 
   readTags(text) {
-    for (const line of text.split("\n").slice(0, -1)) {
+    for (const line of text.split("\n")) {
       try {
         const [tag, time] = JSON.parse(line);
         this.tags.set(tag, time);
       } catch {
-        // A crash can leave half a line.
+        // The end of the file, or half a line after a crash.
       }
     }
   }
