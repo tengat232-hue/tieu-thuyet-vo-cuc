@@ -230,6 +230,8 @@ describe("evaluate", () => {
         assert.ok(e.reasons.length > 0);
       }
     }
+    const oneBlind = l1().map((r, i) => (i === 1 ? { ...r, metrics: HEADER } : r));
+    assert.equal(only("l1", oneBlind).status, "FAIL", "one of three runs without metrics");
     for (const [scenario, runs] of Object.entries({ l1: l1(), l4: [l4()], l6: [l6()] })) {
       assert.equal(only(scenario, runs.map((r) => ({ ...r, k6: "" }))).status, "FAIL", `${scenario} without requests`);
     }
