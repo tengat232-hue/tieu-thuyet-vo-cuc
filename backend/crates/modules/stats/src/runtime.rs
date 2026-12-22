@@ -31,7 +31,7 @@ pub(crate) fn ingest(beacon: ReadBeacon) {
 /// One flush. A failed batch goes back into the aggregator, unless this is the last flush.
 async fn flush_pending(state: &AppState, last: bool) {
     let today = vietnam_day(state.clock.now());
-    let oldest = today - Duration::from_secs(2 * 86_400);
+    let oldest = today - Duration::from_hours(48);
     let mut batch = aggregator().take();
     let taken = batch.len();
     batch.retain(|(day, _, _)| *day >= oldest);
