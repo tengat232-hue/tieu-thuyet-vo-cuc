@@ -312,8 +312,12 @@ Days to 90% full = (0.9·capacity − ℓ_t)/b_t, when b_t > 0.
 | 10,000 | [94.6, 95.4] |
 
 **Decision (M0-24):**
-- Each stage collects at least **2,000 samples per measured endpoint**. At 30 requests/s that takes 67 s, so 5-minute stages are enough.
+- Each scenario collects at least **2,000 samples per judged endpoint**. The number follows from the request rate, not from habit: 300 readers who think for 55 s on average make 5.45 page views per second, so L1 needs three runs of 10 minutes (about 2,450 story pages and 7,360 chapters).
 - A stage **passes only if the upper end of the interval** is under the target.
+
+**Requests in a queue are not independent.** The interval above assumes that they are. Simulated on an M/M/1 queue (250 runs of 3,000 samples), its upper end lay below the true p95 in 2% of the runs for independent samples, in 46% at a utilisation of 0.7 and in 62% at 0.9: near saturation, the rule passes systems that should fail. Therefore a stage must also pass two more checks:
+- **Batch means:** cut the samples, in time order, into 10 equal batches; take the p95 of each; the interval is mean ± 2.262·s/√10 (Student's t, 9 degrees of freedom). Its upper end must be under the target too. The miss rate falls to 5% at 0.5 and 15% at 0.7, but stays at 44% at 0.9.
+- **Headroom:** no container may use more than 70% of its CPU limit during the stage (ALGORITHMS.md §2). This covers the region where no statistic of this size is reliable. A stage without CPU figures cannot pass.
 
 **Open or closed model (coordinated omission).** A closed test with N virtual users sends each user's next request only after the previous one returns. By the interactive response-time law, throughput is X = N / (R + Z), where R is the response time and Z the think time.
 - **When Z ≫ R** (readers who think for 20–90 s while R < 1 s), a slower server barely lowers X, so a closed model with think time is a faithful model of readers.
