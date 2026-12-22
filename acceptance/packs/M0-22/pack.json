@@ -1,0 +1,21 @@
+{
+  "module": "M0-22",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "test-deploy-agent.sh", "dest": "scripts/tests/test-deploy-agent.sh" },
+    { "src": "ci-rootless-deploy.sh", "dest": "scripts/tests/ci-rootless-deploy.sh" },
+    { "src": "smoke-deploy.sh", "dest": "scripts/tests/smoke-deploy.sh" },
+    { "src": "stand-in/Dockerfile", "dest": "scripts/tests/stand-in/Dockerfile" },
+    { "src": "stand-in/vocuc", "dest": "scripts/tests/stand-in/vocuc" },
+    { "src": "stand-in/serve.pl", "dest": "scripts/tests/stand-in/serve.pl" }
+  ],
+  "suites": [
+    { "runner": "script", "script": "scripts/tests/test-deploy-agent.sh" }
+  ],
+  "tests": ["test-deploy-agent"],
+  "coder_must_add": [
+    "deploy/agent/vocuc-deploy.sh (releases, dump, migration, --rollback), deploy/agent/install.sh, deploy/agent/agent.conf.example, deploy/README.md"
+  ],
+  "allowed_protected_paths": []
+}
