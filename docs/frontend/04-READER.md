@@ -2,7 +2,7 @@
 
 Status: DRAFT for owner approval. The reader is the most-used screen and the main performance target (p95 < 800 ms, first-party JS < 50 KB gzipped on top of the Next.js runtime). Rule: **reading comfort beats effects.** The page is nearly motionless.
 
-Route: `/truyen/[story]/chuong-[n]` · Render: ISR, on-demand revalidation only · Shell: `ChapterShell`.
+Route: `/truyen/{slug}/chuong-{n}` (folder `[story]/[chapter]`) · Render: ISR, on-demand revalidation only · Shell: `ChapterShell`.
 
 ## 1. Layout
 
