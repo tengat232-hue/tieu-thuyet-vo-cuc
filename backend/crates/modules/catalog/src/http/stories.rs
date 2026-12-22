@@ -75,14 +75,14 @@ impl From<PublicStory> for StoryDto {
     }
 }
 
-fn valid_slug(slug: &str) -> bool {
+pub(crate) fn valid_slug(slug: &str) -> bool {
     (1..=80).contains(&slug.len())
         && slug
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-fn error_response(err: &AppError, request_id: &RequestId) -> Response {
+pub(crate) fn error_response(err: &AppError, request_id: &RequestId) -> Response {
     let mut error = serde_json::json!({
         "code": err.code,
         "message": err.code,
