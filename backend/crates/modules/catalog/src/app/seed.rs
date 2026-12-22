@@ -154,7 +154,10 @@ pub async fn seed_test_data(db: &Db, opts: &SeedOptions) -> Result<SeedReport, A
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
-    let mut rng = Rng { seed: opts.seed, step: 0 };
+    let mut rng = Rng {
+        seed: opts.seed,
+        step: 0,
+    };
     let weights = zipf_weights(opts.stories);
     let author = UserId::new();
     let suffix = opts.seed;
