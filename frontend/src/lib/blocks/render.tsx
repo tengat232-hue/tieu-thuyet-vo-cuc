@@ -15,11 +15,11 @@ export interface BlockDocument {
   blocks: Block[];
 }
 
-function renderWithLineBreaks(text: string, preserveNewlines: boolean, keyPrefix: string): ReactNode {
+function renderWithLineBreaks(text: string, preserveNewlines: boolean): ReactNode {
   if (!preserveNewlines || !text.includes("\n")) return text;
   const parts = text.split("\n");
   return parts.map((part, idx) => (
-    <Fragment key={`${keyPrefix}-${idx}`}>
+    <Fragment key={idx}>
       {idx > 0 ? <br /> : null}
       {part}
     </Fragment>
@@ -29,11 +29,10 @@ function renderWithLineBreaks(text: string, preserveNewlines: boolean, keyPrefix
 function renderInline(block: Block, preserveNewlines: boolean): ReactNode {
   const segs = splitMarks(block.text, block.marks);
   return segs.map((seg, idx) => {
-    const key = `${block.id}-${idx}`;
-    let node: ReactNode = renderWithLineBreaks(seg.text, preserveNewlines, key);
+    let node: ReactNode = renderWithLineBreaks(seg.text, preserveNewlines);
     if (seg.marks.includes("italic")) node = <em>{node}</em>;
     if (seg.marks.includes("bold")) node = <strong>{node}</strong>;
-    return <Fragment key={key}>{node}</Fragment>;
+    return <Fragment key={idx}>{node}</Fragment>;
   });
 }
 

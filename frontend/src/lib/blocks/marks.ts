@@ -11,6 +11,13 @@ export interface Segment {
   marks: Mark[];
 }
 
+function makeSegment(cps: string[], start: number, end: number, isBold: boolean, isItalic: boolean): Segment {
+  const segMarks: Mark[] = [];
+  if (isBold) segMarks.push("bold");
+  if (isItalic) segMarks.push("italic");
+  return { text: cps.slice(start, end).join(""), marks: segMarks };
+}
+
 export function splitMarks(text: string, marks: MarkSpan[]): Segment[] {
   const cps = Array.from(text);
   if (cps.length === 0) return [];
@@ -27,16 +34,12 @@ export function splitMarks(text: string, marks: MarkSpan[]): Segment[] {
 
   const out: Segment[] = [];
   let start = 0;
-  for (let i = 1; i <= cps.length; i++) {
-    const same =
-      i < cps.length && bold[i] === bold[start] && italic[i] === italic[start];
-    if (!same) {
-      const segMarks: Mark[] = [];
-      if (bold[start] === 1) segMarks.push("bold");
-      if (italic[start] === 1) segMarks.push("italic");
-      out.push({ text: cps.slice(start, i).join(""), marks: segMarks });
+  for (let i = 1; i < cps.length; i++) {
+    if (bold[i] !== bold[start] || italic[i] !== italic[start]) {
+      out.push(makeSegment(cps, start, i, bold[start] === 1, italic[start] === 1));
       start = i;
     }
   }
+  out.push(makeSegment(cps, start, cps.length, bold[start] === 1, italic[start] === 1));
   return out;
 }
