@@ -5,7 +5,7 @@
 #![allow(clippy::pedantic)]
 
 use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::process::{Command, Output};
 use std::time::Duration;
 
 use platform::testing::TestDb;
@@ -23,18 +23,18 @@ async fn seed(t: &TestDb, cwd: &Path, manifest: &str) -> Output {
     let mut db = Url::parse(&std::env::var("VOCUC_TEST_DATABASE_URL").expect("database url"))
         .expect("valid url");
     db.set_path(&format!("/{}", t.name()));
-    let run = tokio::process::Command::new(env!("CARGO_BIN_EXE_vocuc"))
-        .args(["seed", "--test-data", "--stories", "3", "--chapters", "2"])
+    let mut run = Command::new(env!("CARGO_BIN_EXE_vocuc"));
+    run.args(["seed", "--test-data", "--stories", "3", "--chapters", "2"])
         .args(["--words", "50", "--manifest", manifest])
         .current_dir(cwd)
         .env("VOCUC_DATABASE_URL", db.as_str())
         .env("VOCUC_PUBLIC_ORIGIN", "https://test-vocuc.duckdns.org")
-        .env("VOCUC_LOG_LEVEL", "info")
-        .kill_on_drop(true)
-        .output();
+        .env("VOCUC_LOG_LEVEL", "info");
+    let run = tokio::task::spawn_blocking(move || run.output());
     tokio::time::timeout(Duration::from_secs(20), run)
         .await
         .expect("vocuc seed hangs")
+        .expect("join")
         .expect("run vocuc")
 }
 
