@@ -52,6 +52,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-15 | Story page (ISR) | fe | M0-17, M0-32 | — | [M0-15](specs/M0-15.md) |
 | M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-15, M0-31, M0-32 | — | [M0-16](specs/M0-16.md) |
 | M0-17 | Revalidation route `POST /api/revalidate` | fe | M0-32 | — | [M0-17](specs/M0-17.md) |
+| M0-17a | Page cache on disk: size limit, tags survive a restart | fe | M0-15, M0-17 | must finish before M0-20 is used | [M0-17a](specs/M0-17a.md) |
 | M0-19 | Container images (arm64) + release workflow | ops | M0-06, M0-13 | — | [M0-19](specs/M0-19.md) |
 | M0-20 | Compose stack: limits, health checks, log rotation | ops | M0-19 | — | [M0-20](specs/M0-20.md) |
 | M0-21 | nginx server block for the test site (repo file, container-tested) | ops | M0-20 | — | [M0-21](specs/M0-21.md) |
