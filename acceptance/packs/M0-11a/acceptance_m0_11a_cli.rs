@@ -68,7 +68,11 @@ mod cli {
         assert_eq!(listed.len(), 3);
         assert_eq!(listed, slugs(&t).await);
         assert!(stderr.contains("seeded 3 stories"), "{stderr}");
-        assert_eq!(std::fs::read_dir(&cwd).unwrap().count(), 0, "a file was created");
+        assert_eq!(
+            std::fs::read_dir(&cwd).unwrap().count(),
+            0,
+            "a file was created"
+        );
         let _ = std::fs::remove_dir_all(cwd);
     }
 
