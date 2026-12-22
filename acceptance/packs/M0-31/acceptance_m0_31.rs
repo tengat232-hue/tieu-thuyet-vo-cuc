@@ -725,7 +725,8 @@ mod runtime {
             let ch = new_chapter(&t.db).await;
             let state = build_state(t.db.clone(), &url_with_db(&admin_url(), t.name()), 1);
             let mut old = state.clone();
-            let four_days_ago = kernel::Timestamp::now().as_offset() - Duration::from_secs(4 * 86_400);
+            let four_days_ago =
+                kernel::Timestamp::now().as_offset() - Duration::from_secs(4 * 86_400);
             old.clock = Arc::new(kernel::FixedClock::new(
                 serde_json::from_value(json!(
                     four_days_ago
