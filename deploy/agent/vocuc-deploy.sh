@@ -57,6 +57,7 @@ backup() {
   free="$(df --output=avail -B1 "$DUMPS" | tail -1 | tr -d ' ')"
   [ "$free" -ge $((size + MARGIN)) ] || stop "not enough disk space for a dump: $free bytes free, database $size bytes"
   name="$DUMPS/$(date -u +%Y%m%dT%H%M%SZ)-${rev:0:12}.dump"
+  install -m 600 /dev/null "$partial"   # a folder with default ACLs ignores the umask
   compose "$candidate" exec -T postgres pg_dump -U postgres -Fc vocuc < /dev/null > "$partial" 2>> "$LOG" || stop "the dump failed, nothing was changed"
   compose "$candidate" exec -T postgres pg_restore --list < "$partial" > /dev/null 2>> "$LOG" || stop "the dump cannot be read back, nothing was changed"
   mv "$partial" "$name"; log "dump: $name"
