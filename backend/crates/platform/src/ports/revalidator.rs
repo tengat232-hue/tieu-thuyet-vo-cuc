@@ -39,6 +39,10 @@ pub trait PageRevalidator: Send + Sync {
     async fn warm(&self, paths: &[String]) -> Result<WarmReport, PortError>;
 }
 
+/// Pauses before the first and second retry of `revalidate` (spec M0-30, owner decision 2026-12-22).
+/// Rejections (401/422) are never retried, so they never pause.
+const RETRY_PAUSES: [Duration; 2] = [Duration::from_millis(100), Duration::from_millis(200)];
+
 pub struct NextJsRevalidator {
     client: reqwest::Client,
     revalidate_url: Url,
@@ -113,7 +117,11 @@ impl PageRevalidator for NextJsRevalidator {
             return Ok(0);
         }
         let mut last = PortError::Unavailable("no attempt made".to_owned());
-        for _ in 0..3 {
+        // One attempt, then one retry after each pause (spec M0-30: 100 ms, then 200 ms).
+        for attempt in 0..=RETRY_PAUSES.len() {
+            if attempt > 0 {
+                tokio::time::sleep(RETRY_PAUSES[attempt - 1]).await;
+            }
             match self.revalidate_once(tags).await {
                 Ok(n) => return Ok(n),
                 Err(PortError::Rejected(status)) => return Err(PortError::Rejected(status)),

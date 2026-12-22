@@ -364,6 +364,47 @@ mod revalidator {
         .await;
     }
 
+    /// Spec M0-30 retry pause: the first retry waits at least 100 ms, the second at least 200 ms.
+    /// The upper bound is loose (1 s) so a slow shared machine cannot make the test flaky.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn retries_are_paused() {
+        run_with_timeout("revalidator::retries_are_paused", TEST_TIMEOUT, async {
+            let server = MockServer::start().await;
+            let arrivals = Arc::new(Mutex::new(Vec::<Instant>::new()));
+            let seen = arrivals.clone();
+            Mock::given(method("POST"))
+                .and(path("/api/revalidate"))
+                .respond_with(move |_req: &wiremock::Request| {
+                    seen.lock().unwrap().push(Instant::now());
+                    ResponseTemplate::new(503)
+                })
+                .expect(3)
+                .mount(&server)
+                .await;
+
+            let rev = make_revalidator(&server, SECRET_VALUE);
+            let err = rev
+                .revalidate(&[CacheTag::Home])
+                .await
+                .expect_err("503 x3 must fail");
+            assert!(matches!(err, PortError::Unavailable(_)), "got {err:?}");
+
+            let times = arrivals.lock().unwrap().clone();
+            assert_eq!(times.len(), 3, "exactly 3 attempts (1 + 2 retries)");
+            let gap1 = times[1].duration_since(times[0]);
+            let gap2 = times[2].duration_since(times[1]);
+            assert!(
+                (Duration::from_millis(100)..Duration::from_secs(1)).contains(&gap1),
+                "first retry must wait 100 ms, waited {gap1:?}"
+            );
+            assert!(
+                (Duration::from_millis(200)..Duration::from_secs(1)).contains(&gap2),
+                "second retry must wait 200 ms, waited {gap2:?}"
+            );
+        })
+        .await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn rejected_401_no_retry() {
         run_with_timeout("revalidator::rejected_401_no_retry", TEST_TIMEOUT, async {
