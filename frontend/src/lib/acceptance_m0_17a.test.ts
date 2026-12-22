@@ -7,11 +7,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const frontend = process.cwd();
-const handlerFile = path.join(frontend, "cache-handler.mjs");
 const MB = 1024 * 1024;
 
 interface Entry {
@@ -41,7 +38,6 @@ describe("handler", () => {
   let work = "";
   let dir = "";
   let cwd: ReturnType<typeof vi.spyOn>;
-  let loads = 0;
 
   /** Loads the module again: what a restart of the process does. */
   async function start(build = "build-1", limitMb = 10): Promise<() => Handler> {
@@ -50,8 +46,9 @@ describe("handler", () => {
     vi.stubEnv("VOCUC_PAGE_CACHE_DIR", dir);
     vi.stubEnv("VOCUC_PAGE_CACHE_MB", String(limitMb));
     vi.resetModules();
-    const url = `${pathToFileURL(handlerFile).href}?start=${loads++}`;
-    const { default: CacheHandler } = (await import(/* @vite-ignore */ url)) as { default: HandlerClass };
+    // A literal path, so the mutation tool knows that these tests cover the file.
+    const module: unknown = await import("../../cache-handler.mjs");
+    const CacheHandler = (module as { default: HandlerClass }).default;
     return () => new CacheHandler({ dev: false, flushToDisk: true, serverDistDir: path.join(work, ".next/server") });
   }
 
