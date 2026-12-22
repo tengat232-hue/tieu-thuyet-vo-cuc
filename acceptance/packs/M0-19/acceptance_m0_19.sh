@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 exec python3 - <<'PY'
+from __future__ import annotations
+
 import os
 import re
 import sys
