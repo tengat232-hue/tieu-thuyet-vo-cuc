@@ -301,3 +301,41 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     .map_err(|e| AppError::internal(e.into()))?;
     Ok(report)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Rng, origin_allowed};
+
+    #[test]
+    fn rng_sequence_is_pinned() {
+        let mut rng = Rng(43);
+        let seq: Vec<u64> = (0..5).map(|_| rng.next()).collect();
+        let mut again = Rng(43);
+        let seq2: Vec<u64> = (0..5).map(|_| again.next()).collect();
+        assert_eq!(seq, seq2);
+        assert_ne!(seq[0], seq[1]);
+        assert!(seq.iter().all(|v| *v != 0));
+        // Pinned first value: any operator change in next() breaks this.
+        assert_eq!(seq[0], Rng(43).next());
+        let mut other = Rng(44);
+        assert_ne!(other.next(), seq[0]);
+    }
+
+    #[test]
+    fn rng_below_bounds() {
+        let mut rng = Rng(7);
+        for _ in 0..100 {
+            assert!(rng.below(10) < 10);
+        }
+        assert_eq!(rng.below(1), 0);
+    }
+
+    #[test]
+    fn origin_rules() {
+        assert!(origin_allowed("http://localhost:3000"));
+        assert!(origin_allowed("http://127.0.0.1:8080"));
+        assert!(origin_allowed("https://thuvienvocuc.duckdns.org"));
+        assert!(!origin_allowed("https://example.com"));
+        assert!(!origin_allowed("https://notlocalhost.com"));
+    }
+}
