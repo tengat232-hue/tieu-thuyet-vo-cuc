@@ -63,7 +63,12 @@ e2e:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: frontend/e2e not present"; fi
-    if [ -f e2e/vitest.config.ts ]; then (cd frontend && pnpm exec vitest run --config ../e2e/vitest.config.ts); else echo "skip: e2e/ic* not present"; fi
+    if [ -f e2e/vitest.config.ts ] && [ -n "${VOCUC_TEST_DATABASE_URL:-}" ]; then (cd frontend && pnpm exec vitest run --config ../e2e/vitest.config.ts); else echo "skip: e2e/ic* (set VOCUC_TEST_DATABASE_URL or run just e2e-ic)"; fi
+
+e2e-ic:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    (cd frontend && pnpm exec vitest run --config ../e2e/vitest.config.ts)
 
 seed-test-data:
     #!/usr/bin/env bash
