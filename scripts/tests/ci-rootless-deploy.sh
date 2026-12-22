@@ -11,7 +11,14 @@ cd "$(dirname "$0")/../.."
 U=vocucdeploy; IMG=127.0.0.1:5000/vocuc-web
 
 step() { echo; echo "== $*"; }
-fail() { echo "FAIL: $*" >&2; as 'journalctl --user -u vocuc-deploy -u docker -n 60 --no-pager; tail -40 ~/vocuc/prod/deploy.log' >&2 || true; exit 1; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+diagnose() {  # on any failure: versions and the logs of the deploy user's services
+  local code=$?; [ "$code" -ne 0 ] || return 0
+  { echo "== diagnosis (exit $code)"; docker --version; rootlesskit --version; uname -r
+    sudo journalctl _UID="${ID:-0}" -n 80 --no-pager -o cat
+    sudo tail -n 40 "/home/$U/vocuc/prod/deploy.log"; } >&2 || true
+}
+trap diagnose EXIT
 as() {  # run a script as the deploy user, with that user's systemd session
   sudo -u "$U" env -i HOME="/home/$U" USER="$U" PATH=/usr/bin:/bin:/usr/sbin:/sbin IMG="$IMG" \
     XDG_RUNTIME_DIR="/run/user/$ID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$ID/bus" \
