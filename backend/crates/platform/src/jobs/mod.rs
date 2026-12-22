@@ -77,6 +77,7 @@ pub struct JobContext {
     pub clock: Arc<dyn Clock>,
     pub job_id: i64,
     pub attempt: u16,
+    pub ports: Arc<crate::state::Ports>,
 }
 
 pub type HandlerFn =
@@ -279,6 +280,23 @@ pub async fn run_worker(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
+    run_worker_with_ports(
+        db,
+        Arc::new(crate::state::Ports::default()),
+        registry,
+        opts,
+        shutdown,
+    )
+    .await;
+}
+
+pub async fn run_worker_with_ports(
+    db: Db,
+    ports: Arc<crate::state::Ports>,
+    registry: Vec<JobHandlerDef>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
     let mut handlers: HashMap<&'static str, (HandlerFn, Duration)> = registry
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
@@ -294,6 +312,7 @@ pub async fn run_worker(
         let db = db.clone();
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
+        let ports = Arc::clone(&ports);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
             let worker_id = format!("worker-{}-{slot}", std::process::id());
@@ -311,6 +330,7 @@ pub async fn run_worker(
                                     clock: Arc::clone(&clock),
                                     job_id: job.id,
                                     attempt,
+                                    ports: Arc::clone(&ports),
                                 };
                                 match tokio::time::timeout(
                                     timeout,
