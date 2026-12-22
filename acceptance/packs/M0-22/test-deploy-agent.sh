@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # M0-22: runs the deploy agent's scripts for real against a simulated Docker engine and a throwaway HOME.
-# shellcheck disable=SC2016  # the fake commands must expand their variables themselves
+# shellcheck disable=SC2012,SC2015,SC2016  # our own file names; `fail` ends the script; the fake commands expand their variables themselves
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 agent="$PWD/deploy/agent"
@@ -127,7 +127,7 @@ reset() {  # a new user with a healthy rootless engine
 }
 install_agent() { VOCUC_VDOCKER="$tmp/vdocker" bash "$agent/install.sh" "$@" > "$tmp/out" 2>&1; }
 installed() {
-  install_agent "$@" || fail "install failed"
+  install_agent || fail "install failed"
   cp "$tmp/vdocker" "$HOME/vocuc/bin/vdocker"
   printf 'IMAGE_api=%s:main\nIMAGE_web=%s:main\nWAIT_TIMEOUT=5\nKEEP_DUMPS=3\n' "$API" "$WEB" > "$P/agent.conf"
   (umask 077; printf 'VOCUC_APP_PASSWORD=s3cret-app\nVOCUC_PG_SUPERUSER_PASSWORD=s3cret-root\nWEB_PORT=3999\n' > "$P/.env")
