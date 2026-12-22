@@ -15,7 +15,7 @@ This checkpoint proves the most important cross-module flow of the architecture 
 
 ## Interfaces you can use
 - `just up-full` (all services including the worker), with `VOCUC_REVALIDATE_URL` pointing to the web container.
-- The nginx container of M0-21 (`scripts/tests/test-nginx.sh` shows how to start it) in front of that stack. `VOCUC_WARM_BASE_URL` points to its **refresh listener**. Every page request in this checkpoint goes through its **public listener**, as a reader's would.
+- The nginx container of M0-21 (its acceptance pack shows how to start it) in front of that stack. `VOCUC_WARM_BASE_URL` points to its **refresh listener**. Every page request in this checkpoint goes through its **public listener**, as a reader's would.
 - `vocuc publish --story <slug> --title <t> --file <path>` (M0-10).
 - The web container log: the chapter page logs one JSON line `render chapter` with `chapterId` per server render (M0-16).
 
