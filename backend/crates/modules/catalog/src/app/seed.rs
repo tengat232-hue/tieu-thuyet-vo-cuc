@@ -83,8 +83,9 @@ async fn insert_chapters(
 ) -> Result<(), AppError> {
     let pick = |rng: &mut Rng| syllables[rng.below(syllables.len())];
     // Chapters in chunks of 1,000.
-    for done in (0..opts.chapters).step_by(1_000) {
-        let chunk = (opts.chapters - done).min(1_000);
+    let all_numbers: Vec<usize> = (1..=opts.chapters).collect();
+    for chunk_numbers in all_numbers.chunks(1_000) {
+        let chunk = chunk_numbers.len();
         let mut chapter_ids = Vec::with_capacity(chunk);
         let mut story_ids = Vec::with_capacity(chunk);
         let mut numbers = Vec::with_capacity(chunk);
@@ -93,8 +94,7 @@ async fn insert_chapters(
         let mut revision_ids = Vec::with_capacity(chunk);
         let mut word_counts = Vec::with_capacity(chunk);
         let mut contents = Vec::with_capacity(chunk);
-        for j in 0..chunk {
-            let number = done + j + 1;
+        for &number in chunk_numbers {
             let text = (0..opts.words)
                 .map(|_| pick(rng))
                 .collect::<Vec<_>>()
