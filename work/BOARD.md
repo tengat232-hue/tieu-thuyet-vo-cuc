@@ -43,6 +43,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | — | [M0-09](specs/M0-09.md) |
 | M0-10 | `vocuc publish` + event `catalog.chapter_published.v1` | be | M0-26, M0-06 | — | [M0-10](specs/M0-10.md) |
 | M0-11 | `vocuc seed --test-data` (500 × 100) | be | M0-26, M0-28 | — | [M0-11](specs/M0-11.md) |
+| M0-11a | seed: never on production; works in a read-only container | be | M0-11 | must finish before M0-22 | [M0-11a](specs/M0-11a.md) |
 | M0-12 | stats: schema, aggregator, 60 s flush, partitions | be | M0-26, M0-05 | — | [M0-12](specs/M0-12.md) |
 | M0-12a | stats: read partitions under the least-privilege role | be | M0-05a, M0-12 | must finish before M0-20 is used | [M0-12a](specs/M0-12a.md) |
 | M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12a, M0-06 | — | [M0-31](specs/M0-31.md) |
