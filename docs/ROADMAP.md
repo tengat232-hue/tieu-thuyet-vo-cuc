@@ -34,11 +34,11 @@ Load generator: k6 running **outside** the test site (for example a GitHub Actio
 
 | # | Scenario | Measured | Pass bar |
 |---|---|---|---|
-| L1 | Origin-only reading: ramp to 300 concurrent readers, 80% popular chapters / 20% rarely read | p95 page time, error rate, CPU and RAM per container | p95 < 800 ms, errors < 0.1%, no container over its memory limit |
+| L1 | Origin-only reading: ramp to 300 concurrent readers, 80% popular chapters / 20% rarely read | p95 page time, error rate, CPU and RAM per container | three runs of 10 min; p95 < 800 ms, errors < 0.1%, no container over its memory limit or over 70% of its CPU limit |
 | L2 | Same as L1, ramp to 1,000 | where it breaks and why | informational: shows how much the CDN must carry |
 | L3 | Cold rendering: requests for chapters never rendered before | Next.js renders per second on its 1-core limit | informational: input for the CDN/ISR strategy |
-| L4 | New-chapter spike: publish, then 1,000 readers request that chapter within 60 s | p95, number of renders (expect 1, thanks to warm-up + micro-cache lock) | p95 < 800 ms, exactly one render |
-| L5 | Beacon load: 1,000 readers sending read beacons | API CPU, flush duration, counts correct | API p95 < 5 ms, counts match expected |
+| L4 | New-chapter spike: publish, then 2,500 requests for that chapter within 60 s | p95, number of renders (expect 1, thanks to warm-up + micro-cache lock) | p95 < 800 ms, exactly one render |
+| L5 | Beacon load: three times the beacon rate of 1,000 readers, for 10 min | API CPU, flush duration, counts correct | p95 < 5 ms in the API's own log (`latency_ms`; from outside, the network alone takes longer), counts match expected |
 | L6 | Restart under load: restart `next`, then `api` | errors seen by readers | stale pages served, no 5xx burst longer than 5 s |
 
 ### 2.3 Decisions after M0
