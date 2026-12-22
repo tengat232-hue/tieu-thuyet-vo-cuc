@@ -152,6 +152,38 @@ async fn insert_chapters(
 
     Ok(())
 }
+async fn insert_authors(
+    conn: &mut sqlx::PgConnection,
+    syllables: &'static [&'static str],
+    rng: &mut Rng,
+) -> Result<Vec<Uuid>, AppError> {
+    let pick = |rng: &mut Rng| syllables[rng.below(syllables.len())];
+    // 50 fake authors, deterministic pen names.
+    let mut author_ids = Vec::new();
+    for i in 0..50 {
+        let id = Uuid::now_v7();
+        let pen = format!("Tác Giả {} {}", pick(rng), i);
+        sqlx::query(
+            "insert into catalog.author_profiles (user_id, pen_name) values ($1, $2) \
+     on conflict (pen_name) do nothing",
+        )
+        .bind(id)
+        .bind(&pen)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+        let actual: Uuid = sqlx::query_scalar(
+            "select user_id from catalog.author_profiles where pen_name = $1::citext",
+        )
+        .bind(&pen)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db_err)?;
+        author_ids.push(actual);
+    }
+
+    Ok(author_ids)
+}
 async fn seed_tx(
     conn: &mut sqlx::PgConnection,
     opts: &SeedOptions,
@@ -168,29 +200,7 @@ async fn seed_tx(
             return Err(AppError::conflict("catalog.seed_non_empty"));
         }
     }
-    // 50 fake authors, deterministic pen names.
-    let mut author_ids = Vec::new();
-    for i in 0..50 {
-        let id = Uuid::now_v7();
-        let pen = format!("Tác Giả {} {}", pick(rng), i);
-        sqlx::query(
-            "insert into catalog.author_profiles (user_id, pen_name) values ($1, $2) \
-         on conflict (pen_name) do nothing",
-        )
-        .bind(id)
-        .bind(&pen)
-        .execute(&mut *conn)
-        .await
-        .map_err(db_err)?;
-        let actual: Uuid = sqlx::query_scalar(
-            "select user_id from catalog.author_profiles where pen_name = $1::citext",
-        )
-        .bind(&pen)
-        .fetch_one(&mut *conn)
-        .await
-        .map_err(db_err)?;
-        author_ids.push(actual);
-    }
+    let author_ids = insert_authors(conn, syllables, rng).await?;
 
     let mut used_slugs: std::collections::HashSet<String> =
         sqlx::query_scalar("select slug::text from catalog.stories")
