@@ -4,7 +4,7 @@ Status: proposed by the chief engineer (Claude), 2026-12-20. **No coder starts u
 
 **Who this is for.** Any AI coding agent with a fresh context: "the coder" (for example Muse), working in `tengat232-hue/tieu-thuyet-vo-cuc`. The coder **implements**; it does not design. The architecture, algorithms, mathematics and module specs were written by the chief engineer and approved by the owner. If anything you need is not written down, you stop and report. You do not decide it.
 
-**What this file replaces.** This is the single file a coder must read. It contains the session protocol, the board snapshot, how specs work, the report and verification templates, and the tooling rules. It agrees with `AGENTS.md`; where it is more detailed (capability classes, connector mode, M0-01 amendments), this file applies.
+**What this file replaces.** This is the single file a coder must read. It contains the session protocol, how to use the board, how specs work, the report and verification templates, and the tooling rules. It agrees with `AGENTS.md`; where it is more detailed (capability classes, connector mode, M0-01 amendments), this file applies.
 
 **Order of authority** when two sources disagree:
 1. the owner's written instruction;
@@ -74,7 +74,7 @@ A spec that needs one of these says so ("Class: A"). If you are B or C and reach
 ## 2. The five-step session
 
 ```
-1. ORIENT  read this guide's §11 board snapshot, run python3 scripts/board.py --next (live
+1. ORIENT  read work/BOARD.md, run python3 scripts/board.py --next (live
            status), and open work/done/<ID>.md of each "Depends on" ID. Nothing else.
 2. PICK    take ONE module by the rules of §4 and claim it atomically.
 3. FOCUS   read work/specs/<ID>.md, the amendments for that ID in §12 (if any), and ONLY the
@@ -113,15 +113,15 @@ Rules:
 
 **Gates first.** Check the gates in §11 (live state: `work/BOARD.md`). Product code needs gate (d) "start coding". Server work needs the owner's written go-ahead for that module.
 
-**Pick** the **first row, top to bottom, in the §11 table** that meets all of:
+**Pick** the **first row, top to bottom, in `work/BOARD.md`** that meets all of:
 1. `python3 scripts/board.py` shows it `READY`;
 2. every ID in "Depends on" is `DONE` **on `main`** (`work/done/<ID>.md` exists). Never build on a dependency's unmerged branch: the guard rejects the PR;
-3. your class is allowed by the "Class" column;
+3. your class can do it (§11);
 4. it is not claimed: no branch named `module/<id>-*` exists on GitHub (ID in lower case, e.g. `module/m0-25-*`).
 
 If the owner assigned you a module, take that one after checking 1–4. If nothing qualifies, report "nothing available" and stop.
 
-**Claim atomically.** The branch is the lock. Use the **canonical branch name** from §11 (column "Branch"), so that two agents racing for the same module try to create the same branch and the second one fails.
+**Claim atomically.** The branch is the lock. Use the **canonical branch name** from §11, so that two agents racing for the same module try to create the same branch and the second one fails.
 
 *Class A:*
 ```bash
@@ -398,7 +398,19 @@ Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendm
 **Source of truth.** `work/BOARD.md` for the gates, order and dependencies; `python3 scripts/board.py` for the live status, computed from `acceptance/packs/` (READY) and `work/done/` (DONE). Since ADR-048 a module can be claimed only when its acceptance pack is on `main`; until then it is `TESTS`.
 
 - **Class:** M0-22 and M0-24 need class A (server steps). Every other module fits any class, when CI runs all its checks (§1, §12.3).
-- **Branch:** `module/<id>-<short-name>` (§4).
+- **Branch:** the claim works only if everybody uses the same name (§4):
+
+| ID | Branch | ID | Branch |
+|---|---|---|---|
+| M0-05a | `module/m0-05a-job-leases` | M0-19 | `module/m0-19-images` |
+| M0-11a | `module/m0-11a-seed-targets` | M0-20 | `module/m0-20-compose` |
+| M0-12a | `module/m0-12a-stats-restore` | M0-21 | `module/m0-21-nginx` |
+| M0-14 | `module/m0-14-renderer` | M0-22 | `module/m0-22-deploy` |
+| M0-15 | `module/m0-15-story-page` | M0-23 | `module/m0-23-k6` |
+| M0-16 | `module/m0-16-chapter-page` | M0-24 | `module/m0-24-load-run` |
+| M0-17 | `module/m0-17-revalidate-route` | M0-31 | `module/m0-31-reads` |
+| M0-17a | `module/m0-17a-page-cache` | M0-32 | `module/m0-32-api-client` |
+| M0-18 | `module/m0-18-revalidate-job` | IC-1 to IC-4 | `module/ic-1-ic1-api`, `module/ic-2-ic2-render`, `module/ic-3-ic3-publish`, `module/ic-4-ic4-beacons` |
 
 ### 11.1 Where to look
 
