@@ -258,6 +258,7 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     let syllables: &'static [&'static str] =
         SYLLABLE_LIST.get_or_init(|| SYLLABLES.lines().filter(|l| !l.is_empty()).collect());
     let mut rng = Rng(opts.seed | 1);
+    let manifest_path = opts.manifest_path.clone();
     let opts = opts.clone();
     let report = platform::with_tx(db, |conn| {
         Box::pin(async move { seed_tx(conn, &opts, syllables, &mut rng).await })
@@ -266,7 +267,7 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
 
     let manifest_json = serde_json::json!({ "stories": report.manifest });
     std::fs::write(
-        &opts.manifest_path,
+        &manifest_path,
         serde_json::to_string_pretty(&manifest_json).map_err(|e| AppError::internal(e.into()))?,
     )
     .map_err(|e| AppError::internal(e.into()))?;
