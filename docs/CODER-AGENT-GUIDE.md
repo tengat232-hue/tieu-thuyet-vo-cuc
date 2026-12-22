@@ -37,7 +37,7 @@ Contents:
 
 ## 1. Capability classes and evidence modes
 
-Agents differ in what they can do. Find your class **before** picking a module, write it in your report, and pick only modules your class can finish (§11, column "Class").
+Agents differ in what they can do. Find your class **before** picking a module, write it in your report, and pick only modules your class can finish (§11).
 
 | Class | Can do | Typical agent |
 |---|---|---|
@@ -395,82 +395,21 @@ Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendm
 
 ## 11. The module board
 
-**Source of truth.**
-- **Live status:** `python3 scripts/board.py`, computed from `acceptance/packs/` (READY) and `work/done/` (DONE). If it differs from the snapshot below, it wins for status.
-- **This snapshot** is authoritative for the **order, dependencies, capability class and branch names**.
-- **Since ADR-048,** a module is claimable only when its acceptance pack is on `main`; until then `scripts/board.py` shows it as `TESTS`, whatever the snapshot says.
+**Source of truth.** `work/BOARD.md` for the gates, order and dependencies; `python3 scripts/board.py` for the live status, computed from `acceptance/packs/` (READY) and `work/done/` (DONE). Since ADR-048 a module can be claimed only when its acceptance pack is on `main`; until then it is `TESTS`.
 
-### 11.1 Project state (2026-12-20)
+- **Class:** M0-22 and M0-24 need class A (server steps). Every other module fits any class, when CI runs all its checks (§1, §12.3).
+- **Branch:** `module/<id>-<short-name>` (§4).
 
-- **Design:** complete and approved. Architecture, integration contract (ADR-035), algorithms (ADR-044), media (ADR-045). Comics are Release 2 (ADR-033).
-- **Milestone M0** (the walking skeleton, docs/ROADMAP.md §2): 37 modules with approved specs, including 4 integration checkpoints (IC-1…IC-4). Nothing is DONE yet. M0-01 is claimed.
-- **CI/CD:** PR #17 (ADR-046) adds `ci.yml`, `release.yml` and the pull-based deploy agent. Deploys are manual since 2026-12-20 (ADR-046 amendment): merging does not deploy.
-- **Release 1** (16 epics E1–E16) is split into modules after IC-3 passes (ADR-043). There is nothing to claim there yet.
+### 11.1 Where to look
 
-### 11.2 Owner approval gates
+The state changes every day, so this guide keeps no copy:
+- `work/BOARD.md`: gates, and the open modules in priority order;
+- `python3 scripts/board.py --next`: the module to take now;
+- `work/done/`: one file per finished module.
 
-| Gate | State |
-|---|---|
-| (a) agent protocol | approved 2026-12-19 |
-| (c) M0 module list | approved 2026-12-19 |
-| (d) start coding | approved 2026-12-19, for M0 modules with approved specs |
-| integration contract (ADR-035) | approved 2026-12-19 |
-| **this guide** (`docs/CODER-AGENT-GUIDE.md`) and its spec amendments (§12) | **pending: no coder starts before approval** |
-| server change for M0-22 (nginx block, containers, env on the test site) | not given; the owner approves when M0-22 starts |
-| M0-24 load-test run window + GitHub secret `TEST_SITE_BASIC_AUTH` | not given |
-| branch protection on `main` (once M0-02's CI job exists) | not given |
-| any other server change | never without the owner's explicit written approval |
+If this guide and `work/BOARD.md` disagree, the board is right.
 
-### 11.3 Open modules in priority order
-
-- **Class:** `A` = needs shell + git (+ server for M0-22/24). `any` = class A, B or C. B and C only when CI executes every check of the module (§1, §12.3).
-- **Branch:** the canonical name used for the atomic claim (§4).
-
-| # | ID | Title | Layer | Depends on | Class | Branch | Status |
-|---|---|---|---|---|---|---|---|
-| 1 | M0-01 | Repository layout; v1 code moved to `legacy/` | ops | — | A | `module/m0-01-layout` | CLAIMED by Muse, draft PR #16; finishing needs class A (§12.2) |
-| 2 | M0-25 | Local dev stack (`compose.dev.yml`, PostgreSQL 18, Mailpit) + `justfile` command contract | ops | M0-01 | any | `module/m0-25-dev-stack` | READY |
-| 3 | M0-02 | Rust workspace, toolchain, backend CI, kernel ids/time/errors | be | M0-01, M0-25 | any | `module/m0-02-workspace` | READY |
-| 4 | M0-27 | Kernel: Actor, Capability, Ctx, pagination | be | M0-02 | any | `module/m0-27-kernel-actor` | READY |
-| 5 | M0-28 | Kernel: Vietnamese text/slugs, CacheTag, Event trait | be | M0-02 | any | `module/m0-28-kernel-text` | READY |
-| 6 | M0-07 | Kernel: BlockDocument + validation | be | M0-02 | any | `module/m0-07-kernel-blocks` | READY |
-| 7 | M0-03 | platform: config from env + telemetry | be | M0-02 | any | `module/m0-03-config` | READY |
-| 8 | M0-04 | platform: DB pool, migrations, schema per module, test databases | be | M0-03, M0-25 | any | `module/m0-04-db` | READY |
-| 9 | M0-05 | platform: job queue, worker loop, scheduler | be | M0-04 | any | `module/m0-05-jobs` | READY |
-| 10 | M0-29 | platform: events fan-out, ModuleDef, AppState | be | M0-05, M0-27, M0-28 | any | `module/m0-29-events` | READY |
-| 11 | M0-30 | platform: PageRevalidator port + Next.js adapter + fake | be | M0-03, M0-28 | any | `module/m0-30-revalidator` | READY |
-| 12 | M0-06 | server: `vocuc` binary, middleware, health/ready, OpenAPI | be | M0-04, M0-05, M0-29 | any | `module/m0-06-server` | READY |
-| 13 | M0-26 | catalog: M0 schema, repositories, read facades | be | M0-29, M0-07 | any | `module/m0-26-catalog-schema` | READY |
-| 14 | M0-08 | `GET /api/v1/stories/{slug}` | be | M0-06, M0-26 | any | `module/m0-08-api-story` | READY |
-| 15 | M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | any | `module/m0-09-api-chapter` | READY |
-| 16 | M0-10 | `vocuc publish` + event `catalog.chapter_published.v1` | be | M0-26, M0-06 | any | `module/m0-10-publish` | READY |
-| 17 | M0-11 | `vocuc seed --test-data` (500 × 100) | be | M0-26, M0-28 | any | `module/m0-11-seed` | READY |
-| 18 | M0-12 | stats: schema, aggregator, 60 s flush, partitions | be | M0-26, M0-05 | any | `module/m0-12-stats-core` | READY |
-| 19 | M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12, M0-06 | any | `module/m0-31-reads` | READY |
-| 20 | M0-18 | catalog handler `revalidate_pages` (revalidate → warm) | be | M0-10, M0-30 | any | `module/m0-18-revalidate-job` | READY |
-| 21 | M0-33 | Architecture tests (graph, public surface, schema ownership) | be | M0-26, M0-12 | any | `module/m0-33-archtest` | READY |
-| 22 | M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | any | `module/m0-13-next-skeleton` | READY |
-| 23 | M0-32 | API client, generated types, cache tags, error codes | fe | M0-13, M0-09 | any | `module/m0-32-api-client` | READY |
-| 24 | M0-14 | Chapter block renderer | fe | M0-32 | any | `module/m0-14-renderer` | READY |
-| 25 | M0-15 | Story page (ISR) | fe | M0-32 | any | `module/m0-15-story-page` | READY |
-| 26 | M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-31, M0-32 | any | `module/m0-16-chapter-page` | READY |
-| 27 | M0-17 | Revalidation route `POST /api/revalidate` | fe | M0-32 | any | `module/m0-17-revalidate-route` | READY |
-| 28 | M0-19 | Container images (arm64) + release workflow | ops | M0-06, M0-13 | any | `module/m0-19-images` | READY |
-| 29 | M0-20 | Compose stack: limits, health checks, log rotation | ops | M0-19 | any | `module/m0-20-compose` | READY |
-| 30 | M0-21 | nginx server block for the test site (repo file, container-tested) | ops | M0-20 | any | `module/m0-21-nginx` | READY |
-| 31 | IC-1 | Checkpoint: seeded data through the API matches OpenAPI | e2e | M0-08, M0-09, M0-11 | any | `module/ic-1-ic1-api` | READY |
-| 32 | IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16 | any | `module/ic-2-ic2-render` | READY |
-| 33 | IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-10, M0-17, M0-18, M0-21 | any | `module/ic-3-ic3-publish` | READY |
-| 34 | IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | M0-31 | any | `module/ic-4-ic4-beacons` | READY |
-| 35 | M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11 | A | `module/m0-22-deploy` | READY; execution needs the owner's go-ahead (server change) |
-| 36 | M0-23 | k6 scripts for L1–L6 | load | M0-16 | any | `module/m0-23-k6` | READY |
-| 37 | M0-24 | Run L1–L6 from outside the VPS; M0 report | load | M0-22, M0-23, IC-3, IC-4 | A | `module/m0-24-load-run` | READY; needs owner go-ahead for the run window + GitHub secret |
-
-**Ready to start in parallel once M0-01 is DONE:**
-- M0-25, then M0-02 (backend chain);
-- M0-13 (frontend chain, after M0-25).
-
-### 11.4 How finished modules are recorded
+### 11.2 How finished modules are recorded
 
 The PR that completes a module adds one new file, `work/done/<ID>.md`, holding one line. Nobody edits a shared status file, so two module PRs never conflict over status:
 
