@@ -321,7 +321,7 @@ pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "catalog",
         routes: crate::http::routes,
-        openapi: crate::http::stories::openapi,
+        openapi: crate::http::openapi,
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
@@ -329,6 +329,7 @@ pub const fn module() -> ModuleDef {
             "catalog.story_not_found",
             "catalog.chapter_not_found",
             "catalog.bad_slug",
+            "catalog.bad_chapter_number",
         ],
         background: &[],
     }
@@ -459,4 +460,19 @@ pub async fn publish_new_chapter_with_event(
         },
         event_id,
     ))
+}
+
+/// Lightweight visible-story lookup by slug (M0-09).
+pub async fn story_id_by_slug(
+    conn: &mut PgConnection,
+    slug: &str,
+) -> Result<Option<StoryId>, AppError> {
+    let id: Option<Uuid> = sqlx::query_scalar(&format!(
+        "select s.id from catalog.stories s where s.slug = $1::citext and {VISIBLE_STORY}"
+    ))
+    .bind(slug)
+    .fetch_optional(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(id.map(StoryId::from_uuid))
 }

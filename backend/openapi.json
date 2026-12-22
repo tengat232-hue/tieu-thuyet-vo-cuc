@@ -39,6 +39,52 @@
           }
         }
       }
+    },
+    "/api/v1/stories/{slug}/chapters/{number}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_chapter",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Story slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "description": "Chapter number",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public chapter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Story or chapter not found"
+          },
+          "422": {
+            "description": "Malformed slug or chapter number"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -56,6 +102,91 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "BlockDocument": {
+        "type": "object",
+        "description": "Named `OpenAPI` schema for the block document (ADR-008).",
+        "required": [
+          "version",
+          "blocks"
+        ],
+        "properties": {
+          "blocks": {
+            "type": "array",
+            "items": {}
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChapterDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyId",
+          "storySlug",
+          "storyTitle",
+          "number",
+          "title",
+          "publishedAt",
+          "wordCount",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/BlockDocument"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "prev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storySlug": {
+            "type": "string"
+          },
+          "storyTitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
