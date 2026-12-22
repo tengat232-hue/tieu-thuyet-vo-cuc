@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use kernel::SystemClock;
 use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker};
-use platform::{AppState, Config, Db, Ports, Registry};
+use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
 use crate::modules::MODULES;
@@ -37,6 +37,9 @@ async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
         db,
     })
 }
+
+/// How long `serve` waits for module background tasks after the HTTP drain (M0-31 contract).
+const BACKGROUND_GRACE: Duration = Duration::from_secs(10);
 
 fn shutdown_token() -> CancellationToken {
     let token = CancellationToken::new();
@@ -73,6 +76,7 @@ async fn serve() -> anyhow::Result<()> {
             ),
         );
     }
+    let background = BackgroundTasks::start(MODULES, &state);
     let app = crate::http::build_router(state, MODULES, extra);
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
@@ -82,6 +86,10 @@ async fn serve() -> anyhow::Result<()> {
     )
     .with_graceful_shutdown(async move { token.cancelled().await })
     .await?;
+    // After the HTTP drain, so work handed over by the last requests is still flushed.
+    for task in background.stop(BACKGROUND_GRACE).await {
+        tracing::warn!(task, "background task did not stop in time; aborted");
+    }
     Ok(())
 }
 

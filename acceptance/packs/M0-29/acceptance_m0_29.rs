@@ -295,6 +295,7 @@ fn alpha_module() -> ModuleDef {
         subscriptions: &ALPHA_SUBS,
         schedules: &ALPHA_SCHEDULES,
         error_codes: &ALPHA_ERRORS,
+        background: &[],
     }
 }
 
@@ -307,6 +308,7 @@ fn beta_module() -> ModuleDef {
         subscriptions: &BETA_SUBS,
         schedules: &[],
         error_codes: &BETA_ERRORS,
+        background: &[],
     }
 }
 
@@ -494,6 +496,7 @@ mod events {
                 subscriptions: &ONCE_SUBS,
                 schedules: &[],
                 error_codes: &[],
+                background: &[],
             };
             let registry = Registry::build(&[m]).unwrap();
             let clock = FixedClock::new(ts("2030-06-15T10:00:00Z"));
@@ -699,6 +702,7 @@ mod module {
             subscriptions: &[],
             schedules: &[],
             error_codes: &[],
+            background: &[],
         };
         let err = Registry::build(&[alpha_module(), m2])
             .err()
@@ -728,6 +732,7 @@ mod module {
             subscriptions: &[],
             schedules: &[],
             error_codes: &[],
+            background: &[],
         };
         let err_intra = Registry::build(&[m_intra])
             .err()
@@ -749,6 +754,7 @@ mod module {
             subscriptions: &[],
             schedules: &[],
             error_codes: &DUP_ERRORS,
+            background: &[],
         };
         let err = Registry::build(&[alpha_module(), m2])
             .err()
@@ -767,6 +773,7 @@ mod module {
             subscriptions: &[],
             schedules: &[],
             error_codes: &INTRA_ERRS,
+            background: &[],
         };
         let err_intra = Registry::build(&[m_intra])
             .err()
@@ -791,6 +798,7 @@ mod module {
             subscriptions: &BAD_SUBS,
             schedules: &[],
             error_codes: &[],
+            background: &[],
         };
         let err = Registry::build(&[alpha_module(), m])
             .err()
@@ -825,6 +833,7 @@ mod module {
                 subscriptions: subs,
                 schedules: &[],
                 error_codes: &[],
+                background: &[],
             };
             let err = Registry::build(&[alpha_module(), m])
                 .err()

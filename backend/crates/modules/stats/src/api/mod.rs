@@ -300,5 +300,6 @@ pub const fn module() -> ModuleDef {
         subscriptions: &[],
         schedules: SCHEDULES,
         error_codes: &[],
+        background: &[],
     }
 }

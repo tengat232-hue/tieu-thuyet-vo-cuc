@@ -17,8 +17,9 @@ use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::error::envelope;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ClientIp(pub IpAddr);
+/// Moved to `platform` so modules can read it (M0-31 contract); re-exported here so the
+/// `server::http::ClientIp` path stays valid.
+pub use platform::http::ClientIp;
 
 const BODY_LIMIT: usize = 65_536;
 

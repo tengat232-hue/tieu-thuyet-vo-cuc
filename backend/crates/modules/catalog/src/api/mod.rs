@@ -320,5 +320,6 @@ pub const fn module() -> ModuleDef {
         subscriptions: &[],
         schedules: &[],
         error_codes: &["catalog.story_not_found", "catalog.chapter_not_found"],
+        background: &[],
     }
 }

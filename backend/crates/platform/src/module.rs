@@ -2,9 +2,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::time::Duration;
 
 use axum::Router;
+use futures::future::BoxFuture;
 use kernel::ErrorCode;
+use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 use crate::jobs::{JobHandlerDef, ScheduleDef};
 use crate::state::AppState;
@@ -23,6 +27,84 @@ pub struct ModuleDef {
     pub subscriptions: &'static [SubscriptionDef],
     pub schedules: &'static [ScheduleDef],
     pub error_codes: &'static [ErrorCode],
+    /// Long-running tasks that `vocuc serve` starts and stops with the process (M0-31 contract).
+    pub background: &'static [BackgroundDef],
+}
+
+/// The function a background task runs: it gets the application state and a token that
+/// is cancelled at shutdown. It must return soon after the token is cancelled.
+pub type BackgroundFn = fn(AppState, CancellationToken) -> BoxFuture<'static, ()>;
+
+/// A module's background task, such as the stats flush timer (M0-31).
+#[derive(Clone, Copy)]
+pub struct BackgroundDef {
+    pub name: &'static str,
+    pub run: BackgroundFn,
+}
+
+impl fmt::Debug for BackgroundDef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BackgroundDef")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The running background tasks of all modules.
+///
+/// `vocuc serve` starts them before it accepts connections and stops them after the
+/// HTTP drain, so work that requests handed to a task (for example buffered reads) is
+/// still flushed. The token is not linked to the shutdown signal for that reason.
+pub struct BackgroundTasks {
+    token: CancellationToken,
+    tasks: Vec<(&'static str, JoinHandle<()>)>,
+}
+
+impl BackgroundTasks {
+    /// Spawns every `background` entry of `modules`, in order. Needs a Tokio runtime.
+    #[must_use]
+    pub fn start(modules: &[ModuleDef], state: &AppState) -> Self {
+        let token = CancellationToken::new();
+        let tasks = modules
+            .iter()
+            .flat_map(|module| module.background.iter())
+            .map(|def| {
+                (
+                    def.name,
+                    tokio::spawn((def.run)(state.clone(), token.clone())),
+                )
+            })
+            .collect();
+        Self { token, tasks }
+    }
+
+    /// The names of the started tasks, in start order.
+    #[must_use]
+    pub fn names(&self) -> Vec<&'static str> {
+        self.tasks.iter().map(|(name, _)| *name).collect()
+    }
+
+    /// Cancels the token, then waits for the tasks for at most `grace` in total.
+    /// Tasks still running at the deadline are aborted; their names are returned.
+    /// A task that panicked counts as finished (the panic is logged).
+    pub async fn stop(self, grace: Duration) -> Vec<&'static str> {
+        self.token.cancel();
+        let deadline = tokio::time::Instant::now() + grace;
+        let mut unfinished = Vec::new();
+        for (name, mut handle) in self.tasks {
+            match tokio::time::timeout_at(deadline, &mut handle).await {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => {
+                    tracing::error!(task = name, error = %err, "background task failed")
+                }
+                Err(_) => {
+                    handle.abort();
+                    unfinished.push(name);
+                }
+            }
+        }
+        unfinished
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,6 +252,7 @@ mod tests {
             subscriptions: subs,
             schedules: &[],
             error_codes: codes,
+            background: &[],
         }
     }
 
