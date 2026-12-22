@@ -131,8 +131,15 @@ mod partition {
         let t = ProductionDb::new().await;
         ensure_partitions(&t.app, TODAY).await.unwrap();
         ensure_partitions(&t.app, TODAY).await.unwrap();
-        assert_eq!(days(&t.app).await, ["2026-12-20", "2026-12-21", "2026-12-22"]);
-        let batch = vec![(TODAY, ViewerKey([7; 16]), ChapterId::from_uuid(Uuid::now_v7()))];
+        assert_eq!(
+            days(&t.app).await,
+            ["2026-12-20", "2026-12-21", "2026-12-22"]
+        );
+        let batch = vec![(
+            TODAY,
+            ViewerKey([7; 16]),
+            ChapterId::from_uuid(Uuid::now_v7()),
+        )];
         let report = flush(&t.app, batch).await.unwrap();
         assert_eq!((report.received, report.dropped_unknown), (1, 1));
         run(
@@ -141,7 +148,9 @@ mod partition {
         )
         .await;
 
-        ensure_partitions(&t.app, date!(2026 - 12 - 22)).await.unwrap();
+        ensure_partitions(&t.app, date!(2026 - 12 - 22))
+            .await
+            .unwrap();
         assert_eq!(
             days(&t.app).await,
             [
@@ -152,7 +161,9 @@ mod partition {
                 "2026-12-24"
             ]
         );
-        ensure_partitions(&t.app, date!(2026 - 12 - 23)).await.unwrap();
+        ensure_partitions(&t.app, date!(2026 - 12 - 23))
+            .await
+            .unwrap();
         assert_eq!(days(&t.app).await.first().unwrap(), "2026-12-21");
         let kept: i64 = sqlx::query_scalar("select count(*) from stats.read_dedupe")
             .fetch_one(t.app.pool())
@@ -171,10 +182,7 @@ mod partition {
             "drop table stats.read_dedupe_2026_12_20",
             "alter table stats.read_dedupe add column x int",
         ] {
-            let e = sqlx::query(sql)
-                .execute(t.app.pool())
-                .await
-                .expect_err(sql);
+            let e = sqlx::query(sql).execute(t.app.pool()).await.expect_err(sql);
             let code = e.as_database_error().and_then(|d| d.code()).unwrap();
             assert_eq!(code, "42501", "{sql}: {e}");
         }
