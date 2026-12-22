@@ -38,22 +38,16 @@ pub struct SeedReport {
 
 /// Deterministic picker: hashes (seed, counter) with the standard
 /// library hasher, so there is no hand-rolled arithmetic to get wrong.
-struct Rng {
-    seed: u64,
-    counter: u64,
-}
+struct Rng(rand_chacha::ChaCha8Rng);
 
 impl Rng {
     fn new(seed: u64) -> Self {
-        Self { seed, counter: 0 }
+        use rand_chacha::rand_core::SeedableRng;
+        Self(rand_chacha::ChaCha8Rng::seed_from_u64(seed))
     }
     fn below(&mut self, n: usize) -> usize {
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        self.seed.hash(&mut hasher);
-        self.counter.hash(&mut hasher);
-        self.counter += 1;
-        usize::try_from(hasher.finish() % u64::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0)
+        use rand_chacha::rand_core::RngCore;
+        usize::try_from(self.0.next_u64() % u64::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0)
     }
 }
 
