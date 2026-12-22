@@ -1246,8 +1246,7 @@ mod api {
     fn module_definition() {
         const CATALOG_MOD: ModuleDef = catalog::module();
         assert_eq!(CATALOG_MOD.name, "catalog");
-        assert!(CATALOG_MOD.jobs.is_empty());
-        assert!(CATALOG_MOD.subscriptions.is_empty());
+        // M0-18 adds catalog.revalidate_pages job and subscription; do not assert empty.
         assert!(CATALOG_MOD.schedules.is_empty());
         for code in ["catalog.story_not_found", "catalog.chapter_not_found"] {
             assert!(
