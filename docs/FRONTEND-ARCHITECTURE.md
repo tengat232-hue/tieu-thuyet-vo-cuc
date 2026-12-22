@@ -18,7 +18,7 @@ frontend/
     │   │   ├── bang-xep-hang/ · moi-cap-nhat/ · tim-kiem/
     │   │   ├── truyen/[story]/                  story detail
     │   │   └── tac-gia/[author]/
-    │   ├── (reader)/truyen/[story]/chuong-[n]/  ChapterShell (no header/footer)
+    │   ├── (reader)/truyen/[story]/[chapter]/   ChapterShell (no header/footer); segment = chuong-{n}
     │   ├── (auth)/ dang-nhap · dang-ky · quen-mat-khau · dat-lai-mat-khau · xac-minh-email
     │   ├── (account)/ tu-sach · tai-khoan · thong-bao          client-rendered
     │   ├── studio/ …                                            client-rendered

@@ -134,7 +134,7 @@ Local commands that save CI rounds:
   - **CI jobs.** The frontend CI jobs (`check-frontend`, `e2e`, `mutation-frontend`) belong to the test author: write them in `.github/workflows/ci.yml` in the pack PR. The coder's PR must contain no `.github/` changes.
   - **Allowed paths.** Allow the configs that this module creates: `frontend/vitest.config.*`, `frontend/playwright.config.*`, `frontend/stryker.conf*`, `frontend/eslint.config.*`, `frontend/tsconfig*.json`, `justfile`.
   - **Things the pack must catch** (already seen in PR #31):
-    - **Chapter-route budget.** The chapter route is `/truyen/[story]/chuong-[n]` (FRONTEND-ARCHITECTURE §1), with or without the `(reader)` group and `/page`. A check like `route.includes("chapter")` gives it the 80 KB limit instead of 50 KB.
+    - **Chapter-route budget.** The chapter route is `/truyen/{slug}/chuong-{n}`, in the folder `[story]/[chapter]` (FRONTEND-ARCHITECTURE §1), with or without the `(reader)` group and `/page`. A check like `route.includes("chapter")` gives it the 80 KB limit instead of 50 KB.
     - **Empty budget.** A budget script that finds no routes must fail, not pass vacuously. Check it against the real build output: at least the home route is measured, with bytes > 0.
     - **Pixel 7 profile.** It needs 4× CPU throttling and Fast 3G (ADR-040). Provide them yourself in a protected Playwright fixture, so coders cannot drop them.
     - **Vietnamese pages.** `<html lang="vi">`; an unknown path gives 404 with Vietnamese text; no request to any external domain.
