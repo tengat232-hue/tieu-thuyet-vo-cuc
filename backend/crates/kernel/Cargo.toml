@@ -12,7 +12,7 @@ workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 serde.workspace = true
-sqlx.workspace = true
+sqlx = { version = "0.8", default-features = false, features = ["postgres", "uuid", "time"] }
 time.workspace = true
 unicode-normalization.workspace = true
 uuid.workspace = true
@@ -21,4 +21,5 @@ uuid.workspace = true
 proptest.workspace = true
 uuid.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
 tokio.workspace = true
