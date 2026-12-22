@@ -216,6 +216,7 @@ describe("handler", () => {
     // The names are hashes, so only the file times can tell the order: here the last page is the oldest.
     files.forEach((name, i) => fs.utimesSync(path.join(dir, "build-1", name), 2_000_000_000 - i, 2_000_000_000 - i));
     fs.writeFileSync(path.join(dir, "build-1", "crashed.tmp"), Buffer.alloc(100_000));
+    fs.utimesSync(path.join(dir, "build-1", "crashed.tmp"), 2_000_000_001, 2_000_000_001);
     const again = await start("build-1", 2);
     for (let i = 0; i < 25; i++) await again().set(`/new-${i}`, page("x", "latest", 50_000), saved);
     expect(fs.existsSync(path.join(dir, "build-1", "crashed.tmp"))).toBe(false);
