@@ -1,7 +1,7 @@
 {
   "module": "M0-23",
   "critical": true,
-  "written_by": "Antigravity (test-author)",
+  "written_by": "Antigravity (test-author); v2 by Claude (chief engineer)",
   "files": [
     {
       "src": "acceptance_m0_23.test.mjs",
@@ -18,10 +18,7 @@
     "acceptance_m0_23"
   ],
   "coder_must_add": [
-    "load/verdict.mjs exporting percentileIntervalRanks(n, p) and evaluateStage(samplesMs, barMs, p)",
-    "load/lib/traffic.js exporting loadWeights(manifest), pickStory(entries, rand), requireBasicAuth(env), and botScenario (arrival-rate executor)",
-    "load/l1-origin-300.js, load/l2-origin-1000.js, load/l3-cold.js, load/l4-spike.js, load/l5-beacons.js, load/l6-restart.js",
-    "load/README.md and justfile load-smoke recipe"
+    "load/lib/plan.js, load/lib/traffic.js (no k6 import), load/verdict.mjs, the six scenario files, load/README.md, justfile load-smoke"
   ],
   "allowed_protected_paths": [
     "justfile"
