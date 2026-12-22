@@ -37,6 +37,7 @@ use uuid::Uuid;
 const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 const REQ_ID: &str = "acc-m0-31-req-1";
 const PUBLIC_ORIGIN: &str = "https://thuvienvocuc.example";
+static RUNTIME_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn repo_root() -> PathBuf {
     std::env::var_os("VOCUC_REPO_ROOT").map_or_else(
@@ -343,6 +344,7 @@ mod reads {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn same_device_same_key() {
         run_with_timeout("reads::same_device_same_key", async {
+            let _guard = RUNTIME_LOCK.lock().await;
             let t = TestDb::new().await;
             ensure_today_partitions(&t.db).await;
             let ch = ChapterId::new();
@@ -375,6 +377,7 @@ mod reads {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn different_prefix_different_key() {
         run_with_timeout("reads::different_prefix_different_key", async {
+            let _guard = RUNTIME_LOCK.lock().await;
             let t = TestDb::new().await;
             ensure_today_partitions(&t.db).await;
             let ch = ChapterId::new();
@@ -551,6 +554,7 @@ mod reads {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn unknown_chapter_still_204() {
         run_with_timeout("reads::unknown_chapter_still_204", async {
+            let _guard = RUNTIME_LOCK.lock().await;
             let t = TestDb::new().await;
             ensure_today_partitions(&t.db).await;
             let unknown = ChapterId::new();
@@ -579,6 +583,7 @@ mod runtime {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn flush_on_shutdown() {
         run_with_timeout("runtime::flush_on_shutdown", async {
+            let _guard = RUNTIME_LOCK.lock().await;
             let t = TestDb::new().await;
             ensure_today_partitions(&t.db).await;
             let ch = ChapterId::new();
@@ -608,6 +613,7 @@ mod runtime {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn periodic_flush_60s() {
         run_with_timeout("runtime::periodic_flush_60s", async {
+            let _guard = RUNTIME_LOCK.lock().await;
             let t = TestDb::new().await;
             ensure_today_partitions(&t.db).await;
             let ch = ChapterId::new();
@@ -687,7 +693,7 @@ mod viewer {
             let actor = Actor::User {
                 id: uid,
                 roles: Vec::new(),
-                capabilities: CapabilitySet::new(),
+                capabilities: CapabilitySet::default(),
                 verified: true,
                 mfa_at: None,
                 is_owner: false,
