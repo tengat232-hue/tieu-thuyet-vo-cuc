@@ -9,6 +9,8 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test_data};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "catalog.story_progress", rename_all = "snake_case")]

@@ -17,6 +17,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
+url = "2"
 utoipa = "5"
 uuid.workspace = true
 

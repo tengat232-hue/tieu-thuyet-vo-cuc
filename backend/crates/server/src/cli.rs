@@ -144,11 +144,65 @@ async fn check() -> i32 {
     }
 }
 
+async fn seed(args: &[String]) -> i32 {
+    let mut stories = 500_usize;
+    let mut chapters = 100_usize;
+    let mut words = 3000_usize;
+    let mut seed_val = 42_u64;
+    let mut force_append = false;
+    let mut iter = args.iter().skip(2);
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--test-data" => {}
+            "--force-append" => force_append = true,
+            "--stories" => {
+                stories = iter.next().and_then(|v| v.parse().ok()).unwrap_or(stories);
+            }
+            "--chapters" => {
+                chapters = iter.next().and_then(|v| v.parse().ok()).unwrap_or(chapters);
+            }
+            "--words" => words = iter.next().and_then(|v| v.parse().ok()).unwrap_or(words),
+            "--seed" => seed_val = iter.next().and_then(|v| v.parse().ok()).unwrap_or(seed_val),
+            _ => return 2,
+        }
+    }
+    let Ok(config) = Config::from_env() else {
+        return 1;
+    };
+    let Ok(db) = Db::connect(&config).await else {
+        return 1;
+    };
+    let opts = catalog::api::SeedOptions {
+        stories,
+        chapters,
+        words,
+        seed: seed_val,
+        public_origin: config.public_origin.to_string(),
+        force_append,
+        manifest_path: std::path::PathBuf::from("seed-manifest.json"),
+    };
+    match catalog::api::seed_test_data(&db, &opts).await {
+        Ok(report) => {
+            println!("seeded {} stories, {} chapters", report.stories, report.chapters);
+            0
+        }
+        Err(err) if matches!(err.status, 403 | 409 | 422) => {
+            eprintln!("seed refused: {err}");
+            2
+        }
+        Err(err) => {
+            eprintln!("seed failed: {err}");
+            1
+        }
+    }
+}
+
 /// Entry point; returns the process exit code.
 pub async fn run(args: &[String]) -> i32 {
     match args.get(1).map(String::as_str) {
         Some("serve") => report(serve().await),
         Some("worker") => report(worker().await),
+        Some("seed") => seed(args).await,
         Some("migrate") => {
             let config = match Config::from_env() {
                 Ok(c) => c,
