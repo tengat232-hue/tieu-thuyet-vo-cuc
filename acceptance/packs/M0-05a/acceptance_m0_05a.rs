@@ -210,7 +210,8 @@ async fn row(db: &Db, id: i64) -> Row {
     .unwrap()
 }
 
-const T0: &str = "2030-06-15T10:00:00Z";
+/// In the past: a scheduled job is due as soon as it is enqueued.
+const T0: &str = "2020-06-15T10:00:00Z";
 
 /// Jobs of `acc.beat` prove that the scheduler really looped again: it has a new
 /// slot every minute of the fixed clock, while `acc.tick` stays in one slot.
@@ -252,7 +253,11 @@ mod slots {
             let clock = Arc::new(FixedClock::new(ts(T0)));
             let mut tasks = Tasks::new();
             tasks.worker(&t.db, workers(), Duration::from_secs(30));
-            tasks.scheduler(&t.db, vec![every("acc.tick", 3600), every("acc.beat", 60)], &clock);
+            tasks.scheduler(
+                &t.db,
+                vec![every("acc.tick", 3600), every("acc.beat", 60)],
+                &clock,
+            );
             eventually("the first tick finishes", || async {
                 count(&t.db, TICKS).await == 1 && count(&t.db, OPEN_TICKS).await == 0
             })
@@ -384,7 +389,7 @@ mod slots {
             })
             .await;
             tasks.stop().await;
-            let earlier = Arc::new(FixedClock::new(ts("2030-06-15T09:00:00Z")));
+            let earlier = Arc::new(FixedClock::new(ts("2020-06-15T09:00:00Z")));
             tasks.scheduler(
                 &t.db,
                 vec![every("acc.tick", 60), every("acc.beat", 60)],
@@ -442,13 +447,7 @@ mod lease {
     async fn stale_worker_changes_nothing(then: &'static str, name: &'static str) -> (Row, Row) {
         let t = TestDb::new().await;
         let (started, release) = gate(name);
-        let id = add(
-            &t.db,
-            "acc.gated",
-            json!({ "gate": name, "then": then }),
-            3,
-        )
-        .await;
+        let id = add(&t.db, "acc.gated", json!({ "gate": name, "then": then }), 3).await;
         let mut tasks = Tasks::new();
         let handlers = vec![handler("acc.gated", gated, 30), handler("acc.after", ok, 5)];
         tasks.worker(&t.db, handlers, Duration::from_secs(30));
@@ -570,7 +569,11 @@ mod crash {
         let mut url = url::Url::parse(&std::env::var("VOCUC_TEST_DATABASE_URL").unwrap()).unwrap();
         url.set_path(&format!("/{}", t.name()));
         let out = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["crash::worker_process_entry", "--exact", "--include-ignored"])
+            .args([
+                "crash::worker_process_entry",
+                "--exact",
+                "--include-ignored",
+            ])
             .env(CHILD_ENV, url.as_str())
             .output()
             .unwrap();
@@ -629,10 +632,10 @@ mod crash {
         within("crash::lost_on_last_attempt_goes_dead", async {
             let t = TestDb::new().await;
             for (max_attempts, attempts, lost, expect_dead) in [
-                (3_u16, 3, 0, true),  // killed on its last attempt
-                (3, 2, 0, false),     // one attempt left
-                (60, 20, 3, false),   // a fourth loss is still allowed
-                (60, 20, 4, true),    // the fifth is not
+                (3_u16, 3, 0, true), // killed on its last attempt
+                (3, 2, 0, false),    // one attempt left
+                (60, 20, 3, false),  // a fourth loss is still allowed
+                (60, 20, 4, true),   // the fifth is not
             ] {
                 let id = add(&t.db, "acc.work", json!({}), max_attempts).await;
                 sqlx::query(
