@@ -762,7 +762,10 @@ mod jobs {
             let row1 = first.into_inner().unwrap().expect("a row was read");
             let second_is_due = row1.run_at_secs_from_now <= 0.0;
             assert!(!row1.is_dead && !row1.is_finished, "{row1:?}");
-            assert!(row1.attempts == 1 || (second_is_due && row1.attempts == 2), "{row1:?}");
+            assert!(
+                row1.attempts == 1 || (second_is_due && row1.attempts == 2),
+                "{row1:?}"
+            );
             assert!(!row1.is_locked || second_is_due, "{row1:?}");
             assert!(
                 row1.last_error
