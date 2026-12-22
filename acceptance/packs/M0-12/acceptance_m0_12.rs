@@ -1041,7 +1041,7 @@ mod module {
         const STATS_MOD: ModuleDef = stats::module();
         assert_eq!(STATS_MOD.name, "stats");
         assert!(STATS_MOD.subscriptions.is_empty());
-        assert!(STATS_MOD.error_codes.is_empty());
+        // M0-31 adds stats.bad_beacon and stats.bad_origin; do not assert empty.
         assert!(
             STATS_MOD.jobs.iter().any(|j| j.kind == "stats.partition"),
             "missing stats.partition job handler"
