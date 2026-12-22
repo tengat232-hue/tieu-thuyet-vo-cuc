@@ -62,7 +62,8 @@ check-drift:
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: e2e not present"; fi
+    if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: frontend/e2e not present"; fi
+    if [ -f e2e/vitest.config.ts ]; then (cd frontend && pnpm exec vitest run --config ../e2e/vitest.config.ts); else echo "skip: e2e/ic* not present"; fi
 
 seed-test-data:
     #!/usr/bin/env bash
