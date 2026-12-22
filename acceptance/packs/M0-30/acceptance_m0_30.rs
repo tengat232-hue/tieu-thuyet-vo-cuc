@@ -364,6 +364,47 @@ mod revalidator {
         .await;
     }
 
+    /// A failing call is retried with a pause, not in a tight loop: consecutive
+    /// attempts must be at least 30 ms apart. The exact delay is not pinned by
+    /// the spec; this bound only rules out immediate retries (no sleep, or a
+    /// sleep that shrinks as attempts grow).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn retries_are_paced() {
+        run_with_timeout("revalidator::retries_are_paced", TEST_TIMEOUT, async {
+            let server = MockServer::start().await;
+            let arrivals = Arc::new(Mutex::new(Vec::<Instant>::new()));
+            let seen = arrivals.clone();
+            Mock::given(method("POST"))
+                .and(path("/api/revalidate"))
+                .respond_with(move |_req: &wiremock::Request| {
+                    seen.lock().unwrap().push(Instant::now());
+                    ResponseTemplate::new(503)
+                })
+                .expect(3)
+                .mount(&server)
+                .await;
+
+            let rev = make_revalidator(&server, SECRET_VALUE);
+            let err = rev
+                .revalidate(&[CacheTag::Home])
+                .await
+                .expect_err("503 x3 must fail");
+            assert!(matches!(err, PortError::Unavailable(_)), "got {err:?}");
+
+            let times = arrivals.lock().unwrap().clone();
+            assert_eq!(times.len(), 3, "exactly 3 attempts (1 + 2 retries)");
+            for (i, pair) in times.windows(2).enumerate() {
+                let gap = pair[1].duration_since(pair[0]);
+                assert!(
+                    gap >= Duration::from_millis(30),
+                    "gap before attempt {} is {gap:?}; retries must be paced (>= 30 ms)",
+                    i + 2
+                );
+            }
+        })
+        .await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn rejected_401_no_retry() {
         run_with_timeout("revalidator::rejected_401_no_retry", TEST_TIMEOUT, async {
@@ -443,6 +484,7 @@ mod revalidator {
 
                         let cur = inf.fetch_add(1, Ordering::SeqCst) + 1;
                         max_inf.fetch_max(cur, Ordering::SeqCst);
+                        // pack-lint: allow-sleep simulated upstream latency, not synchronisation
                         tokio::time::sleep(Duration::from_millis(150)).await;
                         inf.fetch_sub(1, Ordering::SeqCst);
 
