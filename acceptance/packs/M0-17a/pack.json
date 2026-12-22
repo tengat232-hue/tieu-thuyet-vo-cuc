@@ -1,0 +1,58 @@
+{
+  "module": "M0-17a",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_17a.test.ts",
+      "dest": "frontend/src/lib/acceptance_m0_17a.test.ts"
+    },
+    {
+      "src": "page_cache_server.test.ts",
+      "dest": "frontend/e2e-packs/page_cache_server.test.ts"
+    },
+    {
+      "src": "page-cache.config.ts",
+      "dest": "frontend/e2e-packs/page-cache.config.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/acceptance_m0_17a.test.ts"
+      ]
+    },
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "--config",
+        "e2e-packs/page-cache.config.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "handler > keeps_buffers_and_maps",
+    "handler > set_replaces_and_null_removes",
+    "handler > keys_cannot_leave_the_directory",
+    "handler > revalidated_tag_hides_page_even_after_restart",
+    "handler > first_call_after_a_restart_can_be_a_tag",
+    "handler > tags_are_saved_at_once_and_stay_few",
+    "handler > fetch_entries_use_context_tags",
+    "handler > size_never_stays_above_limit",
+    "handler > popular_pages_survive_a_scan",
+    "handler > protected_pages_can_age_out",
+    "handler > damaged_file_is_a_miss",
+    "handler > restart_keeps_order_and_drops_temporary_files",
+    "handler > old_builds_are_deleted",
+    "handler > failed_write_never_breaks_a_page",
+    "handler > concurrent_writes_leave_one_entry",
+    "server > read_only_build_keeps_pages_after_crash",
+    "server > revalidated_before_restart_is_rendered_after",
+    "server > made_up_urls_stay_within_limit"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
