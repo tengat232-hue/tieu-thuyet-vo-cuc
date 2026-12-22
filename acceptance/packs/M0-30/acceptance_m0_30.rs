@@ -443,6 +443,7 @@ mod revalidator {
 
                         let cur = inf.fetch_add(1, Ordering::SeqCst) + 1;
                         max_inf.fetch_max(cur, Ordering::SeqCst);
+                        // pack-lint: allow-sleep simulated upstream latency, not synchronisation
                         tokio::time::sleep(Duration::from_millis(150)).await;
                         inf.fetch_sub(1, Ordering::SeqCst);
 
