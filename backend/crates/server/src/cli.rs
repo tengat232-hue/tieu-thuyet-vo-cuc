@@ -223,7 +223,11 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
     let title = title.ok_or_else(|| anyhow::anyhow!("--title required"))?;
     let file = file.ok_or_else(|| anyhow::anyhow!("--file required"))?;
     let text = std::fs::read_to_string(&file)?;
-    let content = kernel::BlockDocument::from_plain_text(&text);
+    let mut counter = 0_u64;
+    let content = kernel::BlockDocument::from_plain_text(&text, || {
+        counter += 1;
+        kernel::ParagraphId::new(format!("p{counter}"))
+    });
     let config = Config::from_env()?;
     let state = state_from_config(config).await?;
     let mut conn = state.db.pool().acquire().await?;
