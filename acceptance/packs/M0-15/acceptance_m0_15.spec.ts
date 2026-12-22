@@ -52,7 +52,8 @@ test.describe("story", () => {
     // The API now answers differently; a cached page must not notice, with or without cookies.
     await setMock({ responses: { [storyApi(story.slug)]: { ...story, synopsis: "bản mới" } } });
     const cookiesBefore = (await mockState()).cookies;
-    for (const headers of [{}, { cookie: "vc_dev=abc; theme=dark" }]) {
+    const visitors: Array<Record<string, string>> = [{}, { cookie: "vc_dev=abc; theme=dark" }];
+    for (const headers of visitors) {
       const again = await get(storyPage(story.slug), headers);
       expect(again.status).toBe(200);
       expect(again.html).toContain(story.synopsis);
