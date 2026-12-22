@@ -278,3 +278,23 @@ pub const fn module() -> ModuleDef {
         background: crate::runtime::BACKGROUND,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restore_respects_the_cap() {
+        let aggregator = Aggregator {
+            entries: std::sync::Mutex::default(),
+            cap: 2,
+        };
+        let day = Date::from_calendar_date(2027, time::Month::January, 5).expect("a date");
+        let batch: Vec<_> = (0..4)
+            .map(|_| (day, ViewerKey([0; 16]), ChapterId::new()))
+            .collect();
+        assert_eq!(aggregator.restore(batch[..1].to_vec()), 0);
+        assert_eq!(aggregator.restore(batch.clone()), 2);
+        assert_eq!(aggregator.len(), 2);
+    }
+}
