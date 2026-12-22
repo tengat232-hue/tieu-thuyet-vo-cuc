@@ -406,6 +406,9 @@ mod tests {
             .await,
             0
         );
-        assert_eq!(run(&["vocuc".to_owned(), "error-codes".to_owned()]).await, 2);
+        assert_eq!(
+            run(&["vocuc".to_owned(), "error-codes".to_owned()]).await,
+            2
+        );
     }
 }
