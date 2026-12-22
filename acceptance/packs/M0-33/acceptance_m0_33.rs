@@ -98,9 +98,7 @@ fn check_allowed_dependencies(metadata: &Value) -> Vec<String> {
                     continue;
                 };
                 if table.contains_key(dep_name) && !allowed.contains(dep_name) {
-                    violations.push(format!(
-                        "{name}: forbidden dependency on module {dep_name}"
-                    ));
+                    violations.push(format!("{name}: forbidden dependency on module {dep_name}"));
                 }
             }
         }
@@ -119,10 +117,8 @@ fn is_pub_api_module_use(u: &syn::ItemUse) -> bool {
 }
 
 fn check_public_surface_file(path: &Path) -> Vec<String> {
-    let src = fs::read_to_string(path)
-        .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
-    let file = syn::parse_file(&src)
-        .unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
+    let src = fs::read_to_string(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    let file = syn::parse_file(&src).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
     let mut violations = Vec::new();
     let mut has_api = false;
     let mut has_module = false;
@@ -133,11 +129,7 @@ fn check_public_surface_file(path: &Path) -> Vec<String> {
                 if m.ident == "api" {
                     has_api = true;
                 } else {
-                    violations.push(format!(
-                        "{}: forbidden pub mod {}",
-                        path.display(),
-                        m.ident
-                    ));
+                    violations.push(format!("{}: forbidden pub mod {}", path.display(), m.ident));
                 }
             }
             Item::Fn(f) if matches!(f.vis, Visibility::Public(_)) => {
@@ -338,9 +330,7 @@ fn check_migrations_dir(dir: &Path) -> Vec<String> {
             violations.push(format!("{fname}: create schema only allowed in platform"));
         }
         if owner != "platform" && grant_schema_re.is_match(&cleaned) {
-            violations.push(format!(
-                "{fname}: grant on schema only allowed in platform"
-            ));
+            violations.push(format!("{fname}: grant on schema only allowed in platform"));
         }
         for c in direct_obj_re.captures_iter(&cleaned) {
             let schema = c.get(1).unwrap().as_str().to_ascii_lowercase();
@@ -369,7 +359,10 @@ fn check_kernel_deps(metadata: &Value) -> Vec<String> {
         return vec!["kernel package missing from cargo metadata".to_owned()];
     };
     let mut violations = Vec::new();
-    let deps = kernel["dependencies"].as_array().cloned().unwrap_or_default();
+    let deps = kernel["dependencies"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     for dep in &deps {
         if !dep["kind"].is_null() {
             continue;
@@ -420,7 +413,10 @@ fn public_surface() {
     let modules_dir = repo_root().join("backend/crates/modules");
     let mut checked = 0usize;
     let mut violations = Vec::new();
-    for entry in fs::read_dir(&modules_dir).expect("read modules dir").flatten() {
+    for entry in fs::read_dir(&modules_dir)
+        .expect("read modules dir")
+        .flatten()
+    {
         let lib = entry.path().join("src/lib.rs");
         if lib.is_file() {
             checked += 1;
@@ -535,11 +531,7 @@ fn migration_naming_rejects_fixture() {
         "create table catalog.oops (id int);\n",
     )
     .unwrap();
-    fs::write(
-        dir.join("0005_catalog_dup.sql"),
-        "create schema rogue;\n",
-    )
-    .unwrap();
+    fs::write(dir.join("0005_catalog_dup.sql"), "create schema rogue;\n").unwrap();
     let violations = check_migrations_dir(&dir).join("\n");
     let _ = fs::remove_dir_all(&dir);
     assert!(violations.contains("bad_name.sql"));
