@@ -11,23 +11,35 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+axum = "0.8"
+base64 = "0.22"
 catalog = { path = "../catalog" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
+rand = "0.8"
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 sqlx.workspace = true
 time.workspace = true
 tokio.workspace = true
-utoipa = "5"
+tokio-util = "0.7"
+utoipa = { version = "5", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+axum = "0.8"
+base64 = "0.22"
+hex = "0.4"
+http-body-util = "0.1"
 proptest.workspace = true
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tokio-util = "0.7"
+tower = { version = "0.5", features = ["util"] }
+url = "2"
 uuid.workspace = true

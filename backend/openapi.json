@@ -5,6 +5,24 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/reads": {
+      "post": {
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "403": {
+            "description": "Foreign origin"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "422": {
+            "description": "Malformed beacon"
+          }
+        }
+      }
+    },
     "/api/v1/stories/{slug}": {
       "get": {
         "tags": [],

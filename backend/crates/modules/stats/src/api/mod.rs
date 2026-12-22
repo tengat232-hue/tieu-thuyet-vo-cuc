@@ -290,16 +290,18 @@ const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
     cron_utc: Some("5 17 * * *"),
 }];
 
+pub use crate::app::viewer::viewer_key;
+
 #[must_use]
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "stats",
-        routes: |router| router,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::openapi,
         jobs: JOBS,
         subscriptions: &[],
         schedules: SCHEDULES,
-        error_codes: &[],
-        background: &[],
+        error_codes: &["stats.bad_beacon", "stats.bad_origin"],
+        background: crate::runtime::BACKGROUND,
     }
 }
