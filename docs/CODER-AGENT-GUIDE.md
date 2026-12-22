@@ -183,7 +183,7 @@ A claim with no commits and no PR activity for 72 hours may be released only by 
 | Exactly-once counts under redelivery (§6) | `flush::idempotent_under_redelivery` | M0-12 |
 | Handler effect once under crash (§6) | `events::handler_effect_once_under_crash` | M0-29 |
 | Content stored with lz4; table of contents is index-only (ALGORITHMS §4–5) | `migration::content_uses_lz4`, `toc::index_only_scan` | M0-26 |
-| Compressed HIT passthrough; refresh replaces; 404 replaces hidden page (§1, §11) | `compressed_hit_passthrough`, `refresh_replaces_cached`, `hidden_page_replaced_by_404`, `refresh_listener_network_only` | M0-21 |
+| Compressed HIT passthrough; refresh replaces; 404 replaces hidden page (§1, §11) | `compressed_hit_passthrough`, `refresh_replaces_cached`, `hidden_page_replaced_by_404`, `one_copy_per_page`, `refresh_listener_network_only` | M0-21 |
 | p95 order-statistic interval; minimum sample size; open model (§14) | `verdict.p95_interval_matches_reference`, `verdict.too_few_samples_fails`, `scenarios.open_model_for_spike_and_beacons` | M0-23 |
 | NFC equivalence (ALGORITHMS §3) | `text::nfc_nfd_equal` | M0-28 |
 | Later (Release 1 specs will name them) | `hot::order_invariant_without_events`, `hot::lse_matches_naive_sum`, `hot::chapter_spam_bounded`, `bayes::shrinks_small_samples`, `wilson::*`, `progress::merge_is_semilattice`, `recs::*`, `search::one_typo_found`, `ratelimit::gcra_equals_token_bucket`, `anomaly::poisson_false_alarm_rate`, `forecast::linear_growth_exact`, and the media tests of `docs/MEDIA.md` §13 | E1–E15 |
@@ -460,7 +460,7 @@ Merges do not deploy: the owner deploys to the test site by hand (ADR-046 amendm
 | 30 | M0-21 | nginx server block for the test site (repo file, container-tested) | ops | M0-20 | any | `module/m0-21-nginx` | READY |
 | 31 | IC-1 | Checkpoint: seeded data through the API matches OpenAPI | e2e | M0-08, M0-09, M0-11 | any | `module/ic-1-ic1-api` | READY |
 | 32 | IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16 | any | `module/ic-2-ic2-render` | READY |
-| 33 | IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-10, M0-17, M0-18 | any | `module/ic-3-ic3-publish` | READY |
+| 33 | IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-10, M0-17, M0-18, M0-21 | any | `module/ic-3-ic3-publish` | READY |
 | 34 | IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | M0-31 | any | `module/ic-4-ic4-beacons` | READY |
 | 35 | M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11 | A | `module/m0-22-deploy` | READY; execution needs the owner's go-ahead (server change) |
 | 36 | M0-23 | k6 scripts for L1–L6 | load | M0-16 | any | `module/m0-23-k6` | READY |

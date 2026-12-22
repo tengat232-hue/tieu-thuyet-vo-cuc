@@ -211,7 +211,7 @@ Cost at 100,000 readers ≈ 10⁸ hash operations at worst, about 1–2 minutes 
 - The cost of serving a chapter is therefore one render per publish or edit, not one per reader.
 
 **Compress once.**
-- The response is compressed by the upstream (Next.js gzip for HTML, the API's gzip or brotli for JSON). nginx stores the **compressed** bytes in its micro-cache (keyed with `Vary: Accept-Encoding`) and never recompresses on a hit.
+- The response is compressed by the upstream (Next.js gzip for HTML, the API's gzip or brotli for JSON). nginx stores the **compressed** bytes in its micro-cache, one gzip copy per page (M0-21), and never recompresses on a hit.
 - Recompressing in nginx on every hit would cost about 1 ms of CPU for every 15 KB. At 30 views/s that is wasted time on the shared core.
 - `gunzip on` covers the rare client without gzip.
 - Cloudflare adds brotli at the edge later.

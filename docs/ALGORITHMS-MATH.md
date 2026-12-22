@@ -51,17 +51,19 @@ Appendix A: the script.
 
 | Page class | What changes it | nginx TTL | Refresh |
 |---|---|---|---|
-| Chapter page | publish or edit of this chapter or its neighbours; story title; moderation | **1 h** | event-driven refresh of the paths in `public_paths` |
+| Chapter page | publish or edit of this chapter or its neighbours; story title; moderation | **1 h** | event-driven refresh of this chapter **and its published neighbours** (M0-18) |
 | Story page | publish, metadata, moderation | **10 min** | event-driven refresh |
 | Rankings | the 10-minute rankings job | **10 min**, aligned with the job | none needed |
 | Home, latest, genre lists | many small events | 60 s | none (TTL bounded) |
 
 **Refresh mechanism.** Open-source nginx cannot purge, but `proxy_cache_bypass` fetches a fresh copy **and stores it**, replacing the entry.
 - M0-21 adds a refresh listener on port 8008 (already labelled `http_port_t` under SELinux), reachable only from the Compose network. It always bypasses the cache.
-- M0-18 warms pages through it (`warm_base_url`).
+- M0-18 warms pages through it (`warm_base_url`). Theorem 2 holds only for pages that are actually refreshed, so a failed refresh is retried, not ignored.
+- A refresh replaces one stored copy. nginx must therefore keep exactly **one copy per page**, not one per `Accept-Encoding` (M0-21, "One copy per page"); otherwise δ applies only to the variant the refresh asked for.
 
 **Lemma (takedowns).** If `proxy_cache_valid` covers only 200 responses, a refresh that receives 404 is not stored, and **the old 200 copy survives for the full TTL**. A hidden story would then stay visible for up to an hour.
 - M0-21 therefore caches 404 and 410 for 10 seconds, so the refresh replaces the entry with the 404.
+- The refresh must also run when a page disappears: M0-18 warms hidden pages too.
 - Takedown latency is then δ (seconds), not T.
 - Test: `hidden_page_replaced_by_404`.
 
