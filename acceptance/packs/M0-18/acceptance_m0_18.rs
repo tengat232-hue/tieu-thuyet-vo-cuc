@@ -197,15 +197,16 @@ struct JobState {
 async fn wait_for_job_attempt(db: &Db, job_id: i64, min_attempts: i32) -> JobState {
     let deadline = Instant::now() + POLL_TIMEOUT;
     loop {
-        let row: (i32, bool, bool) = sqlx::query_as(
-            "select attempts, finished_at is not null, dead_at is not null \
+        // An attempt has ended when the lock is gone. Since M0-05a it is counted when it starts.
+        let row: (i32, bool, bool, bool) = sqlx::query_as(
+            "select attempts, finished_at is not null, dead_at is not null, locked_until is null \
              from platform.jobs where id = $1",
         )
         .bind(job_id)
         .fetch_one(db.pool())
         .await
         .expect("query job state");
-        if row.1 || row.2 || row.0 >= min_attempts {
+        if row.1 || row.2 || (row.0 >= min_attempts && row.3) {
             return JobState {
                 attempts: row.0,
                 finished: row.1,
