@@ -43,6 +43,7 @@
     "handler > popular_pages_survive_a_scan",
     "handler > protected_pages_can_age_out",
     "handler > damaged_file_is_a_miss",
+    "handler > restart_keeps_order_and_drops_temporary_files",
     "handler > old_builds_are_deleted",
     "handler > failed_write_never_breaks_a_page",
     "handler > concurrent_writes_leave_one_entry",
