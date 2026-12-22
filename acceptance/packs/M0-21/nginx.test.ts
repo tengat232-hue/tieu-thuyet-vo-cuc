@@ -113,6 +113,8 @@ interface Options {
   auth?: boolean;
   /** Counts against the per-address limits, as a reader does. */
   limited?: boolean;
+  /** Client address. A test that uses up a limit takes its own, so it cannot disturb the next one. */
+  from?: string;
   body?: string;
 }
 
@@ -142,6 +144,7 @@ function get(url: string, opts: Options = {}): Promise<Answer> {
         method: opts.method ?? "GET",
         headers,
         rejectUnauthorized: false,
+        localAddress: opts.from ?? "127.0.0.1",
         agent: false,
       },
       (res) => answer(res, resolve),
@@ -587,7 +590,7 @@ describe("nginx", () => {
   it("page_limit_per_address", async () => {
     await get("/truyen/gioi-han");
     const started = Date.now();
-    const all = await Promise.all(Array.from({ length: 90 }, () => get("/truyen/gioi-han", { limited: true })));
+    const all = await Promise.all(Array.from({ length: 90 }, () => get("/truyen/gioi-han", { limited: true, from: "127.0.0.11" })));
     expect(Date.now() - started, "a burst is served at once, not queued").toBeLessThan(5_000);
     const passed = all.filter((r) => r.status === 200).length;
     expect(passed).toBeGreaterThanOrEqual(60);
@@ -597,14 +600,14 @@ describe("nginx", () => {
 
   it("assets_not_limited", async () => {
     const all = await Promise.all(
-      Array.from({ length: 95 }, (_, i) => get(`/_next/static/chunks/${i % 5}.js`, { limited: true })),
+      Array.from({ length: 95 }, (_, i) => get(`/_next/static/chunks/${i % 5}.js`, { limited: true, from: "127.0.0.12" })),
     );
     expect(new Set(all.map((r) => r.status)), "one page loads many files").toEqual(new Set([200]));
   });
 
   it("write_limit_per_address", async () => {
     const all = await Promise.all(
-      Array.from({ length: 40 }, () => get("/api/v1/reads", { method: "POST", body: "{}", limited: true })),
+      Array.from({ length: 40 }, () => get("/api/v1/reads", { method: "POST", body: "{}", limited: true, from: "127.0.0.13" })),
     );
     const passed = all.filter((r) => r.status === 204).length;
     expect(passed).toBeGreaterThanOrEqual(10);
@@ -617,7 +620,7 @@ describe("nginx", () => {
     const keyed = await Promise.all(Array.from({ length: 150 }, () => get(url)));
     expect(new Set(keyed.map((r) => r.status))).toEqual(new Set([200]));
     const wrong = { "x-vocuc-load-test": crypto.randomUUID() };
-    const guessed = await Promise.all(Array.from({ length: 120 }, () => get(url, { limited: true, headers: wrong })));
+    const guessed = await Promise.all(Array.from({ length: 120 }, () => get(url, { limited: true, headers: wrong, from: "127.0.0.14" })));
     expect(guessed.some((r) => r.status === 429)).toBe(true);
     const seen = web.filter((r) => r.url === url).at(-1);
     expect(seen?.headers["x-vocuc-load-test"], "the key stays in nginx").toBeUndefined();
