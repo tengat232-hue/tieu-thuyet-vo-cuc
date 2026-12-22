@@ -192,7 +192,13 @@ async fn seed_tx(
         author_ids.push(actual);
     }
 
-    let mut used_slugs = std::collections::HashSet::new();
+    let mut used_slugs: std::collections::HashSet<String> =
+        sqlx::query_scalar("select slug::text from catalog.stories")
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(db_err)?
+            .into_iter()
+            .collect();
     let mut manifest = Vec::new();
     let harmonic: f64 = (1..=opts.stories)
         .map(|k| f64::from(u32::try_from(k).unwrap_or(u32::MAX)).powf(-1.1))
