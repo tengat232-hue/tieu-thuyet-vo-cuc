@@ -237,7 +237,7 @@ async fn seed_tx(
         }
         if used_slugs.contains(&slug) {
             let base_slug = slug.clone();
-            slug = (2..)
+            slug = (2..=used_slugs.len() + 2)
                 .map(|suffix| format!("{base_slug}-{suffix}"))
                 .find(|candidate| !used_slugs.contains(candidate))
                 .unwrap_or(base_slug);
