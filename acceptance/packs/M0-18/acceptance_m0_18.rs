@@ -197,15 +197,16 @@ struct JobState {
 async fn wait_for_job_attempt(db: &Db, job_id: i64, min_attempts: i32) -> JobState {
     let deadline = Instant::now() + POLL_TIMEOUT;
     loop {
-        let row: (i32, bool, bool) = sqlx::query_as(
-            "select attempts, finished_at is not null, dead_at is not null \
+        // An attempt has ended when the lock is gone. Since M0-05a it is counted when it starts.
+        let row: (i32, bool, bool, bool) = sqlx::query_as(
+            "select attempts, finished_at is not null, dead_at is not null, locked_until is null \
              from platform.jobs where id = $1",
         )
         .bind(job_id)
         .fetch_one(db.pool())
         .await
         .expect("query job state");
-        if row.1 || row.2 || row.0 >= min_attempts {
+        if row.1 || row.2 || (row.0 >= min_attempts && row.3) {
             return JobState {
                 attempts: row.0,
                 finished: row.1,
@@ -272,14 +273,17 @@ async fn latest_job_id(db: &Db, kind: &str) -> i64 {
         .expect("latest job id")
 }
 
-fn expected_tags(story_id: StoryId, chapter_id: ChapterId) -> Vec<CacheTag> {
-    vec![
-        CacheTag::Chapter(chapter_id),
-        CacheTag::StoryChapters(story_id),
-        CacheTag::Story(story_id),
-        CacheTag::Home,
-        CacheTag::Latest,
-    ]
+/// The chapter, its published neighbours (previous, then next), the story and
+/// the shared lists. Never `StoryChapters`: that expires every chapter page.
+fn expected_tags(
+    story_id: StoryId,
+    chapter_id: ChapterId,
+    neighbours: &[ChapterId],
+) -> Vec<CacheTag> {
+    let mut tags = vec![CacheTag::Chapter(chapter_id)];
+    tags.extend(neighbours.iter().copied().map(CacheTag::Chapter));
+    tags.extend([CacheTag::Story(story_id), CacheTag::Home, CacheTag::Latest]);
+    tags
 }
 
 /// The chapter, its published neighbours (previous, then next), the story, home.
@@ -349,6 +353,7 @@ struct Fixture {
     t: TestDb,
     author: UserId,
     story: StoryId,
+    ch1: ChapterId,
     ch2: ChapterId,
     registry: Registry,
 }
@@ -360,7 +365,8 @@ async fn two_chapter_story(slug: &str) -> Fixture {
     let author = UserId::new();
     let story = StoryId::new();
     let mut conn = t.db.pool().acquire().await.unwrap();
-    seed_visible_story(&mut conn, story, author, slug, ChapterId::new(), 1).await;
+    let ch1 = ChapterId::new();
+    seed_visible_story(&mut conn, story, author, slug, ch1, 1).await;
     drop(conn);
     let ch2 = insert_chapter(&t.db, story, 2, "published").await;
     let registry = Registry::build(&[catalog::module()]).expect("registry");
@@ -368,6 +374,7 @@ async fn two_chapter_story(slug: &str) -> Fixture {
         t,
         author,
         story,
+        ch1,
         ch2,
         registry,
     }
@@ -505,7 +512,7 @@ mod jobs {
             assert_eq!(
                 calls,
                 vec![
-                    Call::Revalidate(expected_tags(story, ch2.id)),
+                    Call::Revalidate(expected_tags(story, ch2.id, &[ch1])),
                     Call::Warm(expected_paths(slug, 2, &[1])),
                 ]
             );
@@ -583,7 +590,7 @@ mod jobs {
             assert!(s2.finished && !s2.dead);
             let calls = fake.calls.lock().unwrap().clone();
             let expected = vec![
-                Call::Revalidate(expected_tags(story, ch2.id)),
+                Call::Revalidate(expected_tags(story, ch2.id, &[ch1])),
                 Call::Warm(expected_paths(slug, 2, &[1])),
             ];
             assert_eq!(calls.len(), 4);
@@ -687,7 +694,7 @@ mod jobs {
                 .unwrap();
             let chapter_page = format!("/truyen/{slug}/chuong-2");
             let expected = vec![
-                Call::Revalidate(expected_tags(f.story, f.ch2)),
+                Call::Revalidate(expected_tags(f.story, f.ch2, &[f.ch1])),
                 Call::Warm(expected_paths(slug, 2, &[1])),
             ];
 
@@ -741,7 +748,7 @@ mod jobs {
             assert_eq!(
                 calls,
                 vec![
-                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Revalidate(expected_tags(f.story, f.ch2, &[f.ch1])),
                     Call::Warm(expected_paths(slug, 2, &[1])),
                 ]
             );
@@ -811,7 +818,7 @@ mod jobs {
             assert_eq!(
                 *fake.calls.lock().unwrap(),
                 vec![
-                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Revalidate(expected_tags(f.story, f.ch2, &[f.ch1])),
                     Call::Warm(expected_paths(slug, 2, &[1])),
                 ]
             );
@@ -825,12 +832,12 @@ mod jobs {
             let slug = "thu-neighbours";
             let f = two_chapter_story(slug).await;
             // 1 and 2 are published. The nearest published neighbours of 5 are 2 and 8.
+            let ch8 = insert_chapter(&f.t.db, f.story, 8, "published").await;
             for (number, state) in [
                 (3, "hidden"),
                 (4, "draft"),
                 (6, "hidden"),
                 (7, "deleted"),
-                (8, "published"),
                 (9, "published"),
             ] {
                 insert_chapter(&f.t.db, f.story, number, state).await;
@@ -861,7 +868,7 @@ mod jobs {
             assert_eq!(
                 *fake.calls.lock().unwrap(),
                 vec![
-                    Call::Revalidate(expected_tags(f.story, ch5)),
+                    Call::Revalidate(expected_tags(f.story, ch5, &[f.ch2, ch8])),
                     Call::Warm(expected_paths(slug, 5, &[2, 8])),
                 ]
             );
@@ -879,14 +886,17 @@ mod jobs {
                 .execute(f.t.db.pool())
                 .await
                 .unwrap();
-            // The event still says 2.
+            // The event still says 2. Its neighbours there would be 1 and 5; the
+            // neighbours of the current number are 5 and 12.
+            let ch5 = insert_chapter(&f.t.db, f.story, 5, "published").await;
+            let ch12 = insert_chapter(&f.t.db, f.story, 12, "published").await;
             let (state, calls) = attempt_with_failures(&f, &[]).await;
             assert!(state.finished && !state.dead, "{state:?}");
             assert_eq!(
                 calls,
                 vec![
-                    Call::Revalidate(expected_tags(f.story, f.ch2)),
-                    Call::Warm(expected_paths(slug, 9, &[1])),
+                    Call::Revalidate(expected_tags(f.story, f.ch2, &[ch5, ch12])),
+                    Call::Warm(expected_paths(slug, 9, &[5, 12])),
                 ]
             );
         })
@@ -910,7 +920,7 @@ mod jobs {
             assert_eq!(
                 calls,
                 vec![
-                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Revalidate(expected_tags(f.story, f.ch2, &[f.ch1])),
                     Call::Warm(expected_paths(slug, 2, &[1])),
                 ]
             );
@@ -927,7 +937,7 @@ mod jobs {
             assert_eq!(
                 *fake.calls.lock().unwrap(),
                 vec![
-                    Call::Revalidate(expected_tags(story, chapter)),
+                    Call::Revalidate(expected_tags(story, chapter, &[])),
                     Call::Warm(vec!["/".to_owned()]),
                 ]
             );
@@ -1036,7 +1046,7 @@ mod jobs {
             assert_eq!(
                 calls,
                 vec![
-                    Call::Revalidate(expected_tags(story, ch)),
+                    Call::Revalidate(expected_tags(story, ch, &[])),
                     Call::Warm(expected_paths(slug, number, &[])),
                 ]
             );
