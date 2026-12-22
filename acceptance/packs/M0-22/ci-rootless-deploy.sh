@@ -47,6 +47,8 @@ sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
 # GitHub's image points every user at the runner account's XDG folders; a normal server does not.
 sudo sed -i '/^XDG_/d' /etc/environment
 sudo useradd -m -s /bin/bash "$U"; ID="$(id -u "$U")"
+# GitHub's /home has default ACLs, which overrule the umask and break volumes in a user namespace. Ours has none.
+sudo setfacl -R -b -k "/home/$U"
 sudo install -D -m 644 deploy/agent/user-delegate.conf "/etc/systemd/system/user@$ID.service.d/50-vocuc.conf"
 sudo systemctl daemon-reload
 sudo loginctl enable-linger "$U"
@@ -70,7 +72,7 @@ as '~/vocuc/bin/vdocker run -d --name registry --restart unless-stopped -p 127.0
     for v in VOCUC_PG_SUPERUSER_PASSWORD VOCUC_MIGRATOR_PASSWORD VOCUC_APP_PASSWORD VOCUC_READONLY_PASSWORD VOCUC_REVALIDATE_SECRET; do
       echo "$v=$(openssl rand -hex 32)"; done > .env
     printf "VOCUC_PUBLIC_ORIGIN=https://site.example\nVOCUC_HOST_IP=%s\nVOCUC_PG_OOM_SCORE_ADJ=0\n" "$(hostname -I | cut -d" " -f1)" >> .env
-    chmod 600 .env   # home folders on this machine have default ACLs, which switch the umask off'
+    chmod 600 .env'
 C='~/vocuc/bin/vdocker compose -f ~/vocuc/prod/compose.yml --env-file ~/vocuc/prod/.env --env-file ~/vocuc/prod/state.env'
 release() {  # release <revision> <migrations> [broken: migrate, 8080 or 3000]
   as "cd repo/scripts/tests/stand-in; for t in api web; do
