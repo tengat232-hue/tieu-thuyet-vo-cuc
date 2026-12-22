@@ -44,7 +44,8 @@ Printed by `scripts/board.py`, never written here:
 | M0-10 | `vocuc publish` + event `catalog.chapter_published.v1` | be | M0-26, M0-06 | — | [M0-10](specs/M0-10.md) |
 | M0-11 | `vocuc seed --test-data` (500 × 100) | be | M0-26, M0-28 | — | [M0-11](specs/M0-11.md) |
 | M0-12 | stats: schema, aggregator, 60 s flush, partitions | be | M0-26, M0-05 | — | [M0-12](specs/M0-12.md) |
-| M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12, M0-06 | — | [M0-31](specs/M0-31.md) |
+| M0-12a | stats: read partitions under the least-privilege role | be | M0-05a, M0-12 | must finish before M0-20 is used | [M0-12a](specs/M0-12a.md) |
+| M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12a, M0-06 | — | [M0-31](specs/M0-31.md) |
 | M0-18 | catalog handler `revalidate_pages` (revalidate → warm) | be | M0-10, M0-30 | — | [M0-18](specs/M0-18.md) |
 | M0-33 | Architecture tests (graph, public surface, schema ownership) | be | M0-26, M0-12 | — | [M0-33](specs/M0-33.md) |
 | M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | — | [M0-13](specs/M0-13.md) |
