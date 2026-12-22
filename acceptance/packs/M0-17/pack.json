@@ -1,0 +1,36 @@
+{
+  "module": "M0-17",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [
+    {
+      "src": "acceptance_m0_17.test.ts",
+      "dest": "frontend/src/app/api/revalidate/acceptance_m0_17.test.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/app/api/revalidate/acceptance_m0_17.test.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "revalidate > ok_calls_each_tag",
+    "revalidate > wrong_secret_401",
+    "revalidate > missing_header_401",
+    "revalidate > invalid_tag_422",
+    "revalidate > too_many_422",
+    "revalidate > empty_422",
+    "revalidate > disabled_503",
+    "revalidate > get_405",
+    "validate > constant_time_compare"
+  ],
+  "coder_must_add": [
+    "frontend/src/lib/revalidate/validate.ts exporting constantTimeEqual(a, b) and validateTags(tags)",
+    "frontend/src/app/api/revalidate/route.ts exporting dynamic = \"force-dynamic\", POST(req), and GET()"
+  ],
+  "allowed_protected_paths": []
+}
