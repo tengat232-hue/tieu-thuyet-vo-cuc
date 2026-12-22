@@ -27,7 +27,8 @@
     "reads::unknown_chapter_still_204",
     "runtime::flush_on_shutdown",
     "runtime::periodic_flush_60s",
-    "viewer::vectors"
+    "viewer::vectors",
+    "runtime::cap_triggers_immediate_flush"
   ],
   "coder_must_add": [
     "stats::api::viewer_key(actor: &Actor, ip: std::net::IpAddr) -> ViewerKey (SHA-256 rule matching testdata/vectors/stats.viewer_key.json)",
