@@ -35,7 +35,7 @@ const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn repo_root() -> PathBuf {
     std::env::var_os("VOCUC_REPO_ROOT").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.."),
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../.."),
         PathBuf::from,
     )
 }
