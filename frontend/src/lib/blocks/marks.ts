@@ -21,8 +21,6 @@ function makeSegment(cps: string[], start: number, end: number, isBold: boolean,
 export function splitMarks(text: string, marks: MarkSpan[]): Segment[] {
   const cps = Array.from(text);
   if (cps.length === 0) return [];
-  if (marks.length === 0) return [{ text, marks: [] }];
-
   const bold = new Uint8Array(cps.length);
   const italic = new Uint8Array(cps.length);
   for (const span of marks) {

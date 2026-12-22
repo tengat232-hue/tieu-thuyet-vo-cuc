@@ -16,7 +16,7 @@ export interface BlockDocument {
 }
 
 function renderWithLineBreaks(text: string, preserveNewlines: boolean): ReactNode {
-  if (!preserveNewlines || !text.includes("\n")) return text;
+  if (!preserveNewlines) return text;
   const parts = text.split("\n");
   return parts.map((part, idx) => (
     <Fragment key={idx}>
