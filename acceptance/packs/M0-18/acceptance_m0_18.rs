@@ -86,7 +86,7 @@ async fn seed_visible_story(
     first_number: i32,
 ) {
     let rev_id = Uuid::now_v7();
-    let doc = BlockDocument::from_plain_text("Chương mở đầu.", ParagraphId::new);
+    let doc = sample_doc("Chương mở đầu.");
     let doc_json = serde_json::to_value(&doc).unwrap();
     sqlx::query("insert into catalog.author_profiles (user_id, pen_name) values ($1, 'Tác Giả')")
         .bind(author_id)
@@ -195,6 +195,14 @@ async fn run_one_job(
     state
 }
 
+fn sample_doc(text: &str) -> BlockDocument {
+    let mut n = 0usize;
+    BlockDocument::from_plain_text(text, || {
+        n += 1;
+        ParagraphId::new(format!("p{n}"))
+    })
+}
+
 async fn latest_job_id(db: &Db, kind: &str) -> i64 {
     sqlx::query_scalar("select id from platform.jobs where kind = $1 order by id desc limit 1")
         .bind(kind)
@@ -281,7 +289,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Chương hai.", ParagraphId::new);
+            let doc = sample_doc("Chương hai.");
             let ch2 = platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -360,7 +368,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
+            let doc = sample_doc("Nội dung.");
             let ch2 = platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -425,7 +433,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
+            let doc = sample_doc("Nội dung.");
             platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -466,7 +474,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
+            let doc = sample_doc("Nội dung.");
             platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -507,7 +515,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
+            let doc = sample_doc("Nội dung.");
             let ch2 = platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
@@ -549,7 +557,7 @@ mod jobs {
             let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
             let reg_clone = Arc::clone(&registry);
             let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = BlockDocument::from_plain_text("Nội dung.", ParagraphId::new);
+            let doc = sample_doc("Nội dung.");
             platform::with_tx(&t.db, move |c| {
                 Box::pin(async move {
                     publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
