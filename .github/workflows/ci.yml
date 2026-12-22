@@ -93,6 +93,8 @@ jobs:
           shopt -s nullglob
           files=(acceptance/packs/*/*.rs)
           [ ${#files[@]} -eq 0 ] || (cd backend && rustfmt --edition 2024 --check "${files[@]/#/../}")
+      - name: "pack lint: test lists, spec names, no empty or skipped tests"
+        run: python3 scripts/acceptance/pack_lint.py
       - name: select acceptance packs
         id: packs
         run: |

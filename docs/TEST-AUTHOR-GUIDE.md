@@ -106,6 +106,7 @@ A pack is accepted only with evidence from GitHub CI that it is **red without th
 3. **Close the verify PR and delete the `verify/` branch.** Never merge it.
 
 Local commands that save CI rounds:
+- `python3 scripts/acceptance/pack_lint.py [<ID>]`: static checks, no build needed. CI runs it on every pack: every listed test exists and every test is listed, every test asserts, no `#[ignore]`/`.skip`, every spec "Required tests" name is in `pack.json`. Sleeps are warnings; justify one with `// pack-lint: allow-sleep <reason>`.
 - `python3 scripts/acceptance/packs.py run <ID>`, with Rust installed and `VOCUC_TEST_DATABASE_URL` pointing at `just up`;
 - `rustfmt --edition 2024 --check <file>`.
 
