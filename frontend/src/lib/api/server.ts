@@ -80,7 +80,7 @@ export const serverApi = {
     opts: ServerGetOptions,
   ): Promise<ApiResult<GetResponse<P>>> {
     const base = process.env.VOCUC_INTERNAL_API_URL ?? "";
-    const url = resolveServerUrl(base, interpolatePath(pathTemplate, params));
+    const url = resolveServerUrl(base, interpolatePath(pathTemplate, params as Record<string, unknown>));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {

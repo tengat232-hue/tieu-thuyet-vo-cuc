@@ -384,4 +384,18 @@ mod tests {
         sorted.dedup();
         assert_eq!(codes, sorted);
     }
+
+    #[tokio::test]
+    async fn cli_dispatches_cache_tags_and_error_codes() {
+        assert_eq!(
+            run(&["vocuc".to_owned(), "cache-tags".to_owned(), "--json".to_owned()]).await,
+            0
+        );
+        assert_eq!(run(&["vocuc".to_owned(), "cache-tags".to_owned()]).await, 2);
+        assert_eq!(
+            run(&["vocuc".to_owned(), "error-codes".to_owned(), "--json".to_owned()]).await,
+            0
+        );
+        assert_eq!(run(&["vocuc".to_owned(), "error-codes".to_owned()]).await, 2);
+    }
 }
