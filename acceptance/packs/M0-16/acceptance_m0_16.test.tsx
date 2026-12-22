@@ -26,6 +26,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { limitFor } from "../../scripts/check-budget.mjs";
+import ChapterError from "../app/(reader)/truyen/[story]/[chapter]/error";
 import ChapterPage, {
   generateMetadata,
   generateStaticParams,
@@ -253,7 +254,43 @@ describe("beacon", () => {
     open();
     pass(10 * RULE_MS);
     leave();
+    setVisible(false); // some browsers repeat the event
     expect(sent.length).toBe(0);
+    setVisible(true);
+    pass(1_001);
+    expect(sent.length, "background time never counts").toBe(0);
+  });
+
+  it("one_beacon_per_page_view", () => {
+    open();
+    scrollTo(90);
+    pass(1_000);
+    pass(25 * 3_600_000); // the page stays open past midnight in Vietnam
+    scrollTo(95);
+    leave();
+    expect(sent.length).toBe(1);
+  });
+
+  it("page_without_layout_is_not_read", () => {
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 0, configurable: true });
+    open();
+    pass(1_001);
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    leave();
+    expect(sent.length).toBe(0);
+  });
+
+  it("next_chapter_in_the_same_component", async () => {
+    const view = open();
+    pass(80_000);
+    view.rerender(<ReadBeacon chapterId={STORY_ID} wordCount={WORDS} />);
+    pass(80_000);
+    expect(sent.length, "the time of the first chapter does not carry over").toBe(0);
+    pass(11_000);
+    expect(sent.length).toBe(1);
+    expect((await firstBeacon()).chapterId).toBe(STORY_ID);
   });
 
   it("falls_back_to_keepalive_fetch", () => {
@@ -265,6 +302,7 @@ describe("beacon", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/v1/reads");
     expect(init).toMatchObject({ method: "POST", keepalive: true });
+    expect(new Headers(init.headers).get("content-type")).toBe("application/json");
   });
 
   it("network_failure_is_silent", async () => {
@@ -422,5 +460,12 @@ describe("chapter-page", () => {
     for (const route of ["/truyen/[story]", "/the-loai/[genre]", "/truyen/[story]/[chapter]/binh-luan"]) {
       expect(limitFor(route), route).toBe(80 * 1024);
     }
+  });
+
+  it("error_page_speaks_vietnamese", () => {
+    const failure = { error: new Error("bí mật nội bộ"), reset: () => {} };
+    const html = renderToStaticMarkup(<ChapterError {...failure} />);
+    expect(html).toMatch(/lỗi/i);
+    expect(html, "never shows the internal message").not.toContain("bí mật");
   });
 });
