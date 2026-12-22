@@ -63,13 +63,14 @@ static SYLLABLE_LIST: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLo
 
 fn origin_allowed(origin: &str) -> bool {
     let host = origin
-        .split("://")
-        .nth(1)
-        .unwrap_or(origin)
+        .split_once("://")
+        .map_or("", |(_, rest)| rest)
         .split(['/', ':', '?', '#'])
         .next()
         .unwrap_or("");
-    host == "localhost" || host == "127.0.0.1" || host.contains("duckdns.org")
+    let host = host.to_ascii_lowercase();
+    let label = host.split('.').next().unwrap_or("");
+    host == "localhost" || host == "127.0.0.1" || label == "test" || label.starts_with("test-")
 }
 
 async fn insert_chapters(
@@ -290,7 +291,18 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     let syllables: &'static [&'static str] =
         SYLLABLE_LIST.get_or_init(|| SYLLABLES.lines().filter(|l| !l.is_empty()).collect());
     let mut rng = Rng::new(opts.seed);
-    let manifest_path = opts.manifest_path.clone();
+    let mut file = if opts.manifest_path.as_os_str() == "-" {
+        None
+    } else {
+        Some(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(&opts.manifest_path)
+                .map_err(|e| AppError::internal(e.into()))?,
+        )
+    };
     let opts = opts.clone();
     let report = platform::with_tx(db, |conn| {
         Box::pin(async move { seed_tx(conn, &opts, syllables, &mut rng).await })
@@ -298,10 +310,9 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     .await?;
 
     let manifest_json = serde_json::json!({ "stories": report.manifest });
-    std::fs::write(
-        &manifest_path,
-        serde_json::to_string_pretty(&manifest_json).map_err(|e| AppError::internal(e.into()))?,
-    )
-    .map_err(|e| AppError::internal(e.into()))?;
+    if let Some(file) = &mut file {
+        serde_json::to_writer_pretty(file, &manifest_json)
+            .map_err(|e| AppError::internal(e.into()))?;
+    }
     Ok(report)
 }
