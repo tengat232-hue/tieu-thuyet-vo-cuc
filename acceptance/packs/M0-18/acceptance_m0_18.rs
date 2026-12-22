@@ -194,7 +194,7 @@ struct JobState {
     dead: bool,
 }
 
-async fn wait_for_job_attempt(db: &Db, job_id: i64) -> JobState {
+async fn wait_for_job_attempt(db: &Db, job_id: i64, min_attempts: i32) -> JobState {
     let deadline = Instant::now() + POLL_TIMEOUT;
     loop {
         let row: (i32, bool, bool) = sqlx::query_as(
@@ -205,7 +205,7 @@ async fn wait_for_job_attempt(db: &Db, job_id: i64) -> JobState {
         .fetch_one(db.pool())
         .await
         .expect("query job state");
-        if row.1 || row.2 || row.0 >= 1 {
+        if row.1 || row.2 || row.0 >= min_attempts {
             return JobState {
                 attempts: row.0,
                 finished: row.1,
@@ -227,6 +227,18 @@ async fn run_one_job(
     ports: Arc<Ports>,
     handlers: Vec<JobHandlerDef>,
 ) -> JobState {
+    run_job_until(db, job_id, ports, handlers, 1).await
+}
+
+/// Runs a worker until the job finishes, dies or reaches `min_attempts`, then
+/// stops the worker and returns the state left in the database.
+async fn run_job_until(
+    db: &Db,
+    job_id: i64,
+    ports: Arc<Ports>,
+    handlers: Vec<JobHandlerDef>,
+    min_attempts: i32,
+) -> JobState {
     let token = CancellationToken::new();
     let worker = tokio::spawn(run_worker_with_ports(
         db.clone(),
@@ -235,13 +247,13 @@ async fn run_one_job(
         fast_opts(),
         token.clone(),
     ));
-    let state = wait_for_job_attempt(db, job_id).await;
+    wait_for_job_attempt(db, job_id, min_attempts).await;
     token.cancel();
     tokio::time::timeout(Duration::from_secs(5), worker)
         .await
         .expect("worker shutdown timed out")
         .expect("worker task joined");
-    state
+    wait_for_job_attempt(db, job_id, 0).await
 }
 
 fn sample_doc(text: &str) -> BlockDocument {
@@ -270,12 +282,131 @@ fn expected_tags(story_id: StoryId, chapter_id: ChapterId) -> Vec<CacheTag> {
     ]
 }
 
-fn expected_paths(slug: &str, number: u32) -> Vec<String> {
-    vec![
-        format!("/truyen/{slug}/chuong-{number}"),
-        format!("/truyen/{slug}"),
-        "/".to_owned(),
-    ]
+/// The chapter, its published neighbours (previous, then next), the story, home.
+fn expected_paths(slug: &str, number: u32, neighbours: &[u32]) -> Vec<String> {
+    let mut paths = vec![format!("/truyen/{slug}/chuong-{number}")];
+    paths.extend(
+        neighbours
+            .iter()
+            .map(|n| format!("/truyen/{slug}/chuong-{n}")),
+    );
+    paths.push(format!("/truyen/{slug}"));
+    paths.push("/".to_owned());
+    paths
+}
+
+/// Inserts a chapter row without content (the handler never reads content).
+async fn insert_chapter(db: &Db, story_id: StoryId, number: i32, state: &str) -> ChapterId {
+    let id = ChapterId::new();
+    sqlx::query(
+        "insert into catalog.chapters ( \
+            id, story_id, number, draft_order, title, state, published_at, word_count \
+        ) values ($1, $2, $3, $3, 'Chương', $4::catalog.chapter_state, now(), 3)",
+    )
+    .bind(id.as_uuid())
+    .bind(story_id)
+    .bind(number)
+    .bind(state)
+    .execute(db.pool())
+    .await
+    .expect("insert chapter");
+    id
+}
+
+async fn enqueue_event(
+    db: &Db,
+    story: StoryId,
+    chapter: ChapterId,
+    author: UserId,
+    number: u32,
+) -> i64 {
+    let mut conn = db.pool().acquire().await.unwrap();
+    enqueue(
+        &mut conn,
+        NewJob {
+            kind: "catalog.revalidate_pages",
+            payload: json!({
+                "event": "catalog.chapter_published.v1",
+                "eventId": Uuid::now_v7(),
+                "occurredAt": ts(1_700_000_000),
+                "data": {
+                    "storyId": story,
+                    "chapterId": chapter,
+                    "number": number,
+                    "authorId": author,
+                },
+            }),
+            dedupe_key: Some(format!("evt-{}", Uuid::now_v7())),
+            ..NewJob::default()
+        },
+    )
+    .await
+    .unwrap()
+    .expect("enqueued")
+}
+
+struct Fixture {
+    t: TestDb,
+    author: UserId,
+    story: StoryId,
+    ch2: ChapterId,
+    registry: Registry,
+}
+
+/// A visible story with published chapters 1 and 2.
+async fn two_chapter_story(slug: &str) -> Fixture {
+    let _ = log_buffer();
+    let t = TestDb::new().await;
+    let author = UserId::new();
+    let story = StoryId::new();
+    let mut conn = t.db.pool().acquire().await.unwrap();
+    seed_visible_story(&mut conn, story, author, slug, ChapterId::new(), 1).await;
+    drop(conn);
+    let ch2 = insert_chapter(&t.db, story, 2, "published").await;
+    let registry = Registry::build(&[catalog::module()]).expect("registry");
+    Fixture {
+        t,
+        author,
+        story,
+        ch2,
+        registry,
+    }
+}
+
+fn log_mark() -> usize {
+    log_buffer()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .len()
+}
+
+/// Whether a WARN line written since `mark` lists this path and status.
+/// Home is `/`, which every path contains, so its line must name no other page.
+fn warned_about(mark: usize, path: &str, status: u16) -> bool {
+    logs_since(mark).lines().any(|line| {
+        line.contains("\"WARN\"")
+            && line.contains(path)
+            && line.contains(&status.to_string())
+            && (path != "/" || !line.contains("/truyen/"))
+    })
+}
+
+/// Enqueues the event for chapter 2 and runs one attempt with this warm result.
+async fn attempt_with_failures(f: &Fixture, failed: &[(String, u16)]) -> (JobState, Vec<Call>) {
+    let job_id = enqueue_event(&f.t.db, f.story, f.ch2, f.author, 2).await;
+    let port = Arc::new(ScriptedRevalidator::new(failed));
+    let ports = Arc::new(Ports {
+        page_revalidator: Arc::clone(&port) as Arc<dyn PageRevalidator>,
+    });
+    let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
+    // Retries are delayed at random; do not let a later worker pick this job up.
+    sqlx::query("update platform.jobs set run_at = now() + interval '1 day' where id = $1")
+        .bind(job_id)
+        .execute(f.t.db.pool())
+        .await
+        .unwrap();
+    let calls = port.calls.lock().unwrap().clone();
+    (state, calls)
 }
 
 struct FailingRevalidator {
@@ -297,12 +428,24 @@ impl PageRevalidator for FailingRevalidator {
     }
 }
 
-struct PartialWarmRevalidator {
+/// Records calls; every `warm` reports the same failures, so a job retried
+/// early (the back-off is random from 0 s) cannot succeed by accident.
+struct ScriptedRevalidator {
     calls: Mutex<Vec<Call>>,
+    failed: Vec<(String, u16)>,
+}
+
+impl ScriptedRevalidator {
+    fn new(failed: &[(String, u16)]) -> Self {
+        Self {
+            calls: Mutex::new(Vec::new()),
+            failed: failed.to_vec(),
+        }
+    }
 }
 
 #[async_trait::async_trait]
-impl PageRevalidator for PartialWarmRevalidator {
+impl PageRevalidator for ScriptedRevalidator {
     async fn revalidate(&self, tags: &[CacheTag]) -> Result<u32, PortError> {
         self.calls
             .lock()
@@ -314,8 +457,8 @@ impl PageRevalidator for PartialWarmRevalidator {
     async fn warm(&self, paths: &[String]) -> Result<WarmReport, PortError> {
         self.calls.lock().unwrap().push(Call::Warm(paths.to_vec()));
         Ok(WarmReport {
-            ok: 2,
-            failed: vec![("/__m0_18_warn_probe".to_owned(), 503)],
+            ok: u32::try_from(paths.len().saturating_sub(self.failed.len())).unwrap_or(0),
+            failed: self.failed.clone(),
         })
     }
 }
@@ -363,7 +506,7 @@ mod jobs {
                 calls,
                 vec![
                     Call::Revalidate(expected_tags(story, ch2.id)),
-                    Call::Warm(expected_paths(slug, 2)),
+                    Call::Warm(expected_paths(slug, 2, &[1])),
                 ]
             );
             let ok_logs = logs_since(mark_ok);
@@ -371,63 +514,15 @@ mod jobs {
                 if let Ok(v) = serde_json::from_str::<Value>(line) {
                     let target = v["target"].as_str().unwrap_or("");
                     let is_catalog = target == "catalog" || target.starts_with("catalog::");
-                    let mentions_warm = line.to_ascii_lowercase().contains("warm");
+                    // Other tests log expected warnings in parallel: look at this story only.
+                    let mentions_warm =
+                        line.contains(slug) && line.to_ascii_lowercase().contains("warm");
                     assert!(
                         !(v["level"] == "WARN" && is_catalog && mentions_warm),
                         "unexpected warm WARN on clean warm: {line}"
                     );
                 }
             }
-
-            // Partial warm failure must still succeed.
-            let mut conn = t.db.pool().acquire().await.unwrap();
-            let payload: Value =
-                sqlx::query_scalar("select payload from platform.jobs where id = $1")
-                    .bind(job_id)
-                    .fetch_one(&mut *conn)
-                    .await
-                    .unwrap();
-            let j2 = enqueue(
-                &mut conn,
-                NewJob {
-                    kind: "catalog.revalidate_pages",
-                    payload,
-                    dedupe_key: Some(format!("partial-{}", Uuid::now_v7())),
-                    ..NewJob::default()
-                },
-            )
-            .await
-            .unwrap()
-            .expect("enqueued");
-            drop(conn);
-            let mark_warn = log_buffer()
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .len();
-            let partial = Arc::new(PartialWarmRevalidator {
-                calls: Mutex::new(Vec::new()),
-            });
-            let s2 = run_one_job(
-                &t.db,
-                j2,
-                Arc::new(Ports {
-                    page_revalidator: Arc::clone(&partial) as Arc<dyn PageRevalidator>,
-                }),
-                registry.job_handlers(),
-            )
-            .await;
-            assert!(s2.finished && !s2.dead, "partial warm must succeed: {s2:?}");
-            let warn_logs = logs_since(mark_warn);
-            let saw_warn = warn_logs.lines().any(|line| {
-                line.contains("\"WARN\"")
-                    && line.contains("/__m0_18_warn_probe")
-                    && line.contains("503")
-            });
-            assert!(
-                saw_warn,
-                "expected WARN log listing /__m0_18_warn_probe (503), got:\n{warn_logs}"
-            );
-            assert_eq!(partial.calls.lock().unwrap().len(), 2);
         })
         .await;
     }
@@ -489,7 +584,7 @@ mod jobs {
             let calls = fake.calls.lock().unwrap().clone();
             let expected = vec![
                 Call::Revalidate(expected_tags(story, ch2.id)),
-                Call::Warm(expected_paths(slug, 2)),
+                Call::Warm(expected_paths(slug, 2, &[1])),
             ];
             assert_eq!(calls.len(), 4);
             assert_eq!(&calls[0..2], expected.as_slice());
@@ -531,7 +626,7 @@ mod jobs {
                 page_revalidator: Arc::clone(&failing) as Arc<dyn PageRevalidator>,
             });
             let state = run_one_job(&t.db, job_id, ports, registry.job_handlers()).await;
-            assert_eq!(state.attempts, 1);
+            assert!(state.attempts >= 1);
             assert!(!state.finished && !state.dead, "must retry: {state:?}");
             assert!(failing.revalidated.load(Ordering::SeqCst));
             assert!(!failing.warmed.load(Ordering::SeqCst));
@@ -581,43 +676,261 @@ mod jobs {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hidden_chapter_no_warm() {
-        run_with_timeout("jobs::hidden_chapter_no_warm", async {
-            let t = TestDb::new().await;
-            let author = UserId::new();
-            let story = StoryId::new();
-            let ch1 = ChapterId::new();
-            let mut conn = t.db.pool().acquire().await.unwrap();
-            seed_visible_story(&mut conn, story, author, "thu-hidden", ch1, 1).await;
-            drop(conn);
-
-            let registry = Arc::new(Registry::build(&[catalog::module()]).expect("registry"));
-            let reg_clone = Arc::clone(&registry);
-            let ctx = test_ctx(author, ts(1_700_000_000));
-            let doc = sample_doc("Nội dung.");
-            let ch2 = platform::with_tx(&t.db, move |c| {
-                Box::pin(async move {
-                    publish_new_chapter(c, &ctx, &reg_clone, story, "Chương 2", doc).await
-                })
-            })
-            .await
-            .expect("publish");
-
+    async fn hidden_chapter_warms_gone_page() {
+        run_with_timeout("jobs::hidden_chapter_warms_gone_page", async {
+            let slug = "thu-hidden";
+            let f = two_chapter_story(slug).await;
             sqlx::query("update catalog.chapters set state = 'hidden' where id = $1")
-                .bind(ch2.id.as_uuid())
-                .execute(t.db.pool())
+                .bind(f.ch2.as_uuid())
+                .execute(f.t.db.pool())
                 .await
                 .unwrap();
+            let chapter_page = format!("/truyen/{slug}/chuong-2");
+            let expected = vec![
+                Call::Revalidate(expected_tags(f.story, f.ch2)),
+                Call::Warm(expected_paths(slug, 2, &[1])),
+            ];
 
-            let job_id = latest_job_id(&t.db, "catalog.revalidate_pages").await;
+            // The 404 (or 410) is what replaces the cached page: a success, no warning.
+            for status in [404, 410] {
+                let mark = log_mark();
+                let (state, calls) =
+                    attempt_with_failures(&f, &[(chapter_page.clone(), status)]).await;
+                assert!(state.finished && !state.dead, "{status}: {state:?}");
+                assert_eq!(calls, expected, "{status}");
+                assert!(!warned_about(mark, &chapter_page, status), "{status}");
+            }
+
+            // Anything else leaves the old copy in the cache. So does a 404 on a
+            // page that must still exist.
+            for (path, status) in [
+                (chapter_page.clone(), 503),
+                (format!("/truyen/{slug}/chuong-1"), 404),
+                (format!("/truyen/{slug}"), 404),
+                ("/".to_owned(), 404),
+            ] {
+                let mark = log_mark();
+                let (state, _) = attempt_with_failures(&f, &[(path.clone(), status)]).await;
+                assert!(
+                    !state.finished && !state.dead,
+                    "{path} {status} must retry: {state:?}"
+                );
+                assert!(warned_about(mark, &path, status), "{path} {status}");
+            }
+        })
+        .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn hidden_story_warms_gone_pages() {
+        run_with_timeout("jobs::hidden_story_warms_gone_pages", async {
+            let slug = "thu-hidden-story";
+            let f = two_chapter_story(slug).await;
+            sqlx::query("update catalog.stories set review_state = 'hidden' where id = $1")
+                .bind(f.story)
+                .execute(f.t.db.pool())
+                .await
+                .unwrap();
+            let gone = [
+                (format!("/truyen/{slug}/chuong-2"), 404),
+                (format!("/truyen/{slug}/chuong-1"), 404),
+                (format!("/truyen/{slug}"), 410),
+            ];
+            let (state, calls) = attempt_with_failures(&f, &gone).await;
+            assert!(state.finished && !state.dead, "{state:?}");
+            assert_eq!(
+                calls,
+                vec![
+                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Warm(expected_paths(slug, 2, &[1])),
+                ]
+            );
+
+            // Home always exists, so its 404 is a failure even among expected ones.
+            let mut with_home = gone.to_vec();
+            with_home.push(("/".to_owned(), 404));
+            let (state, _) = attempt_with_failures(&f, &with_home).await;
+            assert!(
+                !state.finished && !state.dead,
+                "home 404 must retry: {state:?}"
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn warm_failure_retries() {
+        run_with_timeout("jobs::warm_failure_retries", async {
+            let slug = "thu-warm-fail";
+            let f = two_chapter_story(slug).await;
+
+            // Every page must exist here, so a 404 is a failure like a 503.
+            for path in expected_paths(slug, 2, &[1]) {
+                for status in [404, 503] {
+                    let mark = log_mark();
+                    let (state, _) = attempt_with_failures(&f, &[(path.clone(), status)]).await;
+                    assert!(
+                        !state.finished && !state.dead,
+                        "{path} {status} must retry: {state:?}"
+                    );
+                    assert!(warned_about(mark, &path, status), "{path} {status}");
+                }
+            }
+
+            // The retry revalidates and warms everything again, then succeeds.
+            let job_id = enqueue_event(&f.t.db, f.story, f.ch2, f.author, 2).await;
+            let failing = Arc::new(ScriptedRevalidator::new(&[(
+                format!("/truyen/{slug}/chuong-1"),
+                502,
+            )]));
+            let ports = Arc::new(Ports {
+                page_revalidator: failing as Arc<dyn PageRevalidator>,
+            });
+            let first = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
+            assert!(!first.finished && !first.dead, "{first:?}");
+            sqlx::query(
+                "update platform.jobs set run_at = now() - interval '1 second' where id = $1",
+            )
+            .bind(job_id)
+            .execute(f.t.db.pool())
+            .await
+            .unwrap();
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
             });
-            let state = run_one_job(&t.db, job_id, ports, registry.job_handlers()).await;
-            assert!(state.finished && !state.dead);
-            let calls = fake.calls.lock().unwrap().clone();
-            assert_eq!(calls, vec![Call::Revalidate(expected_tags(story, ch2.id))]);
+            let second = run_job_until(
+                &f.t.db,
+                job_id,
+                ports,
+                f.registry.job_handlers(),
+                first.attempts + 1,
+            )
+            .await;
+            assert!(second.finished && !second.dead, "{second:?}");
+            assert_eq!(
+                *fake.calls.lock().unwrap(),
+                vec![
+                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Warm(expected_paths(slug, 2, &[1])),
+                ]
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn neighbour_pages_warmed() {
+        run_with_timeout("jobs::neighbour_pages_warmed", async {
+            let slug = "thu-neighbours";
+            let f = two_chapter_story(slug).await;
+            // 1 and 2 are published. The nearest published neighbours of 5 are 2 and 8.
+            for (number, state) in [
+                (3, "hidden"),
+                (4, "draft"),
+                (6, "hidden"),
+                (7, "deleted"),
+                (8, "published"),
+                (9, "published"),
+            ] {
+                insert_chapter(&f.t.db, f.story, number, state).await;
+            }
+            let ch5 = insert_chapter(&f.t.db, f.story, 5, "published").await;
+            // Another story has closer numbers; they must not be picked.
+            let other = StoryId::new();
+            sqlx::query(
+                "insert into catalog.stories ( \
+                    id, slug, author_id, title, review_state, published_chapter_count \
+                ) values ($1, 'thu-other', $2, 'Khác', 'approved', 2)",
+            )
+            .bind(other)
+            .bind(f.author)
+            .execute(f.t.db.pool())
+            .await
+            .unwrap();
+            insert_chapter(&f.t.db, other, 4, "published").await;
+            insert_chapter(&f.t.db, other, 6, "published").await;
+
+            let job_id = enqueue_event(&f.t.db, f.story, ch5, f.author, 5).await;
+            let fake = Arc::new(FakeRevalidator::default());
+            let ports = Arc::new(Ports {
+                page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+            });
+            let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
+            assert!(state.finished && !state.dead, "{state:?}");
+            assert_eq!(
+                *fake.calls.lock().unwrap(),
+                vec![
+                    Call::Revalidate(expected_tags(f.story, ch5)),
+                    Call::Warm(expected_paths(slug, 5, &[2, 8])),
+                ]
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn current_number_used() {
+        run_with_timeout("jobs::current_number_used", async {
+            let slug = "thu-renumbered";
+            let f = two_chapter_story(slug).await;
+            sqlx::query("update catalog.chapters set number = 9 where id = $1")
+                .bind(f.ch2.as_uuid())
+                .execute(f.t.db.pool())
+                .await
+                .unwrap();
+            // The event still says 2.
+            let (state, calls) = attempt_with_failures(&f, &[]).await;
+            assert!(state.finished && !state.dead, "{state:?}");
+            assert_eq!(
+                calls,
+                vec![
+                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Warm(expected_paths(slug, 9, &[1])),
+                ]
+            );
+        })
+        .await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn purged_rows() {
+        run_with_timeout("jobs::purged_rows", async {
+            let slug = "thu-purged";
+            let f = two_chapter_story(slug).await;
+            sqlx::query("delete from catalog.chapters where id = $1")
+                .bind(f.ch2.as_uuid())
+                .execute(f.t.db.pool())
+                .await
+                .unwrap();
+            // Chapter row gone: the event's number is used and its 404 is expected.
+            let (state, calls) =
+                attempt_with_failures(&f, &[(format!("/truyen/{slug}/chuong-2"), 404)]).await;
+            assert!(state.finished && !state.dead, "{state:?}");
+            assert_eq!(
+                calls,
+                vec![
+                    Call::Revalidate(expected_tags(f.story, f.ch2)),
+                    Call::Warm(expected_paths(slug, 2, &[1])),
+                ]
+            );
+
+            // Story row gone: the slug is unknown, so only home can be warmed.
+            let (story, chapter) = (StoryId::new(), ChapterId::new());
+            let job_id = enqueue_event(&f.t.db, story, chapter, f.author, 1).await;
+            let fake = Arc::new(FakeRevalidator::default());
+            let ports = Arc::new(Ports {
+                page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+            });
+            let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
+            assert!(state.finished && !state.dead, "{state:?}");
+            assert_eq!(
+                *fake.calls.lock().unwrap(),
+                vec![
+                    Call::Revalidate(expected_tags(story, chapter)),
+                    Call::Warm(vec!["/".to_owned()]),
+                ]
+            );
         })
         .await;
     }
@@ -724,7 +1037,7 @@ mod jobs {
                 calls,
                 vec![
                     Call::Revalidate(expected_tags(story, ch)),
-                    Call::Warm(expected_paths(slug, number)),
+                    Call::Warm(expected_paths(slug, number, &[])),
                 ]
             );
         })
@@ -805,7 +1118,7 @@ mod jobs {
                 fast_opts(),
                 token1.clone(),
             ));
-            let s1 = wait_for_job_attempt(&t.db, j1).await;
+            let s1 = wait_for_job_attempt(&t.db, j1, 1).await;
             token1.cancel();
             let _ = w1.await;
             assert!(
@@ -837,7 +1150,7 @@ mod jobs {
                 fast_opts(),
                 token2.clone(),
             ));
-            let s2 = wait_for_job_attempt(&t.db, j2).await;
+            let s2 = wait_for_job_attempt(&t.db, j2, 1).await;
             token2.cancel();
             let _ = w2.await;
             assert!(

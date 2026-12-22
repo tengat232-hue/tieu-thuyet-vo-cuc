@@ -253,7 +253,7 @@ Public URL scheme, built only by `catalog::api::public_paths`, mirrored by the N
 ### 8.4 Revalidation endpoint
 - **Request:** `POST /api/revalidate` (Next.js, reachable only on the internal Docker network and refused by nginx from outside). Header `Authorization: Bearer ${REVALIDATE_SECRET}`; body `{ "tags": ["story:…", …] }`.
 - **Responses:** `200 { "revalidated": n }`; `401` on a wrong secret; `422` on an unknown tag format.
-- **Backend side:** the `PageRevalidator` port. After revalidating, the worker warms the URLs from `public_paths` with a plain `GET` through nginx.
+- **Backend side:** the `PageRevalidator` port. After revalidating, the worker warms the changed pages (URLs built by `public_paths`) with a plain `GET` through the nginx refresh listener, which replaces the cached copy. A failed warm is retried (M0-18).
 
 ### 8.5 Screen → endpoint map
 - **Where it lives:** every frontend spec lists, in "Interfaces you can use", the exact endpoints and the fields it renders.
@@ -283,7 +283,7 @@ M0 integration checkpoints (added to `work/BOARD.md`):
 |---|---|---|
 | IC-1 | seed → `GET` story and chapter through the API → shapes match OpenAPI | M0-08, M0-09, M0-11 |
 | IC-2 | Next.js renders story and chapter pages from the API; second request served from ISR, not the API | IC-1, M0-15, M0-16 |
-| IC-3 | `vocuc publish` → `chapter_published` event → revalidate → warm → page shows the new chapter; exactly one render | IC-2, M0-10, M0-17, M0-18 |
+| IC-3 | `vocuc publish` → `chapter_published` event → revalidate → warm → page shows the new chapter through nginx; exactly one render | IC-2, M0-10, M0-17, M0-18, M0-21 |
 | IC-4 | 1,000 beacons → flush within 60 s → counts in `read_dedupe` / `chapter_stats_daily` exact, duplicates removed | M0-12 |
 
 Release 1 adds one checkpoint per main flow (ROADMAP §3.3 exit criteria 1). Examples: register → read → paragraph comment; publish → follower notified; report → staff hides → author informed → audit row.
