@@ -3,19 +3,42 @@
   "critical": false,
   "written_by": "Claude (chief engineer)",
   "files": [
-    { "src": "mock-api.mjs", "dest": "frontend/e2e-packs/mock-api.mjs" },
-    { "src": "pages.config.ts", "dest": "frontend/e2e-packs/pages.config.ts" },
-    { "src": "harness.ts", "dest": "frontend/e2e-packs/harness.ts" },
-    { "src": "acceptance_m0_15.spec.ts", "dest": "frontend/e2e-packs/acceptance_m0_15.spec.ts" },
-    { "src": "acceptance_m0_15.test.tsx", "dest": "frontend/src/lib/acceptance_m0_15.test.tsx" }
+    {
+      "src": "mock-api.mjs",
+      "dest": "frontend/e2e-packs/mock-api.mjs"
+    },
+    {
+      "src": "pages.config.ts",
+      "dest": "frontend/e2e-packs/pages.config.ts"
+    },
+    {
+      "src": "harness.ts",
+      "dest": "frontend/e2e-packs/harness.ts"
+    },
+    {
+      "src": "acceptance_m0_15.spec.ts",
+      "dest": "frontend/e2e-packs/acceptance_m0_15.spec.ts"
+    },
+    {
+      "src": "acceptance_m0_15.test.tsx",
+      "dest": "frontend/src/lib/acceptance_m0_15.test.tsx"
+    }
   ],
   "suites": [
-    { "runner": "vitest", "cwd": "frontend", "test_files": ["src/lib/acceptance_m0_15.test.tsx"] },
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/acceptance_m0_15.test.tsx"
+      ]
+    },
     {
       "runner": "playwright",
       "cwd": "frontend",
       "config": "e2e-packs/pages.config.ts",
-      "test_files": ["acceptance_m0_15.spec.ts"]
+      "test_files": [
+        "acceptance_m0_15.spec.ts"
+      ]
     }
   ],
   "tests": [
@@ -27,6 +50,7 @@
     "story-page > other_errors_throw",
     "story-page > metadata_title_and_indexable_flag",
     "story-page > nothing_prebuilt",
+    "story-page > error_page_speaks_vietnamese",
     "story > renders_title_and_chapters",
     "story > second_request_cached",
     "story > cookie_never_forwarded",

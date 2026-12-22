@@ -2,6 +2,7 @@
  * Unit acceptance tests for M0-15: what the page asks of the cache, and when it fails.
  * Written by the chief engineer (ADR-048). PROTECTED: a module branch must not change it.
  */
+import type { ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +31,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
+import StoryError from "../app/(public)/truyen/[story]/error";
 import StoryPage, { generateMetadata, generateStaticParams } from "../app/(public)/truyen/[story]/page";
 import { cachePage } from "./cache-page";
 
@@ -163,5 +165,12 @@ describe("story-page", () => {
 
   it("nothing_prebuilt", async () => {
     expect(await generateStaticParams()).toEqual([]);
+  });
+
+  it("error_page_speaks_vietnamese", () => {
+    const ErrorPage = StoryError as ComponentType<{ error: Error; reset: () => void }>;
+    const html = renderToStaticMarkup(<ErrorPage error={new Error("bí mật nội bộ")} reset={() => {}} />);
+    expect(html).toMatch(/lỗi/i);
+    expect(html, "never shows the internal message").not.toContain("bí mật");
   });
 });
