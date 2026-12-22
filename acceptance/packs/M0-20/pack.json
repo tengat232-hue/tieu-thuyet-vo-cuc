@@ -19,7 +19,7 @@
   "suites": [
     {
       "runner": "cargo",
-      "crate": "server",
+      "package": "server",
       "test_target": "acceptance_m0_20"
     },
     {
