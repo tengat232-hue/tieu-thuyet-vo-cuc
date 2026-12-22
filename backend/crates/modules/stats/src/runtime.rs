@@ -38,7 +38,8 @@ fn run_flush(
 ) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
     Box::pin(async move {
         let notify = FLUSH_NOTIFY.get_or_init(Notify::new);
-        let mut interval = tokio::time::interval(Duration::from_secs(state.config.stats_flush_secs));
+        let mut interval =
+            tokio::time::interval(Duration::from_secs(state.config.stats_flush_secs));
         interval.tick().await;
         loop {
             tokio::select! {
