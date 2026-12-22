@@ -36,7 +36,7 @@ const settings: Record<string, string> = {
   VOCUC_WEB_IMAGE: "vocuc-web:pack",
   API_PORT: "8120",
   WEB_PORT: "3120",
-  VOCUC_PUBLIC_ORIGIN: "https://pack.example",
+  VOCUC_PUBLIC_ORIGIN: "http://localhost:3120", // `vocuc seed` accepts only test addresses
   VOCUC_SUBNET: "172.31.77.0/24",
   VOCUC_GATEWAY_IP: "172.31.77.1",
 };
@@ -272,7 +272,8 @@ describe("stack", () => {
     const started = Date.now();
     must("just", ["up-full"], 300_000);
     startSeconds = (Date.now() - started) / 1000;
-    compose(["exec", "-T", "api", "vocuc", "seed", "--test-data", "--stories", "3", "--chapters", "2"], 120_000);
+    // /tmp: the only folder of the container where the command can write its manifest.
+    compose(["exec", "-T", "-w", "/tmp", "api", "vocuc", "seed", "--test-data", "--stories", "3", "--chapters", "2"], 120_000);
     [slug, title] = sql("select slug, title from catalog.stories order by slug limit 1").split("|") as [string, string];
   }, 2_800_000);
 
