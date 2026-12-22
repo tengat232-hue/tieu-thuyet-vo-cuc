@@ -4,5 +4,28 @@
     "title": "Tiểu Thuyết Vô Cực API",
     "version": "0.1.0"
   },
-  "paths": {}
+  "paths": {
+    "/api/v1/stories/{slug}/chapters/{number}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Published chapter"
+          },
+          "404": {
+            "description": "Story or chapter not found"
+          },
+          "422": {
+            "description": "Invalid slug or chapter number"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BlockDocument": {
+        "type": "object"
+      }
+    }
+  }
 }

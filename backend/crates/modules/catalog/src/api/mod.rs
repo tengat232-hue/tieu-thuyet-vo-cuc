@@ -301,6 +301,20 @@ pub async fn chapter_refs(
         .collect())
 }
 
+pub async fn story_id_by_slug(
+    conn: &mut PgConnection,
+    slug: &str,
+) -> Result<Option<StoryId>, AppError> {
+    let id: Option<Uuid> = sqlx::query_scalar(&format!(
+        "select s.id from catalog.stories s where s.slug = $1::citext and {VISIBLE_STORY}"
+    ))
+    .bind(slug)
+    .fetch_optional(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(id.map(StoryId::from_uuid))
+}
+
 #[must_use]
 pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
     let mut paths = vec![format!("/truyen/{slug}")];
@@ -314,11 +328,16 @@ pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "catalog",
-        routes: |router| router,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::openapi,
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &["catalog.story_not_found", "catalog.chapter_not_found"],
+        error_codes: &[
+            "catalog.story_not_found",
+            "catalog.chapter_not_found",
+            "catalog.bad_slug",
+            "catalog.bad_chapter_number",
+        ],
     }
 }
