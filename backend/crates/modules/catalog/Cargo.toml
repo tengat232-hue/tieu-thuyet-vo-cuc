@@ -35,4 +35,5 @@ serde_json.workspace = true
 sqlx.workspace = true
 tokio = { workspace = true, features = ["time"] }
 tokio-util = "0.7"
+tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true
