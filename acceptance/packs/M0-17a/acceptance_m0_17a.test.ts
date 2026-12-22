@@ -121,8 +121,8 @@ describe("handler", () => {
     await cache().set("/one", page("one", "story:1,chapter:9"), saved);
     await cache().set("/two", page("two", "story:2,chapter:10"), saved);
     await sleep(5);
-    await cache().revalidateTag(["chapter:9", "home"], { expire: 0 });
-    for (let run = 0; run < 2; run++) {
+    await cache().revalidateTag(["home", "chapter:9"], { expire: 0 });
+    for (let run = 0; run < 3; run++) {
       expect(await cache().get("/one", PAGE), `run ${run}`).toBeNull();
       expect((await cache().get("/two", PAGE))?.value.html, `run ${run}`).toBe("two");
       cache = await start();
@@ -133,6 +133,17 @@ describe("handler", () => {
     await sleep(5);
     await cache().revalidateTag("story:2");
     expect(await cache().get("/two", PAGE), "a single tag as a string").toBeNull();
+  });
+
+  it("first_call_after_a_restart_can_be_a_tag", async () => {
+    let cache = await start();
+    await cache().set("/one", page("one", "chapter:9"), saved);
+    await sleep(5);
+    cache = await start();
+    await cache().revalidateTag("chapter:9"); // nothing has read the directory yet
+    expect(await cache().get("/one", PAGE)).toBeNull();
+    cache = await start();
+    expect(await cache().get("/one", PAGE), "after another restart").toBeNull();
   });
 
   it("tags_are_saved_at_once_and_stay_few", async () => {
