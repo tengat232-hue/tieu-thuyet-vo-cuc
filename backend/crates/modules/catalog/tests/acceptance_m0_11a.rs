@@ -36,8 +36,17 @@ mod seed {
     #[test]
     fn generator_is_fixed() {
         let source = include_str!("../src/app/seed.rs");
-        for unstable in ["DefaultHasher", "RandomState", "SmallRng", "StdRng", "thread_rng"] {
-            assert!(!source.contains(unstable), "{unstable} may change with an update");
+        for unstable in [
+            "DefaultHasher",
+            "RandomState",
+            "SmallRng",
+            "StdRng",
+            "thread_rng",
+        ] {
+            assert!(
+                !source.contains(unstable),
+                "{unstable} may change with an update"
+            );
         }
         assert!(source.contains("ChaCha8"));
     }
