@@ -317,6 +317,7 @@ mod tests {
         assert!(seq.iter().all(|v| *v != 0));
         // Pinned first value: any operator change in next() breaks this.
         assert_eq!(seq[0], 11_435_511_379_416_088_765);
+        assert_eq!(Rng(123_456_789).next(), 17_131_907_776_045_769_687);
         let mut other = Rng(44);
         assert_ne!(other.next(), seq[0]);
     }
