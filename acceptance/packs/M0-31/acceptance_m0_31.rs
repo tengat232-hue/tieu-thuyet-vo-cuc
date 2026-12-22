@@ -126,7 +126,13 @@ async fn post_beacon(
     let resp = app.oneshot(req).await.unwrap();
     let status = resp.status();
     let headers = resp.headers().clone();
-    let bytes = resp.into_body().collect().await.unwrap().to_bytes().to_vec();
+    let bytes = resp
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec();
     (status, headers, bytes)
 }
 
@@ -312,10 +318,7 @@ mod reads {
                 set_cookie.contains("Path=/api/v1/reads"),
                 "got {set_cookie}"
             );
-            assert!(
-                set_cookie.contains("Max-Age=34560000"),
-                "got {set_cookie}"
-            );
+            assert!(set_cookie.contains("Max-Age=34560000"), "got {set_cookie}");
             let pair = set_cookie.split(';').next().unwrap();
             let val = pair.strip_prefix("vc_dev=").unwrap();
             let raw = URL_SAFE_NO_PAD
