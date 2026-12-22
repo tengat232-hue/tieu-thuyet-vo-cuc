@@ -1,0 +1,74 @@
+{
+  "module": "M0-15",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "mock-api.mjs",
+      "dest": "frontend/e2e-packs/mock-api.mjs"
+    },
+    {
+      "src": "pages.config.ts",
+      "dest": "frontend/e2e-packs/pages.config.ts"
+    },
+    {
+      "src": "harness.ts",
+      "dest": "frontend/e2e-packs/harness.ts"
+    },
+    {
+      "src": "acceptance_m0_15.spec.ts",
+      "dest": "frontend/e2e-packs/acceptance_m0_15.spec.ts"
+    },
+    {
+      "src": "acceptance_m0_15.test.tsx",
+      "dest": "frontend/src/lib/acceptance_m0_15.test.tsx"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/acceptance_m0_15.test.tsx"
+      ]
+    },
+    {
+      "runner": "playwright",
+      "cwd": "frontend",
+      "config": "e2e-packs/pages.config.ts",
+      "test_files": [
+        "acceptance_m0_15.spec.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "cache-page > attaches_tags_and_lifetime",
+    "cache-page > distinct_keys",
+    "story-page > found_uses_story_tags_300s",
+    "story-page > missing_uses_latest_60s",
+    "story-page > malformed_slug_not_found_without_api",
+    "story-page > other_errors_throw",
+    "story-page > metadata_title_and_indexable_flag",
+    "story-page > nothing_prebuilt",
+    "story-page > error_page_speaks_vietnamese",
+    "story > renders_title_and_chapters",
+    "story > second_request_cached",
+    "story > cookie_never_forwarded",
+    "story > revalidate_tag_refetches",
+    "story > unknown_404_vi",
+    "story > malformed_slug_404",
+    "story > early_404_replaced_after_latest",
+    "story > api_error_not_stored",
+    "story > one_api_call_per_render",
+    "story > cache_lifetimes",
+    "story > noindex_on_test",
+    "story > almost_no_first_party_js"
+  ],
+  "coder_must_add": [
+    "frontend/src/lib/cache-page.ts exporting cachePage({ tags, revalidate })",
+    "frontend/src/app/(public)/truyen/[story]/page.tsx: default export (async, params is a Promise), generateMetadata, generateStaticParams",
+    "frontend/src/app/(public)/truyen/[story]/error.tsx (\"use client\") and not-found.tsx",
+    "Relative imports (../../..), not \"@/\": Vitest does not resolve the tsconfig alias"
+  ],
+  "allowed_protected_paths": []
+}

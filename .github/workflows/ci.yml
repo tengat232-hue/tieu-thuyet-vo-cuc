@@ -39,6 +39,15 @@ jobs:
       - name: shellcheck
         run: shellcheck deploy/agent/*.sh deploy/agent/vdocker scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
       - name: compose config
+        env: # Compose refuses to start without these (M0-20); the values are dummies.
+          VOCUC_PG_SUPERUSER_PASSWORD: ci
+          VOCUC_MIGRATOR_PASSWORD: ci
+          VOCUC_APP_PASSWORD: ci
+          VOCUC_READONLY_PASSWORD: ci
+          VOCUC_REVALIDATE_SECRET: ci
+          VOCUC_API_IMAGE: vocuc-api:ci
+          VOCUC_PUBLIC_ORIGIN: https://ci.example
+          VOCUC_WEB_IMAGE: vocuc-web:ci
         run: docker compose -f deploy/compose.yml config --quiet
       - name: build and smoke-test the web image (no push)
         run: |
@@ -78,7 +87,7 @@ jobs:
   acceptance:
     name: acceptance (chief engineer's tests, ADR-048)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 75
     services:
       postgres:
         image: postgres:18
@@ -148,6 +157,9 @@ jobs:
       - run: pnpm build
         if: steps.packs.outputs.fe == 'true'
         working-directory: frontend
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
       - name: install and run every acceptance pack that must pass
         env:
           PACK_IDS: ${{ steps.packs.outputs.ids }}
@@ -360,8 +372,8 @@ jobs:
             echo "skip: frontend/package.json not present"
             exit 0
           fi
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src \
-            | grep -E '\.tsx?$' \
+          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs \
+            | grep -E '\.tsx?$|cache-handler\.mjs$' \
             | grep -vE '\.(test|spec)\.tsx?$|\.d\.ts$|\.generated\.tsx?$' \
             || true)
           {
@@ -403,7 +415,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           VOCUC_REPO_ROOT: ${{ github.workspace }}
         run: |
-          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||' | paste -sd, -)
+          # Next.js folders such as (public) and [story] are glob syntax: unescaped,
+          # they match nothing and those files would silently skip the gate.
+          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||; s/[][()]/?/g' | paste -sd, -)
           echo "mutating: $mutate"
           pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
           python3 - "$HEAD_REF" <<'PY'

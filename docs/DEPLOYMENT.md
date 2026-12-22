@@ -61,7 +61,7 @@ Behind Cloudflare every request arrives from a Cloudflare address. With the glob
 
 ### 3.3 Proxying, caching and resilience
 - `/` → `next`, `/api/v1/` → `api`, `/media/` → `api` static-file handler, cached by nginx for 30 days (immutable file names, hotlink check), keepalive upstreams, HTTP/2, gzip (Cloudflare adds Brotli at the edge).
-- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, TTL 30s, bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_502 http_503` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. Cost: published edits can take up to 30s longer to appear (acceptable; new chapter URLs are not affected). Cache size cap 1 GB on disk.
+- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, TTL by page class (ALGORITHMS-MATH §1), bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. Published edits appear when the refresh job has replaced the copy (seconds). Cache size cap 1 GB on disk.
 - Maintenance page: static HTML served by nginx when both `next` and the micro-cache have nothing (`error_page 502 503 504`).
 - Security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`) set in this server block (they were assigned to Caddy before).
 
@@ -71,7 +71,7 @@ Free today ≈ 9.7 GB RAM; other services keep their share plus room to grow.
 
 | Service | CPU limit | Memory limit | Settings |
 |---|---|---|---|
-| next | 1.0 | 1.5 GB | Next.js standalone output; Node heap cap ≈ 1 GB; ISR cache on `vocuc_isr` volume so restarts keep it |
+| next | 1.0 | 1.5 GB | Next.js standalone output; Node heap cap ≈ 1 GB; page cache of at most 2 GB (M0-17a) on the `isr_cache` volume, so restarts keep it |
 | api | 0.7 | 512 MB | DB pool 20 |
 | postgres | 0.7 | 3 GB | see §5.3; `oom_score_adj` lowered so the kernel kills other processes before Postgres |
 | worker | 0.3 | 384 MB | jobs, scheduler, libvips image processing (bounded to 2 images at once), backup trigger (WAL-G runs inside the postgres container) |
@@ -86,6 +86,9 @@ CPU limits sum to 2.7 of 3 cores; other services are mostly idle today, but they
 ### 5.1 Rules for every service
 - Images pulled from GitHub Container Registry (`ghcr.io/<owner>/vocuc-*`), pinned by version tag + digest, `linux/arm64`.
 - `restart: unless-stopped`, a `healthcheck`, and `depends_on: condition: service_healthy` (api and worker wait for postgres; next waits for api).
+- **The API image has no shell and no curl**, so its health check is `vocuc healthcheck` (M0-20).
+- **Stop time:** `stop_grace_period` ≥ 30 s for api and worker, ≥ 60 s for postgres. Docker's default of 10 s would cut off the last write of read counts.
+- **Client address:** requests from the host reach the api from the network's gateway address, so that address is `VOCUC_TRUSTED_PROXY`.
 - **Log rotation per service**: `json-file` with `max-size: 10m`, `max-file: 3`. Set in Compose, not in `/etc/docker/daemon.json`: changing the daemon config would require restarting Docker and therefore the other workloads.
 - **SELinux:** prefer named volumes; any bind mount gets the `:Z` (private) label, otherwise containers get "permission denied" under enforcing mode.
 - Secrets only via `~/vocuc/{test,prod}/.env` (deploy user, mode 600), never in the image or the repo; `.env.example` documents every variable.
@@ -104,13 +107,13 @@ The rootless engine is a systemd **user** service. It starts at boot because lin
 
 1. **CI (GitHub Actions):** on merge to `main`, build `linux/arm64` images on GitHub's ARM runners (free for public repositories; native ARM, no emulation), run tests, push to GHCR with the commit SHA as tag.
 2. **Release: manual, by the owner (ADR-046 and its amendments).** `release.yml` runs on demand, refuses a commit whose CI has not passed, and pushes the image to GHCR. The owner then starts the pull-based agent on the server (`deploy/agent/`), which pulls the new digest, recreates the service, waits for its health check, and rolls back on failure. CI never holds SSH keys to the server: the server pulls, nothing pushes in.
-3. **Deploy procedure** (scripted later as one module):
+3. **Deploy procedure** (M0-22, one command `vocuc-deploy`; a release is the pair of api and web images from one commit):
    1. `pull` the new images (no downtime).
-   2. Take a quick database dump if the release has migrations.
+   2. If the release has migrations: check the free disk space, take a database dump and read it back. No good dump, no migration.
    3. Run migrations as a one-off container (`vocuc migrate`, migrator database role). Migrations must be **backward compatible** (expand → deploy → contract in a later release) so the old version keeps working while the new one starts.
-   4. Recreate `api` and `worker`, wait for healthy; then recreate `next`, wait for healthy. During the few seconds `next` restarts, nginx serves stale pages from the micro-cache and Cloudflare serves its cached copies.
+   4. Recreate `api` and `worker`, wait for healthy; then recreate `web`, wait for healthy. Only then is the release recorded as the current one; if a step fails, all services go back to the release before. During the few seconds `next` restarts, nginx serves stale pages from the micro-cache and Cloudflare serves its cached copies.
    5. Warm the home page and top stories; check `/health` endpoints and error rate for 10 minutes.
-   6. **Rollback:** re-deploy the previous image tag (kept for 5 releases). Database rollbacks are avoided by the expand/contract rule.
+   6. **Rollback:** `vocuc-deploy --rollback` starts the previous pair of images (kept for 5 releases) and never changes the database. Database rollbacks are avoided by the expand/contract rule.
 4. **When:** production: outside Vietnamese peak hours (§10).
 
 ## 7. Host tuning **[approval — each item changes the whole machine]**

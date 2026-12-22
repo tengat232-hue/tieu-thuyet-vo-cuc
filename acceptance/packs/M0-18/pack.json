@@ -1,7 +1,7 @@
 {
   "module": "M0-18",
   "critical": true,
-  "written_by": "Antigravity (test-author); v2 by Claude (chief engineer)",
+  "written_by": "Antigravity (test-author); v2 and v3 by Claude (chief engineer)",
   "files": [
     {
       "src": "acceptance_m0_18.rs",
@@ -33,7 +33,7 @@
   "coder_must_add": [
     "backend/crates/platform/src/jobs/mod.rs: add pub ports: Arc<Ports> to JobContext, add run_worker_with_ports(db, ports, registry, opts, shutdown), keep run_worker delegating with Arc::new(Ports::default())",
     "backend/crates/server/src/cli.rs: worker() calls run_worker_with_ports(..., Arc::clone(&state.ports), ...)",
-    "backend/crates/modules/catalog/src/jobs.rs (pub(crate) mod jobs; in lib.rs): handler catalog.revalidate_pages (timeout 30s) and subscription catalog.chapter_published.v1 -> catalog.revalidate_pages wired in catalog::module(); warms the chapter, its published neighbours, the story and home, and retries when a page that must exist fails to warm",
+    "backend/crates/modules/catalog/src/jobs.rs (pub(crate) mod jobs; in lib.rs): handler catalog.revalidate_pages (timeout 30s) and subscription catalog.chapter_published.v1 -> catalog.revalidate_pages wired in catalog::module(); revalidates the tags of the chapter, its published neighbours and the story (never story-chapters), plus home and latest; warms the same pages and home, and retries when a page that must exist fails to warm",
     "backend/crates/modules/catalog/Cargo.toml [dev-dependencies]: async-trait = \"0.1\", tokio = { workspace = true, features = [\"time\"] }, tokio-util = \"0.7\", tracing-subscriber = { version = \"0.3\", features = [\"json\"] }"
   ],
   "allowed_protected_paths": []

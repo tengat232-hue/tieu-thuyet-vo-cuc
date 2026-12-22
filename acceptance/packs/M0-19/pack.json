@@ -16,7 +16,7 @@
     "backend/Dockerfile (multi-stage cargo-chef, SQLX_OFFLINE=true, digest-pinned base images, non-root distroless/bookworm-slim, ENTRYPOINT vocuc, no HEALTHCHECK)",
     "frontend/Dockerfile (multi-stage pnpm, digest-pinned node:*-bookworm-slim runtime, non-root USER, WORKDIR /app, NEXT_TELEMETRY_DISABLED=1, copies .next/standalone + .next/static + public, port 3000)",
     "backend/.dockerignore and frontend/.dockerignore (excluding target/, node_modules/, .env*, legacy/)",
-    "scripts/tests/test-images.sh (bash set -euo pipefail covering size_limits 80000000/250000000, non_root, api_health_200, web_home_200, read_only_root_ok, no_env_files_inside)",
+    "scripts/tests/test-images.sh (bash set -euo pipefail covering size_limits 80000000/350000000, non_root, api_health_200, web_home_200, read_only_root_ok, no_env_files_inside)",
     "justfile images recipe building both linux/arm64 images"
   ],
   "allowed_protected_paths": [

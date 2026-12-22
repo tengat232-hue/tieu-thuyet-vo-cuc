@@ -1,0 +1,38 @@
+{
+  "module": "IC-3",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "ic3.config.ts",
+      "dest": "frontend/e2e-stack/ic3.config.ts"
+    },
+    {
+      "src": "ic3.test.ts",
+      "dest": "frontend/e2e-stack/ic3.test.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "--config",
+        "e2e-stack/ic3.config.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "ic3 > visible_within_10s",
+    "ic3 > early_404_replaced",
+    "ic3 > single_render_after_warm",
+    "ic3 > single_render_under_200_concurrent",
+    "ic3 > prev_chapter_next_link_updated",
+    "ic3 > second_publish_updates_both_clients",
+    "ic3 > hidden_chapter_gone_through_nginx",
+    "ic3 > publish_keeps_other_chapters_cached",
+    "ic3 > no_dead_jobs"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
