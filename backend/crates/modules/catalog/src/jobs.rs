@@ -115,7 +115,7 @@ async fn affected(conn: &mut PgConnection, event: &ChapterPublishedV1) -> anyhow
             gone,
         };
         pages.push(chapter_page(number, !chapter.is_some_and(|c| c.visible)));
-        for (id, n) in published_neighbours(conn, event.story_id, number).await? {
+        for (id, n) in published_neighbours(conn, event.story_id, event.number).await? {
             tags.push(CacheTag::Chapter(id));
             pages.push(chapter_page(n, !story.visible));
         }
