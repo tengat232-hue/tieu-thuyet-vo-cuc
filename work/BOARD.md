@@ -43,6 +43,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | — | [M0-09](specs/M0-09.md) |
 | M0-10 | `vocuc publish` + event `catalog.chapter_published.v1` | be | M0-26, M0-06 | — | [M0-10](specs/M0-10.md) |
 | M0-11 | `vocuc seed --test-data` (500 × 100) | be | M0-26, M0-28 | — | [M0-11](specs/M0-11.md) |
+| M0-11a | seed: never on production; works in a read-only container | be | M0-11 | must finish before M0-22 | [M0-11a](specs/M0-11a.md) |
 | M0-12 | stats: schema, aggregator, 60 s flush, partitions | be | M0-26, M0-05 | — | [M0-12](specs/M0-12.md) |
 | M0-12a | stats: read partitions under the least-privilege role | be | M0-05a, M0-12 | must finish before M0-20 is used | [M0-12a](specs/M0-12a.md) |
 | M0-31 | `POST /api/v1/reads` + device key + flush timer | be | M0-12a, M0-06 | — | [M0-31](specs/M0-31.md) |
@@ -62,7 +63,7 @@ Printed by `scripts/board.py`, never written here:
 | IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16, M0-20 | — | [IC-2](specs/IC-2.md) |
 | IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-05a, M0-10, M0-17, M0-18, M0-21 | — | [IC-3](specs/IC-3.md) |
 | IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | IC-1, M0-31 | — | [IC-4](specs/IC-4.md) |
-| M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11 | execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |
+| M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11a | execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |
 | M0-23 | k6 scripts for L1–L6 | load | M0-16 | — | [M0-23](specs/M0-23.md) |
 | M0-24 | Run L1–L6 from outside the VPS; M0 report | load | M0-22, M0-23, IC-3, IC-4 | needs owner go-ahead for the run window + GitHub secret | [M0-24](specs/M0-24.md) |
 
