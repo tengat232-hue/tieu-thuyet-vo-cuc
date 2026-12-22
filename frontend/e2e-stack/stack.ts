@@ -35,10 +35,11 @@ export const sql = (text: string) =>
   compose(["exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "vocuc", "-v", "ON_ERROR_STOP=1", "-Atqc", text]);
 
 export const seed = (...args: string[]) =>
-  compose(["exec", "-T", "api", "vocuc", "seed", "--test-data", ...args], 300_000);
+  // /tmp: the only folder of the container where the command can write its manifest.
+  compose(["exec", "-T", "-w", "/tmp", "api", "vocuc", "seed", "--test-data", ...args], 300_000);
 
 /** Builds the images, starts an empty stack and waits until it is healthy. */
-export function up(ports: { api: number; web: number }): void {
+export function up(ports: { api: number; web: number }, origin: string): void {
   if (fs.existsSync(envFile) && !fs.existsSync(kept)) fs.renameSync(envFile, kept);
   const secret = () => randomBytes(32).toString("hex");
   const vars = {
@@ -47,7 +48,7 @@ export function up(ports: { api: number; web: number }): void {
     VOCUC_WEB_IMAGE: "vocuc-web:pack",
     API_PORT: ports.api,
     WEB_PORT: ports.web,
-    VOCUC_PUBLIC_ORIGIN: "https://checkpoint.example",
+    VOCUC_PUBLIC_ORIGIN: origin, // the address in the browser; `vocuc seed` accepts only test addresses
     VOCUC_SUBNET: "172.31.78.0/24",
     VOCUC_GATEWAY_IP: "172.31.78.1",
     VOCUC_PG_SUPERUSER_PASSWORD: secret(),

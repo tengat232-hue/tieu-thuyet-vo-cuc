@@ -99,7 +99,7 @@ describe("ic3", () => {
     work = fs.mkdtempSync(path.join(os.tmpdir(), "vocuc-ic3-"));
     fs.chmodSync(work, 0o755);
     fs.writeFileSync(path.join(work, "chapter.txt"), "Đoạn mở đầu của chương mới.\n\nĐoạn thứ hai.\n");
-    up({ api: 8080, web: 3000 });
+    up({ api: 8080, web: 3000 }, "http://localhost");
     seed("--stories", "1", "--chapters", "5", "--words", "200");
     slug = sql("select slug from catalog.stories");
     seed("--stories", "1", "--chapters", "100", "--words", "60", "--seed", "77", "--force-append");
