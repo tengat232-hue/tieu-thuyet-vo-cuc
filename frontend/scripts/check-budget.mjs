@@ -7,7 +7,7 @@ import { join } from "node:path";
 export const LIMITS = { chapter: 50 * 1024, other: 80 * 1024 };
 
 const CHAPTER_ROUTE =
-  /^(?:\/\(reader\))?\/truyen\/[^/]+\/chuong-(?:\[[^\]]+\]|\d+)(?:\/page)?\/?$/;
+  /^(?:\/\(reader\))?\/truyen\/[^/]+\/(?:chuong-(?:\[[^\]]+\]|\d+)|\[chapter\])(?:\/page)?\/?$/;
 
 export function limitFor(route) {
   return CHAPTER_ROUTE.test(route) ? LIMITS.chapter : LIMITS.other;
