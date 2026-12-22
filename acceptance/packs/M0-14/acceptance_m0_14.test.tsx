@@ -62,14 +62,15 @@ describe("render", () => {
     const doc: BlockDocument = {
       version: 1,
       blocks: [
-        { id: "h1", type: "heading", text: "Chương 1", marks: [] },
+        { id: "h1", type: "heading", text: "Chương 1\nPhụ", marks: [] },
+        { id: "p1", type: "paragraph", text: "Dòng A\nDòng B", marks: [] },
         { id: "q1", type: "quote", text: "Lời dẫn", marks: [] },
         { id: "s1", type: "scene_break", text: "", marks: [] },
       ],
     };
     const html = renderToStaticMarkup(<ChapterContent doc={doc} />);
     expect(html).toBe(
-      '<h2 id="p-h1">Chương 1</h2><blockquote id="p-q1"><p>Lời dẫn</p></blockquote><hr data-pid="s1" aria-hidden="true"/>',
+      '<h2 id="p-h1">Chương 1\nPhụ</h2><p id="p-p1" data-pid="p1">Dòng A\nDòng B</p><blockquote id="p-q1"><p>Lời dẫn</p></blockquote><hr data-pid="s1" aria-hidden="true"/>',
     );
   });
 
@@ -108,6 +109,7 @@ describe("render", () => {
         '<p id="p-p1" data-pid="p1">Trước</p><p id="p-p2" data-pid="p2">Sau</p>',
       );
       expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0] ?? "")).toContain("callout");
     } finally {
       warn.mockRestore();
     }
