@@ -733,6 +733,170 @@ mod cli {
         env!("CARGO_BIN_EXE_vocuc")
     }
 
+    /// Raw HTTP/1.1 GET; returns the whole response text ("" if the server is down).
+    async fn http_get(addr: std::net::SocketAddr, path: &str) -> String {
+        let Ok(mut s) = TcpStream::connect(addr).await else {
+            return String::new();
+        };
+        let req = format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n");
+        if s.write_all(req.as_bytes()).await.is_err() {
+            return String::new();
+        }
+        let mut resp = String::new();
+        let _ = s.read_to_string(&mut resp).await;
+        resp
+    }
+
+    /// Starts `vocuc serve` on a free port and waits until /health answers 200.
+    async fn spawn_serve(
+        t: &TestDb,
+        extra_env: &[(&str, &str)],
+    ) -> (ChildGuard, std::net::SocketAddr) {
+        let probe = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = probe.local_addr().unwrap();
+        drop(probe);
+        let mut cmd = Command::new(vocuc_bin());
+        cmd.arg("serve")
+            .env("VOCUC_BIND", addr.to_string())
+            .env("VOCUC_DATABASE_URL", url_with_db(&admin_url(), t.name()))
+            .env("VOCUC_PUBLIC_ORIGIN", "https://thuvienvocuc.example")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in extra_env {
+            cmd.env(k, v);
+        }
+        let mut guard = ChildGuard(Some(cmd.spawn().expect("spawn vocuc serve")));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if http_get(addr, "/health").await.starts_with("HTTP/1.1 200") {
+                return (guard, addr);
+            }
+            if Instant::now() >= deadline {
+                guard.kill_and_wait();
+                panic!("vocuc serve did not become ready on {addr}");
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    /// Test routes are compiled into debug builds but served only with an explicit opt-in.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn test_routes_need_explicit_opt_in() {
+        run_with_timeout("cli::test_routes_need_explicit_opt_in", async {
+            let t = TestDb::new().await;
+            let (_off, addr_off) = spawn_serve(&t, &[]).await;
+            let without = http_get(addr_off, "/__test/slow?ms=0").await;
+            assert!(
+                without.starts_with("HTTP/1.1 404"),
+                "test route must be absent without VOCUC_ENABLE_TEST_ROUTES=1, got {without:?}"
+            );
+            let (_on, addr_on) = spawn_serve(&t, &[("VOCUC_ENABLE_TEST_ROUTES", "1")]).await;
+            let with = http_get(addr_on, "/__test/slow?ms=0").await;
+            assert!(
+                with.starts_with("HTTP/1.1 200"),
+                "control: test route must answer with the opt-in, got {with:?}"
+            );
+        })
+        .await;
+    }
+
+    /// `vocuc worker` runs due jobs: built-in jobs.cleanup deletes finished rows older than 7 days.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn worker_runs_due_jobs() {
+        run_with_timeout("cli::worker_runs_due_jobs", async {
+            let t = TestDb::new().await;
+            sqlx::query(
+                "insert into platform.jobs (kind, payload, run_at, attempts, max_attempts, created_at, finished_at)
+                 values ('acc.old', '{}'::jsonb, now() - interval '30 days', 1, 8,
+                         now() - interval '30 days', now() - interval '8 days')",
+            )
+            .execute(t.db.pool())
+            .await
+            .unwrap();
+
+            let child = Command::new(vocuc_bin())
+                .arg("worker")
+                .env("VOCUC_DATABASE_URL", url_with_db(&admin_url(), t.name()))
+                .env("VOCUC_PUBLIC_ORIGIN", "https://thuvienvocuc.example")
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("spawn vocuc worker");
+            let _worker = ChildGuard(Some(child));
+
+            let deadline = Instant::now() + Duration::from_secs(20);
+            loop {
+                let left: i64 = sqlx::query_scalar(
+                    "select count(*) from platform.jobs where kind = 'acc.old'",
+                )
+                .fetch_one(t.db.pool())
+                .await
+                .unwrap();
+                if left == 0 {
+                    break;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "worker did not run jobs.cleanup within 20 s ({left} old rows left)"
+                );
+                // pack-lint: allow-sleep polling loop bounded by a 20 s deadline, not synchronisation
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await;
+    }
+
+    /// Missing configuration: `serve` and `worker` exit 1 (the report path), not 0 and not the usage code 2.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn bad_config_exits_1() {
+        run_with_timeout("cli::bad_config_exits_1", async {
+            for mode in ["serve", "worker"] {
+                let out = Command::new(vocuc_bin())
+                    .arg(mode)
+                    .env_clear()
+                    .output()
+                    .expect("run vocuc");
+                assert_eq!(
+                    out.status.code(),
+                    Some(1),
+                    "vocuc {mode} without configuration must exit 1; stderr={}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+        })
+        .await;
+    }
+
+    /// A database with some but not all known migrations is pending, not current.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn check_detects_partial_migrations() {
+        run_with_timeout("cli::check_detects_partial_migrations", async {
+            let t = TestDb::new().await;
+            sqlx::query("delete from _sqlx_migrations where version = 2")
+                .execute(t.db.pool())
+                .await
+                .unwrap();
+            let out = Command::new(vocuc_bin())
+                .arg("check")
+                .env("VOCUC_DATABASE_URL", url_with_db(&admin_url(), t.name()))
+                .env("VOCUC_PUBLIC_ORIGIN", "https://thuvienvocuc.example")
+                .output()
+                .expect("run vocuc check");
+            assert_eq!(
+                out.status.code(),
+                Some(1),
+                "check must fail when migration 2 is missing; stdout={} stderr={}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&out.stderr).contains("pending migrations"),
+                "stderr must say pending migrations"
+            );
+        })
+        .await;
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn graceful_shutdown_finishes_request() {
         run_with_timeout("cli::graceful_shutdown_finishes_request", async {

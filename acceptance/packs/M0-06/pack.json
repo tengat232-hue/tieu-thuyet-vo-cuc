@@ -29,6 +29,10 @@
     "http::timeout_503",
     "cli::graceful_shutdown_finishes_request",
     "cli::check_detects_pending_migrations",
+    "cli::test_routes_need_explicit_opt_in",
+    "cli::worker_runs_due_jobs",
+    "cli::bad_config_exits_1",
+    "cli::check_detects_partial_migrations",
     "cli::openapi_matches_committed"
   ],
   "coder_must_add": [
