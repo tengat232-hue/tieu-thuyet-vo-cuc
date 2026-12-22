@@ -183,7 +183,10 @@ async fn seed(args: &[String]) -> i32 {
     };
     match catalog::api::seed_test_data(&db, &opts).await {
         Ok(report) => {
-            println!("seeded {} stories, {} chapters", report.stories, report.chapters);
+            println!(
+                "seeded {} stories, {} chapters",
+                report.stories, report.chapters
+            );
             0
         }
         Err(err) if matches!(err.status, 403 | 409 | 422) => {
