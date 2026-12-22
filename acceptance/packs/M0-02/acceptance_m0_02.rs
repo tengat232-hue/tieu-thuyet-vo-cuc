@@ -67,6 +67,9 @@ mod ids {
 
     #[test]
     fn uuidv7_version() {
+        let sample = UserId::new().to_string();
+        assert_eq!(sample.len(), 36);
+        assert_eq!(sample.chars().nth(14), Some('7'));
         check_v7!(UserId);
         check_v7!(StoryId);
         check_v7!(ChapterId);
@@ -79,6 +82,8 @@ mod ids {
 
     #[test]
     fn roundtrip_string() {
+        let u = UserId::new();
+        assert_eq!(UserId::from_str(&u.to_string()).expect("parse"), u);
         check_str_roundtrip!(UserId);
         check_str_roundtrip!(StoryId);
         check_str_roundtrip!(ChapterId);
@@ -91,6 +96,8 @@ mod ids {
 
     #[test]
     fn serde_as_string() {
+        let u = UserId::new();
+        assert_eq!(serde_json::to_string(&u).expect("serialize"), format!(""{u}""));
         check_serde!(UserId);
         check_serde!(StoryId);
         check_serde!(ChapterId);
@@ -119,6 +126,22 @@ mod ids {
         check_sqlx!(&pool, MediaId);
         check_sqlx!(&pool, CaseId);
         check_sqlx!(&pool, NotificationId);
+    }
+
+    #[test]
+    fn distinct_types_do_not_mix() {
+        // Compile-fail doctest also lives in backend/crates/kernel/src/ids.rs.
+        let type_ids = std::collections::HashSet::from([
+            std::any::TypeId::of::<UserId>(),
+            std::any::TypeId::of::<StoryId>(),
+            std::any::TypeId::of::<ChapterId>(),
+            std::any::TypeId::of::<RevisionId>(),
+            std::any::TypeId::of::<CommentId>(),
+            std::any::TypeId::of::<MediaId>(),
+            std::any::TypeId::of::<CaseId>(),
+            std::any::TypeId::of::<NotificationId>(),
+        ]);
+        assert_eq!(type_ids.len(), 8);
     }
 }
 

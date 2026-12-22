@@ -19,6 +19,7 @@
     "ids::uuidv7_version",
     "ids::roundtrip_string",
     "ids::serde_as_string",
+    "ids::distinct_types_do_not_mix",
     "ids::sqlx_roundtrip_uuid",
     "time::serializes_utc_z",
     "time::offset_input_normalised_to_utc",
