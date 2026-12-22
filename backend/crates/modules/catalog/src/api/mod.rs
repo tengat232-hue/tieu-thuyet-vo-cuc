@@ -314,11 +314,15 @@ pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "catalog",
-        routes: |router| router,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::stories::openapi,
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &["catalog.story_not_found", "catalog.chapter_not_found"],
+        error_codes: &[
+            "catalog.story_not_found",
+            "catalog.chapter_not_found",
+            "catalog.bad_slug",
+        ],
     }
 }
