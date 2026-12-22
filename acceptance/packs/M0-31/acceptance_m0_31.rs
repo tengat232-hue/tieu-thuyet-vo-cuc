@@ -680,6 +680,8 @@ mod runtime {
             let (token, task) = start_flush(state);
             let first = dev_cookie(&rand_cookie());
             read(&app, ch, &first).await;
+            // This reader never comes back: only the kept batch can still count the read.
+            read(&app, ch, &dev_cookie(&rand_cookie())).await;
             // pack-lint: allow-sleep at least two flush intervals must fail
             tokio::time::sleep(Duration::from_millis(2_500)).await;
             read(&app, ch, &first).await;
@@ -689,9 +691,9 @@ mod runtime {
                 .execute(t.db.pool())
                 .await
                 .unwrap();
-            wait_for_reads(&t.db, ch, 2).await;
+            wait_for_reads(&t.db, ch, 3).await;
             stop(token, task).await;
-            assert_eq!(chapter_reads(&t.db, ch).await, 2, "each read counts once");
+            assert_eq!(chapter_reads(&t.db, ch).await, 3, "each read counts once");
         })
         .await;
     }
@@ -739,16 +741,28 @@ mod runtime {
                 read(&build_app(old.clone()), ch, &dev_cookie(&rand_cookie())).await;
             }
             read(&build_app(state.clone()), ch, &dev_cookie(&rand_cookie())).await;
-            let (token, task) = start_flush(state);
+            let (token, task) = start_flush(state.clone());
             wait_for_reads(&t.db, ch, 1).await;
             stop(token, task).await;
+
+            // The last flush cannot be tried again: what it loses is reported.
+            sqlx::query("alter table stats.story_stats_daily rename to acc_away")
+                .execute(t.db.pool())
+                .await
+                .unwrap();
+            for _ in 0..2 {
+                read(&build_app(state.clone()), ch, &dev_cookie(&rand_cookie())).await;
+            }
+            let (token, task) = start_flush(state);
+            stop(token, task).await;
+
             let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
             let dropped: Vec<i64> = text
                 .lines()
                 .filter_map(|line| serde_json::from_str::<Value>(line).ok())
                 .filter_map(|line| line["fields"]["dropped"].as_i64())
                 .collect();
-            assert_eq!(dropped, vec![3], "one warning for one flush: {text}");
+            assert_eq!(dropped, vec![3, 2], "one warning for each flush that lost reads: {text}");
         })
         .await;
     }
