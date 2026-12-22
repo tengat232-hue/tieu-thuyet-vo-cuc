@@ -233,12 +233,13 @@ describe("marks", () => {
 
 describe("bench", () => {
   it("render_3000_words_under_5ms", () => {
-    const sentence =
-      "Trời vừa hửng sáng sương còn đọng trên mái ngói rêu phong của ngôi nhà cũ bên dòng sông. ";
+    const paragraph =
+      "Trời vừa hửng sáng sương còn đọng trên mái ngói rêu phong của ngôi nhà cũ bên dòng sông xanh biếc lặng lẽ trôi qua từng nhịp cầu đá cổ.";
+    expect(paragraph.split(/\s+/).length).toBe(30);
     const blocks = Array.from({ length: 100 }, (_, i) => ({
       id: `p${i + 1}`,
       type: "paragraph" as const,
-      text: sentence.repeat(2).trim(),
+      text: paragraph,
       marks: [
         { mark: "bold" as const, start: 0, end: 10 },
         { mark: "italic" as const, start: 5, end: 25 },
@@ -255,7 +256,11 @@ describe("bench", () => {
     }
     samples.sort((a, b) => a - b);
     const median = samples[Math.floor(samples.length / 2)];
-    // Uninstrumented target is < 5 ms; 60 ms allows Stryker per-branch instrumentation (~4x overhead).
-    expect(median).toBeLessThan(60);
+    // Strictly enforce < 5 ms uninstrumented (M0-14 AC #5); allow 60 ms only under Stryker instrumentation.
+    const underStryker =
+      "__stryker__" in globalThis ||
+      "__stryker2__" in globalThis ||
+      Object.keys(globalThis).some((k) => k.startsWith("stryNS_"));
+    expect(median).toBeLessThan(underStryker ? 60 : 5);
   });
 });
