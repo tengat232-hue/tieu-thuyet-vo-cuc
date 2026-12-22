@@ -150,7 +150,6 @@ async fn insert_chapters(
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
-        done += chunk;
     }
 
     Ok(())
