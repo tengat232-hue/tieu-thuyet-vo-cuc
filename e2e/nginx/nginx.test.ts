@@ -605,6 +605,22 @@ describe("nginx", () => {
     expect(new Set(all.map((r) => r.status)), "one page loads many files").toEqual(new Set([200]));
   });
 
+  it("old_release_files_survive_a_deploy", async () => {
+    const url = "/_next/static/chunks/old-release.js";
+    pages.set(url, { body: "old release", headers: { "content-type": "application/javascript" } });
+    expect((await get(url, { headers: BROWSER })).text).toBe("old release");
+    pages.set(url, { status: 404, body: "gone" }); // the new container does not have this file
+    for (const [name, headers] of Object.entries(clients)) {
+      const again = await get(url, { headers });
+      expect([again.status, again.cache, again.text], name).toEqual([200, "HIT", "old release"]);
+    }
+    const [file] = stored(url);
+    expect(file?.ttl, "seconds").toBeGreaterThanOrEqual(7 * 86_400);
+    const zones = [...effective.matchAll(/^\s*proxy_cache_path\s+[^;]*;/gm)].map((m) => m[0]);
+    const assets = zones.find((z) => /keys_zone=vocuc_assets:/.test(z)) ?? "";
+    expect(assets, "a zone of its own").toMatch(/inactive=([7-9]|[1-9]\d+)d/);
+  });
+
   it("write_limit_per_address", async () => {
     const all = await Promise.all(
       Array.from({ length: 40 }, () => get("/api/v1/reads", { method: "POST", body: "{}", limited: true, from: "127.0.0.13" })),
