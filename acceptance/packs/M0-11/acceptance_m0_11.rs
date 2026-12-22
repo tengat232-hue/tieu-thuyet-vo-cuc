@@ -409,13 +409,26 @@ mod seed {
             let items = parsed["stories"].as_array().expect("stories array");
             assert_eq!(items.len(), 5);
 
+            // Exact Zipf s = 1.1 weights (ALGORITHMS-MATH.md Appendix A): w_k = k^(-1.1) / H_N.
+            let raw_zipf: Vec<f64> = (1..=items.len())
+                .map(|rank| (rank as f64).powf(-1.1))
+                .collect();
+            let zipf_norm: f64 = raw_zipf.iter().sum();
+
             let mut sum = 0.0_f64;
             let mut prev = f64::INFINITY;
             let mut slugs = BTreeSet::new();
-            for item in items {
+            for (idx, item) in items.iter().enumerate() {
                 let slug = item["slug"].as_str().expect("slug string");
                 let weight = item["weight"].as_f64().expect("weight f64");
+                assert_eq!(slug, kernel::slugify(slug), "manifest slug must be slugified");
                 assert!(weight > 0.0 && weight <= prev, "Zipf descending weights");
+                let expected = raw_zipf[idx] / zipf_norm;
+                assert!(
+                    (weight - expected).abs() <= 1e-6,
+                    "rank {} expected Zipf(s=1.1) weight {expected:.8}, got {weight:.8}",
+                    idx + 1
+                );
                 prev = weight;
                 sum += weight;
                 slugs.insert(slug.to_owned());
