@@ -1,0 +1,22 @@
+# Compose project "vocuc-test" on the test site (production will use "vocuc", DEPLOYMENT §13). Installed to /srv/vocuc-test/compose.yml by deploy/agent/install.sh.
+# Image references are pinned by digest in /srv/vocuc-test/state.env, written only by the deploy agent.
+# M0-20 extends this file with api, worker and postgres (same rules: limits, health checks, 127.0.0.1 ports).
+name: vocuc-test
+services:
+  web:
+    image: ${VOCUC_WEB_IMAGE:-ghcr.io/tengat232-hue/vocuc-web:main}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.2
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

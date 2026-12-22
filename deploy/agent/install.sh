@@ -9,7 +9,7 @@ install -d -m 755 /srv/vocuc-test
 install -m 755 "$here/vocuc-deploy.sh" /usr/local/bin/vocuc-test-deploy
 restorecon /usr/local/bin/vocuc-test-deploy 2>/dev/null || true
 rm -rf /srv/vocuc-test/bin
-install -m 644 "$here/../compose.yml" /srv/vocuc-test/compose.yml
+install -m 644 "$here/../placeholder/compose.yml" /srv/vocuc-test/compose.yml
 [ -f /srv/vocuc-test/agent.conf ] || install -m 644 "$here/agent.conf.example" /srv/vocuc-test/agent.conf
 install -m 644 "$here/vocuc-test-deploy.service" /etc/systemd/system/vocuc-test-deploy.service
 install -m 644 "$here/vocuc-test-deploy.timer" /etc/systemd/system/vocuc-test-deploy.timer
