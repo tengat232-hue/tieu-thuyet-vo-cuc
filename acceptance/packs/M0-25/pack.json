@@ -1,0 +1,17 @@
+{
+  "module": "M0-25",
+  "critical": false,
+  "written_by": "Antigravity (test-author)",
+  "files": [],
+  "suites": [
+    {
+      "runner": "script",
+      "script": "acceptance/packs/M0-25/acceptance_m0_25.sh"
+    }
+  ],
+  "tests": [
+    "acceptance_m0_25"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}
