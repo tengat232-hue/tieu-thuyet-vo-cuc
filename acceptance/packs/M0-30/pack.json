@@ -23,6 +23,7 @@
     "revalidator::retries_5xx_then_unavailable",
     "revalidator::retries_5xx_then_succeeds",
     "revalidator::retries_timeout_then_unavailable",
+    "revalidator::retries_are_paused",
     "revalidator::rejected_401_no_retry",
     "revalidator::rejected_422_no_retry",
     "revalidator::warm_concurrency_max_4",
