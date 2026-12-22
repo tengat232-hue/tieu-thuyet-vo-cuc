@@ -49,7 +49,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | — | [M0-13](specs/M0-13.md) |
 | M0-32 | API client, generated types, cache tags, error codes | fe | M0-13, M0-09 | — | [M0-32](specs/M0-32.md) |
 | M0-14 | Chapter block renderer | fe | M0-32 | — | [M0-14](specs/M0-14.md) |
-| M0-15 | Story page (ISR) | fe | M0-32 | — | [M0-15](specs/M0-15.md) |
+| M0-15 | Story page (ISR) | fe | M0-17, M0-32 | — | [M0-15](specs/M0-15.md) |
 | M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-15, M0-31, M0-32 | — | [M0-16](specs/M0-16.md) |
 | M0-17 | Revalidation route `POST /api/revalidate` | fe | M0-32 | — | [M0-17](specs/M0-17.md) |
 | M0-19 | Container images (arm64) + release workflow | ops | M0-06, M0-13 | — | [M0-19](specs/M0-19.md) |
