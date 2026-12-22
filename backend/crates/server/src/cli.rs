@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kernel::SystemClock;
-use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker};
+use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_ports};
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
@@ -106,8 +106,9 @@ async fn worker() -> anyhow::Result<()> {
         Arc::clone(&state.clock),
         token.clone(),
     ));
-    run_worker(
+    run_worker_with_ports(
         state.db.clone(),
+        Arc::clone(&state.ports),
         state.registry.job_handlers(),
         WorkerOptions::default(),
         token,
@@ -152,6 +153,48 @@ async fn check() -> i32 {
     }
 }
 
+/// Asks the local server for `/ready` and returns the status line (M0-20). The container has no curl.
+fn ready_status(bind: Option<&str>) -> anyhow::Result<String> {
+    use std::io::{Read, Write};
+    let port = match bind {
+        Some(bind) => bind.parse::<std::net::SocketAddr>()?.port(),
+        None => 8080,
+    };
+    let end = std::time::Instant::now() + Duration::from_secs(3);
+    let left = || {
+        end.checked_duration_since(std::time::Instant::now())
+            .filter(|left| !left.is_zero())
+            .ok_or_else(|| anyhow::anyhow!("no answer within 3 s"))
+    };
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = std::net::TcpStream::connect_timeout(&address, left()?)?;
+    stream.set_write_timeout(Some(left()?))?;
+    stream.write_all(b"GET /ready HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n")?;
+    let mut line = Vec::new();
+    let mut byte = [0; 1];
+    loop {
+        stream.set_read_timeout(Some(left()?))?;
+        if stream.read(&mut byte)? == 0 || byte == *b"\n" {
+            return Ok(String::from_utf8_lossy(&line).trim().to_owned());
+        }
+        line.push(byte[0]);
+    }
+}
+
+fn healthcheck() -> i32 {
+    match ready_status(std::env::var("VOCUC_BIND").ok().as_deref()) {
+        Ok(line) if line.split(' ').nth(1) == Some("200") => 0,
+        Ok(line) => {
+            eprintln!("not ready: {line}");
+            1
+        }
+        Err(e) => {
+            eprintln!("not ready: {e:#}");
+            1
+        }
+    }
+}
+
 /// Entry point; returns the process exit code.
 pub async fn run(args: &[String]) -> i32 {
     match args.get(1).map(String::as_str) {
@@ -185,11 +228,12 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("check") => check().await,
+        Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
+                "usage: vocuc <serve|worker|migrate|openapi|check|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
             );
             2
         }

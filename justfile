@@ -62,7 +62,13 @@ check-drift:
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: e2e not present"; fi
+    if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: frontend/e2e not present"; fi
+    if [ -f e2e/vitest.config.ts ] && [ -n "${VOCUC_TEST_DATABASE_URL:-}" ]; then (cd frontend && pnpm exec vitest run --config ../e2e/vitest.config.ts); else echo "skip: e2e/ic* (set VOCUC_TEST_DATABASE_URL or run just e2e-ic)"; fi
+
+e2e-ic:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    (cd frontend && pnpm exec vitest run --config ../e2e/vitest.config.ts)
 
 seed-test-data:
     #!/usr/bin/env bash
@@ -74,3 +80,22 @@ run-api:
 
 run-worker:
     cd backend && cargo run -p server -- worker
+
+images:
+    docker build --platform linux/arm64 -t vocuc-api:local backend
+    docker build --platform linux/arm64 -t vocuc-web:local frontend
+
+full := "docker compose --env-file .env.full -f deploy/compose.yml"
+
+# The whole stack (M0-20): database, migrations, then everything else.
+up-full:
+    {{full}} up -d --wait postgres
+    {{full}} run --rm migrate
+    {{full}} up -d --wait
+
+# Stops the stack and keeps its data.
+down-full:
+    {{full}} --profile tools down
+
+ps:
+    {{full}} ps
