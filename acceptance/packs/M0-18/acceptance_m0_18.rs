@@ -10,7 +10,7 @@
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use catalog::api::publish_new_chapter;
@@ -30,6 +30,55 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+static LOG_BUF: OnceLock<Arc<Mutex<Vec<u8>>>> = OnceLock::new();
+
+#[derive(Clone)]
+struct BufWriter(Arc<Mutex<Vec<u8>>>);
+
+struct BufGuard(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for BufGuard {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for BufWriter {
+    type Writer = BufGuard;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        BufGuard(Arc::clone(&self.0))
+    }
+}
+
+fn log_buffer() -> &'static Arc<Mutex<Vec<u8>>> {
+    LOG_BUF.get_or_init(|| {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let sub = tracing_subscriber::fmt()
+            .json()
+            .with_max_level(tracing::Level::WARN)
+            .with_writer(BufWriter(Arc::clone(&buf)))
+            .finish();
+        let _ = tracing::subscriber::set_global_default(sub);
+        buf
+    })
+}
+
+fn logs_since(mark: usize) -> String {
+    let buf = log_buffer()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    String::from_utf8_lossy(&buf[mark.min(buf.len())..]).into_owned()
+}
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -266,7 +315,7 @@ impl PageRevalidator for PartialWarmRevalidator {
         self.calls.lock().unwrap().push(Call::Warm(paths.to_vec()));
         Ok(WarmReport {
             ok: 2,
-            failed: vec![("/".to_owned(), 503)],
+            failed: vec![("/__m0_18_warn_probe".to_owned(), 503)],
         })
     }
 }
@@ -299,6 +348,10 @@ mod jobs {
             .expect("publish");
 
             let job_id = latest_job_id(&t.db, "catalog.revalidate_pages").await;
+            let mark_ok = log_buffer()
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .len();
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
@@ -313,6 +366,18 @@ mod jobs {
                     Call::Warm(expected_paths(slug, 2)),
                 ]
             );
+            let ok_logs = logs_since(mark_ok);
+            for line in ok_logs.lines() {
+                if let Ok(v) = serde_json::from_str::<Value>(line) {
+                    let target = v["target"].as_str().unwrap_or("");
+                    let is_catalog = target == "catalog" || target.starts_with("catalog::");
+                    let mentions_warm = line.to_ascii_lowercase().contains("warm");
+                    assert!(
+                        !(v["level"] == "WARN" && is_catalog && mentions_warm),
+                        "unexpected warm WARN on clean warm: {line}"
+                    );
+                }
+            }
 
             // Partial warm failure must still succeed.
             let mut conn = t.db.pool().acquire().await.unwrap();
@@ -335,6 +400,10 @@ mod jobs {
             .unwrap()
             .expect("enqueued");
             drop(conn);
+            let mark_warn = log_buffer()
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .len();
             let partial = Arc::new(PartialWarmRevalidator {
                 calls: Mutex::new(Vec::new()),
             });
@@ -348,6 +417,16 @@ mod jobs {
             )
             .await;
             assert!(s2.finished && !s2.dead, "partial warm must succeed: {s2:?}");
+            let warn_logs = logs_since(mark_warn);
+            let saw_warn = warn_logs.lines().any(|line| {
+                line.contains("\"WARN\"")
+                    && line.contains("/__m0_18_warn_probe")
+                    && line.contains("503")
+            });
+            assert!(
+                saw_warn,
+                "expected WARN log listing /__m0_18_warn_probe (503), got:\n{warn_logs}"
+            );
             assert_eq!(partial.calls.lock().unwrap().len(), 2);
         })
         .await;
