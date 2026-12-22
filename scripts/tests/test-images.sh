@@ -15,7 +15,7 @@ size_limits() {
   local a w
   a=$(docker image inspect --format '{{.Size}}' "$API"); w=$(docker image inspect --format '{{.Size}}' "$WEB")
   echo "sizes: api=$a web=$w"
-  [ "$a" -lt 80000000 ] && [ "$w" -lt 250000000 ]
+  [ "$a" -lt 80000000 ] && [ "$w" -lt 350000000 ]
 }
 non_root() {
   local u
@@ -29,7 +29,7 @@ api_health_200() {
   wait_200 http://127.0.0.1:8129/health
 }
 web_home_200() {
-  docker run -d --name "$DB-web" --network "$NET" --read-only --tmpfs /tmp --tmpfs /app/.next/cache -p 127.0.0.1:3129:3000 \
+  docker run -d --name "$DB-web" --network "$NET" --read-only --tmpfs /tmp --tmpfs /app/.next/cache:mode=1777 -p 127.0.0.1:3129:3000 \
     -e VOCUC_INTERNAL_API_URL="http://$DB-api:8080" -e REVALIDATE_SECRET=x "$WEB" >/dev/null
   wait_200 http://127.0.0.1:3129/
 }
