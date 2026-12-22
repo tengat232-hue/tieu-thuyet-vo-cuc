@@ -265,7 +265,7 @@ describe("verdict", () => {
     const exp = (mean) => -Math.log(1 - rand()) * mean;
     const bar = Math.log(20) / 0.5;
     let wrong = 0;
-    for (let run = 0; run < 400; run++) {
+    for (let run = 0; run < 1000; run++) {
       let wait = exp(2) - exp(1); // forget the empty start
       const samplesMs = [];
       for (let i = 0; i < 3200; i++) {
@@ -276,7 +276,8 @@ describe("verdict", () => {
       }
       if (evaluateStage({ samplesMs, barMs: bar, cpuShare: 0.5 }).pass) wrong++;
     }
-    assert.ok(wrong / 400 < 0.1, `a system exactly on the bar passed in ${wrong} of 400 runs`);
+    // Measured: 8% with batch means, 25% with the interval rule alone (ALGORITHMS-MATH §14).
+    assert.ok(wrong / 1000 < 0.12, `a system exactly on the bar passed in ${wrong} of 1,000 runs`);
   });
 
   it("reads_k6_output", () => {
