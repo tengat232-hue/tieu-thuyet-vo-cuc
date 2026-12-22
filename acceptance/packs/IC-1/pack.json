@@ -30,7 +30,7 @@
   "coder_must_add": [
     "e2e/vitest.config.ts (environment: \"node\", include: [\"ic*/**/*.test.ts\"])",
     "e2e/package.json and e2e/README.md documenting how to run IC suites",
-    "justfile: update `e2e` recipe to run `e2e/ic*/` suites as well as `frontend/e2e`"
+    "justfile: add `e2e-ic` recipe running `e2e/ic*/` unconditionally, and update `e2e` to run `e2e/ic*/` when `VOCUC_TEST_DATABASE_URL` is set (so Playwright-only CI stays green)"
   ],
   "allowed_protected_paths": [
     "justfile"
