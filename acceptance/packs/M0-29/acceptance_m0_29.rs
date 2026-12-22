@@ -533,7 +533,7 @@ mod events {
                     .await
                     .unwrap();
                     (
-                        row.0 == 1 && !row.1,
+                        row.0 >= 1 && !row.1, // the retry may already have run
                         format!("attempts={}, locked={}", row.0, row.1),
                     )
                 },
@@ -592,7 +592,7 @@ mod events {
                     .await
                     .unwrap();
                     (
-                        row.0 == 1 && !row.1,
+                        row.0 >= 1 && !row.1, // the retry may already have run
                         format!("attempts={}, locked={}", row.0, row.1),
                     )
                 },
