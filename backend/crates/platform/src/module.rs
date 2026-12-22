@@ -95,7 +95,7 @@ impl BackgroundTasks {
             match tokio::time::timeout_at(deadline, &mut handle).await {
                 Ok(Ok(())) => {}
                 Ok(Err(err)) => {
-                    tracing::error!(task = name, error = %err, "background task failed")
+                    tracing::error!(task = name, error = %err, "background task failed");
                 }
                 Err(_) => {
                     handle.abort();
