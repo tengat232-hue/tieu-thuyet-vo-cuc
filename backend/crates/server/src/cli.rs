@@ -10,6 +10,19 @@ use tokio_util::sync::CancellationToken;
 
 use crate::modules::MODULES;
 
+fn cache_tags_json() -> String {
+    serde_json::to_string_pretty(&kernel::CacheTag::all_patterns())
+        .unwrap_or_else(|_| "[]".to_owned())
+}
+
+fn error_codes_json() -> anyhow::Result<String> {
+    let registry = Registry::build(MODULES).map_err(anyhow::Error::from)?;
+    let mut codes: Vec<&'static str> = registry.error_codes();
+    codes.sort_unstable();
+    codes.dedup();
+    Ok(serde_json::to_string_pretty(&codes)?)
+}
+
 fn openapi_json() -> String {
     let mut doc = utoipa::openapi::OpenApiBuilder::new()
         .info(
@@ -184,12 +197,36 @@ pub async fn run(args: &[String]) -> i32 {
             println!("{}", openapi_json());
             0
         }
+        Some("cache-tags") => {
+            if args.get(2).map(String::as_str) != Some("--json") {
+                eprintln!("usage: vocuc cache-tags --json");
+                return 2;
+            }
+            println!("{}", cache_tags_json());
+            0
+        }
+        Some("error-codes") => {
+            if args.get(2).map(String::as_str) != Some("--json") {
+                eprintln!("usage: vocuc error-codes --json");
+                return 2;
+            }
+            match error_codes_json() {
+                Ok(out) => {
+                    println!("{out}");
+                    0
+                }
+                Err(e) => {
+                    eprintln!("error-codes failed: {e:#}");
+                    1
+                }
+            }
+        }
         Some("check") => check().await,
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
             );
             2
         }
@@ -326,4 +363,25 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
         })
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_tags_and_error_codes_emit_valid_json() {
+        let tags: Vec<String> = serde_json::from_str(&cache_tags_json()).expect("valid tags JSON");
+        assert!(tags.contains(&"story:{uuid}".to_owned()));
+        assert!(tags.contains(&"home".to_owned()));
+        assert_eq!(tags.len(), kernel::CacheTag::all_patterns().len());
+
+        let raw_codes = error_codes_json().expect("error codes JSON");
+        let codes: Vec<String> = serde_json::from_str(&raw_codes).expect("valid codes JSON");
+        assert!(codes.contains(&"catalog.story_not_found".to_owned()));
+        let mut sorted = codes.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(codes, sorted);
+    }
 }
