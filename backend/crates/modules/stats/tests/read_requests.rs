@@ -123,7 +123,10 @@ async fn every_origin_header_must_be_the_public_origin() {
         (&[""], StatusCode::FORBIDDEN),
         (&["http://truyen.example"], StatusCode::FORBIDDEN),
         (&["https://truyen.example:8443"], StatusCode::FORBIDDEN),
-        (&["https://truyen.example.evil.example"], StatusCode::FORBIDDEN),
+        (
+            &["https://truyen.example.evil.example"],
+            StatusCode::FORBIDDEN,
+        ),
         (&[own, "https://evil.example"], StatusCode::FORBIDDEN),
     ];
     for (origins, expected) in cases {
@@ -145,10 +148,7 @@ async fn a_cookie_that_is_no_device_is_replaced() {
     let mut issued = Vec::new();
     for (cookies, known) in [
         (vec![DEVICE], true),
-        (
-            vec!["theme=dark; vc_dev=AAECAwQFBgcICQoLDA0ODw; a=b"],
-            true,
-        ),
+        (vec!["theme=dark; vc_dev=AAECAwQFBgcICQoLDA0ODw; a=b"], true),
         (vec!["theme=dark", DEVICE], true),
         (vec!["vc_dev=broken; vc_dev=AAECAwQFBgcICQoLDA0ODw"], true),
         (vec!["vc_dev="], false),

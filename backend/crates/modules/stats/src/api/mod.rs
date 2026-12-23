@@ -298,7 +298,13 @@ mod tests {
         let aggregator = Aggregator::with_capacity(3);
         let at = Timestamp::from_offset(time::macros::datetime!(2026-12-20 01:00 UTC));
         let day = date!(2026 - 12 - 20);
-        let read = |viewer: u8| (day, ViewerKey([viewer; 16]), ChapterId::from_uuid(Uuid::nil()));
+        let read = |viewer: u8| {
+            (
+                day,
+                ViewerKey([viewer; 16]),
+                ChapterId::from_uuid(Uuid::nil()),
+            )
+        };
         let beacon = |viewer: u8| ReadBeacon {
             chapter_id: ChapterId::from_uuid(Uuid::nil()),
             viewer: ViewerKey([viewer; 16]),
