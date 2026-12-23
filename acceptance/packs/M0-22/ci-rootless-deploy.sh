@@ -119,6 +119,19 @@ release v2 2; deploy; wait_serves v2
 GOOD="$(as 'cat ~/vocuc/prod/state.env')"
 good() { wait_serves v2; [ "$(as 'cat ~/vocuc/prod/state.env')" = "$GOOD" ] || fail "state.env does not name the good release"; }
 
+step "a broken .env goes back, and only the correction is needed"
+before="$(containers)"; as 'cp -p ~/vocuc/prod/.env ~/good.env'
+broken() { as "cat ~/good.env > ~/vocuc/prod/.env; $1 ~/vocuc/prod/.env"; refused; good; }
+broken 'sed -i "s/^VOCUC_APP_PASSWORD=.*/VOCUC_APP_PASSWORD=not-the-one-in-the-database/"'
+broken 'sed -i "s/^VOCUC_APP_PASSWORD=/VOCUC APP_PASSWORD=/"'   # Compose cannot read it, and quotes the line
+[ "$(containers)" = "$before" ] || fail "a container was replaced"
+broken 'echo API_PORT=3000 >>'   # the port of web: the api cannot start
+grep -qx " 1 600" <<< "$(as 'stat -c %a ~/vocuc/prod/saved/*.env | sort | uniq -c | tr -s " "')" || fail "copies of .env: $(as 'ls -l ~/vocuc/prod/saved')"
+as 'cat ~/good.env > ~/vocuc/prod/.env; echo "# a comment" >> ~/vocuc/prod/compose.yml'
+before="$(containers)"; deploy; wait_serves v2
+[ "$(containers)" = "$before" ] || fail "the saved compose.yml does not mean the same as the live one"
+GOOD="$(as 'cat ~/vocuc/prod/state.env')"
+
 step "the dump can be restored"
 as "$C exec -T postgres createdb -U postgres restored < /dev/null
     cat \"\$(ls -1 ~/vocuc/prod/dumps/*.dump | tail -1)\" | $C exec -T postgres pg_restore -U postgres -d restored --exit-on-error"
@@ -129,15 +142,22 @@ before="$(containers)"; release v3 3 migrate; refused; good
 [ "$(containers)" = "$before" ] || fail "a container was replaced"
 
 step "a broken api and a broken web go back completely, and are not tried again"
-release v4 3 8080; refused; good; before="$(containers)"; deploy; [ "$(containers)" = "$before" ] || fail "the broken release was tried twice"
+release v4 3 8080; V4="$(as 'cd; ~/vocuc/bin/vdocker image inspect --format "{{index .RepoDigests 0}}" $REG/vocuc-api:main')"; refused; good; before="$(containers)"; deploy; [ "$(containers)" = "$before" ] || fail "the broken release was tried twice"
 release v5 3 3000; refused; good; before="$(containers)"; deploy; [ "$(containers)" = "$before" ] || fail "the broken release was tried twice"
 
 step "the site returns after the engine restarts"
 as 'systemctl --user restart docker'; wait_serves v2
 
-step "going back by hand, and staying there"
+step "clean up deletes the broken releases and nothing of others"
 release v6 3; deploy; wait_serves v6
-as '~/vocuc/bin/vocuc-deploy --rollback'; wait_serves v2; deploy; good
+images="$(as '~/vocuc/bin/vdocker image ls --digests')"
+if grep -qF "${V4#*@}" <<< "$images"; then echo "$images"; fail "the images of v4 were kept"; fi
+as '~/vocuc/bin/vdocker image inspect registry:2 > /dev/null' || fail "the image of another container was deleted"
+
+step "going back by hand without the registry, and staying there"
+as '~/vocuc/bin/vdocker stop registry > /dev/null; ~/vocuc/bin/vocuc-deploy --rollback; ~/vocuc/bin/vdocker start registry > /dev/null'
+wait_serves v2; for _ in $(seq 30); do if curl -fsS -o /dev/null "http://$REG/v2/"; then break; fi; sleep 1; done
+deploy; good
 release v7 3; deploy; wait_serves v7
 
 step "no secret in the logs"
