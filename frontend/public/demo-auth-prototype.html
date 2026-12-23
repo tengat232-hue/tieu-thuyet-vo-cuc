@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đăng nhập — Tiểu Thuyết Vô Cực</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3efe6;color:#14181b;font-family:system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:1.5rem}
+.card{width:min(26rem,100%);background:#fffdf7;border:1px solid #e3dcc8;border-radius:1.2rem;padding:2.2rem 2rem;box-shadow:0 24px 60px rgba(11,34,48,.14);text-align:center}
+.logo{width:5.5rem;height:5.5rem;object-fit:contain}
+h1{font-family:Georgia,serif;font-weight:400;font-size:1.9rem;color:#0b2230;margin:.4rem 0 .2rem}
+.sub{color:#777;margin:0 0 1.6rem;font-size:.95rem}
+.tabs{display:flex;background:#efe8d5;border-radius:999px;padding:.3rem;margin-bottom:1.5rem}
+.tabs button{flex:1;border:0;background:transparent;padding:.6rem;border-radius:999px;font:inherit;font-weight:600;color:#666;cursor:pointer;transition:.3s}
+.tabs button.on{background:#0b5a68;color:#fff}
+label{display:block;text-align:left;font-size:.85rem;font-weight:600;color:#444;margin:.9rem 0 .35rem}
+input{width:100%;padding:.85rem 1rem;border:1px solid #d8cfb4;border-radius:.7rem;font:inherit;background:#fff}
+input:focus{outline:2px solid #0b5a68;border-color:transparent}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:.88rem;margin:1rem 0}
+.row a{color:#0b5a68;text-decoration:none}
+.btn{width:100%;background:#0b5a68;color:#fff;border:0;padding:.95rem;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;transition:.3s}
+.btn:hover{background:#084a56}
+.divider{display:flex;align-items:center;gap:1rem;color:#999;font-size:.85rem;margin:1.4rem 0}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:#e3dcc8}
+.social{display:flex;gap:.8rem}.social button{flex:1;padding:.8rem;border:1px solid #d8cfb4;background:#fff;border-radius:999px;font:inherit;font-weight:600;cursor:pointer}
+.foot{color:#888;font-size:.85rem;margin-top:1.4rem;line-height:1.6}
+.hidden{display:none}
+</style></head><body>
+<main class="card">
+<img class="logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjEwMjQiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJnb2xkIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI0YyRDk4QyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiNENEFGMzciLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQTg3RTFGIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJnb2xkTGlnaHQiIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRjdFN0IwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0Q0QUYzNyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0idGVhbCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyRUM0Q0UiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjU1IiBzdG9wLWNvbG9yPSIjMTE5M0E1Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBCNkU3RSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYm9va0NvdmVyIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzExOTNBNSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwQjVBNjgiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJvb2tQYWdlcyIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyRUM0Q0UiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEU3Qzg2Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KCiAgPCEtLSBDcmFuZSAtLT4KICA8cGF0aCBkPSJNIDQzMCAyMDUgTCAzNTAgMjM1IEwgNDM1IDIzMiBaIiBmaWxsPSJ1cmwoI2dvbGQpIi8+CiAgPHBhdGggZD0iTSA0MzUgMjIyIEwgMzY1IDI2OCBMIDQ0NSAyNDUgWiIgZmlsbD0idXJsKCNnb2xkKSIvPgogIDxwYXRoIGQ9Ik0gNDc1IDI0MCBMIDQwNSAyNzUiIHN0cm9rZT0iI0MxOUEzRCIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiIGZpbGw9Im5vbmUiLz4KICA8cGF0aCBkPSJNIDQ5OCAyNDUgTCA0MzIgMjg1IiBzdHJva2U9IiNDMTlBM0QiIHN0cm9rZS13aWR0aD0iOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTSA0MDAgMjE4IEwgNDcyIDE3NiBDIDUwNSAxNTIgNTIwIDEyMiA1MjggOTQgTCA1NDYgODggTCA2NjQgMTEyIEwgNTUwIDEzMCBDIDU0MiAxNTYgNTQ4IDE4MiA1NjggMjAyIEMgNjAyIDIzNCA1NjAgMjU0IDUwNSAyNDcgQyA0NTggMjQxIDQyMiAyMzQgNDAwIDIxOCBaIiBmaWxsPSJ1cmwoI2dvbGQpIi8+CiAgPHBhdGggZD0iTSA0NjggMTg0IEMgNDQ4IDEzMiA0NjggOTYgNTEyIDY4IEMgNTA2IDExNCA1MTYgMTUwIDU0MiAxODAgQyA1MTYgMTk2IDQ5MCAxOTYgNDY4IDE4NCBaIiBmaWxsPSJ1cmwoI2dvbGRMaWdodCkiLz4KICA8cGF0aCBkPSJNIDQ5MiAxNzggQyA0ODIgMTQwIDQ5MCAxMDggNTEyIDg0IiBzdHJva2U9IiNBODdFMUYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CiAgPGNpcmNsZSBjeD0iNTM5IiBjeT0iMTA1IiByPSI2IiBmaWxsPSIjMEIyMjMwIi8+CiAgPHBhdGggZD0iTSA0NjIgMjIgTCA0NzAgNDYgTCA0OTQgNTQgTCA0NzAgNjIgTCA0NjIgODYgTCA0NTQgNjIgTCA0MzAgNTQgTCA0NTQgNDYgWiIgZmlsbD0iI0YyRDk4QyIvPgoKICA8IS0tIEluZmluaXR5IHJpYmJvbiAtLT4KICA8ZyBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgPHBhdGggZD0iTSA1MTIgNDMwIEMgNDAzIDI0NCAxNTUgMjE5IDE1NSA0MzAgQyAxNTUgNjQxIDQwMyA2MTYgNTEyIDQzMCIgc3Ryb2tlPSJ1cmwoI2dvbGQpIiBzdHJva2Utd2lkdGg9IjExMiIvPgogICAgPHBhdGggZD0iTSA1MTIgNDMwIEMgNjIxIDI0NCA4NjkgMjE5IDg2OSA0MzAgQyA4NjkgNjQxIDYyMSA2MTYgNTEyIDQzMCIgc3Ryb2tlPSJ1cmwoI3RlYWwpIiBzdHJva2Utd2lkdGg9IjExMiIvPgogICAgPHBhdGggZD0iTSA1MTIgNDMwIEMgNjIxIDI0NCA4NjkgMjE5IDg2OSA0MzAgQyA4NjkgNjQxIDYyMSA2MTYgNTEyIDQzMCIgc3Ryb2tlPSJ1cmwoI2dvbGQpIiBzdHJva2Utd2lkdGg9Ijk2Ii8+CiAgICA8cGF0aCBkPSJNIDUxMiA0MzAgQyA0MDMgMjQ0IDE1NSAyMTkgMTU1IDQzMCBDIDE1NSA2NDEgNDAzIDYxNiA1MTIgNDMwIiBzdHJva2U9InVybCgjdGVhbCkiIHN0cm9rZS13aWR0aD0iOTYiLz4KICAgIDxwYXRoIGQ9Ik0gMjUwIDMzMCBDIDMwMCAyNjIgNDIwIDI1MiA0NzggMzMwIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjI4IiBzdHJva2Utd2lkdGg9IjE2Ii8+CiAgICA8cGF0aCBkPSJNIDU0NiAzMzAgQyA2MDQgMjUyIDcyNCAyNjIgNzc0IDMzMCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utb3BhY2l0eT0iMC4zIiBzdHJva2Utd2lkdGg9IjE2Ii8+CiAgPC9nPgoKICA8IS0tIE9wZW4gYm9vayAtLT4KICA8cGF0aCBkPSJNIDE3MCA3MDAgQyAyOTAgNjUwIDQyMCA2NTAgNTEyIDcxMiBDIDYwNCA2NTAgNzM0IDY1MCA4NTQgNzAwIEwgODU0IDg4MCBDIDczNCA4MzAgNjA0IDgzMCA1MTIgODkyIEMgNDIwIDgzMCAyOTAgODMwIDE3MCA4ODAgWiIKICAgICAgICBmaWxsPSJ1cmwoI2Jvb2tDb3ZlcikiIHN0cm9rZT0iI0MxOUEzRCIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHBhdGggZD0iTSAyMDUgNzEyIEMgMzEwIDY2OCA0MjUgNjY4IDUxMiA3MjQgQyA1OTkgNjY4IDcxNCA2NjggODE5IDcxMiBMIDgxOSA4NTIgQyA3MTQgODA4IDU5OSA4MDggNTEyIDg2NCBDIDQyNSA4MDggMzEwIDgwOCAyMDUgODUyIFoiCiAgICAgICAgZmlsbD0idXJsKCNib29rUGFnZXMpIiBzdHJva2U9IiNENEFGMzciIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0U4Qzc2NiIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgPHBhdGggZD0iTSAyNDggNzYyIEMgMzM4IDcyNiA0MzIgNzI2IDUwMCA3NzAiLz4KICAgIDxwYXRoIGQ9Ik0gMjQ4IDgwNiBDIDMzOCA3NzAgNDMyIDc3MCA1MDAgODE0Ii8+CiAgICA8cGF0aCBkPSJNIDc3NiA3NjIgQyA2ODYgNzI2IDU5MiA3MjYgNTI0IDc3MCIvPgogICAgPHBhdGggZD0iTSA3NzYgODA2IEMgNjg2IDc3MCA1OTIgNzcwIDUyNCA4MTQiLz4KICA8L2c+CiAgPHBhdGggZD0iTSA1MTIgNzEyIEwgNTEyIDg5MiIgc3Ryb2tlPSIjQzE5QTNEIiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K" alt="">
+<h1>Tiểu Thuyết Vô Cực</h1><p class="sub">Truyện hay, đọc không hồi kết</p>
+<div class="tabs"><button class="on" id="tab-login" onclick="show('login')">Đăng nhập</button><button id="tab-register" onclick="show('register')">Đăng ký</button></div>
+<form id="form-login" onsubmit="return false">
+<label>Email</label><input type="email" placeholder="ban@example.com" autocomplete="email">
+<label>Mật khẩu</label><input type="password" placeholder="••••••••" autocomplete="current-password">
+<div class="row"><label style="margin:0;font-weight:400"><input type="checkbox" style="width:auto" checked> Ghi nhớ đăng nhập</label><a href="#">Quên mật khẩu?</a></div>
+<button class="btn">Đăng nhập</button>
+</form>
+<form id="form-register" class="hidden" onsubmit="return false">
+<label>Tên hiển thị</label><input placeholder="Độc giả vô cực" autocomplete="name">
+<label>Email</label><input type="email" placeholder="ban@example.com" autocomplete="email">
+<label>Mật khẩu</label><input type="password" placeholder="Ít nhất 8 ký tự" autocomplete="new-password">
+<div style="height:1rem"></div><button class="btn">Tạo tài khoản miễn phí</button>
+</form>
+<div class="divider">hoặc</div>
+<div class="social"><button>Google</button><button>Facebook</button></div>
+<p class="foot">Tiếp tục nghĩa là bạn đồng ý với Điều khoản sử dụng và Chính sách riêng tư.</p>
+</main>
+<script>
+function show(which){for(const k of['login','register']){document.getElementById('form-'+k).classList.toggle('hidden',k!==which);document.getElementById('tab-'+k).classList.toggle('on',k===which)}}
+</script></body></html>
