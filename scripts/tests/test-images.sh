@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 API_IMAGE="vocuc-api:test"
 WEB_IMAGE="vocuc-web:test"
-DB_URL="${VOCUC_DATABASE_URL:-postgres://vocuc:vocuc@host.docker.internal:5432/vocuc}"
+DB_URL="${VOCUC_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@host.docker.internal:55432/vocuc_dev}"
 ORIGIN="${VOCUC_PUBLIC_ORIGIN:-http://localhost:3000}"
 
 cleanup() {
@@ -26,6 +26,7 @@ wait_http() {
     return 1
 }
 
+docker compose -f "$ROOT/compose.dev.yml" up -d --wait postgres
 docker build -t "$API_IMAGE" "$ROOT/backend"
 docker build -t "$WEB_IMAGE" "$ROOT/frontend"
 
