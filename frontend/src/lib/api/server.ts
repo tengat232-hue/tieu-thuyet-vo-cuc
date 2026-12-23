@@ -1,5 +1,5 @@
 import type { ApiResult } from "./errors";
-import { apiPath, send, type Operation, type PathParams, type PathsWith, type SuccessBody } from "./request";
+import { sendGet, type Operation, type PathParams, type PathsWith, type SuccessBody } from "./request";
 
 export type { ApiError, ApiResult } from "./errors";
 
@@ -28,12 +28,11 @@ export const serverApi = {
     params: PathParams<Operation<P, "get">>,
     { tags, revalidate }: ServerRequest,
   ): Promise<ApiResult<SuccessBody<Operation<P, "get">>>> {
-    const url = backendOrigin() + apiPath(path, params);
+    const origin = backendOrigin();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      return await send(url, {
-        method: "GET",
+      return await sendGet(origin, path, params, {
         credentials: "omit",
         signal: controller.signal,
         next: revalidate === undefined ? { tags } : { tags, revalidate },

@@ -2,6 +2,7 @@ import type { ApiResult } from "./errors";
 import {
   apiPath,
   send,
+  sendGet,
   type Operation,
   type PathParams,
   type PathsWith,
@@ -19,7 +20,7 @@ export const browserApi = {
     path: P,
     params: PathParams<Operation<P, "get">>,
   ): Promise<ApiResult<SuccessBody<Operation<P, "get">>>> {
-    return send(apiPath(path, params), { method: "GET", credentials: "same-origin" });
+    return sendGet("", path, params, { credentials: "same-origin" });
   },
 
   post<P extends string>(path: P, body: PostBody<P>): Promise<ApiResult<PostResult<P>>> {

@@ -73,3 +73,22 @@ export async function send<T>(url: string, init: RequestOptions): Promise<ApiRes
     envelope?.requestId ?? response.headers.get("x-request-id") ?? undefined,
   );
 }
+
+/** `fetch` resolves these as path segments, encoded or not, and would call another endpoint. */
+const UNSAFE_SEGMENTS = ["", ".", ".."];
+
+/**
+ * GET for both clients. Path parameters come from the address bar: one that would change the
+ * path is answered as not found, without a request.
+ */
+export async function sendGet<T>(
+  origin: string,
+  path: string,
+  params: object,
+  init: RequestOptions,
+): Promise<ApiResult<T>> {
+  if (Object.values(params).some((value) => UNSAFE_SEGMENTS.includes(String(value)))) {
+    return failure("server.not_found", 404);
+  }
+  return send(origin + apiPath(path, params), { ...init, method: "GET" });
+}

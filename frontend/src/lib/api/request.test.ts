@@ -83,6 +83,38 @@ describe("serverApi", () => {
   });
 });
 
+describe.each([
+  ["serverApi", "http://api:8080"],
+  ["browserApi", ""],
+] as const)("path parameters of %s", (client, origin) => {
+  const chapterOf = (slug: string) => {
+    const path = "/api/v1/stories/{slug}/chapters/{number}";
+    const params = { slug, number: 5 };
+    return client === "serverApi" ? serverApi.get(path, params, { tags: ["home"] }) : browserApi.get(path, params);
+  };
+
+  it.each(["", ".", ".."])("%j is not found, without a request", async (slug) => {
+    expect(await chapterOf(slug)).toEqual({
+      ok: false,
+      error: {
+        code: "server.not_found",
+        message: errorMessages["server.not_found"],
+        requestId: undefined,
+        status: 404,
+      },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["...", "a..b"])("%j is sent unchanged", async (slug) => {
+    fetchMock.mockResolvedValueOnce(json({}));
+    expect((await chapterOf(slug)).ok).toBe(true);
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toBe(`${origin}/api/v1/stories/${slug}/chapters/5`);
+    expect(new URL(url, "http://site").pathname).toBe(`/api/v1/stories/${slug}/chapters/5`);
+  });
+});
+
 describe("responses", () => {
   it("a 2xx body that is not JSON is an error, an empty or null one is not", async () => {
     fetchMock
