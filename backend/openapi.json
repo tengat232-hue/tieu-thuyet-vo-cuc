@@ -5,6 +5,41 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/reads": {
+      "post": {
+        "tags": [],
+        "operationId": "post_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadRequest"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Taken; never tells whether the read counts"
+          },
+          "403": {
+            "description": "The Origin header names another site"
+          },
+          "413": {
+            "description": "Body over 1 KB"
+          },
+          "422": {
+            "description": "Malformed beacon"
+          }
+        }
+      }
+    },
     "/api/v1/stories/{slug}": {
       "get": {
         "tags": [],
@@ -211,6 +246,35 @@
             "type": "string"
           }
         }
+      },
+      "ReadRequest": {
+        "type": "object",
+        "required": [
+          "chapterId",
+          "ms",
+          "scrollPct"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ms": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Time on the chapter in milliseconds.",
+            "maximum": 86400000,
+            "minimum": 0
+          },
+          "scrollPct": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How far the reader scrolled, in percent.",
+            "maximum": 100,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "StoryDto": {
         "type": "object",

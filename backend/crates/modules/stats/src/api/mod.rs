@@ -8,9 +8,11 @@ use std::time::{Duration, Instant};
 
 use kernel::{AppError, ChapterId, StoryId, Timestamp};
 use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
-use platform::{Db, ModuleDef};
+use platform::{BackgroundDef, Db, ModuleDef};
 use time::Date;
 use uuid::Uuid;
+
+pub use crate::app::viewer::viewer_key;
 
 pub const MAX_PENDING_ENTRIES: usize = 200_000;
 
@@ -83,6 +85,23 @@ impl Aggregator {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         entries.drain().collect()
+    }
+
+    /// Puts the reads of a failed flush back and returns how many did not fit.
+    pub(crate) fn put_back(&self, reads: Vec<(Date, ViewerKey, ChapterId)>) -> usize {
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut lost = 0;
+        for read in reads {
+            if entries.len() < self.cap {
+                entries.insert(read);
+            } else if !entries.contains(&read) {
+                lost += 1;
+            }
+        }
+        lost
     }
 
     #[must_use]
@@ -250,16 +269,57 @@ const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
     cron_utc: Some("5 17 * * *"),
 }];
 
+const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
+    name: "stats.flush",
+    run: crate::runtime::run,
+}];
+
 #[must_use]
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "stats",
-        routes: |router| router,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::reads::openapi,
         jobs: JOBS,
         subscriptions: &[],
         schedules: SCHEDULES,
-        error_codes: &[],
-        background: &[],
+        error_codes: &["stats.bad_beacon", "stats.bad_origin"],
+        background: BACKGROUND,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::macros::date;
+
+    #[test]
+    fn put_back_keeps_the_cap_and_counts_what_is_lost() {
+        let aggregator = Aggregator::with_capacity(3);
+        let at = Timestamp::from_offset(time::macros::datetime!(2026-12-20 01:00 UTC));
+        let day = date!(2026 - 12 - 20);
+        let read = |viewer: u8| {
+            (
+                day,
+                ViewerKey([viewer; 16]),
+                ChapterId::from_uuid(Uuid::nil()),
+            )
+        };
+        let beacon = |viewer: u8| ReadBeacon {
+            chapter_id: ChapterId::from_uuid(Uuid::nil()),
+            viewer: ViewerKey([viewer; 16]),
+            at,
+        };
+        aggregator.ingest(beacon(1));
+
+        assert_eq!(aggregator.put_back(vec![read(1), read(2)]), 0);
+        assert_eq!(aggregator.len(), 2, "a read that came again counts once");
+        assert_eq!(aggregator.put_back(vec![read(3), read(4), read(5)]), 2);
+        assert_eq!(aggregator.len(), 3);
+        assert_eq!(aggregator.put_back(vec![read(1), read(2), read(6)]), 1);
+
+        let mut kept = aggregator.take();
+        kept.sort_unstable();
+        assert_eq!(kept, vec![read(1), read(2), read(3)]);
     }
 }
