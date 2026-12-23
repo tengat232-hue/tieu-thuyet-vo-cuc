@@ -1,6 +1,6 @@
 # Temporary page until the real web image exists (M0-19).
 # It proves the whole pipeline: merge -> build -> pull on the server -> health check -> verify.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 ARG REVISION=dev
 ARG BUILT_AT=unknown
 LABEL org.opencontainers.image.source="https://github.com/tengat232-hue/tieu-thuyet-vo-cuc" \
