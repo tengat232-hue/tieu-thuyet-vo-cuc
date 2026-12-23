@@ -23,6 +23,8 @@ wait_http() {
         sleep 1
     done
     echo "FAIL: $url did not return 200" >&2
+    docker logs vocuc-api-test >&2 2>&1 || true
+    docker logs vocuc-web-test >&2 2>&1 || true
     return 1
 }
 
@@ -49,6 +51,9 @@ non_root() {
 }
 
 api_health_200() {
+    docker run --rm --add-host=host.docker.internal:host-gateway \
+        -e VOCUC_DATABASE_URL="$DB_URL" -e VOCUC_PUBLIC_ORIGIN="$ORIGIN" \
+        "$API_IMAGE" migrate
     docker run -d --name vocuc-api-test --add-host=host.docker.internal:host-gateway \
         -e VOCUC_DATABASE_URL="$DB_URL" \
         -e VOCUC_PUBLIC_ORIGIN="$ORIGIN" \
