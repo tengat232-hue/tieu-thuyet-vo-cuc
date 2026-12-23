@@ -239,6 +239,7 @@ jobs:
         with:
           tool: cargo-mutants
       - name: cargo mutants --in-diff (tests include the acceptance packs)
+        id: mutants
         if: steps.diff.outputs.rust == 'true'
         env:
           VOCUC_REPO_ROOT: ${{ github.workspace }}
@@ -252,13 +253,23 @@ jobs:
           cd backend
           set +e
           cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
-          echo "cargo-mutants exit code $?"
+          code=$?
+          echo "cargo-mutants exit code $code"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
       - name: mutation score gate (critical 100%, others 85%)
         if: steps.diff.outputs.rust == 'true'
         env:
           HEAD_REF: ${{ github.head_ref }}
+<<<<<<< Updated upstream
         run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+=======
+          EXIT_CODE: ${{ steps.mutants.outputs.exit_code }}
+        run: >-
+          python3 scripts/acceptance/mutation_score.py rust backend/mutants.out
+          --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
+      - uses: actions/upload-artifact@v7
+>>>>>>> Stashed changes
         if: always() && steps.diff.outputs.rust == 'true'
         with:
           name: mutants-out
@@ -408,17 +419,18 @@ jobs:
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
       - name: stryker on changed files
+        id: stryker
         if: steps.diff.outputs.ts == 'true'
         working-directory: frontend
         env:
           CHANGED_FILES: ${{ steps.diff.outputs.files }}
-          HEAD_REF: ${{ github.head_ref }}
           VOCUC_REPO_ROOT: ${{ github.workspace }}
         run: |
           # Next.js folders such as (public) and [story] are glob syntax: unescaped,
           # they match nothing and those files would silently skip the gate.
           mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||; s/[][()]/?/g' | paste -sd, -)
           echo "mutating: $mutate"
+<<<<<<< Updated upstream
           pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
           python3 - "$HEAD_REF" <<'PY'
           import json, re, sys
@@ -466,6 +478,22 @@ jobs:
               sys.exit(1)
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+=======
+          set +e
+          pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json --fileLogLevel info
+          code=$?
+          echo "stryker exit code $code"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+      - name: mutation score gate (critical 100%, others 85%)
+        if: steps.diff.outputs.ts == 'true'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          EXIT_CODE: ${{ steps.stryker.outputs.exit_code }}
+        run: >-
+          python3 scripts/acceptance/mutation_score.py typescript frontend/reports/mutation/mutation.json
+          --log frontend/stryker.log --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
+      - uses: actions/upload-artifact@v7
+>>>>>>> Stashed changes
         if: always() && steps.diff.outputs.ts == 'true'
         with:
           name: stryker-report
