@@ -1,6 +1,7 @@
 //! `AppError`: stable machine code (`<module>.<reason>`), HTTP status,
 //! optional per-field messages. `Display` never includes the source error,
 //! so internal details cannot leak into logs or responses by accident.
+//! `Error::source` gives it to code that reports the cause on purpose.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -63,4 +64,11 @@ impl fmt::Display for AppError {
     }
 }
 
-impl std::error::Error for AppError {}
+impl std::error::Error for AppError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.source.as_ref().map(|cause| {
+            let cause: &(dyn std::error::Error + 'static) = cause.as_ref();
+            cause
+        })
+    }
+}

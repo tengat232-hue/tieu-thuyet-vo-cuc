@@ -1,5 +1,6 @@
 //! Router assembly and middleware stack (BACKEND section 3).
 
+use std::any::Any;
 use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
@@ -10,12 +11,13 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use futures::FutureExt as _;
-use kernel::RequestId;
+use kernel::{AppError, RequestId};
 use platform::{AppState, ModuleDef};
+use tokio_util::sync::CancellationToken;
 use tower_http::compression::CompressionLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 
-use crate::error::envelope;
+use crate::error::{envelope, error_response};
 
 /// Moved to `platform` so modules can read it (M0-31 contract); re-exported here so the
 /// `server::http::ClientIp` path stays valid.
@@ -72,6 +74,15 @@ fn request_id_from(headers: &HeaderMap) -> RequestId {
         )
 }
 
+/// The ID that `request_id_middleware` gave this request.
+fn request_id_of(request: &Request) -> RequestId {
+    request
+        .extensions()
+        .get::<RequestId>()
+        .cloned()
+        .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()))
+}
+
 async fn request_id_middleware(mut request: Request, next: Next) -> Response {
     let request_id = request_id_from(request.headers());
     request.extensions_mut().insert(request_id.clone());
@@ -88,10 +99,8 @@ async fn tracing_middleware(request: Request, next: Next) -> Response {
     let route = request
         .extensions()
         .get::<axum::extract::MatchedPath>()
-        .map_or_else(
-            || request.uri().path().to_owned(),
-            |p| p.as_str().to_owned(),
-        );
+        .map_or("<unmatched>", axum::extract::MatchedPath::as_str)
+        .to_owned();
     let has_cookie = request.headers().contains_key(header::COOKIE);
     let request_id = request
         .extensions()
@@ -133,57 +142,92 @@ async fn client_ip_middleware(
     next.run(request).await
 }
 
-async fn timeout_middleware(request: Request, next: Next) -> Response {
-    let request_id = request
-        .extensions()
-        .get::<RequestId>()
-        .cloned()
-        .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()));
-    match tokio::time::timeout(Duration::from_secs(10), next.run(request)).await {
-        Ok(response) => response,
-        Err(_) => envelope(503, "server.timeout", &request_id),
+/// Ends a request after 10 s, or at once when the server closes after the shutdown drain.
+async fn timeout_middleware(
+    State(closing): State<CancellationToken>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let request_id = request_id_of(&request);
+    tokio::select! {
+        biased;
+        () = closing.cancelled() => envelope(503, "server.timeout", &request_id),
+        response = next.run(request) => response,
+        () = tokio::time::sleep(Duration::from_secs(10)) => {
+            envelope(503, "server.timeout", &request_id)
+        }
     }
 }
 
-async fn body_limit_middleware(request: Request, next: Next) -> Response {
-    let request_id = request
-        .extensions()
-        .get::<RequestId>()
-        .cloned()
-        .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()));
+fn is_json(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|value| value.as_bytes().starts_with(b"application/json"))
+}
+
+/// Gives the envelope to the errors that axum and tower-http answer themselves.
+async fn envelope_middleware(request: Request, next: Next) -> Response {
+    let request_id = request_id_of(&request);
     let response = next.run(request).await;
-    if response.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        envelope(413, "server.body_too_large", &request_id)
-    } else {
-        response
+    let status = response.status();
+    let failed = status.is_client_error() || status.is_server_error();
+    if !failed || is_json(response.headers()) {
+        return response;
     }
+    let code = match status {
+        StatusCode::METHOD_NOT_ALLOWED => "server.method_not_allowed",
+        StatusCode::PAYLOAD_TOO_LARGE => "server.body_too_large",
+        _ => "server.bad_request",
+    };
+    let (mut parts, _) = response.into_parts();
+    // These describe the body that is replaced; the new content type overwrites the old.
+    parts.headers.remove(header::CONTENT_LENGTH);
+    parts.headers.remove(header::CONTENT_ENCODING);
+    let (json, body) = envelope(status.as_u16(), code, &request_id).into_parts();
+    parts.headers.extend(json.headers);
+    Response::from_parts(parts, body)
+}
+
+/// The text of a panic; `panic!` gives a `&str` or a `String`.
+fn panic_text(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<&'static str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("no message")
 }
 
 async fn panic_middleware(request: Request, next: Next) -> Response {
-    let request_id = request
-        .extensions()
-        .get::<RequestId>()
-        .cloned()
-        .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()));
+    let request_id = request_id_of(&request);
     match std::panic::AssertUnwindSafe(next.run(request))
         .catch_unwind()
         .await
     {
         Ok(response) => response,
-        Err(_) => envelope(500, "internal.error", &request_id),
+        Err(panic) => {
+            let cause = anyhow::anyhow!("panic: {}", panic_text(&*panic));
+            error_response(&AppError::internal(cause), &request_id)
+        }
     }
 }
 
 async fn not_found(request: Request) -> Response {
-    let request_id = request
-        .extensions()
-        .get::<RequestId>()
-        .cloned()
-        .unwrap_or_else(|| RequestId(uuid::Uuid::now_v7().to_string()));
+    let request_id = request_id_of(&request);
     envelope(404, "server.not_found", &request_id)
 }
 
 pub fn build_router(state: AppState, modules: &[ModuleDef], extra: Router<AppState>) -> Router {
+    build_closable_router(state, modules, extra, CancellationToken::new())
+}
+
+/// Like [`build_router`]; when `closing` is cancelled, open requests end with a 503 and
+/// no new one starts, so no handler runs on after the background tasks have stopped.
+pub fn build_closable_router(
+    state: AppState,
+    modules: &[ModuleDef],
+    extra: Router<AppState>,
+    closing: CancellationToken,
+) -> Router {
     let mut api = Router::new();
     for module in modules {
         api = (module.routes)(api);
@@ -194,10 +238,10 @@ pub fn build_router(state: AppState, modules: &[ModuleDef], extra: Router<AppSta
         .nest("/api/v1", api)
         .merge(extra)
         .fallback(not_found)
-        .layer(middleware::from_fn(body_limit_middleware))
         .layer(RequestBodyLimitLayer::new(BODY_LIMIT))
-        .layer(middleware::from_fn(timeout_middleware))
+        .layer(middleware::from_fn_with_state(closing, timeout_middleware))
         .layer(middleware::from_fn(panic_middleware))
+        .layer(middleware::from_fn(envelope_middleware))
         .layer(
             CompressionLayer::new()
                 .gzip(true)
