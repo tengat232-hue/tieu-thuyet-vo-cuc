@@ -324,7 +324,11 @@ async fn idle_passes_write_nothing() {
         shutdown.clone(),
     ));
     clock.wait_passes(50).await;
-    assert_eq!(write_attempts(&t.db).await, 4, "two slots and two jobs, once");
+    assert_eq!(
+        write_attempts(&t.db).await,
+        4,
+        "two slots and two jobs, once"
+    );
 
     clock.back.store(true, Ordering::SeqCst);
     clock.wait_passes(3).await;
