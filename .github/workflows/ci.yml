@@ -38,6 +38,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
         run: shellcheck deploy/agent/*.sh deploy/agent/vdocker scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
+      - name: actionlint (every workflow)
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
       - name: compose config
         env: # Compose refuses to start without these (M0-20); the values are dummies.
           VOCUC_PG_SUPERUSER_PASSWORD: ci
@@ -53,7 +55,7 @@ jobs:
         run: |
           docker build --build-arg REVISION=${{ github.sha }} -t vocuc-web:ci deploy/placeholder
           docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:3000:8080 vocuc-web:ci
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' web)" = healthy ] && break; sleep 2
           done
           test "$(curl -fsS http://127.0.0.1:3000/version.txt)" = "${{ github.sha }}"
@@ -173,6 +175,7 @@ jobs:
         run: |
           # packs.py overwrites the installed files with the pack copies, so
           # an edited copy on the branch is never what runs.
+          # shellcheck disable=SC2086 # several ids
           python3 scripts/acceptance/packs.py run $PACK_IDS
 
   check-backend:
@@ -253,6 +256,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
           # cargo-mutants copies only backend/: a symlink to ../testdata
           # would dangle in the copy, so materialize it.
@@ -431,6 +435,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
       - name: stryker on changed files
         id: stryker

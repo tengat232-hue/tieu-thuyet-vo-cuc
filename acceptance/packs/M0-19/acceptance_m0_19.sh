@@ -101,7 +101,7 @@ if be:
     if stages:
         final_img, _, final_lines = stages[-1]
         resolved = aliases.get(final_img.lower(), final_img)
-        is_distroless = "gcr.io/distroless/cc-debian12:nonroot" in resolved
+        is_distroless = "gcr.io/distroless/cc-debian13:nonroot" in resolved
         is_bookworm = "debian:bookworm-slim" in resolved
         if not (is_distroless or is_bookworm):
             fail(f"backend/Dockerfile: final stage must be distroless nonroot or debian:bookworm-slim, got {resolved}")

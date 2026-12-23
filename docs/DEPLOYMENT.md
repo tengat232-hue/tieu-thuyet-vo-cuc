@@ -106,7 +106,7 @@ The rootless engine is a systemd **user** service. It starts at boot because lin
 **Never build on the server.** Compiling Rust and building Next.js would use all 3 cores and several GB of RAM for minutes, starving the live site and the other workloads.
 
 1. **CI (GitHub Actions):** tests run on GitHub's ARM runners (free for public repositories; native ARM, no emulation). A release builds each image for `linux/arm64` (production) and `linux/amd64` (the test site, §13.1), each on a native runner, and pushes them to GHCR under **one tag**, the commit SHA; every machine pulls its own variant.
-2. **Release: manual, by the owner (ADR-046 and its amendments).** `release.yml` runs on demand, refuses a commit whose CI has not passed, and pushes the image to GHCR. The owner then starts the pull-based agent on the server (`deploy/agent/`), which pulls the new digest, recreates the service, waits for its health check, and rolls back on failure. CI never holds SSH keys to the server: the server pulls, nothing pushes in.
+2. **Release: manual, by the owner (ADR-046 and its amendments).** `release.yml` runs on demand, refuses a commit whose CI has not passed, scans the images and pushes them to GHCR. The owner then starts the pull-based agent on the server (`deploy/agent/`), which pulls the new digest, recreates the service, waits for its health check, and rolls back on failure. CI never holds SSH keys to the server: the server pulls, nothing pushes in.
 3. **Deploy procedure** (M0-22, one command `vocuc-deploy`; a release is the pair of api and web images from one commit):
    1. `pull` the new images (no downtime).
    2. If the release has migrations: check the free disk space, take a database dump and read it back. No good dump, no migration.
