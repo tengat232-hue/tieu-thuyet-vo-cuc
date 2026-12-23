@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stories/{slug}": {
         parameters: {
             query?: never;
@@ -78,6 +94,20 @@ export interface components {
             publishedAt: string;
             title: string;
         };
+        ReadRequest: {
+            /** Format: uuid */
+            chapterId: string;
+            /**
+             * Format: int32
+             * @description Time on the chapter in milliseconds.
+             */
+            ms: number;
+            /**
+             * Format: int32
+             * @description How far the reader scrolled, in percent.
+             */
+            scrollPct: number;
+        };
         StoryDto: {
             author: components["schemas"]["AuthorDto"];
             chapters: components["schemas"]["ChapterItemDto"][];
@@ -103,6 +133,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    post_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadRequest"];
+                "text/plain": components["schemas"]["ReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Taken; never tells whether the read counts */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Origin header names another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Body over 1 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Malformed beacon */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_story: {
         parameters: {
             query?: never;
