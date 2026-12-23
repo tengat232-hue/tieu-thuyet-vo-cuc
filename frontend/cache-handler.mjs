@@ -38,7 +38,8 @@ class Store {
 
   async open() {
     try {
-      const build = await fs.readFile(path.join(process.cwd(), ".next/BUILD_ID"), "utf8");
+      const id = await fs.readFile(path.join(process.cwd(), ".next/BUILD_ID"), "utf8");
+      const build = `${id}-${process.env.VOCUC_PUBLIC_INDEXABLE === "true" ? "index" : "noindex"}`;
       this.dir = path.join(this.root, build);
       await fs.mkdir(this.dir, { recursive: true });
       for (const name of await fs.readdir(this.root)) {
@@ -118,9 +119,10 @@ class Store {
     return this.queue;
   }
 
-  async write(name, bytes) {
+  async write(name, bytes, time) {
     const temporary = path.join(this.dir, `${name}.tmp`);
     await fs.writeFile(temporary, bytes);
+    if (time) await fs.utimes(temporary, time / 1000, time / 1000);
     await fs.rename(temporary, path.join(this.dir, name));
   }
 }
@@ -130,6 +132,9 @@ const nameOf = (key) => createHash("sha256").update(key).digest("hex");
 const list = (tags) => (Array.isArray(tags) ? tags : tags ? [tags] : []);
 
 export default class CacheHandler {
+  /** Next.js creates one instance per request, before the render starts. */
+  started = Math.floor(performance.timeOrigin + performance.now());
+
   async get(key, ctx = {}) {
     await store.ready;
     const name = nameOf(key);
@@ -156,7 +161,7 @@ export default class CacheHandler {
   async set(key, data, ctx = {}) {
     await store.ready;
     const name = nameOf(key);
-    const lastModified = Math.floor(performance.timeOrigin + performance.now());
+    const lastModified = this.started;
     await store.change(async () => {
       if (!data) {
         store.remove(name);
@@ -166,7 +171,7 @@ export default class CacheHandler {
       const header = data.headers?.[TAGS_HEADER];
       const tags = [...list(ctx.tags), ...(typeof header === "string" ? header.split(",") : [])];
       const bytes = serialize({ value: data, lastModified, cacheControl: ctx.cacheControl, tags });
-      await store.write(name, bytes);
+      await store.write(name, bytes, lastModified);
       const segment = store.remove(name) ?? "trial";
       store.add(segment, name, bytes.length);
       await store.evict();
