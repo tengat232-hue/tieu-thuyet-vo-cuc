@@ -611,8 +611,14 @@ mod tests {
         };
         let every = |ms| Some(Duration::from_millis(ms));
         let slot = |name: &str, n| Some((name.to_owned(), n));
-        assert_eq!(due_slot(&def(every(60_000), None), 119), slot("k:every:60", 1));
-        assert_eq!(due_slot(&def(every(60_000), None), 120), slot("k:every:60", 2));
+        assert_eq!(
+            due_slot(&def(every(60_000), None), 119),
+            slot("k:every:60", 1)
+        );
+        assert_eq!(
+            due_slot(&def(every(60_000), None), 120),
+            slot("k:every:60", 2)
+        );
         // Shorter than a second: one slot per second.
         assert_eq!(due_slot(&def(every(200), None), 7), slot("k:every:1", 7));
         let hourly = def(None, Some("0 * * * *"));

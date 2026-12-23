@@ -127,7 +127,10 @@ async fn result_needs_the_same_worker_and_an_unfinished_row() {
         assert_eq!(row, (1, Some("other".to_owned()), false, false, None));
         let (attempts, locked_by, finished, dead, error) = state(&t.db, closed).await;
         assert_eq!((attempts, finished, dead), (1, true, false));
-        assert!(locked_by.is_some(), "nothing was changed, not even the lock");
+        assert!(
+            locked_by.is_some(),
+            "nothing was changed, not even the lock"
+        );
         assert_eq!(error.as_deref(), Some("by hand"));
     }
 }
