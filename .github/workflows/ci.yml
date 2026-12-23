@@ -222,9 +222,9 @@ jobs:
       - name: skip when no Rust changed
         id: diff
         run: |
-          git diff origin/main...HEAD -- backend > pr.diff
-          git diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- backend \
+          git -c core.quotePath=false diff origin/main...HEAD -- backend > pr.diff
+          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- backend | tr '\0' '\n' \
             | grep -E '\.rs$' \
             | grep -vE '(^|/)tests/|_test\.rs$' \
             || true)
@@ -372,7 +372,7 @@ jobs:
             echo "skip: frontend/package.json not present"
             exit 0
           fi
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs \
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs | tr '\0' '\n' \
             | grep -E '\.tsx?$|cache-handler\.mjs$' \
             | grep -vE '\.(test|spec)\.tsx?$|\.d\.ts$|\.generated\.tsx?$' \
             || true)
