@@ -116,18 +116,14 @@ services:
         - node
         - -e
         - |
-          const ask = (path, ms) => fetch("http://127.0.0.1:3000" + path, { signal: AbortSignal.timeout(ms) });
-          const main = async () => {
-            if (await ask("/", 10000).then((r) => r.status === 200, () => false)) return 0;
-            const end = Date.now() + 45000;
-            for (let left = 45000; left > 0; left = end - Date.now()) {
-              if (await ask("/api/revalidate", left).then(() => true, () => false)) return 1;
-              await new Promise((next) => setTimeout(next, 1000));
-            }
-            process.kill(-1, "SIGKILL");
-            return 1;
+          const fs = require("fs");
+          const failed = () => {
+            const n = Number(fs.existsSync("/tmp/failed") && fs.readFileSync("/tmp/failed", "utf8")) + 1;
+            fs.writeFileSync("/tmp/failed", String(n));
+            if (n >= 2) process.kill(-1, "SIGKILL");
+            process.exit(1);
           };
-          main().then(process.exit);
+          fetch("http://127.0.0.1:3000/", { signal: AbortSignal.timeout(3000) }).then((r) => r.status === 200 ? (fs.rmSync("/tmp/failed", { force: true }), process.exit(0)) : failed(), failed);
       interval: 10s
       timeout: 75s
       retries: 6

@@ -131,11 +131,11 @@ const store = new Store();
 const nameOf = (key) => createHash("sha256").update(key).digest("hex");
 const list = (tags) => (Array.isArray(tags) ? tags : tags ? [tags] : []);
 
-export default class CacheHandler {
-  /** Next.js creates one instance per request, before the render starts. */
-  started = Math.floor(performance.timeOrigin + performance.now());
+const starts = new Map(); // wrong on purpose: the latest get of the key
 
+export default class CacheHandler {
   async get(key, ctx = {}) {
+    starts.set(key, Math.floor(performance.timeOrigin + performance.now()));
     await store.ready;
     const name = nameOf(key);
     if (!store.trial.has(name) && !store.protected.has(name)) return null;
@@ -161,7 +161,7 @@ export default class CacheHandler {
   async set(key, data, ctx = {}) {
     await store.ready;
     const name = nameOf(key);
-    const lastModified = this.started;
+    const lastModified = starts.get(key) ?? Math.floor(performance.timeOrigin + performance.now());
     await store.change(async () => {
       if (!data) {
         store.remove(name);
@@ -171,7 +171,7 @@ export default class CacheHandler {
       const header = data.headers?.[TAGS_HEADER];
       const tags = [...list(ctx.tags), ...(typeof header === "string" ? header.split(",") : [])];
       const bytes = serialize({ value: data, lastModified, cacheControl: ctx.cacheControl, tags });
-      await store.write(name, bytes, lastModified);
+      await store.write(name, bytes);
       const segment = store.remove(name) ?? "trial";
       store.add(segment, name, bytes.length);
       await store.evict();
