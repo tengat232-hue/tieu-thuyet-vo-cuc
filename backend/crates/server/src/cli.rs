@@ -1,5 +1,8 @@
-//! CLI modes: serve, worker, migrate, openapi, cache-tags, error-codes, check (BACKEND §9).
+//! CLI modes: serve, worker, migrate, openapi, cache-tags, error-codes, check,
+//! seed, publish, add-story (BACKEND §9).
 
+use std::collections::BTreeMap;
+use std::io::Read;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -194,9 +197,10 @@ pub async fn run(args: &[String]) -> i32 {
         Some("check") => report(check().await.context("check failed")),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
+        Some("add-story") => report(add_story(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
             );
             2
         }
@@ -290,51 +294,96 @@ async fn seed(args: &[String]) -> i32 {
     }
 }
 
-async fn publish(args: &[String]) -> anyhow::Result<()> {
-    let mut slug = None;
-    let mut title = None;
-    let mut file = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--story" => {
-                slug = args.get(i + 1).cloned();
-                i += 2;
-            }
-            "--title" => {
-                title = args.get(i + 1).cloned();
-                i += 2;
-            }
-            "--file" => {
-                file = args.get(i + 1).cloned();
-                i += 2;
-            }
-            other => anyhow::bail!("unknown publish argument: {other}"),
-        }
+/// `--name value` pairs. Refuses an option that is unknown, repeated, without a value or missing.
+fn options<'a>(
+    args: &'a [String],
+    required: &[&str],
+    optional: &[&str],
+) -> anyhow::Result<BTreeMap<&'a str, &'a str>> {
+    let known = |arg: &str| required.contains(&arg) || optional.contains(&arg);
+    let mut found = BTreeMap::new();
+    let mut args = args.iter().map(String::as_str);
+    while let Some(name) = args.next() {
+        anyhow::ensure!(known(name), "unknown option: {name}");
+        // `--title --file x`: the title was forgotten, it is not "--file".
+        let value = args
+            .next()
+            .filter(|value| !known(value))
+            .with_context(|| format!("{name} needs a value"))?;
+        anyhow::ensure!(
+            found.insert(name, value).is_none(),
+            "{name} may be given only once"
+        );
     }
-    let slug = slug.ok_or_else(|| anyhow::anyhow!("--story required"))?;
-    let title = title.ok_or_else(|| anyhow::anyhow!("--title required"))?;
-    let file = file.ok_or_else(|| anyhow::anyhow!("--file required"))?;
-    let text = std::fs::read_to_string(&file)?;
+    for name in required {
+        anyhow::ensure!(found.contains_key(name), "{name} is required");
+    }
+    Ok(found)
+}
+
+/// The largest text `--file` takes: 4 MiB.
+const MAX_TEXT_BYTES: u64 = 4_194_304;
+
+/// Reads to the end, but never more than one byte over the limit.
+fn read_text(source: impl Read) -> anyhow::Result<String> {
+    let mut bytes = Vec::new();
+    source.take(MAX_TEXT_BYTES + 1).read_to_end(&mut bytes)?;
+    anyhow::ensure!(
+        bytes.len() as u64 <= MAX_TEXT_BYTES,
+        "the text is larger than 4 MiB"
+    );
+    String::from_utf8(bytes).context("the text is not UTF-8")
+}
+
+/// The chapter in a text file, or on standard input when `file` is `-`.
+fn read_chapter(file: &str) -> anyhow::Result<kernel::BlockDocument> {
+    let text = if file == "-" {
+        read_text(std::io::stdin().lock()).context("cannot read standard input")
+    } else {
+        std::fs::File::open(file)
+            .map_err(anyhow::Error::from)
+            .and_then(read_text)
+            .with_context(|| format!("cannot read {file}"))
+    }?;
     let mut counter = 0_u64;
-    let content = kernel::BlockDocument::from_plain_text(&text, || {
+    Ok(kernel::BlockDocument::from_plain_text(&text, || {
         counter += 1;
         kernel::ParagraphId::new(format!("p{counter}"))
-    });
-    let config = Config::from_env()?;
-    let state = state_from_config(config).await?;
-    let mut conn = state.db.pool().acquire().await?;
-    let story = catalog::api::public_story_by_slug(&mut conn, &slug)
-        .await
-        .map_err(anyhow::Error::from)?
-        .ok_or_else(|| anyhow::anyhow!("catalog.story_not_found"))?;
-    drop(conn);
-    let ctx = kernel::Ctx {
+    }))
+}
+
+fn command_ctx(name: &str) -> kernel::Ctx {
+    kernel::Ctx {
         actor: kernel::Actor::Guest { device: None },
-        request_id: kernel::RequestId("cli-publish".to_owned()),
+        request_id: kernel::RequestId(name.to_owned()),
         now: kernel::Timestamp::now(),
+    }
+}
+
+/// For the person at the keyboard: the error with the fields it names, or with its causes.
+fn explain(error: AppError) -> anyhow::Error {
+    let Some(fields) = &error.fields else {
+        return error.into();
     };
-    let registry = platform::Registry::build(MODULES).map_err(anyhow::Error::from)?;
+    let fields: Vec<String> = fields
+        .iter()
+        .map(|(name, rule)| format!("{name}: {rule}"))
+        .collect();
+    anyhow::anyhow!("{error}: {}", fields.join("; "))
+}
+
+async fn publish(args: &[String]) -> anyhow::Result<()> {
+    let options = options(args, &["--story", "--title", "--file"], &[])?;
+    let title = options["--title"].to_owned();
+    let content = read_chapter(options["--file"])?;
+    let state = state_from_config(Config::from_env()?).await?;
+    let mut conn = state.db.pool().acquire().await?;
+    let story = catalog::api::public_story_by_slug(&mut conn, options["--story"])
+        .await?
+        .context("catalog.story_not_found")?;
+    drop(conn);
+    let ctx = command_ctx("cli-publish");
+    let registry = Arc::clone(&state.registry);
     let (chapter, event_id) = platform::with_tx(&state.db, |conn| {
         Box::pin(async move {
             catalog::api::publish_new_chapter_with_event(
@@ -344,7 +393,7 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
         })
     })
     .await
-    .map_err(anyhow::Error::from)?;
+    .map_err(explain)?;
     println!(
         "{}",
         serde_json::json!({
@@ -354,4 +403,107 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
         })
     );
     Ok(())
+}
+
+async fn add_story(args: &[String]) -> anyhow::Result<()> {
+    let options = options(
+        args,
+        &["--title", "--author", "--chapter-title", "--file"],
+        &["--slug", "--synopsis"],
+    )?;
+    let story = catalog::api::NewStory {
+        slug: options.get("--slug").map(|&slug| slug.to_owned()),
+        title: options["--title"].to_owned(),
+        pen_name: options["--author"].to_owned(),
+        synopsis: options.get("--synopsis").copied().unwrap_or("").to_owned(),
+    };
+    let chapter_title = options["--chapter-title"].to_owned();
+    let content = read_chapter(options["--file"])?;
+    let state = state_from_config(Config::from_env()?).await?;
+    let ctx = command_ctx("cli-add-story");
+    let registry = Arc::clone(&state.registry);
+    let added = platform::with_tx(&state.db, |conn| {
+        Box::pin(async move {
+            catalog::api::add_story(conn, &ctx, &registry, story, &chapter_title, content).await
+        })
+    })
+    .await
+    .map_err(explain)?;
+    println!(
+        "{}",
+        serde_json::json!({
+            "storyId": added.story.id.to_string(),
+            "slug": added.story.slug,
+            "chapterId": added.chapter.id.to_string(),
+            "number": added.chapter.number,
+            "eventId": added.event_id.to_string(),
+        })
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(line: &str) -> Result<BTreeMap<String, String>, String> {
+        let args: Vec<String> = line.split(' ').map(str::to_owned).collect();
+        options(&args, &["--title", "--file"], &["--slug"])
+            .map(|found| {
+                found
+                    .into_iter()
+                    .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                    .collect()
+            })
+            .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn options_are_pairs_in_any_order() {
+        let found = parse("--file - --title --Kiều-- --slug kieu").expect("all options are right");
+        assert_eq!(found["--file"], "-");
+        // A value may look like an option, as long as it is none of this command.
+        assert_eq!(found["--title"], "--Kiều--");
+        assert_eq!(found["--slug"], "kieu");
+        let found = parse("--title a --file b").expect("the slug is optional");
+        assert!(!found.contains_key("--slug"));
+    }
+
+    #[test]
+    fn wrong_options_are_named() {
+        for (line, message) in [
+            ("--title a", "--file is required"),
+            ("--file a", "--title is required"),
+            ("--title a --file", "--file needs a value"),
+            ("--title --file b", "--title needs a value"),
+            ("--title a --slug --file b", "--slug needs a value"),
+            (
+                "--title a --file b --title c",
+                "--title may be given only once",
+            ),
+            ("--title a --file b --sulg c", "unknown option: --sulg"),
+            ("kieu --title a --file b", "unknown option: kieu"),
+        ] {
+            assert_eq!(parse(line), Err(message.to_owned()), "{line}");
+        }
+    }
+
+    #[test]
+    fn text_of_four_mebibytes_is_the_limit() {
+        let limit = 4 * 1024 * 1024;
+        let most = read_text(&vec![b'a'; limit][..]).expect("4 MiB are allowed");
+        assert_eq!(most.len(), limit);
+
+        let mut more = std::io::Cursor::new(vec![b'a'; limit + 100]);
+        let refused = read_text(&mut more).expect_err("one byte more is too much");
+        assert_eq!(refused.to_string(), "the text is larger than 4 MiB");
+        assert_eq!(more.position(), limit as u64 + 1, "the rest is not read");
+    }
+
+    #[test]
+    fn text_must_be_utf8() {
+        assert_eq!(read_text("Kiều\n".as_bytes()).expect("UTF-8"), "Kiều\n");
+        let refused = read_text(&b"Ki\xe1u"[..]).expect_err("not UTF-8");
+        assert_eq!(refused.to_string(), "the text is not UTF-8");
+    }
 }
