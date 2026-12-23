@@ -23,6 +23,11 @@ install -d "$units"
 install -m 700 "$here/vdocker" "$base/bin/vdocker"
 install -m 700 "$here/vocuc-deploy.sh" "$base/bin/vocuc-deploy"
 install -m 600 "$here/../compose.yml" "$root/compose.yml"
+install -d -m 700 "$root/dumps"
+# PostgreSQL runs as another user inside its container and has to read these.
+install -d -m 755 "$root/postgres" "$root/postgres/init"
+install -m 644 "$here/../postgres/postgresql.conf" "$root/postgres/"
+install -m 644 "$here"/../postgres/init/* "$root/postgres/init/"
 [ -f "$root/agent.conf" ] || install -m 600 "$here/agent.conf.example" "$root/agent.conf"
 install -m 644 "$here/vocuc-deploy.service" "$here/vocuc-deploy.timer" "$units/"
 systemctl --user daemon-reload
