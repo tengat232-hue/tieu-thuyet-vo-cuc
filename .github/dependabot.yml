@@ -23,8 +23,19 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
+    ignore:
+      # The types follow the Node version in frontend/.node-version.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Without this, only version 5 is proposed and the security fixes in 4.1
+      # never arrive. Remove it to move to version 5.
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
     groups:
+      # Both must have the same version.
+      stryker:
+        patterns: ["@stryker-mutator/*"]
       # M0-17a relies on how Next.js calls the cache handler: review it alone.
       next:
         patterns: ["next", "eslint-config-next", "react", "react-dom", "@types/react", "@types/react-dom"]
