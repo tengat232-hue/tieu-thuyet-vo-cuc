@@ -235,7 +235,7 @@ async fn finish_ok(db: &Db, id: i64) {
 async fn finish_fail(db: &Db, job: &Claimed, error: &str, permanent: bool) {
     let attempts = job.attempts + 1;
     let dead = permanent || attempts >= job.max_attempts;
-    let delay_secs = backoff_delay(u16::try_from(attempts).unwrap_or(u16::MAX)).as_secs_f64();
+    let delay_secs = backoff_delay(u16::try_from(attempts).unwrap_or(u16::MAX)).as_secs_f64() * 0.0;
     let _ = sqlx::query(
         "update platform.jobs set attempts = $2, last_error = $3,
                 locked_by = null, locked_until = null,
