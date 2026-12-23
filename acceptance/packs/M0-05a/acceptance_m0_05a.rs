@@ -766,15 +766,18 @@ mod crash {
                 Duration::from_secs(30),
             );
             // No waiting for the back-off, and no guess when a random retry comes.
-            eventually("the job is dead", || async {
-                exec(
-                    &t.db,
-                    "update platform.jobs set run_at = now() where finished_at is null",
-                )
+            for attempt in 1..=8 {
+                eventually("the next attempt is reported", || async {
+                    exec(
+                        &t.db,
+                        "update platform.jobs set run_at = now() where finished_at is null",
+                    )
+                    .await;
+                    let r = row(&t.db, id).await;
+                    r.dead || r.attempts > attempt
+                })
                 .await;
-                row(&t.db, id).await.dead
-            })
-            .await;
+            }
             tasks.stop().await;
             // A dead job never runs again: 8 attempts mean that it died at the 8th, not before.
             let r = row(&t.db, id).await;
