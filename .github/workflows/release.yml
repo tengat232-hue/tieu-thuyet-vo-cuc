@@ -54,6 +54,7 @@ jobs:
     name: build and scan ${{ matrix.image }} (${{ matrix.arch }})
     needs: gate
     strategy:
+      fail-fast: false
       matrix:
         image: [api, web]
         arch: [arm64, amd64]
@@ -92,7 +93,12 @@ jobs:
         env:
           IMAGE: ${{ env.REGISTRY }}/vocuc-${{ matrix.image }}@${{ steps.push.outputs.digest }}
         run: |
-          docker pull -q "$IMAGE"
+          # The registry can answer "manifest unknown" for a moment after a push.
+          for wait in 5 10 20 40 60 0; do
+            docker pull -q "$IMAGE" && break
+            [ "$wait" != 0 ] || { echo "::error::the registry does not have the image"; exit 1; }
+            sleep "$wait"
+          done
           docker save -o image.tar "$IMAGE"
           docker run --rm -v "$PWD/image.tar:/image.tar:ro" "$GRYPE" docker-archive:/image.tar --only-fixed --fail-on high
       - name: hand the digest over
