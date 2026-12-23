@@ -88,7 +88,7 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
-            slug: string;
+            slug: number;
             synopsis: string;
             title: string;
             /** Format: int64 */
