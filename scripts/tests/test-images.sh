@@ -6,11 +6,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 API_IMAGE="vocuc-api:test"
 WEB_IMAGE="vocuc-web:test"
-DB_URL="${VOCUC_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@host.docker.internal:55432/vocuc_dev}"
+DB_URL="${VOCUC_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@vocuc-test-postgres:5432/vocuc_dev}"
 ORIGIN="${VOCUC_PUBLIC_ORIGIN:-http://localhost:3000}"
 
 cleanup() {
-    docker rm -f vocuc-api-test vocuc-web-test >/dev/null 2>&1 || true
+    docker rm -f vocuc-api-test vocuc-web-test vocuc-test-postgres >/dev/null 2>&1 || true
+    docker network rm vocuc-test-net >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -28,7 +29,15 @@ wait_http() {
     return 1
 }
 
-docker compose -f "$ROOT/compose.dev.yml" up -d --wait postgres
+docker network create vocuc-test-net >/dev/null 2>&1 || true
+docker rm -f vocuc-test-postgres >/dev/null 2>&1 || true
+docker run -d --name vocuc-test-postgres --network vocuc-test-net \
+    -e POSTGRES_USER=vocuc -e POSTGRES_PASSWORD=vocuc_dev_only -e POSTGRES_DB=vocuc_dev \
+    postgres:18 >/dev/null
+for _ in $(seq 1 60); do
+    docker exec vocuc-test-postgres pg_isready -U vocuc -d vocuc_dev >/dev/null 2>&1 && break
+    sleep 1
+done
 docker build -t "$API_IMAGE" "$ROOT/backend"
 docker build -t "$WEB_IMAGE" "$ROOT/frontend"
 
@@ -51,10 +60,10 @@ non_root() {
 }
 
 api_health_200() {
-    docker run --rm --add-host=host.docker.internal:host-gateway \
+    docker run --rm --network vocuc-test-net \
         -e VOCUC_DATABASE_URL="$DB_URL" -e VOCUC_PUBLIC_ORIGIN="$ORIGIN" \
         "$API_IMAGE" migrate
-    docker run -d --name vocuc-api-test --add-host=host.docker.internal:host-gateway \
+    docker run -d --name vocuc-api-test --network vocuc-test-net \
         -e VOCUC_DATABASE_URL="$DB_URL" \
         -e VOCUC_PUBLIC_ORIGIN="$ORIGIN" \
         -e VOCUC_BIND=0.0.0.0:3001 -p 127.0.0.1:13001:3001 \
@@ -71,7 +80,7 @@ web_home_200() {
 
 read_only_root_ok() {
     docker run -d --name vocuc-api-test --read-only --tmpfs /tmp \
-        --add-host=host.docker.internal:host-gateway \
+        --network vocuc-test-net \
         -e VOCUC_DATABASE_URL="$DB_URL" \
         -e VOCUC_PUBLIC_ORIGIN="$ORIGIN" \
         -e VOCUC_BIND=0.0.0.0:3001 -p 127.0.0.1:13001:3001 \
