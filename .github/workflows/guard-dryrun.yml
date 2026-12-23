@@ -1,0 +1,29 @@
+name: guard dry run (throwaway)
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  dry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: push mode, reads are real, statuses are only printed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: https://example.invalid
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          real=$(command -v gh)
+          printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" POST "*) echo "DRY $*" >> "$RUNNER_TEMP/posts"; exit 0;; esac' "exec $real \"\$@\"" > "$RUNNER_TEMP/bin/gh"
+          chmod +x "$RUNNER_TEMP/bin/gh"
+          PATH="$RUNNER_TEMP/bin:$PATH" python3 scripts/acceptance/guard.py --post-status
+          cat "$RUNNER_TEMP/posts"

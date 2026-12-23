@@ -27,3 +27,6 @@ pub use ids::{CaseId, ChapterId, CommentId, MediaId, NotificationId, RevisionId,
 pub use page::{Cursor, Page, PageRequest};
 pub use text::{char_len_between, normalize_vi, slugify};
 pub use time::Timestamp;
+
+#[path = "é.rs"]
+pub mod accent;
