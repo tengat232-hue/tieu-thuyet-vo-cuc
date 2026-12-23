@@ -32,6 +32,8 @@ interface Page {
   status?: number;
   body?: string;
   delayMs?: number;
+  /** Accepts the request and never answers. */
+  hang?: boolean;
   headers?: Record<string, string>;
 }
 
@@ -56,7 +58,9 @@ const NEXT_HEADERS = {
 function serveWeb(req: http.IncomingMessage, res: http.ServerResponse): void {
   const url = req.url ?? "/";
   web.push({ method: req.method ?? "", url, headers: req.headers });
-  const page = pages.get(url) ?? {};
+  // Like Next.js, a page is the same with every query, unless a test says otherwise.
+  const page = pages.get(url) ?? pages.get(url.split("?")[0] ?? url) ?? {};
+  if (page.hang) return;
   const rsc = req.headers.rsc !== undefined;
   const text = rsc ? `RSC-PAYLOAD ${url}` : (page.body ?? `<html><body>${url} ${"chữ ".repeat(400)}</body></html>`);
   const headers: Record<string, string> = {
@@ -116,6 +120,7 @@ interface Options {
   /** Client address. A test that uses up a limit takes its own, so it cannot disturb the next one. */
   from?: string;
   body?: string;
+  agent?: https.Agent;
 }
 
 function answer(res: http.IncomingMessage, resolve: (a: Answer) => void): void {
@@ -145,7 +150,7 @@ function get(url: string, opts: Options = {}): Promise<Answer> {
         headers,
         rejectUnauthorized: false,
         localAddress: opts.from ?? "127.0.0.1",
-        agent: false,
+        agent: opts.agent ?? false,
       },
       (res) => answer(res, resolve),
     );
@@ -279,8 +284,8 @@ beforeAll(async () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   effective = inContainer("nginx -T 2>/dev/null").toString();
-  // For stale_when_web_down: this entry lives 60 s.
-  expect((await get("/moi-cap-nhat", { headers: BROWSER })).status).toBe(200);
+  // For the stale_when_web_* tests: these entries live 60 s.
+  for (const url of ["/moi-cap-nhat", "/the-loai"]) expect((await get(url, { headers: BROWSER })).status).toBe(200);
   staleReadyAt = Date.now() + 61_000;
 }, 300_000);
 
@@ -444,6 +449,76 @@ describe("nginx", () => {
     }
   });
 
+  it("hidden_chapter_gone_with_any_query", async () => {
+    const url = "/truyen/an/chuong-7";
+    const queries = ["", "?utm_source=zalo", "?fbclid=abc", "?chuong=8", "?_rsc=abc", "?"];
+    pages.set(url, { body: "sẽ bị ẩn" });
+    for (const query of queries) expect((await get(url + query)).text, query).toBe("sẽ bị ẩn");
+    pages.set(url, { status: 404, body: "không còn" });
+    expect((await refresh(url)).status).toBe(404);
+    for (const query of [...queries, "?moi=1"]) {
+      for (const [name, headers] of Object.entries(clients)) {
+        const res = await get(url + query, { headers });
+        expect([query, name, res.status, res.text]).toEqual([query, name, 404, "không còn"]);
+      }
+    }
+    const seen = web.filter((r) => r.url.startsWith(url)).map((r) => r.url);
+    expect(seen, "the first visit and the refresh; web sees no query").toEqual([url, url]);
+  });
+
+  it("other_spellings_have_no_copy", async () => {
+    for (const [odd, plain] of [
+      ["/truyen/kieu-a/chuong-%37", "/truyen/kieu-a/chuong-7"],
+      ["/truyen/kieu-b%2Fchuong-7", "/truyen/kieu-b/chuong-7"],
+      ["/truyen//kieu-c/chuong-7", "/truyen/kieu-c/chuong-7"],
+      ["/truyen/./kieu-d", "/truyen/kieu-d"],
+      ["/truyen/kieu-%65?a=b", "/truyen/kieu-e"],
+      ["/_next/static/chunks%2Fkieu.js", "/_next/static/chunks/kieu.js"],
+    ] as const) {
+      pages.set(odd, { status: 404, body: "địa chỉ lạ" });
+      pages.set(plain, { body: "trang đúng" });
+      const before = web.length;
+      await get(odd);
+      const page = await get(plain);
+      expect([page.status, page.text], `after ${odd}`).toEqual([200, "trang đúng"]);
+      expect(new Set(web.slice(before).map((r) => r.url)), `web never sees ${odd}`).toEqual(new Set([plain]));
+      expect(stored(plain).length, plain).toBe(1);
+    }
+  });
+
+  it("search_queries_stay_separate", async () => {
+    for (const [one, two] of [
+      ["/tim-kiem?q=kiem", "/tim-kiem?q=tien"],
+      ["/bang-xep-hang?ky=tuan", "/bang-xep-hang?ky=thang"],
+    ] as const) {
+      pages.set(one, { body: `kết quả ${one}` });
+      pages.set(two, { body: `kết quả ${two}` });
+      for (const cache of ["MISS", "HIT"]) {
+        for (const url of [one, two]) {
+          const res = await get(url);
+          expect([url, res.cache, res.text]).toEqual([url, cache, `kết quả ${url}`]);
+        }
+      }
+    }
+  });
+
+  it("asset_query_reaches_web_once", async () => {
+    const url = "/_next/static/chunks/query.js";
+    for (let i = 0; i < 50; i++) expect((await get(`${url}?x=${i}`)).status).toBe(200);
+    expect(web.filter((r) => r.url.startsWith(url)).map((r) => r.url)).toEqual([url]);
+  });
+
+  it("zone_sizes_and_timeouts", () => {
+    const zones = [...effective.matchAll(/^\s*proxy_cache_path\s+[^;]*;/gm)].map((m) => m[0]);
+    for (const name of ["vocuc_micro", "vocuc_assets"]) {
+      const zone = zones.find((z) => z.includes(`keys_zone=${name}:`)) ?? "";
+      expect(zone, `${name} must not fill the disk`).toMatch(/\smax_size=\d+[mg]\b/i);
+    }
+    const micro = zones.find((z) => z.includes("keys_zone=vocuc_micro:")) ?? "";
+    expect(micro, "an unread chapter is kept").toMatch(/\sinactive=(24h|1d)\b/);
+    expect(effective).toMatch(/^\s*proxy_connect_timeout\s+2s?;/m);
+  });
+
   it("compressed_hit_passthrough", async () => {
     const url = "/truyen/nen";
     pages.set(url, { body: "Xin chào bạn đọc. ".repeat(300) });
@@ -479,6 +554,11 @@ describe("nginx", () => {
     expect([page.cache, page.headers["content-type"]]).toEqual(["MISS", "text/html; charset=utf-8"]);
     expect((await get(url, { headers: { rsc: "1" } })).text, "never answered from the page cache").toContain("RSC-PAYLOAD");
     expect((await get(url)).text).toContain("<html>");
+    // Next.js redirects an RSC request that has lost its `_rsc` query.
+    const navigation = await get(`${url}?_rsc=abc`, { headers: { rsc: "1" } });
+    expect(navigation.text).toContain("RSC-PAYLOAD");
+    expect(web.at(-1)?.url).toBe(`${url}?_rsc=abc`);
+    expect((await get(`${url}?_rsc=abc`)).text).toContain("<html>");
   });
 
   it("private_and_error_answers_not_stored", async () => {
@@ -563,6 +643,12 @@ describe("nginx", () => {
     expect((await refresh(url)).status, "no password from the allowed address").toBe(200);
   });
 
+  it("refresh_not_limited", async () => {
+    const urls = Array.from({ length: 100 }, (_, i) => `/truyen/lam-moi/chuong-${i + 1}`);
+    const all = await Promise.all(urls.map((url) => refresh(url)));
+    expect(all.filter((r) => r.status !== 200).map((r) => r.status)).toEqual([]);
+  });
+
   it("upstream_sees_real_client", async () => {
     const forged = { "x-real-ip": "203.0.113.9", "x-forwarded-for": "203.0.113.9", "x-request-id": "forged" };
     await get("/api/v1/stories/ip", { headers: forged });
@@ -598,11 +684,19 @@ describe("nginx", () => {
     expect(all.filter((r) => r.status === 429).length).toBe(90 - passed);
   });
 
-  it("assets_not_limited", async () => {
-    const all = await Promise.all(
-      Array.from({ length: 95 }, (_, i) => get(`/_next/static/chunks/${i % 5}.js`, { limited: true, from: "127.0.0.12" })),
-    );
-    expect(new Set(all.map((r) => r.status)), "one page loads many files").toEqual(new Set([200]));
+  it("asset_limit_is_generous", async () => {
+    // Kept connections make this fast enough to pass the rate; 90 stays below the connection limit.
+    const agent = new https.Agent({ keepAlive: true, maxSockets: 90 });
+    const load = (count: number, from: string) =>
+      Promise.all(Array.from({ length: count }, (_, i) => get(`/_next/static/chunks/${i % 5}.js`, { limited: true, from, agent })));
+    try {
+      const reader = await load(300, "127.0.0.12");
+      expect(new Set(reader.map((r) => r.status)), "one page loads many files").toEqual(new Set([200]));
+      const loop = await load(3_000, "127.0.0.15");
+      expect(new Set(loop.map((r) => r.status)), "a loop is stopped").toEqual(new Set([200, 429]));
+    } finally {
+      agent.destroy();
+    }
   });
 
   it("old_release_files_survive_a_deploy", async () => {
@@ -648,6 +742,15 @@ describe("nginx", () => {
     const res = await get("/moi-cap-nhat", { headers: BROWSER });
     expect([res.status, res.cache], "an expired page is better than an error").toEqual([200, "STALE"]);
   }, 90_000);
+
+  it("stale_when_web_hangs", async () => {
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, staleReadyAt - Date.now())));
+    pages.set("/the-loai", { hang: true });
+    const started = Date.now();
+    const res = await get("/the-loai", { headers: BROWSER });
+    expect([res.status, res.cache]).toEqual([200, "STALE"]);
+    expect(Date.now() - started, "milliseconds until the old page came").toBeLessThan(15_000);
+  }, 150_000);
 
   // Last: the web server stops here and does not come back.
   it("web_down_stale_or_maintenance", async () => {
