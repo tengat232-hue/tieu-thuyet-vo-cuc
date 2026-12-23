@@ -103,7 +103,6 @@ services:
       NODE_OPTIONS: --max-old-space-size=1024
       VOCUC_INTERNAL_API_URL: http://api:8080
       REVALIDATE_SECRET: ${VOCUC_REVALIDATE_SECRET:?}
-      VOCUC_PUBLIC_INDEXABLE: ${VOCUC_PUBLIC_INDEXABLE:-false}
       VOCUC_PAGE_CACHE_MB: ${VOCUC_PAGE_CACHE_MB:-2048}
     volumes: ["isr_cache:/app/.next/cache"]
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
