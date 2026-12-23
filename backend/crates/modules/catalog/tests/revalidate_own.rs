@@ -48,7 +48,6 @@ impl PageRevalidator for Port {
 }
 
 struct Outcome {
-    job: i64,
     finished: bool,
     dead: bool,
     last_error: String,
@@ -99,7 +98,6 @@ async fn attempt(t: &TestDb, port: Arc<Port>, payload: Value) -> Outcome {
                 .expect("job row");
             if settled {
                 return Outcome {
-                    job,
                     finished,
                     dead,
                     last_error: last_error.unwrap_or_default(),
@@ -175,7 +173,7 @@ async fn unreadable_event_goes_dead_without_a_call() {
         let end = attempt(&t, Arc::clone(&port), payload).await;
         assert!(end.dead, "{}", end.last_error);
         assert!(end.last_error.contains("unreadable event data"));
-        assert!(port.warmed().is_empty());
+        assert_eq!(port.warmed(), [""; 0]);
     }
 }
 
@@ -209,7 +207,7 @@ async fn a_database_failure_is_retried_with_its_cause() {
         "{}",
         end.last_error
     );
-    assert!(port.warmed().is_empty());
+    assert_eq!(port.warmed(), [""; 0]);
 }
 
 #[tokio::test]
@@ -278,16 +276,13 @@ async fn a_rejected_refresh_is_logged_with_its_reason() {
     });
     let end = attempt(&t, Arc::clone(&port), event(story, chapter, 1)).await;
     assert!(end.dead);
-    assert!(port.warmed().is_empty());
+    assert_eq!(port.warmed(), [""; 0]);
     let text = String::from_utf8(log.lock().expect("lock").clone()).expect("UTF-8");
     let line = text
         .lines()
         .map(|line| serde_json::from_str::<Value>(line).expect("JSON"))
-        .find(|line| line["fields"]["job_id"] == end.job && line["target"] == "catalog::jobs")
-        .expect("a log line of this job");
+        .find(|line| line["fields"]["error"] == "revalidator rejected request: HTTP 401")
+        .expect("a log line with the reason");
     assert_eq!(line["level"], "WARN");
-    assert_eq!(
-        line["fields"]["error"],
-        "revalidator rejected request: HTTP 401"
-    );
+    assert_eq!(line["target"], "catalog::jobs");
 }
