@@ -42,10 +42,7 @@ impl PageRevalidator for Port {
     }
 
     async fn warm(&self, paths: &[String]) -> Result<WarmReport, PortError> {
-        self.warmed
-            .lock()
-            .expect("lock")
-            .extend_from_slice(paths);
+        self.warmed.lock().expect("lock").extend_from_slice(paths);
         self.warm.clone()
     }
 }
@@ -170,7 +167,10 @@ fn page(path: &str) -> String {
 #[tokio::test]
 async fn unreadable_event_goes_dead_without_a_call() {
     let t = TestDb::new().await;
-    for payload in [json!({}), json!({ "data": { "storyId": "không phải uuid" } })] {
+    for payload in [
+        json!({}),
+        json!({ "data": { "storyId": "không phải uuid" } }),
+    ] {
         let port = Port::warming(Ok(WarmReport::default()));
         let end = attempt(&t, Arc::clone(&port), payload).await;
         assert!(end.dead, "{}", end.last_error);
@@ -204,7 +204,11 @@ async fn a_database_failure_is_retried_with_its_cause() {
     let port = Port::warming(Ok(WarmReport::default()));
     let end = attempt(&t, Arc::clone(&port), event(story, chapter, 1)).await;
     assert!(!end.finished, "retry: {}", end.last_error);
-    assert!(end.last_error.contains("catalog.stories"), "{}", end.last_error);
+    assert!(
+        end.last_error.contains("catalog.stories"),
+        "{}",
+        end.last_error
+    );
     assert!(port.warmed().is_empty());
 }
 
@@ -218,10 +222,7 @@ async fn an_unpublished_chapter_without_number_uses_the_number_of_the_event() {
     }));
     let end = attempt(&t, Arc::clone(&port), event(story, chapter, 7)).await;
     assert!(end.finished && !end.dead, "{}", end.last_error);
-    assert_eq!(
-        port.warmed(),
-        [page("/chuong-7"), page(""), "/".to_owned()]
-    );
+    assert_eq!(port.warmed(), [page("/chuong-7"), page(""), "/".to_owned()]);
 }
 
 #[tokio::test]

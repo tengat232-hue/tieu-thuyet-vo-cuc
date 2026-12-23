@@ -131,7 +131,7 @@ async fn worker_refreshes_the_pages_of_a_published_chapter() {
     println!("vocuc publish: {published}");
 
     let mut worker = Running(vocuc(&["worker"]).spawn().expect("start vocuc worker"));
-    let mut next = || {
+    let next = || {
         let request = requests
             .recv_timeout(Duration::from_secs(20))
             .expect("the worker calls the website");
