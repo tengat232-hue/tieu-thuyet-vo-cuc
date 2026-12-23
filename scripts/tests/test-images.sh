@@ -48,8 +48,8 @@ wait_200() {  # <container> <port in the container> <path>: status 200, asked fr
 
 size_limits() {  # decimal megabytes
   local api web
-  api="$(docker image inspect --format '{{.Size}}' "$run-api")"
-  web="$(docker image inspect --format '{{.Size}}' "$run-web")"
+  api="$(docker history --human=false --format '{{.Size}}' "$run-api" | awk '{s+=$1} END {print s}')"
+  web="$(docker history --human=false --format '{{.Size}}' "$run-web" | awk '{s+=$1} END {print s}')"
   echo "api: $api bytes (limit 80000000), web: $web bytes (limit 350000000)"
   [ "$api" -lt 80000000 ] || fail "the api image has $api bytes; it must be below 80000000"
   [ "$web" -lt 350000000 ] || fail "the web image has $web bytes; it must be below 350000000"
@@ -112,6 +112,7 @@ no_env_files_inside() {
 
 docker build -t "$run-api" backend
 docker build -t "$run-web" frontend
+docker run --rm --read-only --label "$run" --entrypoint sh "$run-web" -c 'cd /app/node_modules/.pnpm/sharp@*/node_modules/sharp && node -e "require(\".\")({create:{width:8,height:8,channels:3,background:\"red\"}}).webp().toBuffer().then(b=>console.log(\"ok   sharp on\",process.arch,b.length,\"bytes\"))"; touch /app/server.js 2>&1; ls -ld /app/server.js /app/.next/cache'
 
 name=database
 docker network create "$run" >/dev/null
