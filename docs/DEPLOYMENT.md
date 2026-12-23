@@ -61,7 +61,7 @@ Behind Cloudflare every request arrives from a Cloudflare address. With the glob
 
 ### 3.3 Proxying, caching and resilience
 - `/` → `next`, `/api/v1/` → `api`, `/media/` → `api` static-file handler, cached by nginx for 30 days (immutable file names, hotlink check), keepalive upstreams, HTTP/2, gzip (Cloudflare adds Brotli at the edge).
-- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, TTL by page class (ALGORITHMS-MATH §1), bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. Published edits appear when the refresh job has replaced the copy (seconds). Cache size cap 1 GB on disk.
+- **nginx micro-cache as a safety net** (nginx, unlike Caddy, has a built-in cache): public pages only, valid for 1 h (chapter), 10 min (story, rankings) or 60 s (home), refreshed by events (ALGORITHMS-MATH §1, M0-21), bypass when a session cookie is present, `proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504` and `proxy_cache_lock on`. Effects: during a Next.js restart or crash readers still get the last good page, and a burst of misses for the same new chapter produces one request to Next.js, not hundreds. A published change is visible within seconds, because the worker replaces the stored page; if that refresh is lost, the times above are the limit. Cache size cap 1 GB on disk.
 - Maintenance page: static HTML served by nginx when both `next` and the micro-cache have nothing (`error_page 502 503 504`).
 - Security headers (CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`) set in this server block (they were assigned to Caddy before).
 
@@ -72,7 +72,7 @@ Free today ≈ 9.7 GB RAM; other services keep their share plus room to grow.
 | Service | CPU limit | Memory limit | Settings |
 |---|---|---|---|
 | next | 1.0 | 1.5 GB | Next.js standalone output; Node heap cap ≈ 1 GB; page cache of at most 2 GB (M0-17a) on the `isr_cache` volume, so restarts keep it |
-| api | 0.7 | 512 MB | DB pool 20 |
+| api | 0.7 | 512 MB | DB pool 10 |
 | postgres | 0.7 | 3 GB | see §5.3; `oom_score_adj` lowered so the kernel kills other processes before Postgres |
 | worker | 0.3 | 384 MB | jobs, scheduler, libvips image processing (bounded to 2 images at once), backup trigger (WAL-G runs inside the postgres container) |
 | **Project total** | **2.7** | **≈ 5.4 GB** | nginx is shared and already running; no Redis in v1 (ADR-005) — when added later (ADR-027) it takes 256–512 MB from the margin |

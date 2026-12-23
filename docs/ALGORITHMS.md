@@ -111,7 +111,7 @@ REQUIREMENTS asks for correct counts under concurrency, so exact counting is use
    Both trade correctness for savings we don't need. HyperLogLog is reserved for "unique readers per month" in analytics (ADR-042) if that is ever wanted.
 6. **Anti-inflation** (Release 1, epic E1; M0 counts every deduplicated beacon):
    - a beacon counts only after 80% scroll **and** a dwell time of at least max(20 s, syllables / 1,500 per min), which is six times faster than a fast reader;
-   - each viewer key counts at most 60 reads per hour;
+   - each viewer key counts at most 60 reads per hour. **This is no defence on its own:** a client can ask for a new key with every request, so rankings also limit what one IP prefix adds per chapter and day (#124, specified with E8);
    - the excess is dropped silently, so bots learn nothing.
 
 ## 7. Search
@@ -119,9 +119,9 @@ REQUIREMENTS asks for correct counts under concurrency, so exact counting is use
 | Step | Decision |
 |---|---|
 | Document | `stories.search_doc tsvector`, **written by the catalog application** (not a generated column) from the Rust `normalize_vi` of title (weight A), pen name (B), tags (C) and synopsis (D), using the `simple` configuration |
-| Query | `normalize_vi(q)` in Rust, then `websearch_to_tsquery('simple', …)`, with prefix matching on the last word |
+| Query | `normalize_vi(q)` in Rust, then a query built with `to_tsquery('simple', …)`, because `websearch_to_tsquery` has no prefix matching: all words must match, the last one as a prefix (`:*`) |
 | Index | GIN on `search_doc` (built with `fastupdate=on`); GIN `gin_trgm_ops` on `title_norm` |
-| Typo fallback | used when full-text search returns fewer than 5 results: `word_similarity(q, title_norm) ≥ 0.4` ordered by similarity ("kiem ton" ~ "Kiếm Tôn") |
+| Typo fallback | used when full-text search returns fewer than 5 results. **Each word** of the query is compared with the words of the title, and a minimum share of the words must match (ALGORITHMS-MATH §9) |
 | Ranking | `final = text × (1 + 0.5·pop) × (1 + 0.2·fresh)` |
 
 The ranking terms:
@@ -136,12 +136,12 @@ Why the document is written by the application:
 2. `unaccent()` is not `IMMUTABLE`, so it cannot be used in a generated column or in an index expression.
 3. One Rust normalisation for both the index and the query removes a whole class of "the index says X, the query says Y" bugs.
 
-Cost: GIN lookup O(k log n). At 50,000 stories, the full query is under 10 ms.
+Cost: GIN lookup O(k log n). Target: under 10 ms at 50,000 stories. Not measured yet; the E5 pack measures it, ranking included, because `ts_rank_cd` reads the document of every match.
 
 **Autocomplete (the highest-traffic search: one request per keystroke).** It is served from memory in the API, without the database:
 - **What it stores:** an array of `(title_norm, story_id, popularity)` sorted by `title_norm`. It is rebuilt every 5 minutes and on `catalog.story_*` events. At 50,000 stories × about 60 bytes ≈ 3 MB.
 - **Lookup:**
-  1. A binary search finds the range of titles that start with the prefix, in O(log n), about 16 comparisons.
+  1. A binary search finds the range of entries that start with the prefix, in O(log n), about 16 comparisons. Each title has one entry per word start, so "cuc" finds "Vô Cực"; matches at the start of the title and matches with the right accents rank higher.
   2. The top 8 by popularity come from a bounded heap over that range.
 - **Short prefixes:** the range can be large, so the top 8 for every prefix of 1–2 normalised characters is precomputed. That is at most 37² ≈ 1,400 lists.
 - **Result:** answers in microseconds instead of milliseconds, and it keeps about 95% of search traffic away from PostgreSQL.

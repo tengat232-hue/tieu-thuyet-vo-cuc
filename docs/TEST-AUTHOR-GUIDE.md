@@ -38,7 +38,7 @@ acceptance/packs/<ID>/
 | `critical` | `true` for the critical modules (M0-05, 07, 12, 14, 23, 28, 29, 31): the mutation gate is 100% |
 | `written_by` | your agent name |
 | `files` | `[{ "src": "<file in the pack>", "dest": "<path in the repo>" }]` |
-| `suites` | how to run them; `runner` is one of `cargo` (needs `package`, `test_target` = the test file's stem), `script` (one bash script = one test) |
+| `suites` | how to run them; `runner` is one of `cargo` (needs `package`, `test_target` = the test file's stem), `script` (one bash script = one test, named after the file), `vitest` or `playwright` (need `test_files`) |
 | `tests` | **every** test name exactly as the runner reports it; for cargo that is `module::test_name`. CI fails if any listed test is missing, ignored or failed |
 | `coder_must_add` | what the coder must add for your tests to compile: dev-dependencies, root re-exports, `publish = false`, and so on |
 | `allowed_protected_paths` | protected paths this module legitimately creates or edits, e.g. `"justfile"` or `"frontend/vitest.config.*"`. Keep it minimal. Never list `.github/**`, `acceptance/**` or `testdata/**` |
@@ -46,7 +46,7 @@ acceptance/packs/<ID>/
 **Where test files go**
 - **Rust:** `backend/crates/<crate>/tests/acceptance_<id>.rs`, e.g. `acceptance_m0_05.rs`. One file per module; group tests in `mod` blocks named after the spec's test names (`blocks::golden_roundtrip`). Start the file with `#![allow(clippy::pedantic)]`. It must be `rustfmt --edition 2024` clean and pass `clippy -D warnings` (default lints).
 - **Fixtures:** `backend/crates/<crate>/tests/fixtures/<area>/`.
-- **Frontend (M0-13 and later):** the runner support does not exist yet. The first frontend test author adds `vitest` and `playwright` runners to `scripts/acceptance/packs.py` (parse their JSON reporters; name = `describe > title`, plus ` [project]` for Playwright) and proves them on the `verify/` branch (§6).
+- **Frontend:** use the runners `vitest` and `playwright` (suite key `test_files`; name = `describe > title`, for Playwright plus ` [project]`). Copy the structure of `acceptance/packs/M0-13/pack.json`.
 
 **Shared helpers.** Read vector files at run time from `VOCUC_REPO_ROOT` (fallback `CARGO_MANIFEST_DIR/../../..`), never with `include_str!`. Integration tests read `VOCUC_TEST_DATABASE_URL` and panic if it is missing.
 
@@ -68,7 +68,8 @@ Use the four packs on `main` as worked examples (`M0-28`, `M0-07`, `M0-03`, `M0-
    - anything a lazy parser would accept.
 7. **Security rules from the spec:** values or secrets never printed; HTML stays plain text; the app pool never uses the migrator URL; and so on.
 8. **Resource budgets.** The server is small (3 cores, shared), so waste is a defect:
-   - **Complexity:** an 8× larger input may take at most 24× the time; take the best of 5 runs to resist noise.
+   - **Complexity:** measure at least three sizes, best of 5 runs each, and fit the slope of log(time) against log(size): at most 1.25 for a linear or n·log n algorithm. (The older rule, 8× input in at most 24× time, lets O(n^1.5) pass; packs written before 2026-12-22 keep it.)
+   - **Formulas:** besides the vectors, one test of the result the formula is meant to deliver, for example "a story nobody reads does not reach the top".
    - **Limits from ALGORITHMS.md and the spec:** pool sizes, query counts per request, payload sizes, connections per test database, creation times.
    - **Fail fast:** nothing hangs; put a timeout on every network wait.
 9. **Real dependencies:** integration tests use real PostgreSQL (`TestDb` from M0-04), not mocks.

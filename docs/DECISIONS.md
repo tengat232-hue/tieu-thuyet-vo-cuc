@@ -155,6 +155,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Decision.** PostgreSQL full-text search (`simple` configuration + `unaccent`) on a generated column, plus `pg_trgm` similarity for typos, behind a `SearchIndex` port.
 
+**Amendment (2026-12-22, #122).** The document is **written by the catalog application**, not by a generated column: generated columns cannot read other tables, and `unaccent` is not immutable (ALGORITHMS §7).
+
 **Revisit when** the catalog passes ~50,000 stories or search p95 exceeds 200 ms → Meilisearch adapter.
 
 ## ADR-014 — Media
@@ -418,7 +420,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Decision.**
 - **Every hot-path algorithm is recorded in [ALGORITHMS.md](ALGORITHMS.md)** with its cost on this machine and the threshold for changing it; proofs and parameter estimation are in [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md), and each result has a named property test.
 - **Reader requests only read precomputed data**; aggregation, sorting of large sets and external calls run in jobs.
-- **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; hourly stats for hot ranking; Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
+- **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; decayed scores for hot ranking, without an hourly table (ALGORITHMS-MATH §3; amended 2026-12-22, #122); Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
 - **Corrections** to DATA-MODEL, BACKEND, M0-03, M0-21 and M0-26 are listed in ALGORITHMS §14.
 
 ## ADR-045 — Media for every format

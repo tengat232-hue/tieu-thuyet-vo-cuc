@@ -107,7 +107,7 @@ L_k = log₂ Σ_e w_e · 2^((t_e − t₀)/H), so that S_k(t) = 2^(L_k − (t �
 
 **Consequences:**
 1. **No hourly table:** each story stores five f64 values (L_reads, L_follows, L_comments, L_ratings, L_chapters).
-2. **O(1) per flush:** a batch of weight W at time t updates L ← lse₂(L, log₂ W + (t − t₀)/H), where lse₂(a, b) = max(a, b) + log₂(1 + 2^(−|a − b|)). This is numerically stable, and an empty sum is L = −∞.
+2. **O(1) per flush:** a batch of weight W at time t updates L ← lse₂(L, log₂ W + (t − t₀)/H), where lse₂(a, b) = max(a, b) + log₂(1 + 2^(−|a − b|)). This is numerically stable. An empty sum is L = −∞, and it needs its own case: **if one side is −∞, the result is the other side** (the formula would give −∞ − (−∞) = NaN).
 3. **Weights apply at query time** (the ω_k), so the admin weight preview (API `POST /admin/rankings/preview`) is exact without history.
 4. **Numerical range:** with H = 12 h, (t − t₀)/H grows by 730 a year. An f64 holds about 10³⁰⁸, and the log domain never overflows, so precision is about 10⁻¹² for centuries.
 
@@ -116,6 +116,8 @@ L_k = log₂ Σ_e w_e · 2^((t_e − t₀)/H), so that S_k(t) = 2^(L_k − (t �
 **Chapter freshness and gaming.** A chapter counts as an event of weight ω_chapters only if it has at least 1,000 words, and at most once per 6 hours (the existing rule). Its influence is bounded:
 - the decayed sum of an event stream with at most one event every 6 hours is at most Σ_{j≥0} 2^(−6j/12) = 1 / (1 − 2^(−1/2)) ≈ 3.41 events' worth;
 - so no publishing pattern can raise S_chapters above 3.41·ω_chapters. ∎
+
+**One reader, one vote.** Only the first follow, rating or comment of a user on a story adds to the score. Otherwise following and unfollowing in a loop raises it without limit.
 
 **New-story boost.** At first publish, add a prior event of weight b. It fades smoothly (half after 12 h, about 1/16 after two days) instead of switching off after 7 days.
 
@@ -139,7 +141,7 @@ E[μ_s | data] = (n·x̄/σ² + m/τ²) / (n/σ² + 1/τ²) = (Σr + C·m) / (n 
 So the "Bayesian average with C = 10" is the posterior mean of a normal model, and **C should be estimated from the data rather than fixed**:
 - σ² is the pooled within-story variance: Σ_s (Σr² − (Σr)²/n_s) / Σ_s (n_s − 1);
 - τ² is the between-story variance: Var_s(x̄_s) − mean_s(σ²/n_s), method of moments, over stories with n ≥ 5;
-- **C = clamp(σ²/τ², 3, 50)**, recomputed nightly, logged, and shown in the admin preview.
+- **C = clamp(σ²/τ², 3, 50)**, and C = 50 when τ² ≤ 0 or fewer than two stories have n ≥ 5 (this also covers 0/0): when the data show no difference between stories, every mean stays close to m. Recomputed nightly, logged, and shown in the admin preview.
 
 **Data structure consequence:** `story_counters` keeps `rating_count`, `rating_sum` **and `rating_sq_sum`**. Variances are then O(1) per story, with no scan of the ratings.
 
@@ -159,6 +161,8 @@ W⁻(k, n) = (p̂ + z²/2n − z·√(p̂(1 − p̂)/n + z²/4n²)) / (1 + z²/n
 - votes = likes + reports + 1 (the +1 keeps a new comment with 0 likes at W⁻ = 0);
 - stored in `comments.wilson_lb`, updated in the same statement as the like counter;
 - index `(chapter_id, wilson_lb DESC, id)`.
+
+**Release 2 (#126):** the bound alone keeps old comments on top, because nobody sees the new ones. The order also needs age or the number of views; to be chosen with real data.
 
 **Property test:** `wilson::monotone_in_likes` and `wilson::small_sample_penalised` (3/3 < 95/100).
 
@@ -185,11 +189,13 @@ This covers both places where it is used:
 
 Reading progress per (user, story) is a last-writer-wins register. Its value is (chapter, paragraph, updated_at, device). The merge keeps the maximum by the key (updated_at, device), compared lexicographically.
 
-Taking a maximum under a total order is **commutative, associative and idempotent** (a join-semilattice). So merging a guest's local progress at login (`POST /me/progress/merge`) gives the same result in any order, however many times it is retried, and from any number of devices. ∎
+Taking a maximum under a total order is **commutative, associative and idempotent** (a join-semilattice). So merging gives the same result in any order and however often it is retried, **if a retry carries the same key**. ∎
 
-**Clock skew.** Client clocks are untrusted. The server stores updated_at = min(client time, server now + 5 min). A phone whose clock is wrong by days cannot pin its progress forever, because a value at most 5 minutes in the future loses to any write made more than 5 minutes later.
+**Clock skew.** Client clocks are untrusted. An earlier version stored min(client time, server now + 5 min) and called the merge idempotent. **That was wrong (#128):** for a phone whose clock is ahead, a retry 20 minutes later gets a time 20 minutes later, and overwrites what another device wrote in between.
 
-**Property test:** `progress::merge_is_semilattice`: random sets of updates merged in random orders and groupings give equal results, and merging a value with itself changes nothing.
+**Rule (E6):** the client sends the time of the update **and** its current clock. The server stores server_now − max(0, client_now − client_updated_at). A constant clock error cancels out, so a retry lands on the same moment, up to the difference in network delay. The value itself is the last part of the key, so equal times have one fixed order too. If the E6 property test shows that the network delay matters, the server stores update ids instead.
+
+**Property test:** `progress::merge_is_semilattice`: random sets of updates with random arrival times, retries and constant clock errors, merged in random orders and groupings, give equal results.
 
 ## 8. Recommendations: significance before similarity
 
@@ -213,7 +219,9 @@ G² = 2·(Σ k·ln k − Σ rows·ln rows − Σ cols·ln cols + U·ln U), where
 
 LLR is cheap: four logarithms per pair, which is negligible next to the counting.
 
-**Memory bound (theorem).** The number of distinct pairs is at most Σ_u C(min(k_u, 50), 2) ≤ 1,225·U. The 2,000,000-pair cap is therefore reached only when more than about 1,600 heavy readers are active. Evicting pairs with a count of 1 first only removes pairs that step 1 would reject anyway.
+**Counting (Release 2, #126).** Pairs are counted one story a at a time: read the readers of a, count the other stories in their lists, keep the best, forget the rest. This is exact and needs memory for one story only. The cap and eviction below are not used: evicting pairs with a count of 1 also removes pairs that would have grown later.
+
+**Bound on the number of pairs (theorem).** The number of distinct pairs is at most Σ_u C(min(k_u, 50), 2) ≤ 1,225·U.
 
 **Property test:** `recs::llr_rejects_popular_by_chance` (U = 100,000: 30,000/30,000/9,000 rejected, 30,000/30,000/9,300 and 300/300/200 kept), `recs::min_cooccurrence_floor` (3/3/2 rejected by the floor) and `recs::llr_matches_reference` (known tables).
 
@@ -229,9 +237,12 @@ sim(n) = (n + 1 − 3) / (n + 1 + 3) = **(n − 2) / (n + 4)**
 
 A fixed threshold of 0.4 tolerates one typo only in words of 6 or more letters. Vietnamese syllables are short (2–7 letters), so a fixed threshold is wrong.
 
-**Decision:** an adaptive threshold t(n) = max(0.25, (n − 2)/(n + 4) − 0.05), where n is the length of the longest word in the normalised query, using `word_similarity`. Results are ordered by similarity, then by popularity.
+**Decision (corrected 2026-12-22, #125):** the threshold t(n) = max(0.25, (n − 2)/(n + 4) − 0.05) holds **for one word**, with n its length. The first version applied it to a whole query with the length of its longest word. That finds unrelated titles, because one common word is enough: `word_similarity` gives 0.31 for "toan chuc cao thu" / "toan nang phap su" and 0.43 for "vo cuc" / "vo dich".
+- Each word of the query is compared with the words of the title, and a minimum share of the words must match. The share is chosen on a labelled set of queries (E5), not by formula.
+- Words of up to 3 letters must match exactly: "tn" and "ton" share 1 of 6 trigrams, so no threshold separates a typo from another word.
+- Results are ordered by similarity, then by popularity.
 
-**Property test:** `search::one_typo_found` for generated typos at every length from 4 to 10, and `search::unrelated_not_found` (a random title at least 3 edits away is not returned in the top 5).
+**Property test:** `search::one_typo_found` for generated typos in one word at every length from 4 to 10, and `search::unrelated_not_found` (titles that share only one common word with the query, the two pairs above included, are not returned).
 
 ## 10. Rate limiting: GCRA equals a token bucket
 
