@@ -470,8 +470,74 @@ impl PageRevalidator for ScriptedRevalidator {
     }
 }
 
+/// Notes, for each port call, whether the pool ever became idle during it.
+struct IdlePoolProbe {
+    pool: sqlx::PgPool,
+    idle: Mutex<Vec<(&'static str, bool)>>,
+}
+
+impl IdlePoolProbe {
+    /// A connection goes back to the pool shortly after it is dropped, and the test's own
+    /// polling borrows one for a moment, so this waits for one idle instant (2 s at most).
+    async fn note(&self, call: &'static str) {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let idle = loop {
+            if self.pool.size() as usize == self.pool.num_idle() {
+                break true;
+            }
+            if Instant::now() > deadline {
+                break false;
+            }
+            // pack-lint: allow-sleep polling the pool with a 2 s deadline
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        };
+        self.idle.lock().unwrap().push((call, idle));
+    }
+}
+
+#[async_trait::async_trait]
+impl PageRevalidator for IdlePoolProbe {
+    async fn revalidate(&self, tags: &[CacheTag]) -> Result<u32, PortError> {
+        self.note("revalidate").await;
+        Ok(u32::try_from(tags.len()).unwrap_or(0))
+    }
+
+    async fn warm(&self, paths: &[String]) -> Result<WarmReport, PortError> {
+        self.note("warm").await;
+        Ok(WarmReport {
+            ok: u32::try_from(paths.len()).unwrap_or(0),
+            failed: Vec::new(),
+        })
+    }
+}
+
 mod jobs {
     use super::*;
+
+    /// The worker's pool has as many connections as job slots. A handler that keeps one
+    /// while it waits for the website stops the scheduler and the other jobs (#189).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn no_connection_held_during_port_calls() {
+        run_with_timeout("jobs::no_connection_held_during_port_calls", async {
+            let f = two_chapter_story("giu-ket-noi").await;
+            let job_id = enqueue_event(&f.t.db, f.story, f.ch2, f.author, 2).await;
+            let probe = Arc::new(IdlePoolProbe {
+                pool: f.t.db.pool().clone(),
+                idle: Mutex::new(Vec::new()),
+            });
+            let ports = Arc::new(Ports {
+                page_revalidator: Arc::clone(&probe) as Arc<dyn PageRevalidator>,
+            });
+            let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
+            assert!(state.finished, "{state:?}");
+            assert_eq!(
+                *probe.idle.lock().unwrap(),
+                [("revalidate", true), ("warm", true)],
+                "the handler must release its database connection before it calls the port"
+            );
+        })
+        .await;
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn revalidate_then_warm_order() {
