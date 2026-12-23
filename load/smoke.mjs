@@ -38,16 +38,14 @@ function local(name, fallback) {
   return url;
 }
 
-/** Runs a program and resolves with its exit code and stdout; its stderr is shown. */
-function run([command, ...args], { env = {}, input = "" } = {}) {
+/** Runs a program and resolves with its exit code and stdout; its stderr is shown. `stdin` is an open file. */
+function run([command, ...args], { env = {}, stdin = "ignore" } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "inherit"] });
+    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: [stdin, "pipe", "inherit"] });
     let stdout = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.stdin.on("error", () => {}); // a program that ends without reading its input
     child.on("error", reject);
     child.on("close", (code) => resolve({ code, stdout }));
-    child.stdin.end(input);
   });
 }
 
@@ -81,11 +79,15 @@ async function stories() {
   return JSON.parse(fs.readFileSync(MANIFEST, "utf8")).stories;
 }
 
-async function publish(slug) {
-  const text = "Chương thử tải. ".repeat(500);
+/** Publishes one chapter. The text goes through stdin, because the container cannot read a file of this machine. */
+async function publish(slug, folder) {
+  const file = path.join(folder, "chapter.txt");
+  fs.writeFileSync(file, "Chương thử tải. ".repeat(500));
+  const stdin = fs.openSync(file, "r");
   const args = ["publish", "--story", slug, "--title", "Chương thử tải", "--file", "/dev/stdin"];
-  const { code } = await run([...VOCUC, ...args], { input: text });
-  if (code !== 0) throw new Error("vocuc publish failed");
+  const { code } = await run([...VOCUC, ...args], { stdin });
+  fs.closeSync(stdin);
+  return code === 0;
 }
 
 /** Returns what is wrong, or "" when the scenario ran without an error. */
@@ -101,12 +103,14 @@ async function scenario(name, baseUrl, slug, folder) {
   };
   const flags = ["run", "--quiet", "--no-usage-report", "--vus", "5", "--duration", "30s", "--out", `json=${raw}`];
   const k6 = run([K6, ...flags, path.join(HERE, `${name}.js`)], { env });
+  let published = true;
   if (name === "l4-spike") {
     await new Promise((resolve) => setTimeout(resolve, wait));
-    await publish(slug);
+    published = await publish(slug, folder);
   }
   const { code, stdout } = await k6;
   console.log(`== ${name}: k6 exit code ${code}\n${stdout}`);
+  if (!published) return "vocuc publish failed";
   if (code !== 0) return `k6 exit code ${code}`;
   const report = JSON.parse(stdout);
   if (report.requests === 0 || report.failed !== 0) return `${report.failed} of ${report.requests} requests failed`;
