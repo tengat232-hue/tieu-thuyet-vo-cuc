@@ -4,10 +4,11 @@ use std::collections::BTreeMap;
 
 use axum::Json;
 use axum::extract::{Path, State};
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use kernel::{AppError, RequestId, Timestamp};
 use platform::AppState;
+use platform::http::error_response;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -80,19 +81,6 @@ pub(crate) fn valid_slug(slug: &str) -> bool {
         && slug
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-}
-
-pub(crate) fn error_response(err: &AppError, request_id: &RequestId) -> Response {
-    let mut error = serde_json::json!({
-        "code": err.code,
-        "message": err.code,
-        "requestId": request_id.0,
-    });
-    if let Some(fields) = &err.fields {
-        error["fields"] = serde_json::json!(fields);
-    }
-    let status = StatusCode::from_u16(err.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    (status, Json(serde_json::json!({ "error": error }))).into_response()
 }
 
 #[utoipa::path(
