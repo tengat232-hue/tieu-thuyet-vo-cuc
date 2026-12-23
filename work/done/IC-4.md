@@ -1,0 +1,1 @@
+IC-4 | Checkpoint: 1,000 beacons → 60 s flush → exact deduplicated counts | PR #274 | reports/IC-4.md | provides: e2e/ic4/ suite (beacon-to-daily-counts check over HTTP, with a resend and a SIGTERM restart), run by just e2e-ic
