@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Stand-in for the `vocuc` binary and for `node` (M0-22, CI only).
+set -euo pipefail
+sql() { psql -X -q -At -v ON_ERROR_STOP=1 -d "$1" -c "$2"; }
+case "$(basename "$0") ${1:-}" in
+  "node server.js") exec serve.pl 3000 ;;
+  "node "*) exec serve.pl 3000 check / ;;
+  "vocuc serve") exec serve.pl 8080 ;;
+  "vocuc healthcheck") exec serve.pl 8080 check /ready ;;
+  "vocuc worker") trap 'exit 0' TERM; while :; do sleep 1 & wait $!; done ;;
+  "vocuc check")
+    [ "$(sql "$VOCUC_DATABASE_URL" "select 1")" = 1 ] || { echo "check failed: database unreachable" >&2; exit 1; }
+    [ "$(sql "$VOCUC_DATABASE_URL" "select to_regclass('demo.v$MIGRATIONS') is not null")" = t ] \
+      || { echo "check failed: pending migrations" >&2; exit 1; }
+    echo "check ok" ;;
+  "vocuc migrate")
+    sql "$VOCUC_DATABASE_MIGRATOR_URL" "create schema if not exists demo; grant usage on schema demo to vocuc_app"
+    for i in $(seq "$MIGRATIONS"); do sql "$VOCUC_DATABASE_MIGRATOR_URL" "create table if not exists demo.v$i (id int)"; done
+    [ "$BROKEN" != migrate ] || { echo "migration failed" >&2; exit 1; } ;;
+  *) echo "stand-in: unknown command $0 $*" >&2; exit 2 ;;
+esac
