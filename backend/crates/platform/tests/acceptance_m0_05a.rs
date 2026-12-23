@@ -745,7 +745,8 @@ mod crash {
             tasks.stop().await;
             for id in [first, second] {
                 let r = row(&t.db, id).await;
-                assert_eq!((r.attempts, r.lost_runs), (1, 0), "{r:?}");
+                // The back-off starts at 0 s, so a second attempt can already have run.
+                assert!(r.attempts >= 1 && r.lost_runs == 0, "{r:?}");
                 assert!(!r.finished && r.locked_by.is_none(), "{r:?}");
                 assert!(r.last_error.unwrap_or_default().contains("panic"));
             }
@@ -764,23 +765,21 @@ mod crash {
                 vec![handler("acc.fail", fail, 5)],
                 Duration::from_secs(30),
             );
-            for attempt in 1..=8 {
-                eventually("the attempt is reported", || async {
-                    let r = row(&t.db, id).await;
-                    r.attempts == attempt && r.locked_by.is_none()
-                })
-                .await;
-                let r = row(&t.db, id).await;
-                assert_eq!(r.lost_runs, 0);
-                assert_eq!(r.dead, attempt == 8, "attempt {attempt}");
-                assert_eq!(r.last_error.as_deref(), Some("reported failure"));
+            // No waiting for the back-off, and no guess when a random retry comes.
+            eventually("the job is dead", || async {
                 exec(
                     &t.db,
                     "update platform.jobs set run_at = now() where finished_at is null",
                 )
                 .await;
-            }
+                row(&t.db, id).await.dead
+            })
+            .await;
             tasks.stop().await;
+            // A dead job never runs again: 8 attempts mean that it died at the 8th, not before.
+            let r = row(&t.db, id).await;
+            assert_eq!((r.attempts, r.lost_runs), (8, 0), "{r:?}");
+            assert_eq!(r.last_error.as_deref(), Some("reported failure"));
         })
         .await;
     }
