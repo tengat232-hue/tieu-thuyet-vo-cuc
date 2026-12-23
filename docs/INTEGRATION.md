@@ -226,7 +226,8 @@ Own-module jobs (not events, not subscribable): `catalog.revalidate_pages`, `not
 ### 8.1 API types
 - **Contract source:** each module's handlers carry `utoipa` annotations. `vocuc openapi` writes the merged `backend/openapi.json`, which is committed.
 - **TypeScript types:** `pnpm gen:api` generates `frontend/src/lib/api/schema.ts` with openapi-typescript. `serverApi` and `browserApi` use only these types.
-- **CI drift check on both sides:** regenerating either file must produce no diff, otherwise the PR fails.
+- **CI drift check on both sides:** regenerating either file must produce no diff, otherwise the PR fails (`just check-drift`, in the `frontend` job of every PR).
+- **A backend module that changes `backend/openapi.json` or adds an error code** also runs `pnpm gen:api` and adds the Vietnamese text. Its spec lists `frontend/src/lib/api/schema.ts` and `frontend/src/i18n/vi.ts` in the File scope.
 
 ### 8.2 Errors
 - **Envelope:** API.md §1.

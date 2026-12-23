@@ -1,0 +1,9 @@
+{
+  "name": "vocuc-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "cd .. && just e2e-ic"
+  }
+}

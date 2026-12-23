@@ -1,0 +1,36 @@
+{
+  "module": "M0-13a",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_13a.test.ts",
+      "dest": "frontend/src/acceptance_m0_13a.test.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/acceptance_m0_13a.test.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "route-budget > a_library_counts_for_its_page_only",
+    "route-budget > shared_code_counts_once_for_each_page",
+    "route-budget > framework_files_do_not_count",
+    "route-budget > a_page_over_its_limit_fails",
+    "route-budget > route_handlers_have_no_budget",
+    "route-budget > on_demand_code_is_listed_not_counted",
+    "route-budget > unknown_sizes_fail",
+    "route-budget > a_build_without_pages_fails"
+  ],
+  "coder_must_add": [
+    "frontend/scripts/check-budget.mjs: each page is charged for the files its own page_client-reference-manifest.js names"
+  ],
+  "allowed_protected_paths": [
+    "frontend/scripts/check-budget.mjs"
+  ]
+}

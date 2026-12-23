@@ -1,4 +1,4 @@
-//! CLI modes: serve, worker, migrate, openapi, check (BACKEND §9).
+//! CLI modes: serve, worker, migrate, openapi, cache-tags, error-codes, check (BACKEND §9).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,6 +24,14 @@ fn openapi_json() -> String {
         doc.merge((module.openapi)());
     }
     serde_json::to_string_pretty(&doc).unwrap_or_else(|_| "{}".to_owned())
+}
+
+/// Every error code a module declares, sorted, for the frontend contract check (INTEGRATION §8.2).
+fn print_error_codes() -> anyhow::Result<()> {
+    let mut codes = Registry::build(MODULES)?.error_codes();
+    codes.sort_unstable();
+    println!("{}", serde_json::json!(codes));
+    Ok(())
 }
 
 async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
@@ -184,12 +192,17 @@ pub async fn run(args: &[String]) -> i32 {
             println!("{}", openapi_json());
             0
         }
+        Some("cache-tags") if args[2..] == ["--json"] => {
+            println!("{}", serde_json::json!(kernel::CacheTag::all_patterns()));
+            0
+        }
+        Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
         Some("check") => check().await,
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
             );
             2
         }
@@ -207,12 +220,22 @@ fn report(result: anyhow::Result<()>) -> i32 {
 }
 
 async fn seed(args: &[String]) -> i32 {
-    if !args.iter().any(|a| a == "--test-data") {
+    use std::io::Write as _;
+
+    // `None` when `--manifest` stands without a value.
+    let manifest = match args.iter().position(|a| a == "--manifest") {
+        None => Some("seed-manifest.json"),
+        Some(i) => args
+            .get(i + 1)
+            .map(String::as_str)
+            .filter(|path| !path.starts_with("--")),
+    };
+    let (true, Some(manifest)) = (args.iter().any(|a| a == "--test-data"), manifest) else {
         eprintln!(
-            "usage: vocuc seed --test-data [--stories N] [--chapters N] [--words N] [--seed N] [--force-append]"
+            "usage: vocuc seed --test-data [--stories N] [--chapters N] [--words N] [--seed N] [--force-append] [--manifest <path>|-]"
         );
         return 2;
-    }
+    };
     let num = |flag: &str, default: usize| -> usize {
         args.windows(2)
             .find(|w| w[0] == flag)
@@ -241,14 +264,24 @@ async fn seed(args: &[String]) -> i32 {
         seed: num("--seed", 42) as u64,
         public_origin: origin,
         force_append: args.iter().any(|a| a == "--force-append"),
-        manifest_path: std::path::PathBuf::from("seed-manifest.json"),
+        manifest_path: std::path::PathBuf::from(manifest),
     };
     match catalog::api::seed_test_data(&db, &opts).await {
         Ok(report) => {
-            println!(
+            let summary = format!(
                 "seeded {} stories, {} chapters",
                 report.stories, report.chapters
             );
+            if manifest != "-" {
+                println!("{summary}");
+                return 0;
+            }
+            // stdout holds the manifest and nothing else.
+            eprintln!("{summary}");
+            if let Err(e) = writeln!(std::io::stdout(), "{}", report.manifest_json()) {
+                eprintln!("seed failed: the data is stored, but the manifest was not printed: {e}");
+                return 1;
+            }
             0
         }
         Err(e) if e.status == 403 || e.status == 409 || e.status == 422 => {
@@ -256,7 +289,9 @@ async fn seed(args: &[String]) -> i32 {
             2
         }
         Err(e) => {
-            eprintln!("seed failed: {e}");
+            // The source names the manifest path or the database problem.
+            let cause = e.source.as_ref().map(|c| format!(": {c:#}"));
+            eprintln!("seed failed: {e}{}", cause.unwrap_or_default());
             1
         }
     }
