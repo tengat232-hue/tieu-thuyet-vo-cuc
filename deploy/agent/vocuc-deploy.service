@@ -1,0 +1,11 @@
+[Unit]
+Description=Tieu Thuyet Vo Cuc pull-based deploy (ADR-046), rootless
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/vocuc/bin/vocuc-deploy
+NoNewPrivileges=yes
+Nice=10
+TimeoutStartSec=600

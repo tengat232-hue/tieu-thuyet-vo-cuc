@@ -2,13 +2,13 @@ name: release
 
 # Manual only (owner decision 2026-12-20, ADR-046 amendment): merges to main are NOT built or
 # deployed. To deploy: Actions -> release -> Run workflow, then on the server
-# `systemctl start vocuc-test-deploy.service` (one pull; no timer). Tick "wait" to have this
+# as the deploy user: `systemctl --user start vocuc-deploy.service` (one pull; no timer). Tick "wait" to have this
 # workflow confirm the site switched.
 on:
   workflow_dispatch:
     inputs:
       wait:
-        description: "Wait until the test site runs this commit (start the deploy service on the server within 10 minutes)"
+        description: "Wait until the production site runs this commit (start the deploy service on the server within 10 minutes)"
         type: boolean
         default: false
 
@@ -21,8 +21,25 @@ env:
   SITE: https://thuvienvocuc.duckdns.org
 
 jobs:
+  gate:
+    name: only a main commit that passed CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: check the branch and its CI result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::release only from main, not $GITHUB_REF"; exit 1; }
+          result="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+            --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
+          [ "$result" = success ] || { echo "::error::CI on $GITHUB_SHA is '${result:-still running}', not 'success'"; exit 1; }
+
   build:
     name: build and push arm64 image
+    needs: gate
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
@@ -63,7 +80,7 @@ jobs:
           push-to-registry: true
 
   verify-deploy:
-    name: wait until the test site runs this commit
+    name: wait until the production site runs this commit
     needs: build
     if: ${{ inputs.wait }}
     runs-on: ubuntu-24.04
@@ -77,5 +94,5 @@ jobs:
             if [ "$live" = "$GITHUB_SHA" ]; then echo "live: $live"; exit 0; fi
             echo "attempt $i: live=${live:-unreachable}, want $GITHUB_SHA"; sleep 10
           done
-          echo "::error::test site did not switch to $GITHUB_SHA within 10 minutes (see journalctl -u vocuc-test-deploy on the server)"
+          echo "::error::the site did not switch to $GITHUB_SHA within 10 minutes (see journalctl --user -u vocuc-deploy on the server)"
           exit 1

@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck deploy/agent/*.sh
+        run: shellcheck deploy/agent/*.sh deploy/agent/vdocker scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
       - name: compose config
         env: # Compose refuses to start without these (M0-20); the values are dummies.
           VOCUC_PG_SUPERUSER_PASSWORD: ci
@@ -58,6 +58,14 @@ jobs:
           done
           test "$(curl -fsS http://127.0.0.1:3000/version.txt)" = "${{ github.sha }}"
           curl -fsS http://127.0.0.1:3000/ | grep -q "Tiểu Thuyết Vô Cực"
+
+  rootless-deploy:
+    name: deploy without root (real engine)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/tests/ci-rootless-deploy.sh
 
   script-tests:
     name: script tests (run for real)
