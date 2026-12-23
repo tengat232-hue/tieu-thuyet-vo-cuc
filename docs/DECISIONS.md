@@ -145,6 +145,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Consequences.** Correct counts with cached pages; dedupe per account, or per device cookie + IP prefix for guests; at most one minute of counts at risk on a crash.
 
+**Amendment (2026-12-23, owner, #122).** The rule above (80% scrolled **or** the time) stands for M0. In Release 1, together with public rankings, a read counts only after 80% scroll **and** a minimum reading time (ALGORITHMS §6).
+
 ## ADR-012 — Precomputed rankings and recommendations
 
 **Decision.** The worker recomputes rankings (hot, weekly, monthly, top-rated, new) every 10 minutes into `ranking_snapshots`, and "readers also read" recommendations nightly. Pages read snapshots; nothing is computed per request.
@@ -367,7 +369,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **`ci.yml` on every PR** with jobs `check`, `test-backend` (PostgreSQL 18 service), `test-frontend`, `e2e` (path-filtered) and `build-images` (arm64, no push).
 - **`release.yml`** pushes SHA-tagged images to GHCR on merge.
 - **Dependabot** sends weekly grouped updates.
-- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02).
+- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02). The current list of required checks is in ADR-048.
 - **PR template** contains the Definition-of-Done checklist. CI target: under 15 minutes.
 
 ## ADR-039 — Alerts, runbook and recovery targets
@@ -447,6 +449,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Amendment (owner, 2026-12-20): deploys are manual.** Deploying on every merge restarted the site on this small shared machine too often, and the agent polled every minute. `release.yml` now runs only on *Run workflow*. The timer is disabled, and `install.sh` leaves it off unless given `--auto`. The owner deploys with `systemctl start vocuc-test-deploy.service` after a release build. The pull model and its security properties are unchanged.
 - **Amendment (owner, 2026-12-22): no root.** The agent and the containers run as the deploy user on a rootless Docker engine, in `~/vocuc`, started with `systemctl --user start vocuc-deploy.service`. This replaces `/srv/vocuc-test`, `/usr/local/bin/vocuc-test-deploy` and the system units named above. The scripts refuse to run as root or on a root engine. See DEPLOYMENT §2 and §8.
 - **Amendment (owner, 2026-12-22): this VPS is production only.** It is not a test environment, so "test site" now means a separate machine provided by the owner (DEPLOYMENT §13). The deploy path is tested in GitHub CI on a real rootless engine, and `release.yml` refuses a commit whose CI has not passed. The names change from `vocuc-test` to `vocuc`.
+- **Amendment (owner, 2026-12-23): the test site is a separate Intel machine of the owner** (DEPLOYMENT §13.1). From M0-19 on, a release therefore holds an arm64 and an amd64 variant of each image under one tag. Production still runs only arm64.
 
 ## ADR-047 — Test vectors and mutation testing
 
@@ -493,3 +496,16 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - Packs are written ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands. **Amendment (owner, 2026-12-20):** to go faster, a separate **test-author agent** may write a pack by following `docs/TEST-AUTHOR-GUIDE.md`. That agent never implements the same module, and the chief engineer reviews every pack before the owner merges it.
 - Coders keep their speed: the pack is the exam and the coder only has to pass it.
 - Branch protection on `main` (enabled by the owner, 2026-12-20): every change goes through a PR. The guard, acceptance, backend, docs, vectors and mutation checks must be green, and this applies to admins too. Force pushes and deletion of `main` are blocked.
+- **Amendment (owner, 2026-12-23, #173): every job of `ci.yml` is now required, plus the guard, 12 checks in total.** GitHub matches them by exact name, so renaming a job in `ci.yml` needs the same change in the branch protection setting and in this list. Otherwise GitHub waits for the old name and blocks every merge.
+  - `test-integrity guard (ADR-048)`
+  - `acceptance (chief engineer's tests, ADR-048)`
+  - `backend (fmt, clippy, deny, tests)`
+  - `docs (links, board vs specs)`
+  - `test vectors match the reference generator`
+  - `mutation (changed Rust code)`
+  - `mutation (changed TypeScript)` (since 2026-12-23)
+  - `frontend (lint, typecheck, audit, build, budget, tests)` (since 2026-12-23)
+  - `e2e (playwright profiles)` (since 2026-12-23)
+  - `script tests (run for real)` (since 2026-12-23)
+  - `deploy files (shellcheck, compose, image build)` (since 2026-12-23)
+  - `deploy without root (real engine)` (since 2026-12-23)
