@@ -90,10 +90,11 @@ it("sends when the tab is hidden after the rule was met: a phone may never send 
 it("stops its timer and listeners once the chapter was read", () => {
   render(<ReadBeacon chapterId="c1" wordCount={10} />);
   vi.advanceTimersByTime(1_000);
-  expect(vi.getTimerCount()).toBe(0);
+  expect(reads()).toHaveLength(1);
   const measured = vi.fn(() => 10_000);
   Object.defineProperty(document.documentElement, "scrollHeight", { get: measured, configurable: true });
   for (const event of ["scroll", "pagehide"]) window.dispatchEvent(new Event(event));
   document.dispatchEvent(new Event("visibilitychange"));
+  vi.advanceTimersByTime(5_000);
   expect(measured).not.toHaveBeenCalled();
 });
