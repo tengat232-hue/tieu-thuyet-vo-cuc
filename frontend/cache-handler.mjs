@@ -255,7 +255,7 @@ class Store {
       const oldest = this.trial.keys().next().value ?? this.protected.keys().next().value;
       if (oldest === undefined) return;
       this.remove(oldest);
-      if (removed % 100 === 0) await nextTurn(); // after a restart with a lower limit there can be thousands
+      if (removed % 10 === 0) await nextTurn(); // after a restart with a lower limit there can be thousands
     }
   }
 
@@ -352,7 +352,7 @@ export default class CacheHandler {
 
   constructor(options) {
     // `next build` starts many processes that would share the folder, and has no use for it.
-    this.#isOff = Boolean(options?.dev) || process.env.NEXT_PHASE === "phase-production-build";
+    this.#isOff = options.dev || process.env.NEXT_PHASE === "phase-production-build";
     // A render that began before a revalidation holds old data, however late it ends (#181).
     this.#startedAt = now();
   }

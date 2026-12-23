@@ -88,7 +88,7 @@ describe("when the cache is used", () => {
       expect(await cache().get("/a")).toBeNull();
       expect(fs.existsSync(root)).toBe(false);
     }
-    const cache = await start({ NEXT_PHASE: "phase-production-server" }, undefined);
+    const cache = await start({ NEXT_PHASE: "phase-production-server" });
     await cache().set("/a", page("a"));
     expect(await cache().get("/a")).not.toBeNull();
     expect(cache().resetRequestCache()).toBeUndefined();
@@ -117,7 +117,7 @@ describe("when the cache is used", () => {
     expect(await cache().get("/a")).toBeNull();
     expect(fs.existsSync(root)).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]?.[0]).toContain("ENOENT");
+    expect(warn.mock.calls[0]?.[0]).toMatch(/ENOENT.*rendered again/);
   });
 });
 
@@ -157,6 +157,7 @@ describe("in doubt, a page is missing", () => {
       cache = await start();
       expect(await cache().get("/a"), why).toBeNull();
       expect(entries(), why).toEqual([]);
+      expect(String(warn.mock.lastCall?.[0]), why).toContain("deleted");
       await cache().set("/a", page("a"));
       cache = await start();
       expect(await cache().get("/a"), `${why}: works again`).not.toBeNull();
@@ -289,6 +290,21 @@ describe("in doubt, a page is missing", () => {
     expect(await cache().get("/now"), "a page with a sane time stays").not.toBeNull();
   });
 
+  it("one page from the future is enough, and a tag from the future harms no new page", async () => {
+    let cache = await start();
+    const clock = shiftClock(HOUR);
+    await cache().set("/only", page("only", "chapter:1"));
+    await cache().revalidateTag("chapter:2");
+    clock.mockRestore();
+    cache = await start();
+    await cache().revalidateTag("chapter:1");
+    expect(entries()).toEqual([]);
+    cache = await start(); // no pages, so nothing depends on the forgotten tags
+    await cache().set("/new", page("new", "chapter:1"));
+    await cache().set("/new", page("new", "chapter:2"));
+    expect(await cache().get("/new")).not.toBeNull();
+  });
+
   it("a tag revalidated while the file is read counts", async () => {
     const cache = await start();
     await cache().set("/a", page("a", "chapter:1"));
@@ -352,17 +368,30 @@ describe("an entry", () => {
 describe("the folder", () => {
   it("only folders of this cache are deleted, and an interrupted deletion is finished", async () => {
     fs.mkdirSync(path.join(root, "lost+found"), { recursive: true });
+    fs.mkdirSync(path.join(root, "my-index-backup"));
     fs.writeFileSync(path.join(root, "lost+found/file"), "x");
     for (const old of ["build-0-index", "build-0-noindex", `${FOLDER}/build-9-index.1.old`]) {
       fs.mkdirSync(path.join(root, old), { recursive: true });
       fs.writeFileSync(path.join(root, old, "tags.log"), "");
     }
     const cache = await start();
+    const waited = vi.spyOn(fs, "rmSync");
     expect(await cache().get("/a")).toBeNull();
-    expect(fs.readdirSync(root).sort(), "at once").toEqual([FOLDER, "lost+found"]);
+    expect(fs.readdirSync(root).sort(), "at once").toEqual([FOLDER, "lost+found", "my-index-backup"]);
+    expect(waited, "no request waits for the deletion").not.toHaveBeenCalled();
     await vi.waitFor(() => expect(fs.readdirSync(folder)).toEqual(["tags.log"]));
     expect(fs.readdirSync(path.join(root, "lost+found"))).toEqual(["file"]);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("things that do not belong there are deleted, and cost no page", async () => {
+    let cache = await start();
+    await cache().set("/a", page("a"));
+    fs.mkdirSync(path.join(folder, "directory/deep"), { recursive: true });
+    for (const name of [`x${"a".repeat(64)}`, `${"a".repeat(64)}x`, "note.txt"]) fs.writeFileSync(path.join(folder, name), "x");
+    cache = await start();
+    expect((await cache().get("/a"))?.value.html).toBe("a");
+    expect(entries()).toHaveLength(1);
   });
 
   it("is not used while an older folder cannot be moved away", async () => {
@@ -477,12 +506,23 @@ describe("failures", () => {
 
   it("every revalidation is flushed to the disk, also one during a flush", async () => {
     const cache = await start();
+    const written = vi.spyOn(fs, "writeFileSync");
     await cache().get("/a");
+    expect(written.mock.calls.map((call) => call[2]), "the journal of the start").toEqual([{ flush: true }]);
+    await cache().set("/a", page("a"));
+    expect(written, "a page does not write the journal again").toHaveBeenCalledTimes(1);
+    let opened = 0;
+    let closed = 0;
     const synced: string[] = [];
     const open = fs.promises.open.bind(fs.promises);
     const spy = vi.spyOn(fs.promises, "open").mockImplementation(async (...args) => {
       const file = await open(...args);
-      const sync = file.sync.bind(file);
+      opened++;
+      const [sync, close] = [file.sync.bind(file), file.close.bind(file)];
+      file.close = async () => {
+        await close();
+        closed++;
+      };
       file.sync = async () => {
         synced.push(fs.readFileSync(journal, "utf8"));
         await sleep(20);
@@ -503,6 +543,7 @@ describe("failures", () => {
     const before = spy.mock.calls.length;
     await vi.waitFor(() => expect(synced.join()).toContain("burst:49"));
     expect(spy.mock.calls.length - before, "one flush for many lines").toBeLessThan(5);
+    await vi.waitFor(() => expect(closed).toBe(opened));
   });
 });
 
@@ -542,7 +583,12 @@ describe("the limit", () => {
     await cache().set("/b", page("b"));
     expect(sizeOf(folder)).toBeLessThanOrEqual(MB);
     // More journal than limit: nothing is stored, and nothing breaks.
-    await cache().revalidateTag("z".repeat(MB));
+    vi.spyOn(fs.promises, "utimes").mockImplementationOnce(async (...args) => {
+      await cache().revalidateTag("z".repeat(MB));
+      await utimes(...args);
+    });
+    await expect(cache().set("/c", page("c"))).resolves.toBeUndefined();
+    expect(entries()).toEqual([]);
     await cache().set("/b", page("b"));
     expect(entries().length).toBeLessThanOrEqual(30);
     expect(await cache().get("/b")).toBeNull();
@@ -607,9 +653,9 @@ describe("the limit", () => {
   it("a removed popular page leaves its room to others", async () => {
     const cache = await limited();
     for (let round = 0; round < 40; round++) {
-      await cache().set("/a", page("a", "latest", 100_000));
-      await cache().get("/a");
-      await cache().set("/a", null);
+      await cache().set(`/gone-${round}`, page("a", "latest", 100_000));
+      await cache().get(`/gone-${round}`);
+      await cache().set(`/gone-${round}`, null);
     }
     for (let i = 0; i < 15; i++) {
       await cache().set(`/${i}`, page("x", "latest", 100_000));
@@ -617,6 +663,7 @@ describe("the limit", () => {
     }
     await scan(cache);
     for (let i = 0; i < 15; i++) expect(await cache().get(`/${i}`), String(i)).not.toBeNull();
+    expect(sizeOf(folder)).toBeLessThanOrEqual(2 * MB);
   });
 
   it("a page larger than the share of popular pages works", async () => {
