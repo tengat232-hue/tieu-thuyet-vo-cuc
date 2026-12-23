@@ -1,24 +1,27 @@
 name: release
 
 # Manual only (owner decision 2026-12-20, ADR-046 amendment): merges to main are NOT built or
-# deployed. To deploy: Actions -> release -> Run workflow, then on the server
-# as the deploy user: `systemctl --user start vocuc-deploy.service` (one pull; no timer). Tick "wait" to have this
-# workflow confirm the site switched.
+# deployed. To release: Actions -> release -> Run workflow, on main. It builds the api and web images for
+# arm64 (production) and amd64 (the test site), scans them, and only then sets the tags `sha-<commit>` and
+# `main`. With a version it also creates the git tag and the GitHub release.
+# Nothing is deployed: on the server, the deploy user runs `systemctl --user start vocuc-deploy.service`.
 on:
   workflow_dispatch:
     inputs:
-      wait:
-        description: "Wait until the production site runs this commit (start the deploy service on the server within 10 minutes)"
-        type: boolean
-        default: false
+      version:
+        description: "Version to publish as a GitHub release, for example v0.1.0 (empty: images only)"
+        type: string
+        default: ""
+
+permissions: {}
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/tengat232-hue/vocuc-web
-  SITE: https://thuvienvocuc.duckdns.org
+  REGISTRY: ghcr.io/tengat232-hue
+  GRYPE: anchore/grype:v0.122.1@sha256:661583704a253c0448ed63998b5ea2cd9d5a76ee71eedc4aed439b8ce3e93a1c
 
 jobs:
   gate:
@@ -36,63 +39,164 @@ jobs:
           result="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
             --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
           [ "$result" = success ] || { echo "::error::CI on $GITHUB_SHA is '${result:-still running}', not 'success'"; exit 1; }
+      - name: check the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [ -n "$VERSION" ] || exit 0
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the version must look like v0.1.0"; exit 1; }
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$VERSION" >/dev/null; then
+            echo "::error::the tag $VERSION exists already; a released version is never replaced"; exit 1
+          fi
 
   build:
-    name: build and push arm64 image
+    name: build and scan ${{ matrix.image }} (${{ matrix.arch }})
     needs: gate
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    strategy:
+      matrix:
+        image: [api, web]
+        arch: [arm64, amd64]
+        include:
+          - { image: api, context: backend }
+          - { image: web, context: frontend }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: amd64, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
-    outputs:
-      digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        run: echo "built_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
-      # Until the real Next.js image exists (M0-19), the web image is the placeholder page.
+      # Pushed without a tag, so no server can pull it by name before the scan has passed.
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: deploy/placeholder
-          platforms: linux/arm64
-          push: true
+          context: ${{ matrix.context }}
+          platforms: linux/${{ matrix.arch }}
           provenance: false
-          build-args: |
-            REVISION=${{ github.sha }}
-            BUILT_AT=${{ steps.meta.outputs.built_at }}
-          tags: |
-            ${{ env.IMAGE }}:main
-            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          outputs: type=image,name=${{ env.REGISTRY }}/vocuc-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+      - name: scan (a vulnerability of high severity that has a fix stops the release)
+        env:
+          IMAGE: ${{ env.REGISTRY }}/vocuc-${{ matrix.image }}@${{ steps.push.outputs.digest }}
+        run: |
+          docker pull -q "$IMAGE"
+          docker save -o image.tar "$IMAGE"
+          docker run --rm -v "$PWD/image.tar:/image.tar:ro" "$GRYPE" docker-archive:/image.tar --only-fixed --fail-on high
+      - name: hand the digest over
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          NAME: ${{ matrix.image }}-${{ matrix.arch }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest"; exit 1; }
+          echo "$DIGEST" > "$NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ matrix.image }}-${{ matrix.arch }}
+          if-no-files-found: error
+
+  publish:
+    name: join and attest ${{ matrix.image }}
+    needs: build
+    strategy:
+      matrix:
+        image: [api, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: join both variants under one digest
+        id: index
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "digest-$IMAGE-*" --dir digests
+          name="$REGISTRY/vocuc-$IMAGE"
+          arm64="$(cat "digests/digest-$IMAGE-arm64/$IMAGE-arm64")"
+          amd64="$(cat "digests/digest-$IMAGE-amd64/$IMAGE-amd64")"
+          docker buildx imagetools create -t "$name:sha-$GITHUB_SHA" "$name@$arm64" "$name@$amd64"
+          digest="$(docker buildx imagetools inspect "$name:sha-$GITHUB_SHA" --format '{{json .Manifest}}' | jq -r .digest)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no index digest"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$name@$digest" > "image-$IMAGE"
+          cat "image-$IMAGE" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.push.outputs.digest }}
+          subject-name: ${{ env.REGISTRY }}/vocuc-${{ matrix.image }}
+          subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image }}
+          path: image-${{ matrix.image }}
+          if-no-files-found: error
 
-  verify-deploy:
-    name: wait until the production site runs this commit
-    needs: build
-    if: ${{ inputs.wait }}
+  finish:
+    name: set the tag main, create the GitHub release
+    needs: publish
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    permissions: {}
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      packages: write
     steps:
-      - name: poll version.txt
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Last, and only when both images are attested: the deploy agent pulls this tag.
+      - name: point main to this release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          for i in $(seq 1 60); do
-            live="$(curl -fsS --max-time 5 "$SITE/version.txt?t=$(date +%s)" || true)"
-            if [ "$live" = "$GITHUB_SHA" ]; then echo "live: $live"; exit 0; fi
-            echo "attempt $i: live=${live:-unreachable}, want $GITHUB_SHA"; sleep 10
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "image-*" --dir images
+          for i in api web; do
+            docker buildx imagetools create -t "$REGISTRY/vocuc-$i:main" "$(cat "images/image-$i/image-$i")"
           done
-          echo "::error::the site did not switch to $GITHUB_SHA within 10 minutes (see journalctl --user -u vocuc-deploy on the server)"
-          exit 1
+      - name: create the GitHub release
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          {
+            echo "## Images"
+            echo
+            echo '```'
+            cat images/image-api/image-api images/image-web/image-web
+            echo '```'
+            echo
+            echo "Each digest holds arm64 and amd64. To check where an image was built:"
+            echo
+            echo '```'
+            echo "gh attestation verify oci://<image> --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml"
+            echo '```'
+          } > notes.md
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" \
+            --notes-file notes.md --generate-notes
