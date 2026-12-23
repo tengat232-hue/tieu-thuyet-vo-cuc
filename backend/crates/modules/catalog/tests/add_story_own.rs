@@ -39,9 +39,8 @@ async fn add(
                 now: Timestamp::now(),
             };
             let registry = Registry::build(&[]).expect("empty registry");
-            let content = BlockDocument::from_plain_text("Trăm năm trong cõi", || {
-                ParagraphId::new("p1")
-            });
+            let content =
+                BlockDocument::from_plain_text("Trăm năm trong cõi", || ParagraphId::new("p1"));
             let added = add_story(conn, &ctx, &registry, story, "Hồi 1", content).await?;
             tokio::time::sleep(hold).await;
             match end {
@@ -116,7 +115,11 @@ async fn many_calls_at_once_never_deadlock() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn only_line_breaks_are_allowed_in_a_synopsis() {
     let t = TestDb::new().await;
-    for (synopsis, allowed) in [("một\nhai", true), ("một\thai", false), ("một\r\nhai", false)] {
+    for (synopsis, allowed) in [
+        ("một\nhai", true),
+        ("một\thai", false),
+        ("một\r\nhai", false),
+    ] {
         let mut input = story("a", "Nguyễn Du");
         input.synopsis = synopsis.to_owned();
         let result = add(&t, input, Duration::ZERO, End::Rollback).await;
