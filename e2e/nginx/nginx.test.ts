@@ -270,6 +270,17 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(site, "load-test-key.conf"), `"${LOAD_KEY}" "";\n`);
   fs.copyFileSync(path.join(source, "maintenance.html"), path.join(site, "maintenance.html"));
   fs.writeFileSync(path.join(work, "nginx.conf"), HOST_NGINX_CONF);
+  // Other programs of the machine may listen on another loopback address (GitHub's runners have a
+  // proxy on 127.0.0.2:443), so nginx takes only the address that these tests use.
+  let local = fs.readFileSync(conf, "utf8");
+  for (const [line, only] of [
+    ["listen 80;", "listen 127.0.0.1:80;"],
+    ["listen 443 ssl http2;", "listen 127.0.0.1:443 ssl http2;"],
+  ]) {
+    expect(local.split(line).length - 1, `"${line}" exactly once in the site file`).toBe(1);
+    local = local.replace(line, only);
+  }
+  fs.writeFileSync(path.join(work, "site.conf"), local);
 
   webServer = http.createServer(serveWeb);
   apiServer = http.createServer(serveApi);
@@ -280,7 +291,7 @@ beforeAll(async () => {
 
   const mounts = [
     `${work}/nginx.conf:/etc/nginx/nginx.conf:ro`,
-    `${conf}:/etc/nginx/conf.d/${HOST}.conf:ro`,
+    `${work}/site.conf:/etc/nginx/conf.d/${HOST}.conf:ro`,
     `${work}/letsencrypt:/etc/letsencrypt:ro`,
     `${site}:/etc/nginx/vocuc:ro`,
   ].flatMap((m) => ["-v", m]);
