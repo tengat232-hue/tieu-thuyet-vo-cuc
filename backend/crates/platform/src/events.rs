@@ -8,6 +8,10 @@ use uuid::Uuid;
 use crate::jobs::{NewJob, enqueue};
 use crate::module::Registry;
 
+/// With full jitter up to 1 h (ALGORITHMS-MATH section 11) 60 attempts
+/// last about a day, so an event survives an outage of several hours.
+const EVENT_MAX_ATTEMPTS: u16 = 60;
+
 /// Emit with a fresh `UUIDv7` event id.
 ///
 /// # Errors
@@ -47,7 +51,7 @@ pub async fn emit_with_id<E: Event>(
                 payload: payload.clone(),
                 run_at: None,
                 dedupe_key: Some(format!("{event_id}:{handler_kind}")),
-                max_attempts: 8,
+                max_attempts: EVENT_MAX_ATTEMPTS,
             },
         )
         .await?;
