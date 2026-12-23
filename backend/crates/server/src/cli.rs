@@ -192,6 +192,7 @@ pub async fn run(args: &[String]) -> i32 {
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
         Some("check") => report(check().await.context("check failed")),
+        Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         _ => {
@@ -354,4 +355,59 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
         })
     );
     Ok(())
+}
+
+/// `vocuc healthcheck` (M0-20): GET `/ready` on the `VOCUC_BIND` port
+/// (default 8080), at most 3 s in total, exit 0 only for status 200.
+fn healthcheck() -> i32 {
+    use std::io::{Read as _, Write as _};
+
+    let port: u16 = std::env::var("VOCUC_BIND")
+        .ok()
+        .and_then(|bind| bind.rsplit(':').next().and_then(|p| p.parse().ok()))
+        .unwrap_or(8080);
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    let remaining = || deadline.saturating_duration_since(std::time::Instant::now());
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = match std::net::TcpStream::connect_timeout(&addr, remaining()) {
+        Ok(stream) => stream,
+        Err(e) => {
+            eprintln!("healthcheck: connect {addr}: {e}");
+            return 1;
+        }
+    };
+    let _ = stream.set_read_timeout(Some(remaining()));
+    let _ = stream.set_write_timeout(Some(remaining()));
+    if let Err(e) =
+        stream.write_all(b"GET /ready HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+    {
+        eprintln!("healthcheck: write: {e}");
+        return 1;
+    }
+    let mut buf = [0u8; 1024];
+    let mut filled = 0;
+    while filled < buf.len() && !buf[..filled].windows(2).any(|w| w == b"\r\n") {
+        match stream.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) => {
+                eprintln!("healthcheck: read: {e}");
+                return 1;
+            }
+        }
+    }
+    let status_line = String::from_utf8_lossy(&buf[..filled]);
+    let status: Option<u16> = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok());
+    if status == Some(200) {
+        0
+    } else {
+        eprintln!(
+            "healthcheck: status {}",
+            status.map_or("none".to_owned(), |c| c.to_string())
+        );
+        1
+    }
 }

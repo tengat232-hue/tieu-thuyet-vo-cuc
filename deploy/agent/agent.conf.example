@@ -2,3 +2,5 @@
 SERVICES="web"
 IMAGE_web=ghcr.io/tengat232-hue/vocuc-web:main
 WAIT_TIMEOUT=120
+# Full stack (M0-20): images and secrets live in the env file, not here.
+COMPOSE_PROJECT_NAME=vocuc
