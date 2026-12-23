@@ -50,6 +50,7 @@ describe("serverApi", () => {
     fetchMock.mockResolvedValueOnce(json({ wordCount: 9 }));
     const res = await chapter();
     expect(fetchMock.mock.calls[0][0]).toBe("http://api:8080/api/v1/stories/demo/chapters/7");
+    expect(fetchMock.mock.calls[0][1]).toHaveProperty("next", { tags: ["latest"] });
     const words: number | undefined = res.ok ? res.data.wordCount : undefined;
     expect(words).toBe(9);
   });
