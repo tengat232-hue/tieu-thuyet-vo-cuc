@@ -184,6 +184,18 @@ describe("server", () => {
     }
   }, 60_000);
 
+  it("changed_indexable_setting_renders_again", async () => {
+    const noindex = /<meta name="robots" content="noindex/;
+    let rendered = 0;
+    for (const indexable of ["false", "true", "false"]) {
+      await start({ VOCUC_PUBLIC_INDEXABLE: indexable });
+      rendered++;
+      for (let i = 0; i < 2; i++) expect(noindex.test(await (await open("co-sau")).text()), indexable).toBe(indexable === "false");
+      expect(apiCalls("co-sau"), "rendered once for each setting").toBe(rendered);
+      await stop();
+    }
+  }, 60_000);
+
   it("made_up_urls_stay_within_limit", async () => {
     await start({ VOCUC_PAGE_CACHE_MB: "4" });
     for (let i = 0; i < 2; i++) await (await open("co-ba")).text();

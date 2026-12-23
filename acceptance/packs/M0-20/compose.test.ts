@@ -55,9 +55,9 @@ function must(cmd: string, args: string[], timeout?: number): string {
 }
 
 /** One request on its own connection: `run` blocks this process, so a kept connection may have died unseen. */
-function get(url: string): Promise<{ status: number; body: string }> {
+function get(url: string, timeout = 30_000): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
-    const req = http.get(url, { agent: false, timeout: 30_000 }, (res) => {
+    const req = http.get(url, { agent: false, timeout }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => (body += chunk));
@@ -242,6 +242,12 @@ describe("config", () => {
     expect(other?.environment?.VOCUC_WARM_BASE_URL).toBe("http://x:1");
   });
 
+  it("search_engines_wait_for_the_launch", () => {
+    expect(service("web").environment?.VOCUC_PUBLIC_INDEXABLE).toBe("false");
+    const launched = parse({ ...settings, ...secrets, VOCUC_PUBLIC_INDEXABLE: "true" });
+    expect((JSON.parse(launched.out) as Config).services.web?.environment?.VOCUC_PUBLIC_INDEXABLE).toBe("true");
+  });
+
   it("images_are_pinned", () => {
     expect(service("postgres").image).toMatch(/postgres:18[^@]*@sha256:[0-9a-f]{64}$/);
     for (const name of ["api", "worker", "migrate"]) expect(service(name).image, name).toBe("vocuc-api:pack");
@@ -369,6 +375,23 @@ describe("stack", () => {
     expect(sqlAs("vocuc_app", "wrong", "select 1").ok, "the password is checked").toBe(false);
   });
 
+  it("app_role_only_reads_the_migration_table", () => {
+    expect(Number(app("select count(*) from public._sqlx_migrations").out)).toBeGreaterThan(0);
+    for (const change of [
+      "insert into public._sqlx_migrations select 9999, 'acc', now(), true, checksum, 0 from public._sqlx_migrations limit 1",
+      "update public._sqlx_migrations set success = false",
+      "delete from public._sqlx_migrations",
+      "truncate public._sqlx_migrations",
+      "drop table public._sqlx_migrations",
+    ]) {
+      const denied = app(`begin; ${change}; rollback`);
+      expect(denied.ok, change).toBe(false);
+      expect(denied.err, change).toMatch(/permission denied|must be owner/);
+    }
+    expect(compose(["exec", "-T", "api", "vocuc", "check"]), "the API still sees every migration").toContain("check ok");
+    expect(sql("select tableowner from pg_tables where tablename = '_sqlx_migrations'")).toBe("vocuc_migrator");
+  });
+
   it("roles_are_ordinary", () => {
     const roles = sql(`select rolname, rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls
       from pg_roles where rolname like 'vocuc%' order by 1`);
@@ -436,6 +459,77 @@ describe("stack", () => {
       compose(["start", "api"]);
     }
   });
+
+  /** Sends a signal to the web server process, not to an init or a check beside it. */
+  const signalWeb = (signal: "STOP" | "CONT") => {
+    const pids = must("docker", ["top", id("web"), "-o", "pid,args"])
+      .split("\n")
+      .map((line) => /^\s*(\d+)\s+(?:next-server|node server\.js)/.exec(line)?.[1])
+      .filter((pid) => pid !== undefined);
+    expect(pids, "one web server process").toHaveLength(1);
+    const image = inspect("postgres", "{{.Config.Image}}");
+    must("docker", ["run", "--rm", "--privileged", "--pid=host", "--user", "0", "--entrypoint", "sh", image, "-c", `kill -${signal} ${pids[0]}`]);
+  };
+  const restarts = () => Number(inspect("web", "{{.RestartCount}}"));
+  const healthy = async (seconds: number) => {
+    for (let i = 0; i < seconds && inspect("web", "{{.State.Health.Status}}") !== "healthy"; i++) await sleep(1000);
+    return inspect("web", "{{.State.Health.Status}}");
+  };
+
+  it("hung_web_is_started_again", async () => {
+    const url = `${WEB}/truyen/${slug}`;
+    expect((await get(url)).status).toBe(200);
+    const before = restarts();
+    const started = Date.now();
+    signalWeb("STOP"); // the kernel still accepts connections, and nobody answers them
+    await expect(get(url, 3000)).rejects.toThrow("no answer");
+    let status = 0;
+    while (status !== 200 && Date.now() - started < 150_000) {
+      await sleep(500);
+      status = await get(url, 5000).then((r) => r.status, () => 0);
+    }
+    const seconds = (Date.now() - started) / 1000;
+    console.log(`a hung web server answered again after ${seconds} s`);
+    expect(status, "the page is served again").toBe(200);
+    expect(seconds).toBeLessThan(90);
+    expect(restarts()).toBe(before + 1);
+    expect(await healthy(60)).toBe("healthy");
+  }, 300_000);
+
+  it("busy_web_is_left_alone", async () => {
+    const [before, container] = [restarts(), id("web")];
+    signalWeb("STOP");
+    try {
+      await sleep(40_000); // longer than several short checks, shorter than a hang
+    } finally {
+      signalWeb("CONT");
+    }
+    expect((await get(`${WEB}/truyen/${slug}`)).status).toBe(200);
+    await sleep(30_000); // a late reaction to the silence would come now
+    expect([restarts(), id("web")]).toEqual([before, container]);
+    expect(await healthy(90)).toBe("healthy");
+  }, 300_000);
+
+  it("failing_pages_do_not_end_the_server", () => {
+    const [kind, ...rest] = JSON.parse(inspect("web", "{{json .Config.Healthcheck.Test}}")) as string[];
+    const check = kind === "CMD-SHELL" ? ["sh", "-c", ...rest] : rest;
+    const box = `${PROJECT}-stand-in`;
+    // What readers of a site without its API see: errors, or pages that never come.
+    for (const pages of ["r.statusCode = 500; r.end();", ""]) {
+      const server = `require("http").createServer((q, r) => {
+        if (q.url === "/api/revalidate") { r.statusCode = 405; return r.end(); }
+        ${pages}
+      }).listen(3000)`;
+      run("docker", ["rm", "-f", box]);
+      must("docker", ["run", "-d", "--init", "--name", box, "--network", "none", "--entrypoint", "node", "vocuc-web:pack", "-e", server]);
+      try {
+        expect(run("docker", ["exec", box, ...check], 90_000).ok, `unhealthy: ${pages || "silent"}`).toBe(false);
+        expect(must("docker", ["inspect", "-f", "{{.State.Running}}", box]), `left alone: ${pages || "silent"}`).toBe("true");
+      } finally {
+        run("docker", ["rm", "-f", box]);
+      }
+    }
+  }, 300_000);
 
   it("down_keeps_data", async () => {
     must("just", ["down-full"], 200_000);

@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const MB = 1024 * 1024;
+const FOLDER = "build-1-noindex";
 
 interface Entry {
   value: { kind: string; html?: string; rscData?: Buffer; headers?: Record<string, string>; segmentData?: Map<string, Buffer> };
@@ -40,11 +41,12 @@ describe("handler", () => {
   let cwd: ReturnType<typeof vi.spyOn>;
 
   /** Loads the module again: what a restart of the process does. */
-  async function start(build = "build-1", limitMb = 10): Promise<() => Handler> {
+  async function start(build = "build-1", limitMb = 10, indexable?: string): Promise<() => Handler> {
     fs.mkdirSync(path.join(work, ".next"), { recursive: true });
     fs.writeFileSync(path.join(work, ".next/BUILD_ID"), build);
     vi.stubEnv("VOCUC_PAGE_CACHE_DIR", dir);
     vi.stubEnv("VOCUC_PAGE_CACHE_MB", String(limitMb));
+    vi.stubEnv("VOCUC_PUBLIC_INDEXABLE", indexable);
     vi.resetModules();
     // A literal path, so the mutation tool knows that these tests cover the file.
     const loaded: unknown = await import("../../cache-handler.mjs");
@@ -184,7 +186,7 @@ describe("handler", () => {
     await cache().revalidateTag("chapter:9");
     await sleep(50);
     await request.set("/slow", page("old", "chapter:9"), saved);
-    const folder = path.join(dir, "build-1");
+    const folder = path.join(dir, FOLDER);
     const [file, ...more] = fs.readdirSync(folder).filter((name) => name !== "tags.log");
     expect(more).toEqual([]);
     // At a restart, tags older than every file are forgotten. A file dated by its write would lose this one.
@@ -208,7 +210,7 @@ describe("handler", () => {
     let cache = await start();
     await cache().set("/one", page("one", "chapter:1"), saved);
     await sleep(5);
-    const all = () => fs.readdirSync(path.join(dir, "build-1")).map((name) => path.join(dir, "build-1", name));
+    const all = () => fs.readdirSync(path.join(dir, FOLDER)).map((name) => path.join(dir, FOLDER, name));
     const journal = () => all().filter((file) => fs.readFileSync(file).includes("chapter:") && !fs.readFileSync(file).includes("APP_PAGE"));
     void cache().revalidateTag("chapter:1");
     expect(journal().map((file) => fs.readFileSync(file, "utf8")).join(), "written before the first await").toContain("chapter:1");
@@ -303,17 +305,17 @@ describe("handler", () => {
     for (const key of keys) {
       const known = new Set([...files, "tags.log"]);
       await cache().set(key, page(key, "latest", 50_000), saved);
-      const all = fs.readdirSync(path.join(dir, "build-1")).filter((name) => !known.has(name));
+      const all = fs.readdirSync(path.join(dir, FOLDER)).filter((name) => !known.has(name));
       files.push(...all);
     }
     expect(files, "one file per entry").toHaveLength(20);
     // The names are hashes, so only the file times can tell the order: here the last page is the oldest.
-    files.forEach((name, i) => fs.utimesSync(path.join(dir, "build-1", name), 2_000_000_000 - i, 2_000_000_000 - i));
-    fs.writeFileSync(path.join(dir, "build-1", "crashed.tmp"), Buffer.alloc(100_000));
-    fs.utimesSync(path.join(dir, "build-1", "crashed.tmp"), 2_000_000_001, 2_000_000_001);
+    files.forEach((name, i) => fs.utimesSync(path.join(dir, FOLDER, name), 2_000_000_000 - i, 2_000_000_000 - i));
+    fs.writeFileSync(path.join(dir, FOLDER, "crashed.tmp"), Buffer.alloc(100_000));
+    fs.utimesSync(path.join(dir, FOLDER, "crashed.tmp"), 2_000_000_001, 2_000_000_001);
     const again = await start("build-1", 2);
     for (let i = 0; i < 25; i++) await again().set(`/new-${i}`, page("x", "latest", 50_000), saved);
-    expect(fs.existsSync(path.join(dir, "build-1", "crashed.tmp"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, FOLDER, "crashed.tmp"))).toBe(false);
     expect(await again().get("/page-19", PAGE), "the oldest file went first").toBeNull();
     expect(await again().get("/page-0", PAGE), "the newest file stayed").not.toBeNull();
   });
@@ -324,7 +326,22 @@ describe("handler", () => {
     const cache = await start("build-2");
     expect(await cache().get("/a", PAGE)).toBeNull();
     await cache().set("/b", page("new"), saved);
-    expect(fs.readdirSync(dir)).toEqual(["build-2"]);
+    expect(fs.readdirSync(dir)).toEqual(["build-2-noindex"]);
+  });
+
+  it("indexable_setting_has_its_own_pages", async () => {
+    const hidden = await start();
+    await hidden().set("/a", page("noindex"), saved);
+    for (const other of ["false", "", "TRUE", "1"]) {
+      const same = await start("build-1", 10, other);
+      expect((await same().get("/a", PAGE))?.value.html, `only "true" means indexable, not "${other}"`).toBe("noindex");
+    }
+    const open = await start("build-1", 10, "true");
+    expect(await open().get("/a", PAGE)).toBeNull();
+    await open().set("/a", page("index"), saved);
+    expect(fs.readdirSync(dir)).toEqual(["build-1-index"]);
+    const again = await start();
+    expect(await again().get("/a", PAGE)).toBeNull();
   });
 
   it("failed_write_never_breaks_a_page", async () => {
