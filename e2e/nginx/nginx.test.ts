@@ -454,7 +454,6 @@ describe("nginx", () => {
     const queries = ["", "?utm_source=zalo", "?fbclid=abc", "?chuong=8", "?_rsc=abc", "?"];
     pages.set(url, { body: "sẽ bị ẩn" });
     for (const query of queries) expect((await get(url + query)).text, query).toBe("sẽ bị ẩn");
-    expect(web.filter((r) => r.url.startsWith(url)).map((r) => r.url), "one copy, and web sees no query").toEqual([url]);
     pages.set(url, { status: 404, body: "không còn" });
     expect((await refresh(url)).status).toBe(404);
     for (const query of [...queries, "?moi=1"]) {
@@ -463,6 +462,8 @@ describe("nginx", () => {
         expect([query, name, res.status, res.text]).toEqual([query, name, 404, "không còn"]);
       }
     }
+    const seen = web.filter((r) => r.url.startsWith(url)).map((r) => r.url);
+    expect(seen, "the first visit and the refresh; web sees no query").toEqual([url, url]);
   });
 
   it("other_spellings_have_no_copy", async () => {
