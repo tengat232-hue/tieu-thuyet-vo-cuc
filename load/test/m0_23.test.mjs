@@ -175,7 +175,7 @@ describe("traffic", () => {
     assert.equal(wait("2027-01-05T03:25:00Z"), 1500);
     assert.match(message(() => wait("2027-01-05T03:25:01Z")), /^PUBLISH_AT .* 25 minutes/);
     assert.match(message(() => wait("2027-01-05T02:59:59Z")), /^PUBLISH_AT .* past/);
-    for (const bad of [undefined, "", "soon", "2027-01-05T03:01:30", "2027-01-05", "2027-01-05T99:00:00Z", "2027-01-05T03:01:30Z (x)"]) {
+    for (const bad of [undefined, "", "soon", "2027-01-05T03:01:30", "2027-01-05", "2027-01-05T99:00:00Z", "Tue Jan 05 2027 10:01:30 +07:00 (x)"]) {
       assert.match(message(() => wait(bad)), /^PUBLISH_AT must be .* zone/, String(bad));
     }
   });
