@@ -2,7 +2,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ unstable_cache: (fn: () => Promise<unknown>) => fn }));
+const cached = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>, _key: string[], opts: unknown) => {
+    cached(opts);
+    return fn;
+  },
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
@@ -41,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fetchMock.mockReset();
+  cached.mockReset();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -71,6 +78,15 @@ it("names the API failure for the server log", async () => {
   await expect(StoryPage(props("kiem-dao"))).rejects.toThrow(
     "story kiem-dao: the API answered 503 server.not_ready, request req-1",
   );
+  fetchMock.mockRejectedValue(new TypeError("connection refused"));
+  await expect(StoryPage(props("kiem-dao"))).rejects.toThrow(
+    "story kiem-dao: the API answered 0 network.unavailable, request unknown",
+  );
+});
+
+it("keeps the 404 page of a malformed slug for 60 s, like any other 404 page", async () => {
+  await expect(StoryPage(props("Kiem-Dao"))).rejects.toThrow("NEXT_NOT_FOUND");
+  expect(cached.mock.calls).toEqual([[{ tags: ["latest"], revalidate: 60 }]]);
 });
 
 it("has no metadata for a missing story", async () => {
