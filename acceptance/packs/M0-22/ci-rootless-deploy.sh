@@ -2,7 +2,7 @@
 # M0-22: tests the production deploy path for real, on a throwaway GitHub machine: a user without sudo
 # and without the docker group installs the agent on a rootless engine, deploys the whole stack with a
 # real PostgreSQL, migrates, survives broken releases and an engine restart, and goes back.
-# The api and web images are small stand-ins (stand-in/). It changes the machine, so it refuses to run anywhere else.
+# The api and web images are small stand-ins (stand-in/), not signed by release.yml, so cosign is a stand-in too. It changes the machine, so it refuses to run anywhere else.
 # shellcheck disable=SC1091,SC2016,SC2088  # quoted scripts expand later, in the deploy user's shell
 set -euo pipefail
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -85,8 +85,17 @@ tables() { as "$C exec -T postgres psql -U postgres -d vocuc -Atc \"select count
 dumps() { as 'ls ~/vocuc/prod/dumps | wc -l'; }
 containers() { as '~/vocuc/bin/vdocker ps -q --no-trunc --filter label=com.docker.compose.project=vocuc | sort'; }
 
+step "without cosign nothing starts"
+release v1 1; refused
+[ -z "$(containers)" ] || fail "a container was started without a proof of origin"
+as 'cat > ~/vocuc/bin/cosign; chmod 700 ~/vocuc/bin/cosign' <<'S'
+#!/usr/bin/env bash
+case "$1 $*" in version*json*) echo '{"gitVersion": "v3.1.7"}' ;; version*) echo "GitVersion:    v3.1.7" ;;
+  verify-attestation*" 127.0.0.1:5000/vocuc-"*@sha256:*) echo '{}' ;; *) echo "Error: no matching attestations" >&2; exit 1 ;; esac
+S
+
 step "first deploy, with migrations"
-release v1 1; deploy; wait_serves v1
+deploy; wait_serves v1
 [ "$(tables) $(dumps)" = "1 1" ] || fail "tables and dumps: $(tables) $(dumps)"
 
 step "not root on the host, and every limit of compose.yml is active"
@@ -119,6 +128,19 @@ release v2 2; deploy; wait_serves v2
 GOOD="$(as 'cat ~/vocuc/prod/state.env')"
 good() { wait_serves v2; [ "$(as 'cat ~/vocuc/prod/state.env')" = "$GOOD" ] || fail "state.env does not name the good release"; }
 
+step "a broken .env goes back, and only the correction is needed"
+before="$(containers)"; as 'cp -p ~/vocuc/prod/.env ~/good.env'
+broken() { as "cat ~/good.env > ~/vocuc/prod/.env; $1 ~/vocuc/prod/.env"; refused; good; }
+broken 'sed -i "s/^VOCUC_APP_PASSWORD=.*/VOCUC_APP_PASSWORD=not-the-one-in-the-database/"'
+broken 'sed -i "s/^VOCUC_APP_PASSWORD=/VOCUC APP_PASSWORD=/"'   # Compose cannot read it, and quotes the line
+[ "$(containers)" = "$before" ] || fail "a container was replaced"
+broken 'echo API_PORT=3000 >>'   # the port of web: the api cannot start
+as 'cat ~/good.env > ~/vocuc/prod/.env; echo "# a comment" >> ~/vocuc/prod/compose.yml'
+before="$(containers)"; deploy; wait_serves v2
+[ "$(containers)" = "$before" ] || fail "the saved compose.yml does not mean the same as the live one"
+[ "$(as 'stat -c %a ~/vocuc/prod/saved/*.env')" = 600 ] || fail "not one private copy of .env: $(as 'ls -l ~/vocuc/prod/saved')"
+GOOD="$(as 'cat ~/vocuc/prod/state.env')"
+
 step "the dump can be restored"
 as "$C exec -T postgres createdb -U postgres restored < /dev/null
     cat \"\$(ls -1 ~/vocuc/prod/dumps/*.dump | tail -1)\" | $C exec -T postgres pg_restore -U postgres -d restored --exit-on-error"
@@ -129,15 +151,22 @@ before="$(containers)"; release v3 3 migrate; refused; good
 [ "$(containers)" = "$before" ] || fail "a container was replaced"
 
 step "a broken api and a broken web go back completely, and are not tried again"
-release v4 3 8080; refused; good; before="$(containers)"; deploy; [ "$(containers)" = "$before" ] || fail "the broken release was tried twice"
+release v4 3 8080; V4="$(as 'cd; ~/vocuc/bin/vdocker image inspect --format "{{index .RepoDigests 0}}" $REG/vocuc-api:main')"; refused; good; before="$(containers)"; deploy; [ "$(containers)" = "$before" ] || fail "the broken release was tried twice"
 release v5 3 3000; refused; good; before="$(containers)"; deploy; [ "$(containers)" = "$before" ] || fail "the broken release was tried twice"
 
 step "the site returns after the engine restarts"
 as 'systemctl --user restart docker'; wait_serves v2
 
-step "going back by hand, and staying there"
+step "clean up deletes the broken releases and nothing of others"
 release v6 3; deploy; wait_serves v6
-as '~/vocuc/bin/vocuc-deploy --rollback'; wait_serves v2; deploy; good
+images="$(as '~/vocuc/bin/vdocker image ls --digests')"
+if grep -qF "${V4#*@}" <<< "$images"; then echo "$images"; fail "the images of v4 were kept"; fi
+as '~/vocuc/bin/vdocker image inspect registry:2 > /dev/null' || fail "the image of another container was deleted"
+
+step "going back by hand without the registry, and staying there"
+as '~/vocuc/bin/vdocker stop registry > /dev/null; ~/vocuc/bin/vocuc-deploy --rollback; ~/vocuc/bin/vdocker start registry > /dev/null'
+wait_serves v2; for _ in $(seq 30); do if curl -fsS -o /dev/null "http://$REG/v2/"; then break; fi; sleep 1; done
+deploy; good
 release v7 3; deploy; wait_serves v7
 
 step "no secret in the logs"

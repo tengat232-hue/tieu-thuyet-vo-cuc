@@ -1,13 +1,20 @@
 //! Durable job queue in PostgreSQL (M0-05, ADR-009): enqueue in the
 //! caller's transaction, claim with `FOR UPDATE SKIP LOCKED`, retry
 //! with full-jitter back-off, dead-letter after `max_attempts`.
-//! A scheduler enqueues periodic jobs once per time slot (dedupe key),
-//! even with several scheduler instances.
+//! A scheduler enqueues periodic jobs once per time slot, even with
+//! several scheduler instances: `platform.schedule_slots` remembers the
+//! last slot of each schedule (M0-05a).
+//!
+//! `attempts` grows at claim and is the fencing token: a worker that
+//! lost its lease can no longer change the job. A job whose worker
+//! disappears `MAX_LOST_RUNS` times goes dead (M0-05a).
 
+use std::any::Any;
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
 use std::future::Future;
 use std::hash::{BuildHasher, Hasher};
+use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,13 +22,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static JITTER_COUNTER: AtomicU64 = AtomicU64::new(0);
 use std::time::Duration;
 
-use kernel::{Clock, SystemClock, Timestamp};
+use anyhow::anyhow;
+use futures::FutureExt;
+use kernel::{AppError, Clock, SystemClock, Timestamp};
 use sqlx::PgConnection;
+use sqlx::postgres::PgQueryResult;
 use tokio_util::sync::CancellationToken;
 
-use crate::db::Db;
+use crate::db::{Db, with_tx};
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
+
+/// A job goes dead when this many runs never reported back.
+const MAX_LOST_RUNS: i32 = 5;
+
+/// Time a worker has to report a result after the handler timeout.
+const LEASE_MARGIN: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone)]
 pub struct NewJob {
@@ -190,14 +206,25 @@ struct Claimed {
     id: i64,
     kind: String,
     payload: serde_json::Value,
+    /// Value after this claim: 1-based, and the fencing token.
     attempts: i32,
     max_attempts: i32,
+    lost_runs: i32,
 }
 
-async fn claim(db: &Db, worker_id: &str, lock_for: Duration) -> anyhow::Result<Option<Claimed>> {
-    let lock_secs = lock_for.as_secs_f64();
-    let row: Option<(i64, String, serde_json::Value, i32, i32)> = sqlx::query_as(
-        "update platform.jobs set locked_by = $1,
+impl Claimed {
+    /// The previous worker was lost and no run is left.
+    fn is_exhausted(&self) -> bool {
+        self.lost_runs >= MAX_LOST_RUNS || self.attempts > self.max_attempts
+    }
+}
+
+async fn claim(db: &Db, worker_id: &str, lease: Duration) -> anyhow::Result<Option<Claimed>> {
+    let row: Option<(i64, String, serde_json::Value, i32, i32, i32)> = sqlx::query_as(
+        "update platform.jobs set
+                attempts = attempts + 1,
+                lost_runs = lost_runs + case when locked_by is null then 0 else 1 end,
+                locked_by = $1,
                 locked_until = now() + make_interval(secs => $2)
          where id = (select id from platform.jobs
                      where finished_at is null and dead_at is null
@@ -205,53 +232,70 @@ async fn claim(db: &Db, worker_id: &str, lock_for: Duration) -> anyhow::Result<O
                        and (locked_until is null or locked_until <= now())
                      order by run_at, id
                      for update skip locked limit 1)
-         returning id, kind, payload, attempts, max_attempts",
+         returning id, kind, payload, attempts, max_attempts, lost_runs",
     )
     .bind(worker_id)
-    .bind(lock_secs)
+    .bind(lease.as_secs_f64())
     .fetch_optional(db.pool())
     .await?;
-    Ok(
-        row.map(|(id, kind, payload, attempts, max_attempts)| Claimed {
+    Ok(row.map(
+        |(id, kind, payload, attempts, max_attempts, lost_runs)| Claimed {
             id,
             kind,
             payload,
             attempts,
             max_attempts,
-        }),
-    )
+            lost_runs,
+        },
+    ))
 }
 
-async fn finish_ok(db: &Db, id: i64) {
-    let _ = sqlx::query(
+/// Log a result that did not reach the job: the lease was taken over
+/// (fencing), or the database failed.
+fn warn_if_dropped(job_id: i64, update: Result<PgQueryResult, sqlx::Error>) {
+    match update {
+        Ok(done) if done.rows_affected() == 0 => {
+            tracing::warn!(job_id, "job result dropped: another worker owns the job");
+        }
+        Ok(_) => {}
+        Err(e) => tracing::warn!(job_id, error = %e, "job result could not be stored"),
+    }
+}
+
+async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
+    let update = sqlx::query(
         "update platform.jobs set finished_at = now(), locked_by = null, locked_until = null
-         where id = $1",
-    )
-    .bind(id)
-    .execute(db.pool())
-    .await;
-}
-
-async fn finish_fail(db: &Db, job: &Claimed, error: &str, permanent: bool) {
-    let attempts = job.attempts + 1;
-    let dead = permanent || attempts >= job.max_attempts;
-    let delay_secs = backoff_delay(u16::try_from(attempts).unwrap_or(u16::MAX)).as_secs_f64();
-    let _ = sqlx::query(
-        "update platform.jobs set attempts = $2, last_error = $3,
-                locked_by = null, locked_until = null,
-                run_at = case when $4 then run_at
-                              else now() + make_interval(secs => $5) end,
-                dead_at = case when $4 then now() else null end,
-                finished_at = case when $4 then now() else null end
-         where id = $1",
+         where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
     )
     .bind(job.id)
-    .bind(attempts)
+    .bind(worker_id)
+    .bind(job.attempts)
+    .execute(db.pool())
+    .await;
+    warn_if_dropped(job.id, update);
+}
+
+async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, permanent: bool) {
+    let dead = permanent || job.attempts >= job.max_attempts;
+    let delay_secs = backoff_delay(u16::try_from(job.attempts).unwrap_or(u16::MAX)).as_secs_f64();
+    let update = sqlx::query(
+        "update platform.jobs set last_error = $4,
+                locked_by = null, locked_until = null,
+                run_at = case when $5 then run_at
+                              else now() + make_interval(secs => $6) end,
+                dead_at = case when $5 then now() else null end,
+                finished_at = case when $5 then now() else null end
+         where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
+    )
+    .bind(job.id)
+    .bind(worker_id)
+    .bind(job.attempts)
     .bind(truncate_error(error))
     .bind(dead)
     .bind(delay_secs)
     .execute(db.pool())
     .await;
+    warn_if_dropped(job.id, update);
 }
 
 fn cleanup_handler(
@@ -271,6 +315,87 @@ fn cleanup_handler(
     })
 }
 
+type Handlers = HashMap<&'static str, (HandlerFn, Duration)>;
+
+/// A handler is cancelled at its timeout, so a lease that outlasts the
+/// longest timeout never expires under a healthy worker.
+fn lease_length(lock_for: Duration, handlers: &Handlers) -> Duration {
+    handlers
+        .values()
+        .map(|(_, timeout)| timeout.saturating_add(LEASE_MARGIN))
+        .fold(lock_for, Duration::max)
+}
+
+fn panic_message(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("unknown cause")
+}
+
+/// Run one handler; a timeout or a panic becomes a retryable error.
+async fn run_handler(
+    handler: HandlerFn,
+    timeout: Duration,
+    ctx: JobContext,
+    payload: serde_json::Value,
+) -> Result<(), JobError> {
+    // Everything inside the block, so a panic before the handler returns
+    // its future, or while a timed-out future is dropped, is caught too.
+    let run = async move { tokio::time::timeout(timeout, handler(ctx, payload)).await };
+    match AssertUnwindSafe(run).catch_unwind().await {
+        Ok(Ok(result)) => result,
+        Ok(Err(_elapsed)) => Err(JobError::Retry(anyhow!(
+            "handler timed out after {timeout:?} (timeout)"
+        ))),
+        Err(panic) => Err(JobError::Retry(anyhow!(
+            "handler panicked: {}",
+            panic_message(&*panic)
+        ))),
+    }
+}
+
+/// Run a claimed job and store its result.
+async fn process(
+    db: &Db,
+    handlers: &Handlers,
+    clock: &Arc<dyn Clock>,
+    worker_id: &str,
+    mut job: Claimed,
+) {
+    let result = if job.is_exhausted() {
+        Err(JobError::Permanent(anyhow!(
+            "worker lost: {} runs never reported back, and no attempt is left (attempt {} of {})",
+            job.lost_runs,
+            job.attempts,
+            job.max_attempts
+        )))
+    } else if let Some(&(handler, timeout)) = handlers.get(job.kind.as_str()) {
+        let ctx = JobContext {
+            db: db.clone(),
+            clock: Arc::clone(clock),
+            job_id: job.id,
+            attempt: u16::try_from(job.attempts).unwrap_or(u16::MAX),
+        };
+        run_handler(handler, timeout, ctx, job.payload.take()).await
+    } else {
+        Err(JobError::Permanent(anyhow!(
+            "no handler registered for kind {}",
+            job.kind
+        )))
+    };
+    match result {
+        Ok(()) => finish_ok(db, worker_id, &job).await,
+        Err(JobError::Retry(e)) => {
+            finish_fail(db, worker_id, &job, &format!("{e:#}"), false).await;
+        }
+        Err(JobError::Permanent(e)) => {
+            finish_fail(db, worker_id, &job, &format!("{e:#}"), true).await;
+        }
+    }
+}
+
 /// Run the worker loop until `shutdown` is cancelled; in-flight jobs
 /// are awaited (up to their handler timeout), no new ones claimed.
 pub async fn run_worker(
@@ -279,13 +404,14 @@ pub async fn run_worker(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
-    let mut handlers: HashMap<&'static str, (HandlerFn, Duration)> = registry
+    let mut handlers: Handlers = registry
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
         .collect();
     handlers
         .entry(CLEANUP_JOB_KIND)
         .or_insert((cleanup_handler, Duration::from_secs(60)));
+    let lease = lease_length(opts.lock_for, &handlers);
     let handlers = Arc::new(handlers);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let concurrency = opts.concurrency.max(1);
@@ -301,54 +427,8 @@ pub async fn run_worker(
                 if shutdown.is_cancelled() {
                     break;
                 }
-                match claim(&db, &worker_id, opts.lock_for).await {
-                    Ok(Some(job)) => {
-                        let attempt = u16::try_from(job.attempts + 1).unwrap_or(u16::MAX);
-                        match handlers.get(job.kind.as_str()) {
-                            Some(&(handler, timeout)) => {
-                                let ctx = JobContext {
-                                    db: db.clone(),
-                                    clock: Arc::clone(&clock),
-                                    job_id: job.id,
-                                    attempt,
-                                };
-                                match tokio::time::timeout(
-                                    timeout,
-                                    handler(ctx, job.payload.clone()),
-                                )
-                                .await
-                                {
-                                    Ok(Ok(())) => finish_ok(&db, job.id).await,
-                                    Ok(Err(JobError::Retry(e))) => {
-                                        finish_fail(&db, &job, &format!("{e:#}"), false).await;
-                                    }
-                                    Ok(Err(JobError::Permanent(e))) => {
-                                        finish_fail(&db, &job, &format!("{e:#}"), true).await;
-                                    }
-                                    Err(_) => {
-                                        finish_fail(
-                                            &db,
-                                            &job,
-                                            &format!(
-                                                "handler timed out after {timeout:?} (timeout)"
-                                            ),
-                                            false,
-                                        )
-                                        .await;
-                                    }
-                                }
-                            }
-                            None => {
-                                finish_fail(
-                                    &db,
-                                    &job,
-                                    &format!("no handler registered for kind {}", job.kind),
-                                    true,
-                                )
-                                .await;
-                            }
-                        }
-                    }
+                match claim(&db, &worker_id, lease).await {
+                    Ok(Some(job)) => process(&db, &handlers, &clock, &worker_id, job).await,
                     Ok(None) => {
                         tokio::select! {
                             () = shutdown.cancelled() => break,
@@ -403,48 +483,85 @@ fn cron_matches(expr: &str, unix_secs: i64) -> bool {
         && cron_field_matches(fields[4], u32::from(dt.weekday().number_from_sunday() - 1))
 }
 
-/// Enqueue periodic jobs once per slot; safe with several instances
-/// (per-slot dedupe key). Polls at most every second.
+/// The slot of `schedule` that is due at `unix`: the identity of the
+/// schedule and the slot number.
+fn due_slot(schedule: &ScheduleDef, unix: i64) -> Option<(String, i64)> {
+    let kind = schedule.kind;
+    if let Some(every) = schedule.every {
+        let period = i64::try_from(every.as_secs()).unwrap_or(i64::MAX).max(1);
+        Some((format!("{kind}:every:{period}"), unix.div_euclid(period)))
+    } else if let Some(cron) = schedule.cron_utc {
+        cron_matches(cron, unix).then(|| (format!("{kind}:cron:{cron}"), unix.div_euclid(60)))
+    } else {
+        None
+    }
+}
+
+/// Take the slot and enqueue its job in one transaction; nothing happens
+/// when this slot or a newer one was taken before.
+async fn enqueue_slot(
+    db: &Db,
+    kind: &'static str,
+    schedule: String,
+    slot: i64,
+    now: Timestamp,
+) -> Result<(), AppError> {
+    with_tx(db, |conn| {
+        Box::pin(async move {
+            let taken = sqlx::query(
+                "insert into platform.schedule_slots (schedule, last_slot) values ($1, $2)
+                 on conflict (schedule) do update
+                 set last_slot = excluded.last_slot, updated_at = now()
+                 where schedule_slots.last_slot < excluded.last_slot",
+            )
+            .bind(&schedule)
+            .bind(slot)
+            .execute(&mut *conn)
+            .await
+            .map_err(|e| AppError::internal(e.into()))?;
+            if taken.rows_affected() == 1 {
+                let job = NewJob {
+                    kind,
+                    run_at: Some(now),
+                    dedupe_key: Some(format!("{schedule}:{slot}")),
+                    ..NewJob::default()
+                };
+                enqueue(conn, job).await.map_err(AppError::internal)?;
+            }
+            Ok(())
+        })
+    })
+    .await
+}
+
+/// Enqueue periodic jobs once per slot; safe with several instances and
+/// across restarts (`platform.schedule_slots`). Polls every 200 ms; a
+/// pass without a new slot does not touch the database.
 pub async fn run_scheduler(
     db: Db,
     schedules: Vec<ScheduleDef>,
     clock: Arc<dyn Clock>,
     shutdown: CancellationToken,
 ) {
+    // Last slot per schedule whose transaction committed, by this process
+    // or before it. Only a shortcut: the table decides between processes.
+    let mut stored: HashMap<String, i64> = HashMap::new();
     loop {
         let now = clock.now();
         let unix = now.as_offset().unix_timestamp();
         for schedule in &schedules {
-            let slot = if let Some(every) = schedule.every {
-                let period = i64::try_from(every.as_secs()).unwrap_or(i64::MAX).max(1);
-                Some(format!(
-                    "{}:every:{}",
-                    schedule.kind,
-                    unix.div_euclid(period)
-                ))
-            } else if let Some(cron) = schedule.cron_utc {
-                cron_matches(cron, unix)
-                    .then(|| format!("{}:cron:{}", schedule.kind, unix.div_euclid(60)))
-            } else {
-                None
+            let Some((name, slot)) = due_slot(schedule, unix) else {
+                continue;
             };
-            if let Some(dedupe_key) = slot {
-                let mut conn = match db.pool().acquire().await {
-                    Ok(c) => c,
-                    Err(e) => {
-                        tracing::warn!(error = %e, "scheduler: acquire failed");
-                        continue;
-                    }
-                };
-                let job = NewJob {
-                    kind: schedule.kind,
-                    payload: serde_json::json!({}),
-                    run_at: Some(now),
-                    dedupe_key: Some(dedupe_key),
-                    max_attempts: 8,
-                };
-                if let Err(e) = enqueue(&mut conn, job).await {
-                    tracing::warn!(error = %e, "scheduler: enqueue failed");
+            if stored.get(&name).is_some_and(|last| slot <= *last) {
+                continue;
+            }
+            match enqueue_slot(&db, schedule.kind, name.clone(), slot, now).await {
+                Ok(()) => {
+                    stored.insert(name, slot);
+                }
+                Err(e) => {
+                    tracing::warn!(error = ?e, kind = schedule.kind, "scheduler: enqueue failed");
                 }
             }
         }
@@ -489,6 +606,38 @@ mod tests {
         let unicode = "ế".repeat(1000); // 3 bytes each
         let cut = truncate_error(&unicode);
         assert!(cut.len() <= 2048 && cut.is_char_boundary(cut.len()));
+    }
+
+    #[test]
+    fn panic_message_reads_both_string_types() {
+        assert_eq!(panic_message(&"literal"), "literal");
+        assert_eq!(panic_message(&String::from("formatted")), "formatted");
+        assert_eq!(panic_message(&7_u8), "unknown cause");
+    }
+
+    #[test]
+    fn slot_names_and_numbers() {
+        let def = |every, cron_utc| ScheduleDef {
+            kind: "k",
+            every,
+            cron_utc,
+        };
+        let every = |ms| Some(Duration::from_millis(ms));
+        let slot = |name: &str, n| Some((name.to_owned(), n));
+        assert_eq!(
+            due_slot(&def(every(60_000), None), 119),
+            slot("k:every:60", 1)
+        );
+        assert_eq!(
+            due_slot(&def(every(60_000), None), 120),
+            slot("k:every:60", 2)
+        );
+        // Shorter than a second: one slot per second.
+        assert_eq!(due_slot(&def(every(200), None), 7), slot("k:every:1", 7));
+        let hourly = def(None, Some("0 * * * *"));
+        assert_eq!(due_slot(&hourly, 3_659), slot("k:cron:0 * * * *", 60));
+        assert_eq!(due_slot(&hourly, 3_660), None);
+        assert_eq!(due_slot(&def(None, None), 0), None);
     }
 
     #[test]

@@ -47,7 +47,7 @@ check: check-be check-fe check-drift
 check-be:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -f backend/Cargo.toml ]; then (cd backend && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check); else echo "skip: backend not present"; fi
+    if [ -f backend/Cargo.toml ]; then (cd backend && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check && cargo test -p archtest); else echo "skip: backend not present"; fi
 
 check-fe:
     #!/usr/bin/env bash
@@ -58,11 +58,34 @@ check-drift:
     #!/usr/bin/env bash
     set -euo pipefail
     (cd backend && cargo run -q -p server -- openapi > /tmp/openapi.generated.json && diff -u openapi.json /tmp/openapi.generated.json)
+    (cd frontend && pnpm check:contracts)
 
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -d frontend/e2e ]; then (cd frontend && pnpm playwright test); else echo "skip: e2e not present"; fi
+    if [ -n "${VOCUC_TEST_DATABASE_URL:-}" ]; then
+      "{{just_executable()}}" e2e-ic
+    else
+      echo "skip: the integration checkpoints (e2e/ic*/) did not run, VOCUC_TEST_DATABASE_URL is not set"
+    fi
+
+# Integration checkpoints on a real server and PostgreSQL (see e2e/README.md).
+e2e-ic:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export VOCUC_TEST_DATABASE_URL="${VOCUC_TEST_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@127.0.0.1:55432/postgres}"
+    command -v psql >/dev/null || { echo "e2e-ic needs psql (the PostgreSQL client) on the PATH" >&2; exit 1; }
+    if [ -z "${VOCUC_BIN:-}" ]; then
+      # Built from backend/: rust-toolchain.toml counts only below that folder.
+      cd backend
+      cargo build -p server
+      VOCUC_BIN="$(realpath "${CARGO_TARGET_DIR:-target}/debug/vocuc")"
+      cd ..
+    fi
+    export VOCUC_BIN
+    cd frontend
+    pnpm exec vitest run --config ../e2e/vitest.config.ts
 
 seed-test-data:
     #!/usr/bin/env bash
@@ -74,3 +97,8 @@ run-api:
 
 run-worker:
     cd backend && cargo run -p server -- worker
+
+# Build both container images for linux/arm64 (M0-19).
+images:
+    docker build --platform linux/arm64 -t vocuc-api:local backend
+    docker build --platform linux/arm64 -t vocuc-web:local frontend

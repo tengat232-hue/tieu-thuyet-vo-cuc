@@ -8,47 +8,52 @@ name: guard
 # checked out into the working tree or executed. The result is posted as the
 # commit status "test-integrity guard (ADR-048)", which branch protection
 # requires from the GitHub Actions app only.
+#
+# Two triggers (#190, #191); all logic is in guard.py --post-status:
+# - ci was requested for a pull request: judge that commit, for every open pull
+#   request that has it as its head;
+# - a push to main: judge the open pull requests from module branches again, so
+#   one with an old copy of its acceptance pack does not stay green.
 on:
   workflow_run:
     workflows: [ci]
     types: [requested]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
   statuses: write
+  pull-requests: read
 
+# A newer run for the same commit, or for a newer main, repeats all the work of
+# the run it cancels. A cancelled run for one commit leaves "pending", which
+# blocks the merge.
 concurrency:
-  group: guard-${{ github.event.workflow_run.head_sha }}
+  group: guard-${{ github.event.workflow_run.head_sha || 'main' }}
   cancel-in-progress: true
 
 jobs:
   guard:
     name: test-integrity guard (ADR-048)
-    if: github.event.workflow_run.event == 'pull_request'
+    if: github.event_name == 'push' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
+      # empty on a push to main: guard.py then judges all module pull requests
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       CONTEXT: test-integrity guard (ADR-048)
     steps:
       - name: mark pending
+        if: github.event_name == 'workflow_run'
         run: gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=pending -f context="$CONTEXT" -f description="running" -f target_url="$RUN_URL" >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: fetch the PR commit as data
-        run: git fetch --no-tags "https://github.com/$REPO.git" "$HEAD_SHA"
-      - name: check the PR against the rules on main and post the result
-        run: |
-          set +e
-          python3 scripts/acceptance/guard.py --base origin/main --head "$HEAD_SHA" --branch "$HEAD_BRANCH"
-          rc=$?
-          set -e
-          if [ "$rc" -eq 0 ]; then state=success; desc="guard ok"; else state=failure; desc="test-integrity violations: open Details"; fi
-          gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state="$state" -f context="$CONTEXT" -f description="$desc" -f target_url="$RUN_URL" >/dev/null
-          exit "$rc"
+      - name: judge against the rules on main and post the result
+        run: python3 scripts/acceptance/guard.py --post-status

@@ -171,14 +171,7 @@ impl Config {
             &mut problem,
         );
 
-        let log_level = match get("VOCUC_LOG_LEVEL") {
-            Some(v) if tracing_subscriber::EnvFilter::try_new(v).is_ok() => v.to_owned(),
-            Some(_) => {
-                problem("VOCUC_LOG_LEVEL", "must be a valid EnvFilter directive");
-                "info".to_owned()
-            }
-            None => "info".to_owned(),
-        };
+        let log_level = parse_log_level(get("VOCUC_LOG_LEVEL"), &mut problem);
 
         let swagger_ui = match get("VOCUC_SWAGGER_UI") {
             None | Some("false") => false,
@@ -209,6 +202,30 @@ impl Config {
             Err(ConfigError { problems })
         }
     }
+}
+
+/// `EnvFilter` takes an unknown word such as `warning` for a module name and then logs
+/// nothing else, so every part without `=` must be a level, and one is required.
+fn valid_log_level(value: &str) -> bool {
+    const LEVELS: [&str; 6] = ["error", "warn", "info", "debug", "trace", "off"];
+    let mut plain = value
+        .split(',')
+        .filter(|part| !part.contains('='))
+        .peekable();
+    plain.peek().is_some()
+        && plain.all(|part| LEVELS.iter().any(|level| part.eq_ignore_ascii_case(level)))
+        && tracing_subscriber::EnvFilter::try_new(value).is_ok()
+}
+
+fn parse_log_level(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> String {
+    let level = value.unwrap_or("info");
+    if !valid_log_level(level) {
+        problem(
+            "VOCUC_LOG_LEVEL",
+            "must hold a level (error|warn|info|debug|trace|off) and may add target=level parts",
+        );
+    }
+    level.to_owned()
 }
 
 fn parse_int_at_least_1<T>(

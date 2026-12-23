@@ -64,7 +64,7 @@ jobs:
   rootless-deploy:
     name: deploy without root (real engine)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash scripts/tests/ci-rootless-deploy.sh
@@ -72,7 +72,7 @@ jobs:
   script-tests:
     name: script tests (run for real)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
@@ -162,6 +162,13 @@ jobs:
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just
+      # Why: see the same step in the frontend job.
+      - name: build the server for the contract tests
+        if: steps.packs.outputs.fe == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: install and run every acceptance pack that must pass
         env:
           PACK_IDS: ${{ steps.packs.outputs.ids }}
@@ -225,9 +232,9 @@ jobs:
       - name: skip when no Rust changed
         id: diff
         run: |
-          git diff origin/main...HEAD -- backend > pr.diff
-          git diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- backend \
+          git -c core.quotePath=false diff origin/main...HEAD -- backend > pr.diff
+          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- backend | tr '\0' '\n' \
             | grep -E '\.rs$' \
             | grep -vE '(^|/)tests/|_test\.rs$' \
             || true)
@@ -242,6 +249,7 @@ jobs:
         with:
           tool: cargo-mutants
       - name: cargo mutants --in-diff (tests include the acceptance packs)
+        id: mutants
         if: steps.diff.outputs.rust == 'true'
         env:
           VOCUC_REPO_ROOT: ${{ github.workspace }}
@@ -256,12 +264,17 @@ jobs:
           cd backend
           set +e
           cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
-          echo "cargo-mutants exit code $?"
+          code=$?
+          echo "cargo-mutants exit code $code"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
       - name: mutation score gate (critical 100%, others 85%)
         if: steps.diff.outputs.rust == 'true'
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
+          EXIT_CODE: ${{ steps.mutants.outputs.exit_code }}
+        run: >-
+          python3 scripts/acceptance/mutation_score.py rust backend/mutants.out
+          --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.diff.outputs.rust == 'true'
         with:
@@ -301,11 +314,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.fe.outputs.exists == 'true'
         working-directory: frontend
+      # The contract tests need the program. They would compile it inside a 60 s test, and with
+      # the runner's own compiler: rust-toolchain.toml counts only below backend/.
+      - name: build the server for the contract tests
+        if: steps.fe.outputs.exists == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: just check-fe + test-fe
         if: steps.fe.outputs.exists == 'true'
         run: |
           just check-fe
           just test-fe
+      # Also for a backend-only change: it can rename a cache tag, add an error code or change the API.
+      - name: backend and frontend agree on their contracts (INTEGRATION §8)
+        if: steps.fe.outputs.exists == 'true'
+        run: just check-drift
 
   e2e:
     name: e2e (playwright profiles)
@@ -376,7 +401,7 @@ jobs:
             echo "skip: frontend/package.json not present"
             exit 0
           fi
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs \
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs | tr '\0' '\n' \
             | grep -E '\.tsx?$|cache-handler\.mjs$' \
             | grep -vE '\.(test|spec)\.tsx?$|\.d\.ts$|\.generated\.tsx?$' \
             || true)
@@ -413,63 +438,30 @@ jobs:
           # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
       - name: stryker on changed files
+        id: stryker
         if: steps.diff.outputs.ts == 'true'
         working-directory: frontend
         env:
           CHANGED_FILES: ${{ steps.diff.outputs.files }}
-          HEAD_REF: ${{ github.head_ref }}
           VOCUC_REPO_ROOT: ${{ github.workspace }}
         run: |
           # Next.js folders such as (public) and [story] are glob syntax: unescaped,
           # they match nothing and those files would silently skip the gate.
           mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||; s/[][()]/?/g' | paste -sd, -)
           echo "mutating: $mutate"
-          pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
-          python3 - "$HEAD_REF" <<'PY'
-          import json, re, sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path("..") / "scripts" / "acceptance"))
-          from packs import PACKS, branch_module
-          branch = sys.argv[1]
-          mid = branch_module(re.sub(r"^verify/", "module/", branch))
-          critical = False
-          if mid:
-              pj = PACKS / mid / "pack.json"
-              if pj.is_file():
-                  critical = bool(json.loads(pj.read_text(encoding="utf-8")).get("critical", False))
-          report = Path("reports/mutation/mutation.json")
-          if not report.is_file():
-              print("warning: reports/mutation/mutation.json not found; relying on stryker exit code")
-              sys.exit(0)
-          data = json.loads(report.read_text(encoding="utf-8"))
-          killed = survived = timeout = nocov = 0
-          survivors = []
-          for fname, fdata in data.get("files", {}).items():
-              for m in fdata.get("mutants", []):
-                  st = m.get("status")
-                  if st == "Killed":
-                      killed += 1
-                  elif st == "Timeout":
-                      timeout += 1
-                  elif st == "Survived":
-                      survived += 1
-                      loc = m.get("location", {}).get("start", {})
-                      survivors.append(f"{fname}:{loc.get('line')}:{loc.get('column')} {m.get('mutatorName')} ({m.get('replacement')!r})")
-                  elif st == "NoCoverage":
-                      nocov += 1
-                      loc = m.get("location", {}).get("start", {})
-                      survivors.append(f"{fname}:{loc.get('line')}:{loc.get('column')} [NoCoverage] {m.get('mutatorName')}")
-          total = killed + timeout + survived + nocov
-          score = 100.0 if total == 0 else 100.0 * (killed + timeout) / total
-          need = 100.0 if critical else 85.0
-          print(f"frontend mutation: module={mid or '(none)'} critical={critical} killed={killed} timeout={timeout} survived={survived} nocov={nocov} score={score:.1f}% (needs {need:.0f}%)")
-          if survivors:
-              print("Surviving / uncovered mutants:")
-              for s in survivors:
-                  print("  -", s)
-          if score + 1e-9 < need:
-              sys.exit(1)
-          PY
+          set +e
+          pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json --fileLogLevel info
+          code=$?
+          echo "stryker exit code $code"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+      - name: mutation score gate (critical 100%, others 85%)
+        if: steps.diff.outputs.ts == 'true'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          EXIT_CODE: ${{ steps.stryker.outputs.exit_code }}
+        run: >-
+          python3 scripts/acceptance/mutation_score.py typescript frontend/reports/mutation/mutation.json
+          --log frontend/stryker.log --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.diff.outputs.ts == 'true'
         with:

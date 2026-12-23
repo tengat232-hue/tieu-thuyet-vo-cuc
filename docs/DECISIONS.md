@@ -372,6 +372,11 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02). The current list of required checks is in ADR-048.
 - **PR template** contains the Definition-of-Done checklist. CI target: under 15 minutes.
 
+**Amendment (2026-12-23, #190): what is really enforced.** "Up to date" is **not** enforced: the branch protection setting is off (`strict: false`). Checks belong to a commit and do not run again when `main` changes. Instead, every push to `main` runs the guard again for the open pull requests from module branches.
+- **It catches** a pull request whose own acceptance pack changed on `main`. The guard turns red until the branch merges `main`, installs the pack and passes CI again. Pull requests with an unchanged pack stay green.
+- **It does not catch** two changes that pass alone and break together, or a change on `main` to anything but the module's own pack (another module's pack, `ci.yml`, a spec). If that ever breaks `main`, the owner turns on "Require branches to be up to date before merging".
+- **There is a gap of about a minute** between the push to `main` and the new result. After merging a pack, wait for the `guard` run on `main` before the next merge. If that run is red, a pull request may still show an old result: re-run it first.
+
 ## ADR-039 — Alerts, runbook and recovery targets
 
 **Decision.**
@@ -510,3 +515,13 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
   - `script tests (run for real)` (since 2026-12-23)
   - `deploy files (shellcheck, compose, image build)` (since 2026-12-23)
   - `deploy without root (real engine)` (since 2026-12-23)
+- **Amendment (2026-12-23, #190, #191): what the guard checks since this date**, besides the list in decision 4.
+  - **When:** for each CI run of a pull request, and for all open module pull requests after each push to `main` (ADR-038 amendment).
+  - **One commit, several pull requests:** a commit passes only if every open pull request with that head commit passes, forks included. Someone else can therefore turn a commit red by opening a pull request with it; close that pull request and re-run the guard.
+  - **Branch names:** a branch that starts with `module` but is not `module/<id>-<name>` in lower case fails, in the guard and in `packs.py`.
+  - **The pack:** also the branch's copy of the pack itself (files, suites, test names, `critical`), so packs without installed files count too. Notes and `equivalent-mutants.txt` do not.
+  - **Files:** names that git must quote fail. Replacing a test, for example by a symlink, counts as an edit.
+  - **Deleted source files:** a coder may move code with its inline tests. Each test name and each assertion of the deleted file must appear in what the branch adds; a new line wrap is fine. Otherwise the chief engineer decides.
+  - **Also protected:** the vector link `backend/testdata`; cargo, toolchain, clippy and rustfmt configuration in any directory; `.pnpmfile.*`, `.npmrc`, `pnpm-workspace.yaml`; `frontend/scripts/check-budget.mjs`; `test = false` in a `Cargo.toml`.
+  - **`frontend/package.json`:** existing scripts must stay as they are. New ones are allowed, unless they run inside an existing check (`prebuild`, `postinstall`) or replace a tool (`vitest`).
+  - **Not closed: forging.** A branch in this repository can carry a workflow with `statuses: write` that posts the guard's status itself; GitHub sees the same app. Forks cannot, their token is read-only. The guard reports every workflow change on a module branch loudly, but a forged status can overwrite its result until the next push to `main`. The complete fix is a separate GitHub App for the guard, with branch protection accepting the status only from that app. That is an **owner decision**.
