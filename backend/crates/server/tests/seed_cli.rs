@@ -63,7 +63,7 @@ async fn production_is_refused_even_with_force_append() {
     let extra = ["--force-append", "--manifest", "-"];
     let out = seed(&t, &cwd, origin, &extra, Stdio::piped());
     assert_eq!(out.status.code(), Some(2));
-    assert!(out.stdout.is_empty());
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "");
     assert_eq!(count_stories(&t).await, 0);
     std::fs::remove_dir(cwd).expect("no file was created");
 }
