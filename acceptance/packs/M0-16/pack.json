@@ -78,5 +78,7 @@
     "frontend/scripts/check-budget.mjs: the 50 KB rule also matches /truyen/[story]/[chapter]",
     "Relative imports, not \"@/\": Vitest does not resolve the tsconfig alias"
   ],
-  "allowed_protected_paths": []
+  "allowed_protected_paths": [
+    "frontend/scripts/check-budget.mjs"
+  ]
 }

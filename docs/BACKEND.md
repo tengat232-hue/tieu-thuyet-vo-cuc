@@ -76,7 +76,7 @@ Middleware order in `server` (outermost first):
 | 8 | rate limit | class per route (API.md §1), keyed by IP and/or account |
 | 9 | router | module routes; extractors `RequireSession`, `RequireVerified`, `RequireCap<C>`, `RequireRecentMfa` |
 
-Errors anywhere become the standard envelope with the request ID. Panics are caught, logged and returned as `500 internal`.
+Errors anywhere become the standard envelope with the request ID; `platform::http::error_response` is the only function that builds it. It also logs an internal error once, at `ERROR`, with the request ID and the chain of causes: always the `Display` form, because `Debug` prints refused rows. Panics are caught, logged the same way and returned as `500 internal.error` (M0-06a).
 
 ## 4. Authentication details
 

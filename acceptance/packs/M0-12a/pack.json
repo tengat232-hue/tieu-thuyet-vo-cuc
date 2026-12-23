@@ -19,7 +19,8 @@
     "partition::app_role_rotates_and_flushes",
     "partition::app_role_has_no_ddl",
     "partition::other_roles_cannot_call",
-    "partition::concurrent_calls_succeed"
+    "partition::concurrent_calls_succeed",
+    "flush_order::concurrent_flushes_never_deadlock"
   ],
   "coder_must_add": [],
   "allowed_protected_paths": []

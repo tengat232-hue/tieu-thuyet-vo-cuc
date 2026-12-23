@@ -160,6 +160,13 @@ jobs:
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just
+      # Why: see the same step in the frontend job.
+      - name: build the server for the contract tests
+        if: steps.packs.outputs.fe == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: install and run every acceptance pack that must pass
         env:
           PACK_IDS: ${{ steps.packs.outputs.ids }}
@@ -222,9 +229,9 @@ jobs:
       - name: skip when no Rust changed
         id: diff
         run: |
-          git diff origin/main...HEAD -- backend > pr.diff
-          git diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- backend \
+          git -c core.quotePath=false diff origin/main...HEAD -- backend > pr.diff
+          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- backend | tr '\0' '\n' \
             | grep -E '\.rs$' \
             | grep -vE '(^|/)tests/|_test\.rs$' \
             || true)
@@ -297,6 +304,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.fe.outputs.exists == 'true'
         working-directory: frontend
+      # The contract tests need the program. They would compile it inside a 60 s test, and with
+      # the runner's own compiler: rust-toolchain.toml counts only below backend/.
+      - name: build the server for the contract tests
+        if: steps.fe.outputs.exists == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: just check-fe + test-fe
         if: steps.fe.outputs.exists == 'true'
         run: |
@@ -372,7 +387,7 @@ jobs:
             echo "skip: frontend/package.json not present"
             exit 0
           fi
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs \
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs | tr '\0' '\n' \
             | grep -E '\.tsx?$|cache-handler\.mjs$' \
             | grep -vE '\.(test|spec)\.tsx?$|\.d\.ts$|\.generated\.tsx?$' \
             || true)
