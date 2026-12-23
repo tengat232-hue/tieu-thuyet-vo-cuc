@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "gen:api": "openapi-typescript ../backend/openapi.json -o src/lib/api/schema.ts",
+    "check:contracts": "node scripts/check-contracts.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -30,6 +32,7 @@
     "eslint": "9.39.1",
     "eslint-config-next": "16.5.3",
     "jsdom": "27.2.0",
+    "openapi-typescript": "7.13.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "typescript-eslint": "8.48.0",
