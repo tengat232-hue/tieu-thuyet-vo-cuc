@@ -323,6 +323,10 @@ jobs:
         run: |
           just check-fe
           just test-fe
+      # Also for a backend-only change: it can rename a cache tag, add an error code or change the API.
+      - name: backend and frontend agree on their contracts (INTEGRATION §8)
+        if: steps.fe.outputs.exists == 'true'
+        run: just check-drift
 
   e2e:
     name: e2e (playwright profiles)
