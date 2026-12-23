@@ -30,6 +30,7 @@ use sqlx::postgres::PgQueryResult;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, with_tx};
+use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
 
@@ -93,6 +94,8 @@ pub struct JobContext {
     pub clock: Arc<dyn Clock>,
     pub job_id: i64,
     pub attempt: u16,
+    /// Ports to outside systems. Release the database connection before a port call.
+    pub ports: Arc<Ports>,
 }
 
 pub type HandlerFn =
@@ -361,6 +364,7 @@ async fn process(
     db: &Db,
     handlers: &Handlers,
     clock: &Arc<dyn Clock>,
+    ports: &Arc<Ports>,
     worker_id: &str,
     mut job: Claimed,
 ) {
@@ -377,6 +381,7 @@ async fn process(
             clock: Arc::clone(clock),
             job_id: job.id,
             attempt: u16::try_from(job.attempts).unwrap_or(u16::MAX),
+            ports: Arc::clone(ports),
         };
         run_handler(handler, timeout, ctx, job.payload.take()).await
     } else {
@@ -396,10 +401,22 @@ async fn process(
     }
 }
 
-/// Run the worker loop until `shutdown` is cancelled; in-flight jobs
-/// are awaited (up to their handler timeout), no new ones claimed.
+/// [`run_worker_with_ports`] with the default ports, which do nothing.
 pub async fn run_worker(
     db: Db,
+    registry: Vec<JobHandlerDef>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    run_worker_with_ports(db, Arc::new(Ports::default()), registry, opts, shutdown).await;
+}
+
+/// Run the worker loop until `shutdown` is cancelled; in-flight jobs
+/// are awaited (up to their handler timeout), no new ones claimed.
+/// Every handler gets `ports` in its [`JobContext`].
+pub async fn run_worker_with_ports(
+    db: Db,
+    ports: Arc<Ports>,
     registry: Vec<JobHandlerDef>,
     opts: WorkerOptions,
     shutdown: CancellationToken,
@@ -420,6 +437,7 @@ pub async fn run_worker(
         let db = db.clone();
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
+        let ports = Arc::clone(&ports);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
             let worker_id = format!("worker-{}-{slot}", std::process::id());
@@ -428,7 +446,9 @@ pub async fn run_worker(
                     break;
                 }
                 match claim(&db, &worker_id, lease).await {
-                    Ok(Some(job)) => process(&db, &handlers, &clock, &worker_id, job).await,
+                    Ok(Some(job)) => {
+                        process(&db, &handlers, &clock, &ports, &worker_id, job).await;
+                    }
                     Ok(None) => {
                         tokio::select! {
                             () = shutdown.cancelled() => break,

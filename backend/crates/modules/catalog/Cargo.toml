@@ -19,10 +19,12 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
+tracing = "0.1"
 utoipa = { version = "5", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
 axum = "0.8"
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
@@ -32,5 +34,7 @@ url = "2"
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tokio-util = "0.7"
+tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true

@@ -3,5 +3,6 @@
 pub mod api;
 pub(crate) mod app;
 pub(crate) mod http;
+pub(crate) mod jobs;
 
 pub use api::module;
