@@ -75,7 +75,7 @@ function decode(file) {
   return entry;
 }
 
-const isRevalidated = (names, lastModified) => names.some((tag) => tags.get(tag) >= lastModified);
+const isRevalidated = (names, lastModified) => [...names].some((tag) => tags.get(tag) >= lastModified);
 
 const journalLine = (...fields) => `${JSON.stringify(fields)}\n`;
 
@@ -390,7 +390,8 @@ export default class CacheHandler {
 
     const lastModified = this.#startedAt;
     const pageTags = data.headers?.["x-next-cache-tags"];
-    const names = [...(pageTags ? String(pageTags).split(",") : []), ...(ctx?.tags ?? [])];
+    // A set: v8 has two encodings for an array, so files of the same page would differ in size.
+    const names = new Set([...(pageTags ? String(pageTags).split(",") : []), ...(ctx?.tags ?? [])]);
     let file;
     try {
       file = encode({ value: data, lastModified, cacheControl: ctx?.cacheControl, tags: names });
