@@ -18,6 +18,10 @@ async function freePort(): Promise<number> {
   return port;
 }
 
+async function waitUntilUp(): Promise<void> {
+  await expect.poll(() => fetch(url).then((res) => res.status, () => 0), { timeout: 20_000 }).toBe(405);
+}
+
 async function start(secret?: string): Promise<void> {
   const port = await freePort();
   url = `http://127.0.0.1:${port}/api/revalidate`;
@@ -34,7 +38,7 @@ async function start(secret?: string): Promise<void> {
   });
   server = child;
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (log += chunk));
-  await expect.poll(() => fetch(url).then((res) => res.status, () => 0), { timeout: 20_000 }).toBe(405);
+  await waitUntilUp();
 }
 
 test.afterEach(async () => {
@@ -72,10 +76,12 @@ test("revalidate.real_server", async () => {
   ]);
   const invalid = [422, '{"error":"invalid_tags","bad":[]}'];
   expect(await call("not JSON", post("{", SECRET))).toEqual(invalid);
-  expect(await call("1 MB body", post(" ".repeat(1024 * 1024), SECRET))).toEqual(invalid);
   for (const method of ["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
     expect((await call(method, { method }))[0], method).toBe(405);
   }
+  // Last: the server stops reading and closes this connection, so the next request needs a new one.
+  expect(await call("9 KB body", post(" ".repeat(9 * 1024), SECRET))).toEqual(invalid);
+  await waitUntilUp();
   await expect.poll(() => log).toMatch(/^revalidate: 2 tags in \d+ms$/m);
   console.log(`server log:\n${log}`);
   expect(log).not.toContain(SECRET);

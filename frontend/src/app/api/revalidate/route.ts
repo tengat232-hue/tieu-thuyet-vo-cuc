@@ -26,10 +26,9 @@ async function readTags(req: Request): Promise<unknown> {
       }
       chunks.push(part.value);
     }
-    const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return (body as { tags?: unknown } | null)?.tags;
+    return (JSON.parse(Buffer.concat(chunks).toString("utf8")) as { tags?: unknown }).tags;
   } catch {
-    return undefined; // the error text can quote the body, so it is not logged
+    return undefined; // also for `null`; the error text can quote the body, so it is not logged
   }
 }
 
