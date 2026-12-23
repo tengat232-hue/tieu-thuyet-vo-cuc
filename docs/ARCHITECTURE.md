@@ -29,7 +29,7 @@ This is the overview. Details live in:
 |---|---|
 | Product | Vietnamese novel reading and publishing platform; free first, monetize later |
 | Roles | Reader, Author, Staff (capability bundles), Admin; the owner is a protected admin (DOMAIN §2, ADR-030) |
-| Load target | 1,000 concurrent users at peak, read-heavy (≈ 50–150 page views/s) |
+| Load target | 1,000 concurrent users at peak, read-heavy: ≈ 18 page views/s, bursts of 50/s at our own server, 150/s only behind the CDN (ALGORITHMS §1) |
 | Hosting | one shared Oracle VPS ARM: 3 cores / 16 GB (≈ 9.7 GB free; project budget ≈ 6 GB) / 136 GB disk |
 | Performance | p95 chapter page < 800 ms under load; chapter first-party JS < 50 KB gzipped on top of the runtime |
 | Qualities | **security, stability, evolvability** — each with mechanisms and automatic checks in §1.1 |
@@ -148,7 +148,7 @@ Four containers (`next`, `api`, `worker`, `postgres`) plus the host's nginx. **N
 
 ## 6. Capacity plan and peak rules
 
-Read math: 1,000 concurrent readers ≈ 50–150 page views/s at peak. With Cloudflare at an indicative 90% hit ratio, the VPS sees ≈ 10–20 page requests/s, mostly answered by the nginx micro-cache or ISR; the API sees mainly personal calls, beacons, comments and auth. The hit ratio is an estimate until measured in Phase 5. The project uses ≈ 5.4 GB RAM and 2.7 CPU of the shared host (DEPLOYMENT §4).
+Read math: 1,000 concurrent readers ≈ 18 page views/s, and the server alone is designed for bursts of 50/s (ALGORITHMS §1). Bursts up to 150/s need the CDN: with Cloudflare at an indicative 90% hit ratio, the VPS then sees ≈ 15 page requests/s, mostly answered by the nginx micro-cache or ISR; the API sees mainly personal calls, beacons, comments and auth. The hit ratio is an estimate until measured in Phase 5. The project uses ≈ 5.4 GB RAM and 2.7 CPU of the shared host (DEPLOYMENT §4).
 
 ### 6.1 Peak-time rules (the real bottleneck is the single Next.js process)
 1. **CDN first.** Public pages and media are cacheable at Cloudflare; anything personal comes from separate API calls.
@@ -156,7 +156,7 @@ Read math: 1,000 concurrent readers ≈ 50–150 page views/s at peak. With Clou
 3. **New-chapter spike handling**: revalidate → purge → warm → then notify followers in batches over 1–2 minutes.
 4. **One personal request per page, none for guests**; shared data (comment counts, rating summary) is publicly cacheable.
 5. **Write less**: progress sync at most every 60 s + on page hide; reads aggregated in memory and flushed every 60 s; counters updated by jobs.
-6. **Origin must survive without the CDN**: load test also runs directly against the VPS at a reduced target (indicative 300 concurrent); the test site has no CDN by design.
+6. **Origin must survive without the CDN**: load test also runs directly against an origin without a CDN at a reduced target (indicative 300 concurrent). It runs on the test site, a machine similar to the VPS, never on the VPS itself (DEPLOYMENT §13).
 
 Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter page < 800 ms, error rate < 0.1%, no container out-of-memory. Profile: new-chapter spike, logged-in progress syncing, mobile latency, hover prefetch, ~10% bot traffic, plus the origin-only run.
 
@@ -175,7 +175,7 @@ Load-test pass bar (Phase 5): 1,000 concurrent simulated readers, p95 chapter pa
 
 Exact algorithms, formulas and their cost on this machine: [ALGORITHMS.md](ALGORITHMS.md) (ADR-044).
 
-**Search** (ADR-013): `tsvector` on title (A), pen name (B), tags (C), synopsis (D) with `simple` + `unaccent` ("vo cuc" finds "Vô Cực"); trigram similarity on the title when full-text finds few results ("kiem ton" ~ "Kiếm Tôn"); ranking = text relevance × log(popularity) × freshness, exact title match first; suggestions = prefix match, top 8, cached 60 s, < 50 ms target. Upgrade to Meilisearch behind the same port past ~50,000 stories or p95 > 200 ms.
+**Search** (ADR-013): `tsvector` on title (A), pen name (B), tags (C), synopsis (D) with `simple` + `unaccent` ("vo cuc" finds "Vô Cực"); similarity word by word on the title when full-text finds few results ("kiem ton" ~ "Kiếm Tôn"); ranking = text relevance × log(popularity) × freshness, exact title match first; suggestions = prefix match, top 8, cached 60 s, < 50 ms target. Upgrade to Meilisearch behind the same port past ~50,000 stories or p95 > 200 ms.
 
 **Hot ranking** (worker, every 10 min, ADR-012): exponentially decayed engagement with a 12-hour half-life, `hot = Σ_k ω_k · Σ_events w·2^(−age/12h)` over reads (1), follows (5), comments (3), ratings (4) and qualifying chapters (30), kept as log-domain sums updated at each flush (ALGORITHMS-MATH §3).
 - A chapter counts only if it has ≥ 1,000 words, and at most once per 6 hours, which bounds its total influence to 3.41 × its weight (stops gaming with tiny chapters).

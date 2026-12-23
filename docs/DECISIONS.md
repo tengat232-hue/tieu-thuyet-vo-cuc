@@ -51,7 +51,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 | 043 | Release 1 organised in epics, split into modules just in time after IC-3 | Proposed |
 | 044 | Algorithms and data structures chosen by cost on this machine (ALGORITHMS.md) | Accepted (owner, 2026-12-20) |
 | 045 | Media for every format (novel imports, illustrations, manga, comics, webtoons): one content model, direct-to-storage uploads, R2 + CDN delivery (MEDIA.md) | Accepted (owner, 2026-12-20) |
-| 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent | Accepted (owner, 2026-12-20) |
+| 046 | Continuous deployment of every merge to `main` to the test site by a server-side pull agent (amended: manual, rootless, and this VPS is production only) | Accepted (owner, 2026-12-20; amended 2026-12-22) |
 | 047 | Shared test vectors from a reference generator + mutation testing of changed code (TESTING.md) | Accepted (owner, 2026-12-20) |
 | 048 | The chief engineer writes protected acceptance packs; a guard (run from `main`) blocks test loosening; mutation gate; resource budgets as tests | Accepted (owner, 2026-12-20) |
 
@@ -145,6 +145,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Consequences.** Correct counts with cached pages; dedupe per account, or per device cookie + IP prefix for guests; at most one minute of counts at risk on a crash.
 
+**Amendment (2026-12-23, owner, #122).** The rule above (80% scrolled **or** the time) stands for M0. In Release 1, together with public rankings, a read counts only after 80% scroll **and** a minimum reading time (ALGORITHMS §6).
+
 ## ADR-012 — Precomputed rankings and recommendations
 
 **Decision.** The worker recomputes rankings (hot, weekly, monthly, top-rated, new) every 10 minutes into `ranking_snapshots`, and "readers also read" recommendations nightly. Pages read snapshots; nothing is computed per request.
@@ -154,6 +156,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 ## ADR-013 — Search
 
 **Decision.** PostgreSQL full-text search (`simple` configuration + `unaccent`) on a generated column, plus `pg_trgm` similarity for typos, behind a `SearchIndex` port.
+
+**Amendment (2026-12-22, #122).** The document is **written by the catalog application**, not by a generated column: generated columns cannot read other tables, and `unaccent` is not immutable (ALGORITHMS §7).
 
 **Revisit when** the catalog passes ~50,000 stories or search p95 exceeds 200 ms → Meilisearch adapter.
 
@@ -365,8 +369,13 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **`ci.yml` on every PR** with jobs `check`, `test-backend` (PostgreSQL 18 service), `test-frontend`, `e2e` (path-filtered) and `build-images` (arm64, no push).
 - **`release.yml`** pushes SHA-tagged images to GHCR on merge.
 - **Dependabot** sends weekly grouped updates.
-- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02).
+- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02). The current list of required checks is in ADR-048.
 - **PR template** contains the Definition-of-Done checklist. CI target: under 15 minutes.
+
+**Amendment (2026-12-23, #190): what is really enforced.** "Up to date" is **not** enforced: the branch protection setting is off (`strict: false`). Checks belong to a commit and do not run again when `main` changes. Instead, every push to `main` runs the guard again for the open pull requests from module branches.
+- **It catches** a pull request whose own acceptance pack changed on `main`. The guard turns red until the branch merges `main`, installs the pack and passes CI again. Pull requests with an unchanged pack stay green.
+- **It does not catch** two changes that pass alone and break together, or a change on `main` to anything but the module's own pack (another module's pack, `ci.yml`, a spec). If that ever breaks `main`, the owner turns on "Require branches to be up to date before merging".
+- **There is a gap of about a minute** between the push to `main` and the new result. After merging a pack, wait for the `guard` run on `main` before the next merge. If that run is red, a pull request may still show an old result: re-run it first.
 
 ## ADR-039 — Alerts, runbook and recovery targets
 
@@ -418,7 +427,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 **Decision.**
 - **Every hot-path algorithm is recorded in [ALGORITHMS.md](ALGORITHMS.md)** with its cost on this machine and the threshold for changing it; proofs and parameter estimation are in [ALGORITHMS-MATH.md](ALGORITHMS-MATH.md), and each result has a named property test.
 - **Reader requests only read precomputed data**; aggregation, sorting of large sets and external calls run in jobs.
-- **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; hourly stats for hot ranking; Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
+- **Key choices:** NFC + one Rust normaliser for search and slugs; application-written `tsvector`; in-memory autocomplete; exact read dedupe with 16-byte keys; decayed scores for hot ranking, without an hourly table (ALGORITHMS-MATH §3; amended 2026-12-22, #122); Bayesian and Wilson scores; nightly sparse item-to-item recommendations; W-TinyLFU caches with single-flight; GCRA rate limits; lz4 TOAST; narrow counter table; keyset pagination; compress once upstream.
 - **Corrections** to DATA-MODEL, BACKEND, M0-03, M0-21 and M0-26 are listed in ALGORITHMS §14.
 
 ## ADR-045 — Media for every format
@@ -443,6 +452,9 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Why not a self-hosted runner:** on a public repository a runner on the server executes workflow code on the host; a pull agent executes nothing from GitHub except container images under fixed limits.
 - **Scope.** Test site only. Production keeps a per-release owner go-ahead (gate f) when it exists.
 - **Amendment (owner, 2026-12-20): deploys are manual.** Deploying on every merge restarted the site on this small shared machine too often, and the agent polled every minute. `release.yml` now runs only on *Run workflow*. The timer is disabled, and `install.sh` leaves it off unless given `--auto`. The owner deploys with `systemctl start vocuc-test-deploy.service` after a release build. The pull model and its security properties are unchanged.
+- **Amendment (owner, 2026-12-22): no root.** The agent and the containers run as the deploy user on a rootless Docker engine, in `~/vocuc`, started with `systemctl --user start vocuc-deploy.service`. This replaces `/srv/vocuc-test`, `/usr/local/bin/vocuc-test-deploy` and the system units named above. The scripts refuse to run as root or on a root engine. See DEPLOYMENT §2 and §8.
+- **Amendment (owner, 2026-12-22): this VPS is production only.** It is not a test environment, so "test site" now means a separate machine provided by the owner (DEPLOYMENT §13). The deploy path is tested in GitHub CI on a real rootless engine, and `release.yml` refuses a commit whose CI has not passed. The names change from `vocuc-test` to `vocuc`.
+- **Amendment (owner, 2026-12-23): the test site is a separate Intel machine of the owner** (DEPLOYMENT §13.1). From M0-19 on, a release therefore holds an arm64 and an amd64 variant of each image under one tag. Production still runs only arm64.
 
 ## ADR-047 — Test vectors and mutation testing
 
@@ -489,3 +501,26 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - Packs are written ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands. **Amendment (owner, 2026-12-20):** to go faster, a separate **test-author agent** may write a pack by following `docs/TEST-AUTHOR-GUIDE.md`. That agent never implements the same module, and the chief engineer reviews every pack before the owner merges it.
 - Coders keep their speed: the pack is the exam and the coder only has to pass it.
 - Branch protection on `main` (enabled by the owner, 2026-12-20): every change goes through a PR. The guard, acceptance, backend, docs, vectors and mutation checks must be green, and this applies to admins too. Force pushes and deletion of `main` are blocked.
+- **Amendment (owner, 2026-12-23, #173): every job of `ci.yml` is now required, plus the guard, 12 checks in total.** GitHub matches them by exact name, so renaming a job in `ci.yml` needs the same change in the branch protection setting and in this list. Otherwise GitHub waits for the old name and blocks every merge.
+  - `test-integrity guard (ADR-048)`
+  - `acceptance (chief engineer's tests, ADR-048)`
+  - `backend (fmt, clippy, deny, tests)`
+  - `docs (links, board vs specs)`
+  - `test vectors match the reference generator`
+  - `mutation (changed Rust code)`
+  - `mutation (changed TypeScript)` (since 2026-12-23)
+  - `frontend (lint, typecheck, audit, build, budget, tests)` (since 2026-12-23)
+  - `e2e (playwright profiles)` (since 2026-12-23)
+  - `script tests (run for real)` (since 2026-12-23)
+  - `deploy files (shellcheck, compose, image build)` (since 2026-12-23)
+  - `deploy without root (real engine)` (since 2026-12-23)
+- **Amendment (2026-12-23, #190, #191): what the guard checks since this date**, besides the list in decision 4.
+  - **When:** for each CI run of a pull request, and for all open module pull requests after each push to `main` (ADR-038 amendment).
+  - **One commit, several pull requests:** a commit passes only if every open pull request with that head commit passes, forks included. Someone else can therefore turn a commit red by opening a pull request with it; close that pull request and re-run the guard.
+  - **Branch names:** a branch that starts with `module` but is not `module/<id>-<name>` in lower case fails, in the guard and in `packs.py`.
+  - **The pack:** also the branch's copy of the pack itself (files, suites, test names, `critical`), so packs without installed files count too. Notes and `equivalent-mutants.txt` do not.
+  - **Files:** names that git must quote fail. Replacing a test, for example by a symlink, counts as an edit.
+  - **Deleted source files:** a coder may move code with its inline tests. Each test name and each assertion of the deleted file must appear in what the branch adds; a new line wrap is fine. Otherwise the chief engineer decides.
+  - **Also protected:** the vector link `backend/testdata`; cargo, toolchain, clippy and rustfmt configuration in any directory; `.pnpmfile.*`, `.npmrc`, `pnpm-workspace.yaml`; `frontend/scripts/check-budget.mjs`; `test = false` in a `Cargo.toml`.
+  - **`frontend/package.json`:** existing scripts must stay as they are. New ones are allowed, unless they run inside an existing check (`prebuild`, `postinstall`) or replace a tool (`vitest`).
+  - **Not closed: forging.** A branch in this repository can carry a workflow with `statuses: write` that posts the guard's status itself; GitHub sees the same app. Forks cannot, their token is read-only. The guard reports every workflow change on a module branch loudly, but a forged status can overwrite its result until the next push to `main`. The complete fix is a separate GitHub App for the guard, with branch protection accepting the status only from that app. That is an **owner decision**.

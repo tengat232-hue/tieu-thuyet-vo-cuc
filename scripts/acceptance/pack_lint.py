@@ -9,6 +9,8 @@ this checks what can be checked without the product code:
     every listed Rust test exists (no silent drops, no phantom names);
   - every "Required tests" name in the module's spec is in pack.json (the spec
     name is what coders see; a mismatch is an error in the spec or the pack);
+  - the "File scope" of a module that is not done names no path the guard would
+    reject (otherwise the coder is told to do what the guard forbids);
   - no test has zero assertions (an empty test always passes);
   - no escape hatch: #[ignore], .skip / .only / .todo, todo!(), unimplemented!(),
     #[should_panic], or a test that returns early;
@@ -26,6 +28,12 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from guard import PROTECTED, match  # one list of protected paths, one way to match them
+except ModuleNotFoundError:  # guard.py reads TOML: Python < 3.11 needs tomli; CI uses 3.12
+    PROTECTED = match = None
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 PACKS = ROOT / "acceptance" / "packs"
 
@@ -38,6 +46,45 @@ ESCAPE = [
     (re.compile(r"#\[\s*should_panic"), "#[should_panic] (test must assert, not expect a panic)"),
 ]
 SPEC_REQ = re.compile(r"`([a-z][a-z0-9_]*::[a-z0-9][a-z0-9_]*)`")  # test names only, not Type::ITEM
+
+# "File scope" text that names no path to change. A note is in brackets after a
+# space, so the route group in `app/(public)/x` is not one. An exclusion runs
+# from "not", "never", "nothing" or "except" to the end of its sentence or line.
+SCOPE_NOTE = re.compile(r"\s\((?:[^()]|\([^()]*\))*\)")
+SCOPE_EXCLUDED = re.compile(r"(?:^|(?<=\s))(?:not|never|nothing|except)\s.*?(?:\.(?=\s|$)|$)", re.I | re.M)
+
+
+def scope_paths(spec_text: str) -> list[str]:
+    """The paths in backticks in "File scope", with {a, b} lists written out."""
+    if "\n## File scope" not in spec_text:
+        return []
+    section = spec_text.split("\n## File scope", 1)[1].split("\n## ", 1)[0]
+    todo = re.findall(r"`([^`\n]+)`", SCOPE_EXCLUDED.sub("", SCOPE_NOTE.sub("", section)))
+    out = []
+    while todo:
+        path = todo.pop(0)
+        braces = re.search(r"\{([^{}]*)\}", path)
+        if braces:
+            todo[:0] = [path[:braces.start()] + part.strip() + path[braces.end():]
+                        for part in braces.group(1).split(",")]
+        else:
+            out.append(path.strip())
+    return out
+
+
+def check_scope(mid: str, pack: dict, spec_text: str) -> list[str]:
+    """Paths in the spec's "File scope" that the guard would reject on the module's branch."""
+    allowed = [*pack.get("allowed_protected_paths", []), f"work/done/{mid}.md"]
+    shipped = {f["dest"] for f in pack.get("files", [])}
+    return [
+        f"{mid}: work/specs/{mid}.md, File scope names `{path}`, which the guard rejects (protected path). Fix one of: "
+        f"ship the file in the pack (pack.json files[].dest), if it is a test or judges the coder's work; "
+        f"list the exact path in allowed_protected_paths; or take it out of the File scope"
+        for path in dict.fromkeys(scope_paths(spec_text))
+        # `docs` without a slash means the directory too
+        if (match(path, PROTECTED) or match(path + "/", PROTECTED))
+        and path not in shipped and not match(path, allowed)
+    ]
 
 
 def rust_tests(text: str) -> list[tuple[str, int, str]]:
@@ -87,6 +134,15 @@ def check_pack(mid: str) -> tuple[list[str], list[str]]:
     if not pack.get("tests"):
         errors.append(f"{mid}: pack.json lists no tests")
 
+    needs = {"cargo": ("package", "test_target"), "script": ("script",), "vitest": ("test_files",), "playwright": ("test_files",)}
+    for suite in pack.get("suites", []):
+        runner = suite.get("runner")
+        if runner not in needs:
+            errors.append(f"{mid}: unknown runner {runner!r}")
+        for key in needs.get(runner, ()):
+            if key not in suite:
+                errors.append(f"{mid}: {runner} suite has no '{key}'")
+
     listed = set(pack.get("tests", []))
     rust_fn_names: set[str] = set()
     rust_listed_names: set[str] = set()
@@ -134,12 +190,17 @@ def check_pack(mid: str) -> tuple[list[str], list[str]]:
             if req not in listed:
                 errors.append(f"{mid}: spec requires {req}, but pack.json does not list it "
                               f"(fix the spec name or the pack; see the spec's naming notes)")
+        if match is not None and not (ROOT / "work" / "done" / f"{mid}.md").is_file():
+            errors += check_scope(mid, pack, text)
     return errors, warnings
 
 
 def main() -> int:
     mids = sys.argv[1:] or sorted(p.parent.name for p in PACKS.glob("*/pack.json"))
     total_err = total_warn = 0
+    if match is None:
+        print("warn   File scopes not checked: guard.py needs Python 3.11 or the tomli package (CI checks them)")
+        total_warn += 1
     for mid in mids:
         errors, warnings = check_pack(mid)
         for e in errors:

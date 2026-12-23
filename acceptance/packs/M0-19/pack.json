@@ -1,8 +1,13 @@
 {
   "module": "M0-19",
   "critical": false,
-  "written_by": "Antigravity (test-author)",
-  "files": [],
+  "written_by": "Antigravity (test-author), Claude (chief engineer): test-images.sh",
+  "files": [
+    {
+      "src": "test-images.sh",
+      "dest": "scripts/tests/test-images.sh"
+    }
+  ],
   "suites": [
     {
       "runner": "script",
@@ -14,9 +19,9 @@
   ],
   "coder_must_add": [
     "backend/Dockerfile (multi-stage cargo-chef, SQLX_OFFLINE=true, digest-pinned base images, non-root distroless/bookworm-slim, ENTRYPOINT vocuc, no HEALTHCHECK)",
-    "frontend/Dockerfile (multi-stage pnpm, digest-pinned node:*-bookworm-slim runtime, non-root USER, WORKDIR /app, NEXT_TELEMETRY_DISABLED=1, copies .next/standalone + .next/static + public, port 3000)",
+    "frontend/Dockerfile (multi-stage pnpm, digest-pinned node:*-bookworm-slim runtime, non-root USER, WORKDIR /app, NEXT_TELEMETRY_DISABLED=1, HOSTNAME=0.0.0.0, copies .next/standalone + .next/static + public, port 3000)",
     "backend/.dockerignore and frontend/.dockerignore (excluding target/, node_modules/, .env*, legacy/)",
-    "scripts/tests/test-images.sh (bash set -euo pipefail covering size_limits 80000000/250000000, non_root, api_health_200, web_home_200, read_only_root_ok, no_env_files_inside)",
+    "scripts/tests/test-images.sh: not written by the coder; install it unchanged with python3 scripts/acceptance/packs.py install M0-19",
     "justfile images recipe building both linux/arm64 images"
   ],
   "allowed_protected_paths": [

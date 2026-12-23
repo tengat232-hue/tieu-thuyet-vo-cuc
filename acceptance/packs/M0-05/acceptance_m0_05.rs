@@ -739,12 +739,18 @@ mod jobs {
                 shutdown,
             )));
 
+            // One read decides everything: the retry delay is random and can be almost 0, so a
+            // second read may already see attempt 2 running.
+            let first = Mutex::new(None);
             wait_until(
                 Duration::from_secs(3),
-                "first timed-out attempt released",
+                "first timed-out attempt recorded",
                 || async {
                     let r = fetch_job(&t.db, id).await;
-                    (r.attempts == 1 && !r.is_locked, format!("{r:?}"))
+                    let state = format!("{r:?}");
+                    let recorded = r.last_error.is_some();
+                    *first.lock().unwrap() = Some(r);
+                    (recorded, state)
                 },
             )
             .await;
@@ -753,8 +759,14 @@ mod jobs {
                 "handler timeout must abort promptly, took {:?}",
                 started.elapsed()
             );
-            let row1 = fetch_job(&t.db, id).await;
-            assert!(!row1.is_dead && !row1.is_finished && !row1.is_locked);
+            let row1 = first.into_inner().unwrap().expect("a row was read");
+            let second_is_due = row1.run_at_secs_from_now <= 0.0;
+            assert!(!row1.is_dead && !row1.is_finished, "{row1:?}");
+            assert!(
+                row1.attempts == 1 || (second_is_due && row1.attempts == 2),
+                "{row1:?}"
+            );
+            assert!(!row1.is_locked || second_is_due, "{row1:?}");
             assert!(
                 row1.last_error
                     .as_deref()

@@ -26,7 +26,7 @@ IDs (UUIDv7 newtypes per entity), `AppError` + error codes, `Actor` (`Guest` | `
 | Part | Contents |
 |---|---|
 | `config` | typed config loaded once from environment variables (§8); fails fast on missing values |
-| `db` | connection pools (`api` 20, `worker` 5), transaction helper, migration runner |
+| `db` | connection pools (`api` 10, `worker` 4: ALGORITHMS §2), transaction helper, migration runner |
 | `jobs` | `enqueue(tx, Job)` API, `events::emit(tx, &Event)` with fan-out to subscribers (INTEGRATION §6), worker loop (claim with `SKIP LOCKED`, retries with exponential backoff, dead-letter after `max_attempts`), periodic scheduler |
 | ports | `ObjectStore`, `Mailer`, `Alerter`, `Captcha`, `ModerationAi`, `SearchIndex`, `RateLimitStore`, `Cache`, `CounterStore`, `PubSub`, `PageRevalidator`, `CdnPurger` |
 | adapters | local-disk store, SMTP mailer, Turnstile captcha, stub AI, Postgres search, in-process rate limiter (GCRA), cache, counters and pub/sub (Redis adapters later — ADR-027), Next.js revalidation client, Cloudflare purge client (no-op when not configured) |
@@ -76,7 +76,7 @@ Middleware order in `server` (outermost first):
 | 8 | rate limit | class per route (API.md §1), keyed by IP and/or account |
 | 9 | router | module routes; extractors `RequireSession`, `RequireVerified`, `RequireCap<C>`, `RequireRecentMfa` |
 
-Errors anywhere become the standard envelope with the request ID. Panics are caught, logged and returned as `500 internal`.
+Errors anywhere become the standard envelope with the request ID; `platform::http::error_response` is the only function that builds it. It also logs an internal error once, at `ERROR`, with the request ID and the chain of causes: always the `Display` form, because `Debug` prints refused rows. Panics are caught, logged the same way and returned as `500 internal.error` (M0-06a).
 
 ## 4. Authentication details
 
@@ -94,7 +94,7 @@ Errors anywhere become the standard envelope with the request ID. Panics are cau
 
 | Job kind | Trigger | Handler (module) | Notes |
 |---|---|---|---|
-| `chapter.published` | publish / schedule reached | catalog | revalidate story, chapter, home, genre pages → purge same URLs at Cloudflare → warm them → enqueue `notify.new_chapter` batches spread over 1–2 min |
+| `chapter.published` | publish / schedule reached | catalog | revalidate story, chapter and its published neighbours, home, genre pages → purge same URLs at Cloudflare → warm them → enqueue `notify.new_chapter` batches spread over 1–2 min |
 | `chapter.publish_due` | scheduler, every minute | catalog | publishes chapters whose `scheduled_at` passed |
 | `story.changed` | story edit / visibility change | catalog | revalidate + purge story, listing pages |
 | `notify.new_chapter` | from `chapter.published` | notify | in-app notifications for a batch of followers (1,000 per job) |

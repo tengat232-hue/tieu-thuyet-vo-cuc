@@ -38,15 +38,15 @@ acceptance/packs/<ID>/
 | `critical` | `true` for the critical modules (M0-05, 07, 12, 14, 23, 28, 29, 31): the mutation gate is 100% |
 | `written_by` | your agent name |
 | `files` | `[{ "src": "<file in the pack>", "dest": "<path in the repo>" }]` |
-| `suites` | how to run them; `runner` is one of `cargo` (needs `package`, `test_target` = the test file's stem), `script` (one bash script = one test) |
+| `suites` | how to run them; `runner` is one of `cargo` (needs `package`, `test_target` = the test file's stem), `script` (one bash script = one test, named after the file), `vitest` or `playwright` (need `test_files`) |
 | `tests` | **every** test name exactly as the runner reports it; for cargo that is `module::test_name`. CI fails if any listed test is missing, ignored or failed |
 | `coder_must_add` | what the coder must add for your tests to compile: dev-dependencies, root re-exports, `publish = false`, and so on |
-| `allowed_protected_paths` | protected paths this module legitimately creates or edits, e.g. `"justfile"` or `"frontend/vitest.config.*"`. Keep it minimal. Never list `.github/**`, `acceptance/**` or `testdata/**` |
+| `allowed_protected_paths` | protected paths this module legitimately creates or edits, e.g. `"justfile"` or `"frontend/vitest.config.*"`. Keep it minimal. Never list `.github/**`, `acceptance/**` or `testdata/**`. A test the spec asks for is never listed here: ship it in `files` |
 
 **Where test files go**
 - **Rust:** `backend/crates/<crate>/tests/acceptance_<id>.rs`, e.g. `acceptance_m0_05.rs`. One file per module; group tests in `mod` blocks named after the spec's test names (`blocks::golden_roundtrip`). Start the file with `#![allow(clippy::pedantic)]`. It must be `rustfmt --edition 2024` clean and pass `clippy -D warnings` (default lints).
 - **Fixtures:** `backend/crates/<crate>/tests/fixtures/<area>/`.
-- **Frontend (M0-13 and later):** the runner support does not exist yet. The first frontend test author adds `vitest` and `playwright` runners to `scripts/acceptance/packs.py` (parse their JSON reporters; name = `describe > title`, plus ` [project]` for Playwright) and proves them on the `verify/` branch (§6).
+- **Frontend:** use the runners `vitest` and `playwright` (suite key `test_files`; name = `describe > title`, for Playwright plus ` [project]`). Copy the structure of `acceptance/packs/M0-13/pack.json`.
 
 **Shared helpers.** Read vector files at run time from `VOCUC_REPO_ROOT` (fallback `CARGO_MANIFEST_DIR/../../..`), never with `include_str!`. Integration tests read `VOCUC_TEST_DATABASE_URL` and panic if it is missing.
 
@@ -68,7 +68,8 @@ Use the four packs on `main` as worked examples (`M0-28`, `M0-07`, `M0-03`, `M0-
    - anything a lazy parser would accept.
 7. **Security rules from the spec:** values or secrets never printed; HTML stays plain text; the app pool never uses the migrator URL; and so on.
 8. **Resource budgets.** The server is small (3 cores, shared), so waste is a defect:
-   - **Complexity:** an 8× larger input may take at most 24× the time; take the best of 5 runs to resist noise.
+   - **Complexity:** measure at least three sizes, best of 5 runs each, and fit the slope of log(time) against log(size): at most 1.25 for a linear or n·log n algorithm. (The older rule, 8× input in at most 24× time, lets O(n^1.5) pass; packs written before 2026-12-22 keep it.)
+   - **Formulas:** besides the vectors, one test of the result the formula is meant to deliver, for example "a story nobody reads does not reach the top".
    - **Limits from ALGORITHMS.md and the spec:** pool sizes, query counts per request, payload sizes, connections per test database, creation times.
    - **Fail fast:** nothing hangs; put a timeout on every network wait.
 9. **Real dependencies:** integration tests use real PostgreSQL (`TestDb` from M0-04), not mocks.
@@ -106,7 +107,7 @@ A pack is accepted only with evidence from GitHub CI that it is **red without th
 3. **Close the verify PR and delete the `verify/` branch.** Never merge it.
 
 Local commands that save CI rounds:
-- `python3 scripts/acceptance/pack_lint.py [<ID>]`: static checks, no build needed. CI runs it on every pack: every listed test exists and every test is listed, every test asserts, no `#[ignore]`/`.skip`, every spec "Required tests" name is in `pack.json`. Sleeps are warnings; justify one with `// pack-lint: allow-sleep <reason>`.
+- `python3 scripts/acceptance/pack_lint.py [<ID>]`: static checks, no build needed. CI runs it on every pack: every listed test exists and every test is listed, every test asserts, no `#[ignore]`/`.skip`, every spec "Required tests" name is in `pack.json`. It also fails when the spec's "File scope" names a protected path that the pack neither ships nor allows, because the guard would block the coder (this check needs Python 3.11 or `tomli`). Sleeps are warnings; justify one with `// pack-lint: allow-sleep <reason>`.
 - `python3 scripts/acceptance/packs.py run <ID>`, with Rust installed and `VOCUC_TEST_DATABASE_URL` pointing at `just up`;
 - `rustfmt --edition 2024 --check <file>`.
 
@@ -134,7 +135,7 @@ Local commands that save CI rounds:
   - **CI jobs.** The frontend CI jobs (`check-frontend`, `e2e`, `mutation-frontend`) belong to the test author: write them in `.github/workflows/ci.yml` in the pack PR. The coder's PR must contain no `.github/` changes.
   - **Allowed paths.** Allow the configs that this module creates: `frontend/vitest.config.*`, `frontend/playwright.config.*`, `frontend/stryker.conf*`, `frontend/eslint.config.*`, `frontend/tsconfig*.json`, `justfile`.
   - **Things the pack must catch** (already seen in PR #31):
-    - **Chapter-route budget.** The chapter route is `/truyen/[story]/chuong-[n]` (FRONTEND-ARCHITECTURE §1), with or without the `(reader)` group and `/page`. A check like `route.includes("chapter")` gives it the 80 KB limit instead of 50 KB.
+    - **Chapter-route budget.** The chapter route is `/truyen/{slug}/chuong-{n}`, in the folder `[story]/[chapter]` (FRONTEND-ARCHITECTURE §1), with or without the `(reader)` group and `/page`. A check like `route.includes("chapter")` gives it the 80 KB limit instead of 50 KB.
     - **Empty budget.** A budget script that finds no routes must fail, not pass vacuously. Check it against the real build output: at least the home route is measured, with bytes > 0.
     - **Pixel 7 profile.** It needs 4× CPU throttling and Fast 3G (ADR-040). Provide them yourself in a protected Playwright fixture, so coders cannot drop them.
     - **Vietnamese pages.** `<html lang="vi">`; an unknown path gives 404 with Vietnamese text; no request to any external domain.

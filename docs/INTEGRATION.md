@@ -191,6 +191,7 @@ Signatures below omit `conn`/`ctx` for brevity: queries take `conn`, commands ta
 - **Fan-out:** `emit` inserts one job per subscribed handler, using the subscription table built at startup (§4), so each consumer retries independently.
 - **Envelope:** job `kind` = handler kind; `payload` = `{ "event": "<KIND>", "eventId": "<uuidv7>", "occurredAt": "<ts>", "data": { … } }`.
 - **Payload:** ids plus the few facts needed for routing. Consumers re-read the current state through facades and must not trust mutable fields in old events.
+- **Dedupe key of a job:** it names **one event or one time slot** (`event id`, `schedule:slot`). A key such as "refresh story X" is not allowed: a request that arrives while such a job is already running is dropped, and its change is never processed (#127).
 - **Delivery:** at least once, with no ordering guarantee. Handlers are idempotent: they use `eventId` as the dedupe key, or design natural idempotency.
 - **Versioning:** the kind ends with `.vN`. An incompatible change creates `.vN+1`; the producer emits both until every consumer has moved; then the old one is removed.
 - **Golden files:** every event has `backend/contracts/events/<kind>.json`. The producer's test asserts that its serialization equals the file, and each consumer's test deserializes the file (§9).
@@ -237,10 +238,12 @@ Tags use **ids, never slugs**, because slugs can change. They are built only thr
 | Tag | Covers |
 |---|---|
 | `story:{storyId}` | story detail page and its "Mạch truyện" thread |
-| `chapter:{chapterId}` | one chapter page |
-| `story-chapters:{storyId}` | chapter lists and previous/next links of all chapters of a story |
+| `chapter:{chapterId}` | one chapter page, including its previous/next links |
+| `story-chapters:{storyId}` | **every** chapter page of a story, and its chapter list. Only for a change that shows on all of them: story title, slug or visibility |
 | `genre:{genreId}` · `tag:{tagId}` | listing pages |
-| `home` · `rankings:{kind}` · `latest` · `announcement` | shared pages and blocks |
+| `home` · `rankings:{kind}` · `latest` · `announcement` | shared pages and blocks. `latest` is also on every **not-found** story and chapter page, so a publish replaces a 404 that was cached too early |
+
+**A publish never revalidates `story-chapters`.** It changes at most three chapter pages: the new one and its two published neighbours. The handler names those by `chapter:{id}` (M0-18). For the same reason a chapter page must not carry `story:{storyId}`, which every publish revalidates (M0-16).
 
 This replaces `story:<slug>` and `chapter:<storyId>:<n>` in FRONTEND-ARCHITECTURE §2–3.
 
@@ -253,7 +256,7 @@ Public URL scheme, built only by `catalog::api::public_paths`, mirrored by the N
 ### 8.4 Revalidation endpoint
 - **Request:** `POST /api/revalidate` (Next.js, reachable only on the internal Docker network and refused by nginx from outside). Header `Authorization: Bearer ${REVALIDATE_SECRET}`; body `{ "tags": ["story:…", …] }`.
 - **Responses:** `200 { "revalidated": n }`; `401` on a wrong secret; `422` on an unknown tag format.
-- **Backend side:** the `PageRevalidator` port. After revalidating, the worker warms the URLs from `public_paths` with a plain `GET` through nginx.
+- **Backend side:** the `PageRevalidator` port. After revalidating, the worker warms the changed pages (URLs built by `public_paths`) with a plain `GET` through the nginx refresh listener, which replaces the cached copy. A failed warm is retried (M0-18).
 
 ### 8.5 Screen → endpoint map
 - **Where it lives:** every frontend spec lists, in "Interfaces you can use", the exact endpoints and the fields it renders.
@@ -283,7 +286,7 @@ M0 integration checkpoints (added to `work/BOARD.md`):
 |---|---|---|
 | IC-1 | seed → `GET` story and chapter through the API → shapes match OpenAPI | M0-08, M0-09, M0-11 |
 | IC-2 | Next.js renders story and chapter pages from the API; second request served from ISR, not the API | IC-1, M0-15, M0-16 |
-| IC-3 | `vocuc publish` → `chapter_published` event → revalidate → warm → page shows the new chapter; exactly one render | IC-2, M0-10, M0-17, M0-18 |
+| IC-3 | `vocuc publish` → `chapter_published` event → revalidate → warm → page shows the new chapter through nginx; exactly one render | IC-2, M0-10, M0-17, M0-18, M0-21 |
 | IC-4 | 1,000 beacons → flush within 60 s → counts in `read_dedupe` / `chapter_stats_daily` exact, duplicates removed | M0-12 |
 
 Release 1 adds one checkpoint per main flow (ROADMAP §3.3 exit criteria 1). Examples: register → read → paragraph comment; publish → follower notified; report → staff hides → author informed → audit row.

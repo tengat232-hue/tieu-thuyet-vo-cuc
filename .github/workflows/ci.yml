@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 scripts/check-docs.py
 
   vectors:
@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 testdata/vectors/generate.py
       - run: git diff --exit-code -- testdata/vectors
 
@@ -35,10 +35,19 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck deploy/agent/*.sh
+        run: shellcheck deploy/agent/*.sh deploy/agent/vdocker scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
       - name: compose config
+        env: # Compose refuses to start without these (M0-20); the values are dummies.
+          VOCUC_PG_SUPERUSER_PASSWORD: ci
+          VOCUC_MIGRATOR_PASSWORD: ci
+          VOCUC_APP_PASSWORD: ci
+          VOCUC_READONLY_PASSWORD: ci
+          VOCUC_REVALIDATE_SECRET: ci
+          VOCUC_API_IMAGE: vocuc-api:ci
+          VOCUC_PUBLIC_ORIGIN: https://ci.example
+          VOCUC_WEB_IMAGE: vocuc-web:ci
         run: docker compose -f deploy/compose.yml config --quiet
       - name: build and smoke-test the web image (no push)
         run: |
@@ -50,13 +59,21 @@ jobs:
           test "$(curl -fsS http://127.0.0.1:3000/version.txt)" = "${{ github.sha }}"
           curl -fsS http://127.0.0.1:3000/ | grep -q "Tiểu Thuyết Vô Cực"
 
+  rootless-deploy:
+    name: deploy without root (real engine)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/tests/ci-rootless-deploy.sh
+
   script-tests:
     name: script tests (run for real)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just
       - name: run every scripts/tests/test-*.sh
@@ -70,7 +87,7 @@ jobs:
   acceptance:
     name: acceptance (chief engineer's tests, ADR-048)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 75
     services:
       postgres:
         image: postgres:18
@@ -87,7 +104,7 @@ jobs:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
       HEAD_REF: ${{ github.head_ref }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: the packs themselves are rustfmt-clean
         run: |
           shopt -s nullglob
@@ -121,11 +138,11 @@ jobs:
           print(f"fe={'true' if needs_fe else 'false'}")
           print(f"pw={'true' if needs_pw else 'false'}")
           PY
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.packs.outputs.fe == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.packs.outputs.fe == 'true'
         with:
           node-version-file: frontend/.node-version
@@ -140,6 +157,16 @@ jobs:
       - run: pnpm build
         if: steps.packs.outputs.fe == 'true'
         working-directory: frontend
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just
+      # Why: see the same step in the frontend job.
+      - name: build the server for the contract tests
+        if: steps.packs.outputs.fe == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: install and run every acceptance pack that must pass
         env:
           PACK_IDS: ${{ steps.packs.outputs.ids }}
@@ -167,8 +194,8 @@ jobs:
     env:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
     steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: just,cargo-deny
       - name: just check-be + test-be
@@ -196,15 +223,15 @@ jobs:
     env:
       VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: skip when no Rust changed
         id: diff
         run: |
-          git diff origin/main...HEAD -- backend > pr.diff
-          git diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- backend \
+          git -c core.quotePath=false diff origin/main...HEAD -- backend > pr.diff
+          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- backend | tr '\0' '\n' \
             | grep -E '\.rs$' \
             | grep -vE '(^|/)tests/|_test\.rs$' \
             || true)
@@ -214,7 +241,7 @@ jobs:
             echo "rust=false" >> "$GITHUB_OUTPUT"
             echo "skip: no changed non-test Rust files under backend/"
           fi
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         if: steps.diff.outputs.rust == 'true'
         with:
           tool: cargo-mutants
@@ -238,7 +265,7 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.diff.outputs.rust == 'true'
         with:
           name: mutants-out
@@ -250,7 +277,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: check if frontend exists
         id: fe
         run: |
@@ -260,23 +287,31 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
             echo "skip: frontend/package.json not present"
           fi
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.fe.outputs.exists == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.fe.outputs.exists == 'true'
         with:
           node-version-file: frontend/.node-version
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         if: steps.fe.outputs.exists == 'true'
         with:
           tool: just
       - run: pnpm install --frozen-lockfile
         if: steps.fe.outputs.exists == 'true'
         working-directory: frontend
+      # The contract tests need the program. They would compile it inside a 60 s test, and with
+      # the runner's own compiler: rust-toolchain.toml counts only below backend/.
+      - name: build the server for the contract tests
+        if: steps.fe.outputs.exists == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: just check-fe + test-fe
         if: steps.fe.outputs.exists == 'true'
         run: |
@@ -288,7 +323,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: skip while no e2e tests exist
         id: check
         run: |
@@ -300,17 +335,17 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "skip: no e2e specs present"
           fi
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.check.outputs.run == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.check.outputs.run == 'true'
         with:
           node-version-file: frontend/.node-version
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         if: steps.check.outputs.run == 'true'
         with:
           tool: just
@@ -325,7 +360,7 @@ jobs:
         working-directory: frontend
       - run: just e2e
         if: steps.check.outputs.run == 'true'
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.check.outputs.run == 'true'
         with:
           name: playwright-results
@@ -341,7 +376,7 @@ jobs:
     timeout-minutes: 30
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: skip when no TypeScript changed
@@ -352,8 +387,8 @@ jobs:
             echo "skip: frontend/package.json not present"
             exit 0
           fi
-          files=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src \
-            | grep -E '\.tsx?$' \
+          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- frontend/src frontend/cache-handler.mjs | tr '\0' '\n' \
+            | grep -E '\.tsx?$|cache-handler\.mjs$' \
             | grep -vE '\.(test|spec)\.tsx?$|\.d\.ts$|\.generated\.tsx?$' \
             || true)
           {
@@ -367,11 +402,11 @@ jobs:
             echo "ts=false" >> "$GITHUB_OUTPUT"
             echo "skip: no changed TypeScript files under frontend/src/"
           fi
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.diff.outputs.ts == 'true'
         with:
           package_json_file: frontend/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.diff.outputs.ts == 'true'
         with:
           node-version-file: frontend/.node-version
@@ -395,7 +430,9 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           VOCUC_REPO_ROOT: ${{ github.workspace }}
         run: |
-          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||' | paste -sd, -)
+          # Next.js folders such as (public) and [story] are glob syntax: unescaped,
+          # they match nothing and those files would silently skip the gate.
+          mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||; s/[][()]/?/g' | paste -sd, -)
           echo "mutating: $mutate"
           pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
           python3 - "$HEAD_REF" <<'PY'
@@ -443,7 +480,7 @@ jobs:
           if score + 1e-9 < need:
               sys.exit(1)
           PY
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.diff.outputs.ts == 'true'
         with:
           name: stryker-report

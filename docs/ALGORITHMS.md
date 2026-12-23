@@ -28,8 +28,9 @@ Contents:
 | Peak concurrent readers | 1,000 | REQUIREMENTS |
 | Chapter length | ≈ 3,000 syllables ≈ 15 KB of text | genre norm; seed data uses the same |
 | Reading speed (Vietnamese) | ≈ 250 syllables/min → **≈ 12 min per chapter** | |
-| Page views per reader | 1 chapter view / 12 min + ≈ 1 browse view / 2 min | browsing between chapters |
-| **Peak page views** | 1,000 × (1/720 + 1/120) s⁻¹ ≈ **10 views/s** (design for 3× bursts = 30/s) | |
+| Page views per reader | one per ≈ 55 s on average | the pauses of the load test (M0-23): browsing and skimming are far more frequent than chapters read to the end |
+| **Peak page views at our own server** | 1,000 / 55 s ≈ **18 views/s**; design burst **50 views/s** | owner decision 2026-12-23 (#122) |
+| Peak page views with the CDN in front | 150 views/s | only behind the CDN, never a target for the server alone |
 | Read beacons | 1,000 / 720 s ≈ **1.4/s** (burst 5/s) | one per finished chapter |
 | Popularity | Zipf, exponent s ≈ 1 over stories; inside a story, chapter 1 and the latest chapter dominate | web fiction sites; seed manifest uses Zipf (M0-11) |
 | Read : write ratio | ≥ 10,000 : 1 for chapter content | each chapter is written once, read thousands of times |
@@ -39,8 +40,8 @@ Contents:
 ## 2. Capacity math
 
 **Little's law** (L = λ·W) sizes every pool. The number of requests in flight equals the arrival rate times the time each one takes.
-- Origin at 30 views/s: with the cache classes of ALGORITHMS-MATH §1, nginx serves about 70–85% of requests; the rest (≈ 5–9 requests/s) are served by Next.js **from its ISR cache** (a file read, a few ms). Renders happen only after a change, in the background. At 9 requests/s × 5 ms plus about 1 render/s × 60 ms, L ≈ 0.1: one Next.js core is about 10% busy.
-- API behind it: 3 requests/s × 15 ms gives 0.05 connections in flight. With bursts, autocomplete and logged-in traffic, plan for 10 times that, about 0.5.
+- Origin at the design burst of 50 views/s: with the cache classes of ALGORITHMS-MATH §1, nginx serves about 74–87% of requests; the rest (≈ 6–13 requests/s) are served by Next.js **from its ISR cache** (a file read, a few ms). Renders happen only after a change, in the background. At 13 requests/s × 5 ms plus about 1 render/s × 60 ms, L ≈ 0.13: one Next.js core is about 13% busy.
+- API behind it: 5 requests/s × 15 ms gives 0.08 connections in flight. With bursts, autocomplete and logged-in traffic, plan for 10 times that, about 0.8.
 
 **Queueing headroom (M/M/1).** Waiting time is W = S / (1 − ρ), where S is the service time and ρ the utilisation.
 
@@ -109,9 +110,9 @@ REQUIREMENTS asks for correct counts under concurrency, so exact counting is use
    - HyperLogLog counts are about 1.6% off with 4 KB per counter.
 
    Both trade correctness for savings we don't need. HyperLogLog is reserved for "unique readers per month" in analytics (ADR-042) if that is ever wanted.
-6. **Anti-inflation** (Release 1, epic E1; M0 counts every deduplicated beacon):
+6. **Anti-inflation** (Release 1, epic E1). M0 counts every deduplicated beacon, sent after 80% scroll **or** 30 s per 1,000 words. In Release 1, together with public rankings, the first rule below replaces that one (owner decision 2026-12-23, #122):
    - a beacon counts only after 80% scroll **and** a dwell time of at least max(20 s, syllables / 1,500 per min), which is six times faster than a fast reader;
-   - each viewer key counts at most 60 reads per hour;
+   - each viewer key counts at most 60 reads per hour. **This is no defence on its own:** a client can ask for a new key with every request, so rankings also limit what one IP prefix adds per chapter and day (#124, specified with E8);
    - the excess is dropped silently, so bots learn nothing.
 
 ## 7. Search
@@ -119,9 +120,9 @@ REQUIREMENTS asks for correct counts under concurrency, so exact counting is use
 | Step | Decision |
 |---|---|
 | Document | `stories.search_doc tsvector`, **written by the catalog application** (not a generated column) from the Rust `normalize_vi` of title (weight A), pen name (B), tags (C) and synopsis (D), using the `simple` configuration |
-| Query | `normalize_vi(q)` in Rust, then `websearch_to_tsquery('simple', …)`, with prefix matching on the last word |
+| Query | `normalize_vi(q)` in Rust, then a query built with `to_tsquery('simple', …)`, because `websearch_to_tsquery` has no prefix matching: all words must match, the last one as a prefix (`:*`) |
 | Index | GIN on `search_doc` (built with `fastupdate=on`); GIN `gin_trgm_ops` on `title_norm` |
-| Typo fallback | used when full-text search returns fewer than 5 results: `word_similarity(q, title_norm) ≥ 0.4` ordered by similarity ("kiem ton" ~ "Kiếm Tôn") |
+| Typo fallback | used when full-text search returns fewer than 5 results. **Each word** of the query is compared with the words of the title, and a minimum share of the words must match (ALGORITHMS-MATH §9) |
 | Ranking | `final = text × (1 + 0.5·pop) × (1 + 0.2·fresh)` |
 
 The ranking terms:
@@ -136,12 +137,12 @@ Why the document is written by the application:
 2. `unaccent()` is not `IMMUTABLE`, so it cannot be used in a generated column or in an index expression.
 3. One Rust normalisation for both the index and the query removes a whole class of "the index says X, the query says Y" bugs.
 
-Cost: GIN lookup O(k log n). At 50,000 stories, the full query is under 10 ms.
+Cost: GIN lookup O(k log n). Target: under 10 ms at 50,000 stories. Not measured yet; the E5 pack measures it, ranking included, because `ts_rank_cd` reads the document of every match.
 
 **Autocomplete (the highest-traffic search: one request per keystroke).** It is served from memory in the API, without the database:
 - **What it stores:** an array of `(title_norm, story_id, popularity)` sorted by `title_norm`. It is rebuilt every 5 minutes and on `catalog.story_*` events. At 50,000 stories × about 60 bytes ≈ 3 MB.
 - **Lookup:**
-  1. A binary search finds the range of titles that start with the prefix, in O(log n), about 16 comparisons.
+  1. A binary search finds the range of entries that start with the prefix, in O(log n), about 16 comparisons. Each title has one entry per word start, so "cuc" finds "Vô Cực"; matches at the start of the title and matches with the right accents rank higher.
   2. The top 8 by popularity come from a bounded heap over that range.
 - **Short prefixes:** the range can be large, so the top 8 for every prefix of 1–2 normalised characters is precomputed. That is at most 37² ≈ 1,400 lists.
 - **Result:** answers in microseconds instead of milliseconds, and it keeps about 95% of search traffic away from PostgreSQL.
@@ -209,10 +210,11 @@ Cost at 100,000 readers ≈ 10⁸ hash operations at worst, about 1–2 minutes 
   - 50,000 chapters × about 40 KB of HTML ≈ 2 GB;
   - `cacheMaxMemorySize` = 64 MB holds the hottest pages in memory.
 - The cost of serving a chapter is therefore one render per publish or edit, not one per reader.
+- A publish expires at most 3 chapter pages (the new one and its published neighbours), whatever the length of the story. *Calculated* with the assumed 60 ms per render, for a story of 1,000 chapters: 3 × 60 ms = 0.18 CPU-seconds, against 60 CPU-seconds on the 1-CPU `web` container if every chapter page expired and was read again.
 
 **Compress once.**
-- The response is compressed by the upstream (Next.js gzip for HTML, the API's gzip or brotli for JSON). nginx stores the **compressed** bytes in its micro-cache (keyed with `Vary: Accept-Encoding`) and never recompresses on a hit.
-- Recompressing in nginx on every hit would cost about 1 ms of CPU for every 15 KB. At 30 views/s that is wasted time on the shared core.
+- The response is compressed by the upstream (Next.js gzip for HTML, the API's gzip or brotli for JSON). nginx stores the **compressed** bytes in its micro-cache, one gzip copy per page (M0-21), and never recompresses on a hit.
+- Recompressing in nginx on every hit would cost about 1 ms of CPU for every 15 KB. At 50 views/s that wastes 5% of the shared core.
 - `gunzip on` covers the rare client without gzip.
 - Cloudflare adds brotli at the edge later.
 

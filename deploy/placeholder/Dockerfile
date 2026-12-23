@@ -1,4 +1,4 @@
-# Temporary page for the test site until the real web image exists (M0-19).
+# Temporary page until the real web image exists (M0-19).
 # It proves the whole pipeline: merge -> build -> pull on the server -> health check -> verify.
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 ARG REVISION=dev

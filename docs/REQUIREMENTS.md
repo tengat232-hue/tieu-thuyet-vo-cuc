@@ -114,7 +114,7 @@ later behind a feature flag without rebuilding the reading flow.
   1.20 already serves 4 other domains on 80/443 with certbot; SELinux
   enforcing. Do not replace the host nginx.
 - Target: 1,000 concurrent users reading comfortably.
-- Test site: `thuvienvocuc.duckdns.org`. A real domain is still needed for
+- Current address: `thuvienvocuc.duckdns.org` (production server; tests run elsewhere, DEPLOYMENT §13). A real domain is still needed for
   CDN (DuckDNS cannot join Cloudflare) — owner decision pending.
 - 100% environment-based config: no hard-coded domains, IPs, or keys;
   `.env.example` is living documentation.

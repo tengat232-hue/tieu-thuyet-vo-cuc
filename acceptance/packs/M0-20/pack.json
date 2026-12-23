@@ -1,0 +1,65 @@
+{
+  "module": "M0-20",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_20.rs",
+      "dest": "backend/crates/server/tests/acceptance_m0_20.rs"
+    },
+    {
+      "src": "compose.test.ts",
+      "dest": "e2e/compose/compose.test.ts"
+    },
+    {
+      "src": "vitest.config.ts",
+      "dest": "e2e/compose/vitest.config.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_m0_20"
+    },
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "--config",
+        "../e2e/compose/vitest.config.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "healthcheck::ready_is_zero",
+    "healthcheck::slow_status_line_is_read_whole",
+    "healthcheck::not_ready_is_one",
+    "healthcheck::nothing_listening_is_one",
+    "healthcheck::hanging_server_is_one_within_the_limit",
+    "config > limits_match_table",
+    "config > totals_match_budget",
+    "config > no_public_bindings",
+    "config > containers_are_locked_down",
+    "config > start_and_stop_rules",
+    "config > missing_secret_is_refused",
+    "config > secrets_only_where_needed",
+    "config > services_find_each_other",
+    "config > images_are_pinned",
+    "config > every_variable_is_documented",
+    "stack > healthy_within_120s",
+    "stack > nothing_runs_as_root",
+    "stack > api_and_web_serve_a_story",
+    "stack > postgres_settings_active",
+    "stack > app_role_reads_and_writes_only",
+    "stack > roles_are_ordinary",
+    "stack > host_requests_come_from_trusted_proxy",
+    "stack > second_up_changes_nothing",
+    "stack > web_crash_keeps_pages",
+    "stack > down_keeps_data"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": [
+    "justfile"
+  ]
+}

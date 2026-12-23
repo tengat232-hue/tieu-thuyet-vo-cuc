@@ -1,0 +1,84 @@
+{
+  "module": "M0-16",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_16.spec.ts",
+      "dest": "frontend/e2e-packs/acceptance_m0_16.spec.ts"
+    },
+    {
+      "src": "acceptance_m0_16.test.tsx",
+      "dest": "frontend/src/lib/acceptance_m0_16.test.tsx"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/acceptance_m0_16.test.tsx"
+      ]
+    },
+    {
+      "runner": "playwright",
+      "cwd": "frontend",
+      "config": "e2e-packs/pages.config.ts",
+      "test_files": [
+        "acceptance_m0_16.spec.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "beacon > fires_at_80pct",
+    "beacon > fires_on_time_rule",
+    "beacon > time_rule_scales_with_words",
+    "beacon > highest_scroll_counts",
+    "beacon > once_per_day",
+    "beacon > other_chapter_counts",
+    "beacon > pagehide_when_met",
+    "beacon > no_send_when_not_met",
+    "beacon > hidden_tab_paused",
+    "beacon > opened_in_background_waits",
+    "beacon > one_beacon_per_page_view",
+    "beacon > page_without_layout_is_not_read",
+    "beacon > next_chapter_in_the_same_component",
+    "beacon > falls_back_to_keepalive_fetch",
+    "beacon > network_failure_is_silent",
+    "beacon > storage_unavailable_safe",
+    "beacon > renders_nothing_and_cleans_up",
+    "chapter-page > found_uses_chapter_tags_forever",
+    "chapter-page > neighbour_links_follow_the_api",
+    "chapter-page > missing_uses_latest_60s",
+    "chapter-page > other_errors_throw",
+    "chapter-page > invalid_address_not_found_without_api",
+    "chapter-page > metadata_title_and_indexable_flag",
+    "chapter-page > nothing_prebuilt",
+    "chapter-page > budget_script_knows_the_route",
+    "chapter-page > error_page_speaks_vietnamese",
+    "chapter > renders_blocks_and_nav",
+    "chapter > first_and_last_have_no_dead_links",
+    "chapter > second_request_cached",
+    "chapter > revalidate_refetches",
+    "chapter > story_tag_does_not_refetch",
+    "chapter > early_404_replaced_after_latest",
+    "chapter > api_error_not_stored",
+    "chapter > invalid_n_404",
+    "chapter > render_logged_once",
+    "chapter > single_render_under_50_concurrent",
+    "chapter > noindex_on_test",
+    "chapter > js_budget_5kb",
+    "chapter > beacon_request_sent",
+    "chapter > no_js_readable",
+    "chapter > fcp_pixel7_under_1500ms"
+  ],
+  "coder_must_add": [
+    "frontend/src/app/(reader)/truyen/[story]/[chapter]/page.tsx: default export (async, params is a Promise), generateMetadata, generateStaticParams. The folder is [chapter], not chuong-[n]",
+    "frontend/src/components/domain/ReadBeacon.tsx (\"use client\") exporting ReadBeacon({ chapterId, wordCount })",
+    "frontend/scripts/check-budget.mjs: the 50 KB rule also matches /truyen/[story]/[chapter]",
+    "Relative imports, not \"@/\": Vitest does not resolve the tsconfig alias"
+  ],
+  "allowed_protected_paths": [
+    "frontend/scripts/check-budget.mjs"
+  ]
+}

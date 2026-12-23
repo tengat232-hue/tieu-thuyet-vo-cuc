@@ -32,16 +32,16 @@ Appendix A: the script.
 
 *Proof.* Consider the renewal cycles that start at each miss. A cycle is the time T during which the entry is valid, plus the time until the next request arrives. By memorylessness, that wait has mean 1/λ_i. Each cycle contains exactly 1 miss and, on average, λ_i·T hits (the expected number of Poisson arrivals in a window of length T). By the renewal-reward theorem, the long-run hit ratio is λ_i·T / (λ_i·T + 1). ∎
 
-**Computed** for λ = 30 requests/s (the design burst) and N = 50,500 pages:
+**Computed** for λ = 50 requests/s (the design burst, ALGORITHMS §1) and N = 50,500 pages:
 
 | TTL T | hit, Zipf(1.0) | origin req/s | hit, Zipf(0.8) | origin req/s |
 |---|---|---|---|---|
-| 30 s | 0.43 | 17.0 | 0.20 | 24.1 |
-| 600 s | 0.69 | 9.2 | 0.52 | 14.6 |
-| 3,600 s | 0.84 | 4.9 | 0.77 | 7.1 |
-| 86,400 s | 0.98 | 0.5 | 0.98 | 0.6 |
+| 30 s | 0.48 | 26.1 | 0.24 | 38.1 |
+| 600 s | 0.74 | 13.2 | 0.59 | 20.7 |
+| 3,600 s | 0.87 | 6.3 | 0.83 | 8.6 |
+| 86,400 s | 0.99 | 0.5 | 0.99 | 0.6 |
 
-**Consequence: a correction.** ALGORITHMS.md first claimed that the 30-second micro-cache serves about 70–90% of requests. The theorem gives 20–43%. A short TTL protects only the head of the distribution, while Zipf traffic has a heavy tail. Two conclusions follow:
+**Consequence: a correction.** ALGORITHMS.md first claimed that the 30-second micro-cache serves about 70–90% of requests. The theorem gives 24–48%. A short TTL protects only the head of the distribution, while Zipf traffic has a heavy tail. Two conclusions follow:
 1. The component that actually bears the load is the **Next.js ISR cache**: every page is rendered once and then served from disk or memory, so an nginx miss is a cheap file read, not a render.
 2. The way to a high hit ratio is a **long TTL with explicit refresh on change**, not a shorter TTL.
 
@@ -51,17 +51,21 @@ Appendix A: the script.
 
 | Page class | What changes it | nginx TTL | Refresh |
 |---|---|---|---|
-| Chapter page | publish or edit of this chapter or its neighbours; story title; moderation | **1 h** | event-driven refresh of the paths in `public_paths` |
+| Chapter page | publish or edit of this chapter or its neighbours; story title; moderation | **1 h** | event-driven refresh of this chapter **and its published neighbours** (M0-18) |
 | Story page | publish, metadata, moderation | **10 min** | event-driven refresh |
 | Rankings | the 10-minute rankings job | **10 min**, aligned with the job | none needed |
 | Home, latest, genre lists | many small events | 60 s | none (TTL bounded) |
 
 **Refresh mechanism.** Open-source nginx cannot purge, but `proxy_cache_bypass` fetches a fresh copy **and stores it**, replacing the entry.
 - M0-21 adds a refresh listener on port 8008 (already labelled `http_port_t` under SELinux), reachable only from the Compose network. It always bypasses the cache.
-- M0-18 warms pages through it (`warm_base_url`).
+- M0-18 warms pages through it (`warm_base_url`). Theorem 2 holds only for pages that are actually refreshed, so a failed refresh is retried, not ignored.
+- A refresh replaces one stored copy. nginx must therefore keep exactly **one copy per page**, not one per `Accept-Encoding` (M0-21, "One copy per page"); otherwise δ applies only to the variant the refresh asked for.
+
+**These times hold only if nginx decides them.** Next.js sends its own `Cache-Control` (`s-maxage=31536000` for a chapter), and nginx prefers that header to `proxy_cache_valid`. M0-21 therefore ignores `Cache-Control` and `Expires` from upstream (measured in #117).
 
 **Lemma (takedowns).** If `proxy_cache_valid` covers only 200 responses, a refresh that receives 404 is not stored, and **the old 200 copy survives for the full TTL**. A hidden story would then stay visible for up to an hour.
 - M0-21 therefore caches 404 and 410 for 10 seconds, so the refresh replaces the entry with the 404.
+- The refresh must also run when a page disappears: M0-18 warms hidden pages too.
 - Takedown latency is then δ (seconds), not T.
 - Test: `hidden_page_replaced_by_404`.
 
@@ -103,7 +107,7 @@ L_k = log₂ Σ_e w_e · 2^((t_e − t₀)/H), so that S_k(t) = 2^(L_k − (t �
 
 **Consequences:**
 1. **No hourly table:** each story stores five f64 values (L_reads, L_follows, L_comments, L_ratings, L_chapters).
-2. **O(1) per flush:** a batch of weight W at time t updates L ← lse₂(L, log₂ W + (t − t₀)/H), where lse₂(a, b) = max(a, b) + log₂(1 + 2^(−|a − b|)). This is numerically stable, and an empty sum is L = −∞.
+2. **O(1) per flush:** a batch of weight W at time t updates L ← lse₂(L, log₂ W + (t − t₀)/H), where lse₂(a, b) = max(a, b) + log₂(1 + 2^(−|a − b|)). This is numerically stable. An empty sum is L = −∞, and it needs its own case: **if one side is −∞, the result is the other side** (the formula would give −∞ − (−∞) = NaN).
 3. **Weights apply at query time** (the ω_k), so the admin weight preview (API `POST /admin/rankings/preview`) is exact without history.
 4. **Numerical range:** with H = 12 h, (t − t₀)/H grows by 730 a year. An f64 holds about 10³⁰⁸, and the log domain never overflows, so precision is about 10⁻¹² for centuries.
 
@@ -112,6 +116,8 @@ L_k = log₂ Σ_e w_e · 2^((t_e − t₀)/H), so that S_k(t) = 2^(L_k − (t �
 **Chapter freshness and gaming.** A chapter counts as an event of weight ω_chapters only if it has at least 1,000 words, and at most once per 6 hours (the existing rule). Its influence is bounded:
 - the decayed sum of an event stream with at most one event every 6 hours is at most Σ_{j≥0} 2^(−6j/12) = 1 / (1 − 2^(−1/2)) ≈ 3.41 events' worth;
 - so no publishing pattern can raise S_chapters above 3.41·ω_chapters. ∎
+
+**One reader, one vote.** Only the first follow, rating or comment of a user on a story adds to the score. Otherwise following and unfollowing in a loop raises it without limit.
 
 **New-story boost.** At first publish, add a prior event of weight b. It fades smoothly (half after 12 h, about 1/16 after two days) instead of switching off after 7 days.
 
@@ -135,7 +141,7 @@ E[μ_s | data] = (n·x̄/σ² + m/τ²) / (n/σ² + 1/τ²) = (Σr + C·m) / (n 
 So the "Bayesian average with C = 10" is the posterior mean of a normal model, and **C should be estimated from the data rather than fixed**:
 - σ² is the pooled within-story variance: Σ_s (Σr² − (Σr)²/n_s) / Σ_s (n_s − 1);
 - τ² is the between-story variance: Var_s(x̄_s) − mean_s(σ²/n_s), method of moments, over stories with n ≥ 5;
-- **C = clamp(σ²/τ², 3, 50)**, recomputed nightly, logged, and shown in the admin preview.
+- **C = clamp(σ²/τ², 3, 50)**, and C = 50 when τ² ≤ 0 or fewer than two stories have n ≥ 5 (this also covers 0/0): when the data show no difference between stories, every mean stays close to m. Recomputed nightly, logged, and shown in the admin preview.
 
 **Data structure consequence:** `story_counters` keeps `rating_count`, `rating_sum` **and `rating_sq_sum`**. Variances are then O(1) per story, with no scan of the ratings.
 
@@ -155,6 +161,8 @@ W⁻(k, n) = (p̂ + z²/2n − z·√(p̂(1 − p̂)/n + z²/4n²)) / (1 + z²/n
 - votes = likes + reports + 1 (the +1 keeps a new comment with 0 likes at W⁻ = 0);
 - stored in `comments.wilson_lb`, updated in the same statement as the like counter;
 - index `(chapter_id, wilson_lb DESC, id)`.
+
+**Release 2 (#126):** the bound alone keeps old comments on top, because nobody sees the new ones. The order also needs age or the number of views; to be chosen with real data.
 
 **Property test:** `wilson::monotone_in_likes` and `wilson::small_sample_penalised` (3/3 < 95/100).
 
@@ -181,11 +189,13 @@ This covers both places where it is used:
 
 Reading progress per (user, story) is a last-writer-wins register. Its value is (chapter, paragraph, updated_at, device). The merge keeps the maximum by the key (updated_at, device), compared lexicographically.
 
-Taking a maximum under a total order is **commutative, associative and idempotent** (a join-semilattice). So merging a guest's local progress at login (`POST /me/progress/merge`) gives the same result in any order, however many times it is retried, and from any number of devices. ∎
+Taking a maximum under a total order is **commutative, associative and idempotent** (a join-semilattice). So merging gives the same result in any order and however often it is retried, **if a retry carries the same key**. ∎
 
-**Clock skew.** Client clocks are untrusted. The server stores updated_at = min(client time, server now + 5 min). A phone whose clock is wrong by days cannot pin its progress forever, because a value at most 5 minutes in the future loses to any write made more than 5 minutes later.
+**Clock skew.** Client clocks are untrusted. An earlier version stored min(client time, server now + 5 min) and called the merge idempotent. **That was wrong (#128):** for a phone whose clock is ahead, a retry 20 minutes later gets a time 20 minutes later, and overwrites what another device wrote in between.
 
-**Property test:** `progress::merge_is_semilattice`: random sets of updates merged in random orders and groupings give equal results, and merging a value with itself changes nothing.
+**Rule (E6):** the client sends the time of the update **and** its current clock. The server stores server_now − max(0, client_now − client_updated_at). A constant clock error cancels out, so a retry lands on the same moment, up to the difference in network delay. The value itself is the last part of the key, so equal times have one fixed order too. If the E6 property test shows that the network delay matters, the server stores update ids instead.
+
+**Property test:** `progress::merge_is_semilattice`: random sets of updates with random arrival times, retries and constant clock errors, merged in random orders and groupings, give equal results.
 
 ## 8. Recommendations: significance before similarity
 
@@ -209,7 +219,9 @@ G² = 2·(Σ k·ln k − Σ rows·ln rows − Σ cols·ln cols + U·ln U), where
 
 LLR is cheap: four logarithms per pair, which is negligible next to the counting.
 
-**Memory bound (theorem).** The number of distinct pairs is at most Σ_u C(min(k_u, 50), 2) ≤ 1,225·U. The 2,000,000-pair cap is therefore reached only when more than about 1,600 heavy readers are active. Evicting pairs with a count of 1 first only removes pairs that step 1 would reject anyway.
+**Counting (Release 2, #126).** Pairs are counted one story a at a time: read the readers of a, count the other stories in their lists, keep the best, forget the rest. This is exact and needs memory for one story only. The cap and eviction below are not used: evicting pairs with a count of 1 also removes pairs that would have grown later.
+
+**Bound on the number of pairs (theorem).** The number of distinct pairs is at most Σ_u C(min(k_u, 50), 2) ≤ 1,225·U.
 
 **Property test:** `recs::llr_rejects_popular_by_chance` (U = 100,000: 30,000/30,000/9,000 rejected, 30,000/30,000/9,300 and 300/300/200 kept), `recs::min_cooccurrence_floor` (3/3/2 rejected by the floor) and `recs::llr_matches_reference` (known tables).
 
@@ -225,9 +237,12 @@ sim(n) = (n + 1 − 3) / (n + 1 + 3) = **(n − 2) / (n + 4)**
 
 A fixed threshold of 0.4 tolerates one typo only in words of 6 or more letters. Vietnamese syllables are short (2–7 letters), so a fixed threshold is wrong.
 
-**Decision:** an adaptive threshold t(n) = max(0.25, (n − 2)/(n + 4) − 0.05), where n is the length of the longest word in the normalised query, using `word_similarity`. Results are ordered by similarity, then by popularity.
+**Decision (corrected 2026-12-22, #125):** the threshold t(n) = max(0.25, (n − 2)/(n + 4) − 0.05) holds **for one word**, with n its length. The first version applied it to a whole query with the length of its longest word. That finds unrelated titles, because one common word is enough: `word_similarity` gives 0.31 for "toan chuc cao thu" / "toan nang phap su" and 0.43 for "vo cuc" / "vo dich".
+- Each word of the query is compared with the words of the title, and a minimum share of the words must match. The share is chosen on a labelled set of queries (E5), not by formula.
+- Words of up to 3 letters must match exactly: "tn" and "ton" share 1 of 6 trigrams, so no threshold separates a typo from another word.
+- Results are ordered by similarity, then by popularity.
 
-**Property test:** `search::one_typo_found` for generated typos at every length from 4 to 10, and `search::unrelated_not_found` (a random title at least 3 edits away is not returned in the top 5).
+**Property test:** `search::one_typo_found` for generated typos in one word at every length from 4 to 10, and `search::unrelated_not_found` (titles that share only one common word with the query, the two pairs above included, are not returned).
 
 ## 10. Rate limiting: GCRA equals a token bucket
 
@@ -310,8 +325,21 @@ Days to 90% full = (0.9·capacity − ℓ_t)/b_t, when b_t > 0.
 | 10,000 | [94.6, 95.4] |
 
 **Decision (M0-24):**
-- Each stage collects at least **2,000 samples per measured endpoint**. At 30 requests/s that takes 67 s, so 5-minute stages are enough.
+- Each scenario collects at least **2,000 samples per judged endpoint**. The number follows from the request rate, not from habit: 300 readers who think for 55 s on average make 5.45 page views per second, so L1 needs three runs of 10 minutes (about 2,450 story pages and 7,360 chapters).
 - A stage **passes only if the upper end of the interval** is under the target.
+
+**Requests in a queue are not independent.** The interval above assumes that they are. Near saturation it passes systems that should fail. Simulated on an M/M/1 queue whose true p95 is exactly the target (1,500 runs of 3,000 samples), share of runs that pass wrongly:
+
+| Utilisation | interval rule | batch means | both |
+|---|---|---|---|
+| independent samples | 2% | 8% | 2% |
+| 0.5 | 25% | 8% | 8% |
+| 0.7 | 40% | 17% | 17% |
+| 0.9 | 63% | 73% | 63% |
+
+ Therefore a stage must also pass two more checks:
+- **Batch means:** cut the samples, in time order, into 10 equal batches; take the p95 of each; the interval is mean ± 2.262·s/√10 (Student's t, 9 degrees of freedom). Its upper end must be under the target too.
+- **Headroom:** no container may use more than 70% of its CPU limit during the stage (ALGORITHMS.md §2). Above that, no statistic of this size is reliable, as the last row shows. A stage without CPU figures cannot pass.
 
 **Open or closed model (coordinated omission).** A closed test with N virtual users sends each user's next request only after the previous one returns. By the interactive response-time law, throughput is X = N / (R + Z), where R is the response time and Z the think time.
 - **When Z ≫ R** (readers who think for 20–90 s while R < 1 s), a slower server barely lowers X, so a closed model with think time is a faithful model of readers.
@@ -351,7 +379,7 @@ The tables marked *computed* come from this code (pure Python 3, no libraries), 
 
 ```python
 import math
-def ttl_hit(s, T, N=50500, lam=30.0):
+def ttl_hit(s, T, N=50500, lam=50.0):
     w = [i ** -s for i in range(1, N + 1)]; W = sum(w)
     miss = sum((lam * x / W) / (1 + lam * x / W * T) for x in w)
     return 1 - miss / lam, miss

@@ -1,0 +1,22 @@
+{
+  "module": "M0-11a",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "acceptance_m0_11a.rs", "dest": "backend/crates/modules/catalog/tests/acceptance_m0_11a.rs" },
+    { "src": "acceptance_m0_11a_cli.rs", "dest": "backend/crates/server/tests/acceptance_m0_11a_cli.rs" }
+  ],
+  "suites": [
+    { "runner": "cargo", "package": "catalog", "test_target": "acceptance_m0_11a" },
+    { "runner": "cargo", "package": "server", "test_target": "acceptance_m0_11a_cli" }
+  ],
+  "tests": [
+    "seed::generator_is_fixed",
+    "seed::only_test_addresses",
+    "seed::unwritable_manifest_writes_no_data",
+    "cli::manifest_to_stdout",
+    "cli::unwritable_manifest_exits_1"
+  ],
+  "coder_must_add": ["the address rule, the manifest option and the ChaCha8 generator (work/specs/M0-11a.md), with a golden test of your own"],
+  "allowed_protected_paths": []
+}

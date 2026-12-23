@@ -2,7 +2,7 @@
 
 Status: DRAFT for owner approval. The reader is the most-used screen and the main performance target (p95 < 800 ms, first-party JS < 50 KB gzipped on top of the Next.js runtime). Rule: **reading comfort beats effects.** The page is nearly motionless.
 
-Route: `/truyen/[story]/chuong-[n]` · Render: ISR, on-demand revalidation only · Shell: `ChapterShell`.
+Route: `/truyen/{slug}/chuong-{n}` (folder `[story]/[chapter]`) · Render: ISR, on-demand revalidation only · Shell: `ChapterShell`.
 
 ## 1. Layout
 
@@ -78,7 +78,7 @@ Laptop
 - On opening a chapter with saved progress: scroll to that paragraph and show a small toast "Tiếp tục từ chỗ bạn đọc dở" with "Về đầu chương".
 - Story-level progress (for bookshelf and "Đọc tiếp"): highest chapter reached + position in it.
 - Progress bar (2px, `reader/accent`) at the very top shows the position within the current chapter (transform: scaleX, no layout).
-- A chapter counts as **read** (for the read marker and ranking read count) when the reader reaches 80% or spends ≥ 30s per 1,000 words — whichever first. Counted at most once per chapter per day — per account for logged-in readers, per device + IP for guests — following the read-deduplication rule in ARCHITECTURE §8.
+- A chapter counts as **read** (for the read marker and ranking read count) when the reader reaches 80% or spends ≥ 30s per 1,000 words — whichever first. From Release 1 the ranking read count needs 80% **and** a minimum reading time (ALGORITHMS §6); the read marker keeps the rule above. Counted at most once per chapter per day — per account for logged-in readers, per device + IP for guests — following the read-deduplication rule in ARCHITECTURE §8.
 
 ## 5. End-of-chapter block
 

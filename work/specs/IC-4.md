@@ -1,7 +1,7 @@
 # IC-4 — Checkpoint: 1,000 beacons → 60 s flush → exact deduplicated counts
 
 - Layer: e2e
-- Depends on: M0-31
+- Depends on: IC-1, M0-31
 - Status: approved (owner, by merging the M0 spec set)
 - Size check: `e2e/ic4/` only
 
@@ -33,6 +33,12 @@ This checkpoint proves read counting end to end over HTTP with realistic duplica
 2. Re-sending identical beacons adds 0.
 3. A graceful restart loses no accepted read.
 4. `story_stats_daily` sums equal `chapter_stats_daily` sums per story.
+
+## Pinned by the acceptance pack
+- The pack starts `vocuc serve` itself, on its own database with the small seed, and needs `e2e/vitest.config.ts` from IC-1. It starts no worker and creates no partitions: `serve` does (M0-31).
+- 1,000 beacons carry exactly 600 identities (device, /24 network, chapter). The 400 repeats come from other addresses in the same network.
+- The stop is sent after 500 accepted beacons, with 50 connections open. The process exits with 0. Every beacon answered with 204 is stored; one whose answer was cut off may be stored, and sending the whole batch again gives the exact number.
+- The final check compares every chapter, not only the total.
 
 ## Required tests
 - `ic4.exact_unique_counts`
