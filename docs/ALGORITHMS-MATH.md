@@ -59,7 +59,7 @@ Appendix A: the script.
 **Refresh mechanism.** Open-source nginx cannot purge, but `proxy_cache_bypass` fetches a fresh copy **and stores it**, replacing the entry.
 - M0-21 adds a refresh listener on port 8008 (already labelled `http_port_t` under SELinux), reachable only from the Compose network. It always bypasses the cache.
 - M0-18 warms pages through it (`warm_base_url`). Theorem 2 holds only for pages that are actually refreshed, so a failed refresh is retried, not ignored.
-- A refresh replaces one stored copy. nginx must therefore keep exactly **one copy per page**, not one per `Accept-Encoding` (M0-21, "One copy per page"); otherwise δ applies only to the variant the refresh asked for.
+- A refresh replaces one stored copy. nginx must therefore keep exactly **one copy per page**, not one per `Accept-Encoding` and not one per query string or spelling of the address (M0-21, "One copy per page" and "Cache keys"); otherwise δ applies only to the variant the refresh asked for.
 
 **These times hold only if nginx decides them.** Next.js sends its own `Cache-Control` (`s-maxage=31536000` for a chapter), and nginx prefers that header to `proxy_cache_valid`. M0-21 therefore ignores `Cache-Control` and `Expires` from upstream (measured in #117).
 
@@ -67,7 +67,8 @@ Appendix A: the script.
 - M0-21 therefore caches 404 and 410 for 10 seconds, so the refresh replaces the entry with the 404.
 - The refresh must also run when a page disappears: M0-18 warms hidden pages too.
 - Takedown latency is then δ (seconds), not T.
-- Test: `hidden_page_replaced_by_404`.
+- The refresh asks for the plain address. A copy stored under `…/chuong-7?utm_source=zalo` would survive it, so story and chapter pages are keyed without the query (#180).
+- Tests: `hidden_page_replaced_by_404`, `hidden_chapter_gone_with_any_query`.
 
 ## 2. Queueing: why variance matters as much as the mean
 
