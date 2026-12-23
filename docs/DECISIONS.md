@@ -369,7 +369,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **`ci.yml` on every PR** with jobs `check`, `test-backend` (PostgreSQL 18 service), `test-frontend`, `e2e` (path-filtered) and `build-images` (arm64, no push).
 - **`release.yml`** pushes SHA-tagged images to GHCR on merge.
 - **Dependabot** sends weekly grouped updates.
-- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02).
+- **Branch protection on `main`** (PR required, required checks, up to date, no force-push) is enabled with owner approval once the first CI job exists (M0-02). The current list of required checks is in ADR-048.
 - **PR template** contains the Definition-of-Done checklist. CI target: under 15 minutes.
 
 ## ADR-039 — Alerts, runbook and recovery targets
@@ -496,3 +496,16 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - Packs are written ahead of the coders, one wave at a time; the board shows `TESTS` until a pack lands. **Amendment (owner, 2026-12-20):** to go faster, a separate **test-author agent** may write a pack by following `docs/TEST-AUTHOR-GUIDE.md`. That agent never implements the same module, and the chief engineer reviews every pack before the owner merges it.
 - Coders keep their speed: the pack is the exam and the coder only has to pass it.
 - Branch protection on `main` (enabled by the owner, 2026-12-20): every change goes through a PR. The guard, acceptance, backend, docs, vectors and mutation checks must be green, and this applies to admins too. Force pushes and deletion of `main` are blocked.
+- **Amendment (owner, 2026-12-23, #173): every job of `ci.yml` is now required, plus the guard, 12 checks in total.** GitHub matches them by exact name, so renaming a job in `ci.yml` needs the same change in the branch protection setting and in this list. Otherwise GitHub waits for the old name and blocks every merge.
+  - `test-integrity guard (ADR-048)`
+  - `acceptance (chief engineer's tests, ADR-048)`
+  - `backend (fmt, clippy, deny, tests)`
+  - `docs (links, board vs specs)`
+  - `test vectors match the reference generator`
+  - `mutation (changed Rust code)`
+  - `mutation (changed TypeScript)` (since 2026-12-23)
+  - `frontend (lint, typecheck, audit, build, budget, tests)` (since 2026-12-23)
+  - `e2e (playwright profiles)` (since 2026-12-23)
+  - `script tests (run for real)` (since 2026-12-23)
+  - `deploy files (shellcheck, compose, image build)` (since 2026-12-23)
+  - `deploy without root (real engine)` (since 2026-12-23)
