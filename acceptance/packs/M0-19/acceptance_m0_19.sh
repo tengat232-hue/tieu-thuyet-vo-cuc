@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# M0-19: what can be read from the files without Docker. The live checks are in test-images.sh.
 set -euo pipefail
 exec python3 - <<'PY'
 from __future__ import annotations
@@ -61,6 +62,19 @@ def check_digests(rel: str, stages: list[tuple[str, str | None, list[str]]]) -> 
     return aliases
 
 
+# The same files must build for arm64 (production) and amd64 (the test site). TARGETARCH, BUILDPLATFORM or
+# `node -p process.arch` name no architecture. The justfile is not checked: its recipe targets arm64.
+ARCHITECTURE = re.compile(r"(?<![A-Za-z0-9])(?:arm64(?:v8)?|aarch64|amd64|x86_64|x64)(?![A-Za-z0-9])", re.I)
+
+
+def check_no_architecture(rel: str, dockerfile: str) -> None:
+    for number, line in enumerate(dockerfile.splitlines(), 1):
+        code = re.sub(r"(^|\s)#(\s.*)?$", "", line) if not line.lstrip().startswith("#") else ""
+        m = ARCHITECTURE.search(code)
+        if m:
+            fail(f"{rel}:{number}: names an architecture ({m.group(0)}); the images must also build for the other one")
+
+
 def has_non_root_user(lines: list[str]) -> bool:
     users = [re.match(r"^USER\s+(\S+)", l, re.I) for l in lines]
     users = [m.group(1) for m in users if m]
@@ -73,6 +87,7 @@ def has_non_root_user(lines: list[str]) -> bool:
 # 1. backend/Dockerfile
 be = read_text("backend/Dockerfile")
 if be:
+    check_no_architecture("backend/Dockerfile", be)
     stages = parse_stages(be)
     if len(stages) < 2:
         fail("backend/Dockerfile: must be multi-stage (>= 2 FROM stages)")
@@ -100,6 +115,7 @@ if be:
 # 2. frontend/Dockerfile
 fe = read_text("frontend/Dockerfile")
 if fe:
+    check_no_architecture("frontend/Dockerfile", fe)
     stages = parse_stages(fe)
     if len(stages) < 2:
         fail("frontend/Dockerfile: must be multi-stage (>= 2 FROM stages)")
@@ -147,37 +163,6 @@ if jf:
         fail("justfile: missing images: recipe")
     elif "arm64" not in m.group(0):
         fail("justfile: images recipe must target arm64")
-
-# 5. scripts/tests/test-images.sh
-ti = read_text("scripts/tests/test-images.sh")
-if ti:
-    if "set -euo pipefail" not in ti:
-        fail("scripts/tests/test-images.sh: must use set -euo pipefail")
-    for name in (
-        "size_limits",
-        "non_root",
-        "api_health_200",
-        "web_home_200",
-        "read_only_root_ok",
-        "no_env_files_inside",
-    ):
-        if name not in ti:
-            fail(f"scripts/tests/test-images.sh: missing required test {name}")
-    for needle in (
-        "80000000",
-        "350000000",
-        "{{.Size}}",
-        "VOCUC_DATABASE_URL",
-        "VOCUC_PUBLIC_ORIGIN",
-        "/health",
-        "--read-only",
-        "--tmpfs /tmp",
-        "--tmpfs /app/.next/cache:mode=1777",
-        "docker export",
-        ".env",
-    ):
-        if needle not in ti:
-            fail(f"scripts/tests/test-images.sh: missing required check/flag: {needle}")
 
 if errors:
     for e in errors:
