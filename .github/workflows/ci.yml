@@ -55,7 +55,7 @@ jobs:
         run: |
           docker build --build-arg REVISION=${{ github.sha }} -t vocuc-web:ci deploy/placeholder
           docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:3000:8080 vocuc-web:ci
-          for i in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' web)" = healthy ] && break; sleep 2
           done
           test "$(curl -fsS http://127.0.0.1:3000/version.txt)" = "${{ github.sha }}"
@@ -168,6 +168,7 @@ jobs:
         run: |
           # packs.py overwrites the installed files with the pack copies, so
           # an edited copy on the branch is never what runs.
+          # shellcheck disable=SC2086 # several ids
           python3 scripts/acceptance/packs.py run $PACK_IDS
 
   check-backend:
@@ -247,6 +248,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
           # cargo-mutants copies only backend/: a symlink to ../testdata
           # would dangle in the copy, so materialize it.
@@ -408,6 +410,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
+          # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
       - name: stryker on changed files
         if: steps.diff.outputs.ts == 'true'
