@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../.."
 agent="$PWD/deploy/agent"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 API=ghcr.io/tengat232-hue/vocuc-api; WEB=ghcr.io/tengat232-hue/vocuc-web
+REPO_URL=https://github.com/tengat232-hue/tieu-thuyet-vo-cuc
 name=start
 
 fail() { echo "FAIL $name: $*" >&2; { echo "-- output"; cat "$tmp/out"; echo "-- engine calls"; cat "$FAKE/calls"; } >&2 || true; exit 1; }
@@ -19,6 +20,8 @@ ok() { echo "ok   $name"; }
 # $FAKE/password           the password the database accepts for VOCUC_APP_PASSWORD
 # $FAKE/images             "<repository> <digest> <tag> <hours since it was built>" per local image
 # $FAKE/fail               one failing step per line ("hang …": it never ends); $FAKE/calls records what changed something
+# $FAKE/attestations       "<digest> issuer=… identity=… repository=… ref=… type=…": what the registry holds; $FAKE/verified: what was proven
+# $FAKE/unverified         images that ran without proof
 # $FAKE/kill_at            the agent is killed at this step (engine calls and file commands are counted in $FAKE/steps)
 # A configuration can be broken for one service, or for one image of it: in .env with the value
 # VOCUC_PUBLIC_ORIGIN=broken-<service>, in compose.yml with the line "# broken <service> [<digest>]".
@@ -121,6 +124,7 @@ while [ $# -gt 0 ]; do case "$1" in
 [ -r "$compose_file" ] || { echo "no compose file $compose_file" >&2; exit 1; }
 [ "$(cd "${project:-$(dirname "$compose_file")}" && pwd)" = "$HOME/vocuc/prod" ] || { echo "mounts: ./postgres/postgresql.conf not found in the project directory" >&2; exit 1; }
 cmd="$1"; shift
+proven() { local i; for i; do grep -qxF "$(digest_of "$i")" "$FAKE/verified" || echo "$i" >> "$FAKE/unverified"; done; }
 short() { digest_of "$1"; }
 value() { cat "${env_files[@]}" | sed -n "s/^$1=//p" | tail -1; }
 sum="$(config-sum "$compose_file" "${env_files[@]}")"
@@ -135,6 +139,7 @@ case "$cmd" in
     [ -n "$services" ] || services=" postgres api worker web"
     [ -n "$api" ] && [ -n "$web" ] || { echo "required variable VOCUC_*_IMAGE is missing" >&2; exit 1; }
     if [ "$(value VOCUC_APP_PASSWORD)" != "$(cat "$FAKE/password")" ]; then wrong_password=yes; fi
+    proven "$api" "$web"
     for svc in $services; do
       case $svc in postgres) image=postgres ;; web) image="$web" ;; *) image="$api" ;; esac
       [ $svc = postgres ] || local_image "$image" || fetch "$image" "<none>"
@@ -154,7 +159,7 @@ case "$cmd" in
     [ "$svc" = migrate ] || { echo "unexpected: run $svc" >&2; exit 9; }
     grep -q '^postgres ' "$FAKE/running" || { echo "check failed: database unreachable" >&2; exit 1; }
     local_image "$api" || fetch "$api" "<none>"
-    knows="$(cat "$FAKE/knows-$(short "$api")")"; mode="${1:-migrate}"; [ "$mode" != vocuc ] || mode="$2"
+    proven "$api"; knows="$(cat "$FAKE/knows-$(short "$api")")"; mode="${1:-migrate}"; [ "$mode" != vocuc ] || mode="$2"
     case "$mode" in
       check) if failing check; then echo "check failed: database unreachable" >&2; exit 1; fi
              [ "$(value VOCUC_APP_PASSWORD)" = "$(cat "$FAKE/password")" ] || { echo "check failed: password authentication failed for user vocuc_app" >&2; exit 1; }
@@ -180,6 +185,33 @@ step() {
   echo $n > "$FAKE/steps"
   if [ $n = "$(cat "$FAKE/kill_at")" ]; then kill -9 "$(cat "$FAKE/pid")"; exit 137; fi
 }
+S
+cat > "$tmp/cosign" <<'S'
+#!/usr/bin/env bash
+# the simulated cosign: only the command that the spec names
+. "${FAKE%/*}/step"; step
+if [ "$1" = version ]; then v="$(cat "$FAKE/cosign-version")"; case "$*" in *json*) echo "{\"gitVersion\": \"$v\"}" ;; *) echo "GitVersion:    $v" ;; esac; exit; fi
+[ "$1" = verify-attestation ] || { echo "unexpected: cosign $*" >&2; exit 9; }; shift
+if grep -qx "hang cosign" "$FAKE/fail"; then exec sleep 60; fi
+if grep -qxE "cosign|network" "$FAKE/fail"; then echo "Error: Get \"https://ghcr.io/v2/\": network is unreachable" >&2; exit 1; fi
+issuer=""; identity=""; repository=""; ref=""; type=custom; image=""
+while [ $# -gt 0 ]; do
+  case "$1" in --*=*) flag="${1%%=*}"; value="${1#*=}"; shift ;; --*) flag="$1"; value="$2"; shift 2 ;; *) [ -z "$image" ] || exit 9; image="$1"; shift; continue ;; esac
+  case "$flag" in --certificate-oidc-issuer) issuer="$value" ;; --certificate-identity) identity="$value" ;; --type) type="$value" ;;
+    --certificate-github-workflow-repository) repository="$value" ;; --certificate-github-workflow-ref) ref="$value" ;;
+    *) echo "unexpected flag $flag" >&2; exit 9 ;; esac
+done
+[ -n "$issuer" ] && [ -n "$identity" ] || { echo "Error: --certificate-identity and --certificate-oidc-issuer are required" >&2; exit 1; }
+case "$image" in *@sha256:*) ;; *) echo "Error: $image is not a digest" >&2; exit 9 ;; esac
+[ "$type" != slsaprovenance1 ] || type=https://slsa.dev/provenance/v1
+digest="${image##*@sha256:}"; found=no
+while read -r d i s r b t; do
+  [ "$d" = "$digest" ] && [ "$i" = "issuer=$issuer" ] && [ "$s" = "identity=$identity" ] && [ "$t" = "type=$type" ] || continue
+  { [ -z "$repository" ] || [ "$r" = "repository=$repository" ]; } && { [ -z "$ref" ] || [ "$b" = "ref=$ref" ]; } || continue
+  found=yes
+done < "$FAKE/attestations"
+[ $found = yes ] || { echo "Error: no matching attestations: none of the expected identities matched what was in the certificate" >&2; exit 1; }
+echo "$digest" >> "$FAKE/verified"; echo '{"payloadType":"application/vnd.in-toto+json"}'
 S
 mkdir "$tmp/bin" "$tmp/rootbin"
 for c in mv rm cp install ln; do   # the real command, with a step before and after it
@@ -210,7 +242,7 @@ echo "${url#http://}" >> "$FAKE/warmed"
 if grep -qx warm "$FAKE/fail"; then exit 22; fi
 case "$url" in */truyen/*) echo story ;; *) for i in $(seq 1 30); do printf '<a href="/truyen/s%s">a</a><a href="/truyen/s%s/chuong-1">b</a>' "$i" "$i"; done ;; esac
 S
-chmod +x "$tmp/vdocker" "$tmp"/bin/* "$tmp"/rootbin/*
+chmod +x "$tmp/vdocker" "$tmp/cosign" "$tmp"/bin/* "$tmp"/rootbin/*
 export PATH="$tmp/bin:$PATH"
 
 reset() {  # a new user with a healthy rootless engine
@@ -219,22 +251,29 @@ reset() {  # a new user with a healthy rootless engine
   mkdir -p "$HOME" "$FAKE" "$XDG_RUNTIME_DIR"; : > "$tmp/out"
   echo "name=seccomp,profile=builtin name=rootless" > "$FAKE/security"
   echo true > "$FAKE/cpu"; echo yes > "$FAKE/linger"; echo 100000000000 > "$FAKE/avail"; echo 0 > "$FAKE/schema"
-  echo s3cret-app > "$FAKE/password"; echo 0 > "$FAKE/steps"
-  local f; for f in running config fail calls systemctl warmed old-tags kill_at; do : > "$FAKE/$f"; done
+  echo s3cret-app > "$FAKE/password"; echo 0 > "$FAKE/steps"; echo v3.1.7 > "$FAKE/cosign-version"
+  local f; for f in running config fail calls systemctl warmed old-tags kill_at attestations verified unverified; do : > "$FAKE/$f"; done
   # images of the engine's other users, old and unused
   printf '%s 9000\n' "postgres pg17 17" "ghcr.io/else/shop shop1 latest" "ghcr.io/else/shop shop0 <none>" "ghcr.io/tengat232-hue/other-app other1 main" > "$FAKE/images"
 }
 install_agent() { VOCUC_VDOCKER="$tmp/vdocker" bash "$agent/install.sh" "$@" > "$tmp/out" 2>&1; }
 installed() {
   install_agent || fail "install failed"
-  cp "$tmp/vdocker" "$HOME/vocuc/bin/vdocker"
+  cp "$tmp/vdocker" "$tmp/cosign" "$HOME/vocuc/bin/"
   printf 'IMAGE_api=%s:main\nIMAGE_web=%s:main\nWAIT_TIMEOUT=5\nSTEP_TIMEOUT=30\nKEEP_DUMPS=3\n' "$API" "$WEB" > "$P/agent.conf"
   (umask 077; printf 'VOCUC_APP_PASSWORD=s3cret-app\nVOCUC_PG_SUPERUSER_PASSWORD=s3cret-root\nWEB_PORT=3999\n' > "$P/.env")
+}
+attest() {  # attest DIGEST [FIELD=VALUE]: what release.yml on main signs, with one field changed
+  local f line="$1" other="${2:-}"
+  for f in issuer=https://token.actions.githubusercontent.com "identity=$REPO_URL/.github/workflows/release.yml@refs/heads/main" \
+      repository=tengat232-hue/tieu-thuyet-vo-cuc ref=refs/heads/main type=https://slsa.dev/provenance/v1; do
+    [ "${other%%=*}" != "${f%%=*}" ] || f="$other"; line="$line $f"; done
+  echo "$line" >> "$FAKE/attestations"
 }
 publish() {  # publish <release> <migrations it knows>: api and web of one commit
   cat "$FAKE"/tag-* >> "$FAKE/old-tags" 2>/dev/null || true
   echo "api$1 rev$1" > "$FAKE/tag-api"; echo "web$1 rev$1" > "$FAKE/tag-web"; echo "$2" > "$FAKE/knows-api$1"
-  echo "${AGE:-1}" | tee "$FAKE/age-api$1" > "$FAKE/age-web$1"
+  echo "${AGE:-1}" | tee "$FAKE/age-api$1" > "$FAKE/age-web$1"; attest "api$1"; attest "web$1"
 }
 deploy() {
   local code=0
@@ -247,7 +286,8 @@ deployed() { deploy "$@" || fail "vocuc-deploy $* failed"; }
 refused() { if deploy "$@"; then fail "vocuc-deploy $* exited 0"; fi; }
 calls() { [ "$(paste -sd, "$FAKE/calls")" = "$1" ] || fail "expected the calls: $1"; }
 pinned() { [ "$(grep -E '^VOCUC_(API|WEB)_IMAGE=' "$P/state.env" | sort | cut -d: -f2 | paste -sd,)" = "api$1,web$1" ] || fail "state.env does not pin release $1: $(cat "$P/state.env")"; }
-runs() { [ "$(sort "$FAKE/running" | sed 's/ .*:/ /' | paste -sd,)" = "api api$1,postgres postgres,web web$1,worker api$1" ] || fail "not running release $1: $(cat "$FAKE/running")"; }
+runs() { [ ! -s "$FAKE/unverified" ] || fail "started without a proof of origin: $(cat "$FAKE/unverified")"
+  [ "$(sort "$FAKE/running" | sed 's/ .*:/ /' | paste -sd,)" = "api api$1,postgres postgres,web web$1,worker api$1" ] || fail "not running release $1: $(cat "$FAKE/running")"; }
 breaks() { printf '%s\n' "$@" > "$FAKE/fail"; }
 releases() { awk '{print $2}' "$P/history" | paste -sd,; }
 state() { sed -n "s/^$1=//p" "$P/state.env" | tail -1; }
@@ -590,10 +630,42 @@ installed; publish 1 1; keep one; deployed; echo "WEB_PORT=4001" >> "$P/.env"; e
 first="two one"; kill_everywhere completes_the_rollback --rollback
 name=killed_at_any_step; ok
 
+# ---- the origin of an image --------------------------------------------------------------------
+reset an_image_of_unknown_origin_is_never_started
+installed; publish 1 1; : > "$FAKE/attestations"; refused; calls ""; [ ! -s "$FAKE/running" ] || fail "something was started"
+attest api1; attest web1; deployed; runs 1; grep -q rev1 "$tmp/out" || fail "does not print the revision"
+n=1
+for wrong in none "repository=other/repo" "identity=$REPO_URL/.github/workflows/ci.yml@refs/heads/main" "identity=$REPO_URL/.github/workflows/release.yml@refs/heads/dev" \
+    "identity=https://github.com/other/repo/.github/workflows/release.yml@refs/heads/main" "ref=refs/heads/dev" "issuer=https://issuer.example" "type=https://example.com/other"; do
+  for part in api web; do
+    n=$((n + 1)); name="unknown_origin_${part}_$wrong"; publish $n $n; sed -i "/^$part$n /d" "$FAKE/attestations"
+    [ "$wrong" = none ] || attest "$part$n" "$wrong"
+    refused; calls ""; pinned 1; runs 1; [ "$(releases)" = rev1 ] || fail "history: $(releases)"
+    grep -F "origin not proven" "$tmp/out" | grep -qF "$part@sha256:$part$n" || fail "does not say which image and why"
+    [ ! -s "$P/bad-releases" ] || fail "the release was marked as bad"
+    refused; calls ""; grep -qF "origin not proven" "$tmp/out" || fail "silent the second time"
+  done
+done
+name=an_image_of_unknown_origin_is_never_started; attest "web$n"; deployed; pinned $n; runs $n
+ok
+
+reset without_a_working_cosign_nothing_new_starts
+installed; publish 1 1; deployed; publish 2 2; cosign="$HOME/vocuc/bin/cosign"
+unproven() { refused; calls ""; pinned 1; runs 1; grep -qF "origin not proven" "$tmp/out" || fail "does not say why"; [ ! -s "$P/bad-releases" ] || fail "the release was marked as bad"; }
+chmod -x "$cosign"; mv "$cosign" "$cosign.away"; unproven; mv "$cosign.away" "$cosign"; chmod +x "$cosign"
+echo v3.1.6 > "$FAKE/cosign-version"; unproven; echo v3.1.7 > "$FAKE/cosign-version"
+breaks cosign; unproven
+sed -i 's/^STEP_TIMEOUT=.*/STEP_TIMEOUT=2/' "$P/agent.conf"; breaks "hang cosign"; start=$SECONDS; unproven; [ $((SECONDS - start)) -lt 25 ] || fail "waited for cosign"
+# what already runs needs no new proof
+mv "$cosign" "$cosign.away"; breaks ""; publish 1 1; echo "WEB_PORT=4001" >> "$P/.env"; keep new; deployed; runs 1; runs_with new new
+mv "$cosign.away" "$cosign"; publish 2 2; deployed; pinned 2; runs 2
+mv "$cosign" "$cosign.away"; breaks network; deployed --rollback; pinned 1; runs 1
+ok
+
 # ---- limits and clean up -----------------------------------------------------------------------
 reset a_step_that_never_ends_has_failed
 quick() { sed -i 's/^STEP_TIMEOUT=.*/STEP_TIMEOUT=2/; s/^WAIT_TIMEOUT=.*/WAIT_TIMEOUT=1/' "$P/agent.conf"; }
-ends() { local start=$SECONDS; deploy "$@" || code=$?; [ $((SECONDS - start)) -lt 25 ] || fail "waited for a step that never ends"; }
+ends() { local start=$SECONDS; deploy || code=$?; [ $((SECONDS - start)) -lt 25 ] || fail "waited for a step that never ends"; }
 for at in "pull web" check dump restore migrate "up web web2"; do
   reset "never_ending_${at%% *}"
   installed; quick; publish 1 1; deployed; publish 2 2; breaks "hang $at"; code=0; ends; pinned 1; runs 1

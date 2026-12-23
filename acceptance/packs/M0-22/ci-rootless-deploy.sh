@@ -2,7 +2,7 @@
 # M0-22: tests the production deploy path for real, on a throwaway GitHub machine: a user without sudo
 # and without the docker group installs the agent on a rootless engine, deploys the whole stack with a
 # real PostgreSQL, migrates, survives broken releases and an engine restart, and goes back.
-# The api and web images are small stand-ins (stand-in/). It changes the machine, so it refuses to run anywhere else.
+# The api and web images are small stand-ins (stand-in/), not signed by release.yml, so cosign is a stand-in too. It changes the machine, so it refuses to run anywhere else.
 # shellcheck disable=SC1091,SC2016,SC2088  # quoted scripts expand later, in the deploy user's shell
 set -euo pipefail
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
@@ -85,8 +85,17 @@ tables() { as "$C exec -T postgres psql -U postgres -d vocuc -Atc \"select count
 dumps() { as 'ls ~/vocuc/prod/dumps | wc -l'; }
 containers() { as '~/vocuc/bin/vdocker ps -q --no-trunc --filter label=com.docker.compose.project=vocuc | sort'; }
 
+step "without cosign nothing starts"
+release v1 1; refused
+[ -z "$(containers)" ] || fail "a container was started without a proof of origin"
+as 'cat > ~/vocuc/bin/cosign; chmod 700 ~/vocuc/bin/cosign' <<'S'
+#!/usr/bin/env bash
+case "$1 $*" in version*json*) echo '{"gitVersion": "v3.1.7"}' ;; version*) echo "GitVersion:    v3.1.7" ;;
+  verify-attestation*" 127.0.0.1:5000/vocuc-"*@sha256:*) echo '{}' ;; *) echo "Error: no matching attestations" >&2; exit 1 ;; esac
+S
+
 step "first deploy, with migrations"
-release v1 1; deploy; wait_serves v1
+deploy; wait_serves v1
 [ "$(tables) $(dumps)" = "1 1" ] || fail "tables and dumps: $(tables) $(dumps)"
 
 step "not root on the host, and every limit of compose.yml is active"
@@ -126,10 +135,10 @@ broken 'sed -i "s/^VOCUC_APP_PASSWORD=.*/VOCUC_APP_PASSWORD=not-the-one-in-the-d
 broken 'sed -i "s/^VOCUC_APP_PASSWORD=/VOCUC APP_PASSWORD=/"'   # Compose cannot read it, and quotes the line
 [ "$(containers)" = "$before" ] || fail "a container was replaced"
 broken 'echo API_PORT=3000 >>'   # the port of web: the api cannot start
-grep -qx " 1 600" <<< "$(as 'stat -c %a ~/vocuc/prod/saved/*.env | sort | uniq -c | tr -s " "')" || fail "copies of .env: $(as 'ls -l ~/vocuc/prod/saved')"
 as 'cat ~/good.env > ~/vocuc/prod/.env; echo "# a comment" >> ~/vocuc/prod/compose.yml'
 before="$(containers)"; deploy; wait_serves v2
 [ "$(containers)" = "$before" ] || fail "the saved compose.yml does not mean the same as the live one"
+[ "$(as 'stat -c %a ~/vocuc/prod/saved/*.env')" = 600 ] || fail "not one private copy of .env: $(as 'ls -l ~/vocuc/prod/saved')"
 GOOD="$(as 'cat ~/vocuc/prod/state.env')"
 
 step "the dump can be restored"
