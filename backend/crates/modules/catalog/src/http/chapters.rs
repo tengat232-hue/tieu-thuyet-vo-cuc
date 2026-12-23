@@ -8,12 +8,13 @@ use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use kernel::{AppError, BlockDocument, RequestId, Timestamp};
 use platform::AppState;
+use platform::http::error_response;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::api::PublicChapter;
-use crate::http::stories::{error_response, valid_slug};
+use crate::http::stories::valid_slug;
 
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
