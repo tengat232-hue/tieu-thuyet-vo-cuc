@@ -1,6 +1,6 @@
 //! Stats facade: aggregator, flush, partitions (ADR-011).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
@@ -113,9 +113,10 @@ fn db_err(e: sqlx::Error) -> AppError {
 
 pub async fn flush(
     db: &Db,
-    batch: Vec<(Date, ViewerKey, ChapterId)>,
+    mut batch: Vec<(Date, ViewerKey, ChapterId)>,
 ) -> Result<FlushReport, AppError> {
     let started = Instant::now();
+    batch.sort_unstable_by_key(|(day, viewer, chapter)| (*day, viewer.0, *chapter));
     let received = batch.len();
     let (new_reads, dropped_unknown) = platform::with_tx(db, |conn| {
         Box::pin(async move {
@@ -157,8 +158,8 @@ pub async fn flush(
                 inserted.extend(rows);
             }
 
-            let mut chapter_counts: HashMap<(Uuid, Date), i32> = HashMap::new();
-            let mut story_counts: HashMap<(Uuid, Date), i32> = HashMap::new();
+            let mut chapter_counts: BTreeMap<(Uuid, Date), i32> = BTreeMap::new();
+            let mut story_counts: BTreeMap<(Uuid, Date), i32> = BTreeMap::new();
             for (chapter, day) in &inserted {
                 *chapter_counts.entry((*chapter, *day)).or_default() += 1;
                 if let Some(story) = visible.get(&ChapterId::from_uuid(*chapter)) {
@@ -212,58 +213,12 @@ pub async fn flush(
 }
 
 pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
-    platform::with_tx(db, |conn| {
-        Box::pin(async move {
-            for offset in 0..=2 {
-                let day = today + Duration::from_hours(offset * 24);
-                let next = day + Duration::from_hours(24);
-                let name = format!(
-                    "read_dedupe_{:04}_{:02}_{:02}",
-                    day.year(),
-                    u8::from(day.month()),
-                    day.day()
-                );
-                sqlx::query(&format!(
-                    "create table if not exists stats.{name} partition of stats.read_dedupe \
-                     for values from ('{day}') to ('{next}')"
-                ))
-                .execute(&mut *conn)
-                .await
-                .map_err(db_err)?;
-            }
-            // Drop partitions whose upper bound is <= today - 2 days.
-            let cutoff = today - Duration::from_hours(48);
-            let children: Vec<(String, String)> = sqlx::query_as(
-                "select c.relname, pg_get_expr(c.relpartbound, c.oid) \
-                 from pg_inherits i join pg_class c on c.oid = i.inhrelid \
-                 join pg_class p on p.oid = i.inhparent \
-                 join pg_namespace n on n.oid = p.relnamespace \
-                 where p.relname = 'read_dedupe' and n.nspname = 'stats'",
-            )
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(db_err)?;
-            for (name, bound) in children {
-                // bound: FOR VALUES FROM ('2026-12-18') TO ('2026-12-19')
-                if let Some(upper) = bound
-                    .rsplit("TO ('")
-                    .next()
-                    .and_then(|s| s.split('\'').next())
-                    .and_then(|s| {
-                        Date::parse(s, &time::format_description::well_known::Iso8601::DATE).ok()
-                    })
-                    && upper <= cutoff
-                {
-                    sqlx::query(&format!("drop table if exists stats.{name}"))
-                        .execute(&mut *conn)
-                        .await
-                        .map_err(db_err)?;
-                }
-            }
-            Ok(())
-        })
-    })
-    .await
+    sqlx::query("select stats.ensure_read_partitions($1)")
+        .bind(today)
+        .execute(db.pool())
+        .await
+        .map_err(db_err)?;
+    Ok(())
 }
 
 fn partition_handler(
