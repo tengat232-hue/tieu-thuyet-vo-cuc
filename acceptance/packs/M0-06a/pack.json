@@ -1,0 +1,39 @@
+{
+  "module": "M0-06a",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_m0_06a.rs",
+      "dest": "backend/crates/server/tests/acceptance_m0_06a.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_m0_06a"
+    }
+  ],
+  "tests": [
+    "faults::internal_error_is_logged_with_its_cause",
+    "faults::catalog_database_failure_is_logged",
+    "faults::row_values_stay_out_of_the_log",
+    "faults::panic_is_logged_with_the_request_id",
+    "faults::client_errors_are_not_logged_as_errors",
+    "envelopes::declared_oversize_body",
+    "envelopes::streamed_oversize_body",
+    "envelopes::method_not_allowed",
+    "envelopes::undecodable_path",
+    "logs::unknown_paths_are_not_logged",
+    "config::log_level_needs_a_level",
+    "cli::commands_print_the_cause_without_the_password",
+    "cli::failed_migration_prints_its_cause",
+    "cli::open_connections_do_not_block_shutdown"
+  ],
+  "coder_must_add": [
+    "backend/crates/platform/src/http.rs: pub fn error_response(&AppError, &RequestId) -> Response, the only one in the workspace; server::error::error_response stays as a re-export and catalog uses it",
+    "backend/crates/server/Cargo.toml [dev-dependencies]: tokio = { workspace = true, features = [\"process\", \"io-util\", \"net\", \"time\"] }"
+  ],
+  "allowed_protected_paths": []
+}
