@@ -67,7 +67,7 @@ function* jsonLines(text) {
     try {
       value = JSON.parse(line);
     } catch {
-      continue;
+      // not JSON: a banner or a line that was cut off
     }
     if (value) yield value;
   }
@@ -143,7 +143,7 @@ function main(args) {
       return 0;
     }
     if (!values.bar || !values.cpu || positionals.length === 0) throw new Error("--bar, --cpu and a file are needed");
-    input = { ...values, text: positionals.map((file) => fs.readFileSync(file, "utf8")).join("\n") };
+    input = { ...values, text: positionals.map((file) => String(fs.readFileSync(file))).join("\n") };
   } catch (e) {
     process.stderr.write(`${e.message}\n\n${HELP}`);
     return 2;
@@ -158,4 +158,4 @@ function main(args) {
   return stages.length > 0 && stages.every(([, stage]) => stage.pass) ? 0 : 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = main(process.argv.slice(2));
+if (import.meta.url === pathToFileURL(String(process.argv[1])).href) process.exitCode = main(process.argv.slice(2));

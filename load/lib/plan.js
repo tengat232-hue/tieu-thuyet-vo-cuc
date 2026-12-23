@@ -53,8 +53,7 @@ export const PLAN = {
       cold: {
         executor: "ramping-arrival-rate",
         exec: "cold",
-        startRate: 1,
-        timeUnit: "1s",
+        startRate: 1, // per second
         stages: [{ duration: "5m", target: 30 }],
         preAllocatedVUs: 50,
         maxVUs: 400,
@@ -69,8 +68,7 @@ export const PLAN = {
       spike: {
         executor: "ramping-arrival-rate",
         exec: "spike",
-        startRate: 75,
-        timeUnit: "1s",
+        startRate: 75, // per second
         stages: [
           { duration: "20s", target: 75 },
           { duration: "20s", target: 15 },
@@ -114,16 +112,25 @@ function readerSeconds({ vus, duration, stages }) {
   return stages.reduce((sum, s, i) => (s.target === stages[i - 1]?.target ? sum + s.target * seconds(s.duration) : sum), 0);
 }
 
-/** Requests that an open scenario starts. */
+/** Requests that an open scenario starts. The rates of the stages are per second. */
 function arrivals({ rate, startRate, timeUnit, duration, stages }) {
   if (rate) return (rate / seconds(timeUnit)) * seconds(duration);
   let from = startRate;
   let sum = 0;
   for (const s of stages) {
-    sum += ((from + s.target) / 2 / seconds(timeUnit)) * seconds(s.duration);
+    sum += ((from + s.target) / 2) * seconds(s.duration);
     from = s.target;
   }
   return sum;
+}
+
+function samplesPerRun({ readers: closed, spike, cold, beacons }) {
+  if (beacons) return { reads: arrivals(beacons) };
+  if (spike) return { chapter: arrivals(spike) };
+  if (cold) return { story: 0, chapter: arrivals(cold) };
+  const views = readerSeconds(closed) / mean(THINK_SECONDS);
+  const story = views / (1 + mean(CHAPTERS));
+  return { story, chapter: views - story };
 }
 
 /**
@@ -131,11 +138,5 @@ function arrivals({ rate, startRate, timeUnit, duration, stages }) {
  * The pages of the bots have their own endpoint, `bot`, and are not judged.
  */
 export function plannedSamples(name) {
-  const { readers: closed, spike, cold, beacons } = PLAN[name].scenarios;
-  if (beacons) return { reads: arrivals(beacons) * RUNS[name] };
-  if (spike) return { chapter: arrivals(spike) * RUNS[name] };
-  if (cold) return { story: 0, chapter: arrivals(cold) * RUNS[name] };
-  const views = (readerSeconds(closed) / mean(THINK_SECONDS)) * RUNS[name];
-  const story = views / (1 + mean(CHAPTERS));
-  return { story, chapter: views - story };
+  return Object.fromEntries(Object.entries(samplesPerRun(PLAN[name].scenarios)).map(([k, n]) => [k, n * RUNS[name]]));
 }

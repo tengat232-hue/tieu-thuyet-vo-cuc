@@ -68,8 +68,9 @@ describe("plan", () => {
       assert.deepEqual([bots.rate, bots.timeUnit, bots.duration], [1, "1s", "12m"], "as long as the readers");
     }
     assert.deepEqual(PLAN.l3.scenarios.cold.stages, [{ duration: "5m", target: 30 }]);
-    assert.equal(PLAN.l3.scenarios.cold.timeUnit, "1s");
-    assert.equal(PLAN.l4.scenarios.spike.timeUnit, "1s");
+    // k6 reads the rates per second unless a scenario says otherwise; plannedSamples relies on it.
+    assert.equal(PLAN.l3.scenarios.cold.timeUnit, undefined);
+    assert.equal(PLAN.l4.scenarios.spike.timeUnit, undefined);
   });
 
   it("planned samples of every scenario", () => {
@@ -174,7 +175,7 @@ describe("traffic", () => {
     assert.equal(wait("2027-01-05T03:25:00Z"), 1500);
     assert.match(message(() => wait("2027-01-05T03:25:01Z")), /^PUBLISH_AT .* 25 minutes/);
     assert.match(message(() => wait("2027-01-05T02:59:59Z")), /^PUBLISH_AT .* past/);
-    for (const bad of [undefined, "", "soon", "2027-01-05T03:01:30", "2027-01-05", "2027-01-05T99:00:00Z", "2027-01-05T03:01:30Z!"]) {
+    for (const bad of [undefined, "", "soon", "2027-01-05T03:01:30", "2027-01-05", "2027-01-05T99:00:00Z", "2027-01-05T03:01:30Z (x)"]) {
       assert.match(message(() => wait(bad)), /^PUBLISH_AT must be .* zone/, String(bad));
     }
   });
@@ -220,7 +221,7 @@ describe("settings", () => {
     const text = (change) => message(() => settings({ ...good, ...change }));
     assert.equal(text({ LOAD_TEST_KEY: undefined }), "LOAD_TEST_KEY is not set (see load/README.md)");
     assert.match(text({ BASE_URL: "https://THUVIENVOCUC.duckdns.org" }), /^BASE_URL is the production site/);
-    for (const bad of [":p", "u:", "up"]) assert.match(text({ BASIC_AUTH: bad }), /^BASIC_AUTH must have the form/, bad);
+    for (const bad of [":p", "u:", "up", ":u:p"]) assert.match(text({ BASIC_AUTH: bad }), /^BASIC_AUTH must have the form/, bad);
     for (const bad of ["warmer", "ice cold", "Cold"]) assert.match(text({ CACHE_STATE: bad }), /^CACHE_STATE must be cold or warm/, bad);
     assert.equal(settings(good).cache, "cold");
   });
@@ -303,7 +304,7 @@ describe("command", () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "vocuc-verdict-"));
     try {
       const write = (name, lines) => {
-        fs.writeFileSync(path.join(folder, name), lines.map((l) => `${JSON.stringify(l)}\n`).join(""));
+        fs.writeFileSync(path.join(folder, name), lines.map((l) => JSON.stringify(l)).join("\n")); // no newline at the end
         return path.join(folder, name);
       };
       fn(write, folder);

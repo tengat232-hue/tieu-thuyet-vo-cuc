@@ -90,7 +90,7 @@ export function deviceId(run, device) {
 
 /** L4: seconds from `now` (ms) until PUBLISH_AT. */
 export function secondsUntilPublish(env, now) {
-  const text = env.PUBLISH_AT ?? "";
+  const text = String(env.PUBLISH_AT);
   const at = /T.*(Z|[+-]\d\d:\d\d)$/.test(text) ? Date.parse(text) : NaN;
   if (Number.isNaN(at)) throw new Error("PUBLISH_AT must be a time with its zone, such as 2027-01-05T03:00:00Z");
   const wait = (at - now) / 1000;
