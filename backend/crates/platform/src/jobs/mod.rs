@@ -535,21 +535,34 @@ async fn enqueue_slot(
 }
 
 /// Enqueue periodic jobs once per slot; safe with several instances and
-/// across restarts (`platform.schedule_slots`). Polls every 200 ms.
+/// across restarts (`platform.schedule_slots`). Polls every 200 ms; a
+/// pass without a new slot does not touch the database.
 pub async fn run_scheduler(
     db: Db,
     schedules: Vec<ScheduleDef>,
     clock: Arc<dyn Clock>,
     shutdown: CancellationToken,
 ) {
+    // Last slot per schedule whose transaction committed, by this process
+    // or before it. Only a shortcut: the table decides between processes.
+    let mut stored: HashMap<String, i64> = HashMap::new();
     loop {
         let now = clock.now();
         let unix = now.as_offset().unix_timestamp();
         for schedule in &schedules {
-            if let Some((name, slot)) = due_slot(schedule, unix)
-                && let Err(e) = enqueue_slot(&db, schedule.kind, name, slot, now).await
-            {
-                tracing::warn!(error = ?e, kind = schedule.kind, "scheduler: enqueue failed");
+            let Some((name, slot)) = due_slot(schedule, unix) else {
+                continue;
+            };
+            if stored.get(&name).is_some_and(|last| slot <= *last) {
+                continue;
+            }
+            match enqueue_slot(&db, schedule.kind, name.clone(), slot, now).await {
+                Ok(()) => {
+                    stored.insert(name, slot);
+                }
+                Err(e) => {
+                    tracing::warn!(error = ?e, kind = schedule.kind, "scheduler: enqueue failed");
+                }
             }
         }
         tokio::select! {
