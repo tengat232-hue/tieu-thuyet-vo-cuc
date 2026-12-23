@@ -85,6 +85,23 @@ impl Aggregator {
         entries.drain().collect()
     }
 
+    /// Puts a batch back after a failed flush; returns how many entries did not fit.
+    pub(crate) fn restore(&self, batch: Vec<(Date, ViewerKey, ChapterId)>) -> usize {
+        let mut entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut dropped = 0;
+        for entry in batch {
+            if entries.len() < self.cap {
+                entries.insert(entry);
+            } else if !entries.contains(&entry) {
+                dropped += 1;
+            }
+        }
+        dropped
+    }
+
     #[must_use]
     pub fn len(&self) -> usize {
         self.entries
@@ -211,59 +228,15 @@ pub async fn flush(
     })
 }
 
+/// Creates the partitions of today and the next two days, drops those that ended two days ago.
+/// The database function runs as its owner: the application role has no DDL rights (M0-12a).
 pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
-    platform::with_tx(db, |conn| {
-        Box::pin(async move {
-            for offset in 0..=2 {
-                let day = today + Duration::from_hours(offset * 24);
-                let next = day + Duration::from_hours(24);
-                let name = format!(
-                    "read_dedupe_{:04}_{:02}_{:02}",
-                    day.year(),
-                    u8::from(day.month()),
-                    day.day()
-                );
-                sqlx::query(&format!(
-                    "create table if not exists stats.{name} partition of stats.read_dedupe \
-                     for values from ('{day}') to ('{next}')"
-                ))
-                .execute(&mut *conn)
-                .await
-                .map_err(db_err)?;
-            }
-            // Drop partitions whose upper bound is <= today - 2 days.
-            let cutoff = today - Duration::from_hours(48);
-            let children: Vec<(String, String)> = sqlx::query_as(
-                "select c.relname, pg_get_expr(c.relpartbound, c.oid) \
-                 from pg_inherits i join pg_class c on c.oid = i.inhrelid \
-                 join pg_class p on p.oid = i.inhparent \
-                 join pg_namespace n on n.oid = p.relnamespace \
-                 where p.relname = 'read_dedupe' and n.nspname = 'stats'",
-            )
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(db_err)?;
-            for (name, bound) in children {
-                // bound: FOR VALUES FROM ('2026-12-18') TO ('2026-12-19')
-                if let Some(upper) = bound
-                    .rsplit("TO ('")
-                    .next()
-                    .and_then(|s| s.split('\'').next())
-                    .and_then(|s| {
-                        Date::parse(s, &time::format_description::well_known::Iso8601::DATE).ok()
-                    })
-                    && upper <= cutoff
-                {
-                    sqlx::query(&format!("drop table if exists stats.{name}"))
-                        .execute(&mut *conn)
-                        .await
-                        .map_err(db_err)?;
-                }
-            }
-            Ok(())
-        })
-    })
-    .await
+    sqlx::query("select stats.ensure_read_partitions($1)")
+        .bind(today)
+        .execute(db.pool())
+        .await
+        .map_err(db_err)?;
+    Ok(())
 }
 
 fn partition_handler(
@@ -290,16 +263,18 @@ const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
     cron_utc: Some("5 17 * * *"),
 }];
 
+pub use crate::app::viewer::viewer_key;
+
 #[must_use]
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "stats",
-        routes: |router| router,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::openapi,
         jobs: JOBS,
         subscriptions: &[],
         schedules: SCHEDULES,
-        error_codes: &[],
-        background: &[],
+        error_codes: &["stats.bad_beacon", "stats.bad_origin"],
+        background: crate::runtime::BACKGROUND,
     }
 }

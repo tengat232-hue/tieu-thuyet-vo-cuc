@@ -322,8 +322,8 @@ pub const fn module() -> ModuleDef {
         name: "catalog",
         routes: crate::http::routes,
         openapi: crate::http::openapi,
-        jobs: &[],
-        subscriptions: &[],
+        jobs: crate::jobs::JOBS,
+        subscriptions: crate::jobs::SUBSCRIPTIONS,
         schedules: &[],
         error_codes: &[
             "catalog.story_not_found",

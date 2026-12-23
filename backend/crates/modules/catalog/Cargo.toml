@@ -15,13 +15,19 @@ axum = "0.8"
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
 serde.workspace = true
+rand_chacha = "0.3"
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
+tracing = "0.1"
 utoipa = { version = "5", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 axum = "0.8"
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }

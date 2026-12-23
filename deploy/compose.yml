@@ -1,23 +1,144 @@
-# Compose project "vocuc" on the production server (DEPLOYMENT §13). Installed to ~/vocuc/prod/compose.yml by deploy/agent/install.sh.
-# Runs on the deploy user's rootless Docker engine, never on the root engine (ADR-046, amendment 2026-12-22).
-# Image references are pinned by digest in ~/vocuc/prod/state.env, written only by the deploy agent.
-# M0-20 extends this file with api, worker and postgres (same rules: limits, health checks, 127.0.0.1 ports).
+# The production-shaped stack (M0-20, DEPLOYMENT §4-5). Values come from the env file (.env.full.example).
 name: vocuc
+
+x-common: &common
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+x-app: &app
+  <<: *common
+  image: ${VOCUC_API_IMAGE:?}
+  read_only: true
+  tmpfs: [/tmp]
+  depends_on:
+    postgres: { condition: service_healthy }
+
+x-app-env: &app-env
+  VOCUC_DATABASE_URL: postgres://vocuc_app:${VOCUC_APP_PASSWORD:?}@postgres:5432/vocuc
+  VOCUC_PUBLIC_ORIGIN: ${VOCUC_PUBLIC_ORIGIN:?}
+  VOCUC_LOG_LEVEL: ${VOCUC_LOG_LEVEL:-info}
+
 services:
-  web:
-    image: ${VOCUC_WEB_IMAGE:-ghcr.io/tengat232-hue/vocuc-web:main}
+  postgres:
+    <<: *common
+    image: ${VOCUC_POSTGRES_IMAGE:-postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579}
+    user: postgres
+    command: [postgres, -c, config_file=/etc/postgresql/postgresql.conf]
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:8080"
+    environment:
+      POSTGRES_DB: vocuc
+      POSTGRES_PASSWORD: ${VOCUC_PG_SUPERUSER_PASSWORD:?}
+      VOCUC_MIGRATOR_PASSWORD: ${VOCUC_MIGRATOR_PASSWORD:?}
+      VOCUC_APP_PASSWORD: ${VOCUC_APP_PASSWORD:?}
+      VOCUC_READONLY_PASSWORD: ${VOCUC_READONLY_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro,Z
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro,Z
+    cpus: 0.7
+    mem_limit: 3g
+    shm_size: 256m
+    oom_score_adj: ${VOCUC_PG_OOM_SCORE_ADJ:--500}
+    stop_grace_period: 60s
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, vocuc]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *app
+    command: [serve]
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      VOCUC_BIND: 0.0.0.0:8080
+      VOCUC_TRUSTED_PROXY: ${VOCUC_GATEWAY_IP:-172.30.0.1}
+    ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    cpus: 0.7
+    mem_limit: 512m
+    stop_grace_period: 30s
+    healthcheck:
+      test: [CMD, vocuc, healthcheck]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: [worker]
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      VOCUC_MODE: worker
+      VOCUC_REVALIDATE_URL: http://web:3000/api/revalidate
+      VOCUC_REVALIDATE_SECRET: ${VOCUC_REVALIDATE_SECRET:?}
+      VOCUC_WARM_BASE_URL: ${VOCUC_WARM_BASE_URL:-http://host.docker.internal:8008}
+    extra_hosts: ["host.docker.internal:${VOCUC_HOST_IP:-host-gateway}"]
+    cpus: 0.3
+    mem_limit: 384m
+    stop_grace_period: 30s
+
+  migrate:
+    <<: *app
+    command: [migrate]
+    profiles: [tools]
+    restart: "no"
+    environment:
+      <<: *app-env
+      VOCUC_DATABASE_MIGRATOR_URL: postgres://vocuc_migrator:${VOCUC_MIGRATOR_PASSWORD:?}@postgres:5432/vocuc
+    mem_limit: 256m
+
+  web:
+    <<: *common
+    image: ${VOCUC_WEB_IMAGE:?}
+    restart: unless-stopped
     read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 64m
-    cpus: 0.2
-    pids_limit: 64
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
+    tmpfs: [/tmp]
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      NODE_OPTIONS: --max-old-space-size=1024
+      VOCUC_INTERNAL_API_URL: http://api:8080
+      REVALIDATE_SECRET: ${VOCUC_REVALIDATE_SECRET:?}
+      VOCUC_PUBLIC_INDEXABLE: ${VOCUC_PUBLIC_INDEXABLE:-false}
+      VOCUC_PAGE_CACHE_MB: ${VOCUC_PAGE_CACHE_MB:-2048}
+    volumes: ["isr_cache:/app/.next/cache"]
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    cpus: 1.0
+    mem_limit: 1536m
+    init: true # so the health check can end a hung server, and Docker starts it again
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const ask = (path, ms) => fetch("http://127.0.0.1:3000" + path, { signal: AbortSignal.timeout(ms) });
+          const main = async () => {
+            if (await ask("/", 10000).then((r) => r.status === 200, () => false)) return 0;
+            const end = Date.now() + 45000;
+            for (let left = 45000; left > 0; left = end - Date.now()) {
+              if (await ask("/api/revalidate", left).then(() => true, () => false)) return 1;
+              await new Promise((next) => setTimeout(next, 1000));
+            }
+            process.kill(-1, "SIGKILL");
+            return 1;
+          };
+          main().then(process.exit);
+      interval: 10s
+      timeout: 75s
+      retries: 6
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${VOCUC_SUBNET:-172.30.0.0/24}
+          gateway: ${VOCUC_GATEWAY_IP:-172.30.0.1}
+
+volumes:
+  pgdata:
+  isr_cache:

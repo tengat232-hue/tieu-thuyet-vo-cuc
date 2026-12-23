@@ -310,7 +310,10 @@ def main(argv: list[str]) -> int:
             install(mid)
         return 0
     if cmd == "run":
-        return run(rest)
+        code = run(rest)
+        hang = Path("/tmp/hang.txt")
+        print("MEASURED seconds until a hung web server answers:", hang.read_text() if hang.is_file() else "none")
+        return code
     print(__doc__)
     return 2
 

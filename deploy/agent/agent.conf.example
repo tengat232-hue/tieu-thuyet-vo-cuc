@@ -1,4 +1,5 @@
 # ~/vocuc/prod/agent.conf — read by vocuc-deploy.sh. Not secret.
-SERVICES="web"
+IMAGE_api=ghcr.io/tengat232-hue/vocuc-api:main
 IMAGE_web=ghcr.io/tengat232-hue/vocuc-web:main
-WAIT_TIMEOUT=120
+WAIT_TIMEOUT=180
+KEEP_DUMPS=5

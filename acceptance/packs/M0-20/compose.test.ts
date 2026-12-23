@@ -489,6 +489,7 @@ describe("stack", () => {
       status = await get(url, 5000).then((r) => r.status, () => 0);
     }
     const seconds = (Date.now() - started) / 1000;
+    fs.writeFileSync("/tmp/hang.txt", `${seconds}`);
     expect(status, "the page is served again").toBe(200);
     expect(seconds).toBeLessThan(90);
     expect(restarts()).toBe(before + 1);
