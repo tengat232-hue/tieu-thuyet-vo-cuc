@@ -31,10 +31,11 @@ async fn rows_are_written_in_key_order_across_chunks() {
     ] {
         sqlx::query(sql).execute(t.db.pool()).await.unwrap();
     }
-    let chapters: Vec<Uuid> = sqlx::query_scalar("select id from catalog.chapters order by id desc")
-        .fetch_all(t.db.pool())
-        .await
-        .unwrap();
+    let chapters: Vec<Uuid> =
+        sqlx::query_scalar("select id from catalog.chapters order by id desc")
+            .fetch_all(t.db.pool())
+            .await
+            .unwrap();
 
     // The exact opposite of the key order.
     let mut batch = Vec::new();
