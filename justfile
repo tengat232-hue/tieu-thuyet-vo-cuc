@@ -47,6 +47,10 @@ check: check-be check-fe check-drift
 check-be:
     #!/usr/bin/env bash
     set -euo pipefail
+    # TEMPORARY probe, removed in the next commit: exact lockfile, kernel alone without a sqlx runtime.
+    (cd backend && cargo metadata --locked --format-version 1 >/dev/null && echo "PROBE lockfile exact" \
+      && cargo tree --locked -p kernel -e normal,features -i sqlx-core && cargo tree --locked -p kernel -e normal --prefix none | sort -u \
+      && cargo check --locked -p kernel && echo "PROBE kernel alone compiles")
     if [ -f backend/Cargo.toml ]; then (cd backend && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo deny check && cargo test -p archtest); else echo "skip: backend not present"; fi
 
 check-fe:
