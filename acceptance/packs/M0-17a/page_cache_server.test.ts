@@ -39,6 +39,7 @@ describe("server", () => {
     chapters: [{ number: 1, title: "Mở đầu", publishedAt: "2026-12-20T10:00:00Z" }],
   });
   const calls = new Map<string, number>();
+  let hold: Promise<void> = Promise.resolve(); // the API answers after this
   let api: http.Server;
   let apiPort = 0;
   let app = "";
@@ -90,6 +91,15 @@ describe("server", () => {
     await new Promise((resolve) => child.once("exit", resolve));
   }
 
+  const revalidate = async () => {
+    const done = await fetch(`http://127.0.0.1:${port}/api/revalidate`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({ tags: [`story:${STORY_ID}`] }),
+    });
+    expect(done.status).toBe(200);
+  };
+
   const open = (slug: string) => fetch(`http://127.0.0.1:${port}/truyen/${slug}`);
   const apiCalls = (slug: string) => calls.get(`/api/v1/stories/${slug}`) ?? 0;
 
@@ -101,9 +111,10 @@ describe("server", () => {
     // In a container only the copied files exist, so the build must bring the handler along.
     expect(fs.existsSync(path.join(app, "cache-handler.mjs")), "the handler is part of the standalone build").toBe(true);
     await chmod(path.join(app, ".next/server"), "a-w");
-    api = http.createServer((req, res) => {
+    api = http.createServer(async (req, res) => {
       const url = req.url ?? "";
       calls.set(url, (calls.get(url) ?? 0) + 1);
+      await hold;
       const slug = url.replace("/api/v1/stories/", "");
       const found = slug.startsWith("co-");
       res.writeHead(found ? 200 : 404, { "content-type": "application/json" });
@@ -143,16 +154,46 @@ describe("server", () => {
   it("revalidated_before_restart_is_rendered_after", async () => {
     await start();
     await (await open("co-hai")).text();
-    const done = await fetch(`http://127.0.0.1:${port}/api/revalidate`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
-      body: JSON.stringify({ tags: [`story:${STORY_ID}`] }),
-    });
-    expect(done.status).toBe(200);
+    await revalidate();
     await stop();
     await start();
     expect((await open("co-hai")).status).toBe(200);
     expect(apiCalls("co-hai")).toBe(2);
+  }, 60_000);
+
+  it("revalidated_during_a_render_is_rendered_again", async () => {
+    await start();
+    let answer = () => {};
+    hold = new Promise((resolve) => (answer = resolve));
+    try {
+      const first = open("co-nam");
+      for (let i = 0; i < 100 && apiCalls("co-nam") === 0; i++) await sleep(20);
+      expect(apiCalls("co-nam"), "the render waits for the API").toBe(1);
+      await revalidate();
+      answer();
+      expect((await first).status).toBe(200);
+      await (await first).text();
+    } finally {
+      answer();
+      hold = Promise.resolve();
+    }
+    // If Next.js ever kept one handler for many requests, the last call would render again too.
+    for (const why of ["the page of the old render is not used", "the page of the new render is"]) {
+      expect((await open("co-nam")).status).toBe(200);
+      expect(apiCalls("co-nam"), why).toBe(2);
+    }
+  }, 60_000);
+
+  it("changed_indexable_setting_renders_again", async () => {
+    const noindex = /<meta name="robots" content="noindex/;
+    let rendered = 0;
+    for (const indexable of ["false", "true", "false"]) {
+      await start({ VOCUC_PUBLIC_INDEXABLE: indexable });
+      rendered++;
+      for (let i = 0; i < 2; i++) expect(noindex.test(await (await open("co-sau")).text()), indexable).toBe(indexable === "false");
+      expect(apiCalls("co-sau"), "rendered once for each setting").toBe(rendered);
+      await stop();
+    }
   }, 60_000);
 
   it("made_up_urls_stay_within_limit", async () => {
