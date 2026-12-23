@@ -1,4 +1,4 @@
-//! Clock port: production uses `SystemClock`, tests use `FixedClock`.
+//! Clock port: production uses `SystemClock`, tests use `FixedClock`. Verify run: comment only.
 
 use crate::Timestamp;
 use std::sync::Mutex;
