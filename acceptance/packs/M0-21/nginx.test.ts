@@ -273,6 +273,7 @@ beforeAll(async () => {
 
   webServer = http.createServer(serveWeb);
   apiServer = http.createServer(serveApi);
+  docker(["rm", "-f", NAME]); // left by a run that was killed
   for (const port of [80, 443, 3000, 8008, 8080]) await requireFree(port);
   await listen(webServer, 3000);
   await listen(apiServer, 8080);
@@ -284,7 +285,6 @@ beforeAll(async () => {
     `${site}:/etc/nginx/vocuc:ro`,
   ].flatMap((m) => ["-v", m]);
   docker(["pull", "-q", IMAGE], 180_000);
-  docker(["rm", "-f", NAME]);
   const started = docker(["run", "-d", "--name", NAME, "--network", "host", ...mounts, IMAGE]);
   expect(started.status, started.stderr.toString()).toBe(0);
   for (let i = 0; ; i++) {
