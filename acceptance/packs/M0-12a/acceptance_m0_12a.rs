@@ -223,3 +223,102 @@ mod partition {
         }
     }
 }
+
+mod flush_order {
+    use super::*;
+
+    const CHAPTERS: usize = 300;
+    const ROUNDS: u8 = 12;
+    const WRITERS: u8 = 4;
+
+    /// Three published stories with 100 chapters each.
+    async fn publish(db: &Db) -> Vec<ChapterId> {
+        let mut conn = db.pool().acquire().await.unwrap();
+        run(
+            &mut conn,
+            "insert into catalog.author_profiles (user_id, pen_name)
+             values ('00000000-0000-7000-8000-000000000001', 'tac-gia')",
+        )
+        .await;
+        run(
+            &mut conn,
+            "insert into catalog.stories (id, slug, author_id, title, review_state,
+                 published_chapter_count, last_chapter_at)
+             select gen_random_uuid(), 'truyen-' || n, '00000000-0000-7000-8000-000000000001',
+                 'Truyện ' || n, 'approved', 100, now()
+             from generate_series(1, 3) n",
+        )
+        .await;
+        let ids: Vec<Uuid> = sqlx::query_scalar(
+            "insert into catalog.chapters (id, story_id, number, draft_order, title, state,
+                 published_at, word_count)
+             select gen_random_uuid(), s.id, n, n, 'Chương ' || n, 'published', now(), 100
+             from catalog.stories s, generate_series(1, 100) n returning id",
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(ids.len(), CHAPTERS);
+        ids.into_iter().map(ChapterId::from_uuid).collect()
+    }
+
+    /// Two processes flush at the same moment and share popular chapters (#186). Every
+    /// writer has one viewer of its own and one that all writers report, and each hands
+    /// its rows over in another order. Without one fixed lock order PostgreSQL ends one
+    /// of the transactions with "deadlock detected", and its reads are lost.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn concurrent_flushes_never_deadlock() {
+        let t = TestDb::new().await;
+        ensure_partitions(&t.db, TODAY).await.unwrap();
+        let chapters = publish(&t.db).await;
+        for round in 0..ROUNDS {
+            let gate = std::sync::Arc::new(tokio::sync::Barrier::new(usize::from(WRITERS)));
+            let mut writers = Vec::new();
+            for writer in 0..WRITERS {
+                let mut own = [round; 16];
+                own[0] = writer;
+                let mut shared = [round; 16];
+                shared[0] = 0xff;
+                let mut batch: Vec<_> = chapters
+                    .iter()
+                    .flat_map(|c| [(TODAY, ViewerKey(own), *c), (TODAY, ViewerKey(shared), *c)])
+                    .collect();
+                match writer {
+                    0 => {}
+                    1 => batch.reverse(),
+                    w => batch.rotate_left(usize::from(w) * 151),
+                }
+                let (db, gate) = (t.db.clone(), std::sync::Arc::clone(&gate));
+                writers.push(tokio::spawn(async move {
+                    gate.wait().await;
+                    flush(&db, batch).await
+                }));
+            }
+            let mut new_reads = 0;
+            for (writer, task) in writers.into_iter().enumerate() {
+                let report = task.await.unwrap();
+                new_reads += report
+                    .unwrap_or_else(|e| panic!("round {round}, writer {writer}: {e:?}"))
+                    .new_reads;
+            }
+            assert_eq!(
+                new_reads,
+                CHAPTERS * (usize::from(WRITERS) + 1),
+                "round {round}"
+            );
+        }
+        let each = i64::from(ROUNDS) * (i64::from(WRITERS) + 1);
+        for (table, rows, reads) in [
+            ("chapter_stats_daily", CHAPTERS as i64, each),
+            ("story_stats_daily", 3, each * 100),
+        ] {
+            let found: (i64, i64, i64) = sqlx::query_as(&format!(
+                "select count(*), min(reads)::bigint, max(reads)::bigint from stats.{table}"
+            ))
+            .fetch_one(t.db.pool())
+            .await
+            .unwrap();
+            assert_eq!(found, (rows, reads, reads), "{table}");
+        }
+    }
+}

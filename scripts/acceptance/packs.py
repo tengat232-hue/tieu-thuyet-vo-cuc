@@ -35,6 +35,12 @@ def branch_module(branch: str) -> str | None:
     return f"{m.group(1).upper()}-{m.group(2)}"
 
 
+def mistyped_module(branch: str) -> bool:
+    """module/M0-32-x, module/m032-x, modules/m0-32: meant as a module branch,
+    but not recognised as one, so no module rule or pack would apply."""
+    return branch.lower().startswith("module") and branch_module(branch) is None
+
+
 def load(mid: str) -> dict:
     p = PACKS / mid / "pack.json"
     if not p.is_file():
@@ -54,6 +60,8 @@ def done_ids() -> list[str]:
 def ids(branch: str | None) -> list[str]:
     out = [i for i in done_ids() if (PACKS / i / "pack.json").is_file()]
     if branch:
+        if mistyped_module(branch):
+            sys.exit(f"{branch!r} is not a valid module branch name: use module/<id>-<name> with the id in lower case")
         # verify/<id>-...: the chief engineer checks a new pack against a
         # candidate implementation before the module becomes READY.
         mid = branch_module(re.sub(r"^verify/", "module/", branch))

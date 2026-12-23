@@ -38,6 +38,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-05a | platform: queue safety (one run per slot, fencing, crash limit) | be | M0-05, M0-29 | must finish before IC-3 | [M0-05a](specs/M0-05a.md) |
 | M0-30 | platform: PageRevalidator port + Next.js adapter + fake | be | M0-03, M0-28 | — | [M0-30](specs/M0-30.md) |
 | M0-06 | server: `vocuc` binary, middleware, health/ready, OpenAPI | be | M0-04, M0-05, M0-29 | — | [M0-06](specs/M0-06.md) |
+| M0-06a | server: causes in the log, one error shape, a shutdown that ends | be | M0-06, M0-09, M0-05a | must finish before M0-22 | [M0-06a](specs/M0-06a.md) |
 | M0-26 | catalog: M0 schema, repositories, read facades | be | M0-29, M0-07 | — | [M0-26](specs/M0-26.md) |
 | M0-08 | `GET /api/v1/stories/{slug}` | be | M0-06, M0-26 | — | [M0-08](specs/M0-08.md) |
 | M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | — | [M0-09](specs/M0-09.md) |
