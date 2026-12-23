@@ -11,12 +11,23 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::config::Config;
 
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Why the database refuses connections. The pool retries a refused connection until
+/// its timeout and then no longer knows the reason; one direct attempt gets it.
+async fn refusal(options: &PgConnectOptions) -> Option<sqlx::Error> {
+    tokio::time::timeout(CONNECT_TIMEOUT, PgConnection::connect_with(options))
+        .await
+        .ok()?
+        .err()
+}
+
 #[derive(Clone, Debug)]
 pub struct Db(PgPool);
 
 impl Db {
     /// # Errors
-    /// Fails fast (short acquire timeout) when the database is unreachable.
+    /// Fails fast (short timeouts) when the database is unreachable, naming the reason.
     pub async fn connect(cfg: &Config) -> Result<Self, AppError> {
         let options: PgConnectOptions = cfg
             .database_url
@@ -30,13 +41,17 @@ impl Db {
         options: PgConnectOptions,
         pool_size: u32,
     ) -> Result<Self, AppError> {
-        let pool = PgPoolOptions::new()
+        let connected = PgPoolOptions::new()
             .max_connections(pool_size)
-            .acquire_timeout(Duration::from_secs(5))
-            .connect_with(options)
-            .await
-            .map_err(|e| AppError::internal(anyhow::Error::from(e)))?;
-        Ok(Self(pool))
+            .acquire_timeout(CONNECT_TIMEOUT)
+            .connect_with(options.clone())
+            .await;
+        let error = match connected {
+            Ok(pool) => return Ok(Self(pool)),
+            Err(e @ sqlx::Error::PoolTimedOut) => refusal(&options).await.unwrap_or(e),
+            Err(e) => e,
+        };
+        Err(AppError::internal(error.into()))
     }
 
     /// # Errors

@@ -1,8 +1,9 @@
-// JS budget: chapter route 50 KB gzip first-party, others 80 KB.
-// Reads .next/build-manifest.json + app-build-manifest, gzips route JS.
+// JS budget: 50 KB gzip for a chapter page, 80 KB for any other page, on top of the framework.
+// A page is charged for every chunk that its client reference manifest names (M0-13a).
 import { gzipSync } from "node:zlib";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const LIMITS = { chapter: 50 * 1024, other: 80 * 1024 };
 
@@ -34,49 +35,83 @@ export function checkBudget(manifest) {
   return { ok: violations.length === 0, violations };
 }
 
-const SHARED_CHUNK = /^(framework|main|main-app|polyfills|webpack|turbopack)-/;
+const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-function routeJsSizes(nextDir) {
-  // First-party JS only (spec M0-13): shared framework/runtime chunks
-  // (framework-*, main-*, polyfills-*, webpack-*) are excluded; the
-  // remaining client chunks are the app's own code. Routes come from
-  // app-path-routes-manifest.json. In this skeleton every route ships
-  // the same first-party chunks, so each route reports that total.
-  const routes = {};
-  const appRoutesPath = join(nextDir, "app-path-routes-manifest.json");
-  const chunksDir = join(nextDir, "static", "chunks");
-  if (!existsSync(appRoutesPath) || !existsSync(chunksDir)) return routes;
-  // First-party code lives under static/chunks/app/**; everything at
-  // the top level is framework/runtime/vendor.
-  let firstParty = 0;
-  const appDir = join(chunksDir, "app");
-  const walk = (dir) => {
-    if (!existsSync(dir)) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith(".js")) {
-        firstParty += gzipSync(readFileSync(path)).length;
-      }
-    }
-  };
-  walk(appDir);
-  const appRoutes = JSON.parse(readFileSync(appRoutesPath, "utf8"));
-  for (const route of Object.values(appRoutes)) routes[route] = firstParty;
-  return routes;
+/** The chunk files that a page loads, from the script Next.js writes for it. The script is not run. */
+function chunksOfPage(nextDir, entry) {
+  const script = readFileSync(join(nextDir, `server/app${entry}_client-reference-manifest.js`), "utf8");
+  const start = `__RSC_MANIFEST[${JSON.stringify(entry)}]=`;
+  const at = script.indexOf(start);
+  if (at < 0) throw new Error("the entry is missing");
+  const { clientModules } = JSON.parse(script.slice(at + start.length).replace(/;\s*$/, ""));
+  return Object.values(clientModules).flatMap(({ chunks }) => {
+    if (chunks.length % 2 !== 0) throw new Error("chunks are not pairs of id and file");
+    return chunks.filter((_, i) => i % 2 === 1).map(decodeURIComponent);
+  });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+/**
+ * Size of the JavaScript of each page on top of the framework, and the code behind `import()`.
+ * Throws when something cannot be measured; the message names the page or file.
+ */
+function measure(nextDir) {
+  const { rootMainFiles, polyfillFiles } = readJson(join(nextDir, "build-manifest.json"));
+  if (!rootMainFiles?.length || !Array.isArray(polyfillFiles)) {
+    throw new Error("build-manifest.json does not list the framework files");
+  }
+  const framework = new Set([...rootMainFiles, ...polyfillFiles]);
+
+  const pages = new Map(); // route -> its files; parallel routes share one route
+  for (const [entry, route] of Object.entries(readJson(join(nextDir, "app-path-routes-manifest.json")))) {
+    if (entry.endsWith("/route")) continue;
+    const files = pages.get(route) ?? new Set();
+    pages.set(route, files);
+    try {
+      for (const file of chunksOfPage(nextDir, entry)) if (!framework.has(file)) files.add(file);
+    } catch (error) {
+      throw new Error(`page ${route} has no readable manifest: ${error.message}`);
+    }
+  }
+
+  const gzipSize = (file) => gzipSync(readFileSync(join(nextDir, file))).length;
+  const routes = {};
+  for (const [route, files] of pages) {
+    routes[route] = [...files].reduce((sum, file) => sum + gzipSize(file), 0);
+  }
+
+  const named = new Set([...framework, ...[...pages.values()].flatMap((files) => [...files])]);
+  const onDemand = readdirSync(join(nextDir, "static/chunks"))
+    .filter((name) => name.endsWith(".js") && !/^(framework|main)-/.test(name))
+    .map((name) => `static/chunks/${name}`)
+    .filter((file) => !named.has(file))
+    .sort()
+    .map((file) => ({ file, bytes: gzipSize(file) }));
+  return { routes, onDemand };
+}
+
+function report(nextDir) {
+  try {
+    const { routes, onDemand } = measure(nextDir);
+    return { ...checkBudget({ routes }), routes, onDemand };
+  } catch (error) {
+    return { ok: false, violations: [], error: error.message, routes: {}, onDemand: [] };
+  }
+}
+
+// Real paths: a link or a space in the path must not skip the check.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const json = process.argv.includes("--json");
-  const routes = routeJsSizes(join(process.cwd(), ".next"));
-  const result = checkBudget({ routes });
+  const result = report(join(process.cwd(), ".next"));
   if (json) {
-    console.log(JSON.stringify({ ...result, routes }));
+    console.log(JSON.stringify(result));
   } else {
-    for (const [route, bytes] of Object.entries(routes)) {
+    for (const [route, bytes] of Object.entries(result.routes)) {
       console.log(
         `${route}: ${(bytes / 1024).toFixed(1)} KB gzip (limit ${limitFor(route) / 1024} KB)`,
       );
+    }
+    for (const { file, bytes } of result.onDemand) {
+      console.log(`on demand, not counted: ${file}: ${(bytes / 1024).toFixed(1)} KB gzip`);
     }
     if (result.error) console.error(`BUDGET FAIL ${result.error}`);
     for (const v of result.violations) {

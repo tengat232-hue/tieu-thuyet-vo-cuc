@@ -3,7 +3,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use kernel::SystemClock;
+use anyhow::Context as _;
+use kernel::{AppError, SystemClock};
 use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_ports};
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
@@ -46,6 +47,9 @@ async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
     })
 }
 
+/// How long `serve` waits for open requests after the shutdown signal.
+const DRAIN_GRACE: Duration = Duration::from_secs(10);
+
 /// How long `serve` waits for module background tasks after the HTTP drain (M0-31 contract).
 const BACKGROUND_GRACE: Duration = Duration::from_secs(10);
 
@@ -85,15 +89,26 @@ async fn serve() -> anyhow::Result<()> {
         );
     }
     let background = BackgroundTasks::start(MODULES, &state);
-    let app = crate::http::build_router(state, MODULES, extra);
+    let closing = CancellationToken::new();
+    let app = crate::http::build_closable_router(state, MODULES, extra, closing.clone());
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
-    axum::serve(
+    let server = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(async move { token.cancelled().await })
-    .await?;
+    .with_graceful_shutdown(token.clone().cancelled_owned())
+    .into_future();
+    let grace_over = async {
+        token.cancelled().await;
+        tokio::time::sleep(DRAIN_GRACE).await;
+    };
+    // A client that never finishes its request must not keep the server from its last work.
+    tokio::select! {
+        result = server => result?,
+        () = grace_over => tracing::warn!("open connections did not end in time; closing them"),
+    }
+    closing.cancel();
     // After the HTTP drain, so work handed over by the last requests is still flushed.
     for task in background.stop(BACKGROUND_GRACE).await {
         tracing::warn!(task, "background task did not stop in time; aborted");
@@ -126,39 +141,39 @@ async fn worker() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn check() -> i32 {
-    let config = match Config::from_env() {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("check failed: {e}");
-            return 1;
-        }
-    };
-    let db = match Db::connect(&config).await {
-        Ok(db) => db,
-        Err(e) => {
-            eprintln!("check failed: {e}");
-            return 1;
-        }
-    };
-    if db.ping().await.is_err() {
-        eprintln!("check failed: database unreachable");
-        return 1;
-    }
-    let applied: Result<Vec<i64>, _> =
+async fn check() -> anyhow::Result<()> {
+    let config = Config::from_env()?;
+    let db = Db::connect(&config).await?;
+    db.ping().await.context("database unreachable")?;
+    let applied: Vec<i64> =
         sqlx::query_scalar("select version from _sqlx_migrations order by version")
             .fetch_all(db.pool())
-            .await;
-    match applied {
-        Ok(versions) if crate::KNOWN_MIGRATIONS.iter().all(|v| versions.contains(v)) => {
-            println!("check ok");
-            0
-        }
-        _ => {
-            eprintln!("check failed: pending migrations");
-            1
-        }
-    }
+            .await
+            .context("cannot read the applied migrations")?;
+    anyhow::ensure!(
+        crate::KNOWN_MIGRATIONS.iter().all(|v| applied.contains(v)),
+        "pending migrations"
+    );
+    println!("check ok");
+    Ok(())
+}
+
+async fn migrate() -> anyhow::Result<()> {
+    let config = Config::from_env()?;
+    let url = config
+        .database_migrator_url
+        .as_ref()
+        .unwrap_or(&config.database_url);
+    let report = platform::migrate(url.expose())
+        .await
+        .context("migrate failed")?;
+    println!("applied migrations: {:?}", report.applied);
+    Ok(())
+}
+
+/// The error and its whole chain of causes, for stderr. Never use the `Debug` form.
+fn chain(error: AppError) -> String {
+    format!("{:#}", anyhow::Error::from(error))
 }
 
 /// Entry point; returns the process exit code.
@@ -166,29 +181,7 @@ pub async fn run(args: &[String]) -> i32 {
     match args.get(1).map(String::as_str) {
         Some("serve") => report(serve().await),
         Some("worker") => report(worker().await),
-        Some("migrate") => {
-            let config = match Config::from_env() {
-                Ok(c) => c,
-                Err(e) => {
-                    eprintln!("{e}");
-                    return 1;
-                }
-            };
-            let url = config.database_migrator_url.as_ref().map_or_else(
-                || config.database_url.expose().clone(),
-                |s| s.expose().clone(),
-            );
-            match platform::migrate(&url).await {
-                Ok(report) => {
-                    println!("applied migrations: {:?}", report.applied);
-                    0
-                }
-                Err(e) => {
-                    eprintln!("migrate failed: {e}");
-                    1
-                }
-            }
-        }
+        Some("migrate") => report(migrate().await),
         Some("openapi") => {
             println!("{}", openapi_json());
             0
@@ -198,7 +191,7 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") => check().await,
+        Some("check") => report(check().await.context("check failed")),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         _ => {
@@ -254,7 +247,7 @@ async fn seed(args: &[String]) -> i32 {
     let db = match Db::connect(&config).await {
         Ok(db) => db,
         Err(e) => {
-            eprintln!("seed failed: {e:#}");
+            eprintln!("seed failed: {}", chain(e));
             return 1;
         }
     };
@@ -290,9 +283,8 @@ async fn seed(args: &[String]) -> i32 {
             2
         }
         Err(e) => {
-            // The source names the manifest path or the database problem.
-            let cause = e.source.as_ref().map(|c| format!(": {c:#}"));
-            eprintln!("seed failed: {e}{}", cause.unwrap_or_default());
+            // The chain names the manifest path or the database problem.
+            eprintln!("seed failed: {}", chain(e));
             1
         }
     }
