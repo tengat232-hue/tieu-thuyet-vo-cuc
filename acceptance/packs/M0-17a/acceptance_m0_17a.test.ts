@@ -135,6 +135,64 @@ describe("handler", () => {
     expect(await cache().get("/two", PAGE), "a single tag as a string").toBeNull();
   });
 
+  it("render_started_before_a_revalidation_is_not_fresh", async () => {
+    const cache = await start();
+    const old = page("old", "chapter:9");
+    // What the request does before its render: nothing found, an old copy found, or no look at all.
+    for (const [key, before] of [["/miss", "get"], ["/hit", "hit"], ["/none", "nothing"]] as const) {
+      if (before === "hit") await cache().set(key, old, saved);
+      const request = cache();
+      if (before !== "nothing") expect((await request.get(key, PAGE))?.value.html).toBe(before === "hit" ? "old" : undefined);
+      await sleep(5);
+      await cache().revalidateTag("chapter:9");
+      await sleep(5);
+      await request.set(key, old, saved);
+      expect(await cache().get(key, PAGE), before).toBeNull();
+      const next = cache();
+      await next.get(key, PAGE);
+      await sleep(5);
+      await next.set(key, page("new", "chapter:9"), saved);
+      expect((await cache().get(key, PAGE))?.value.html, `${before}, rendered again`).toBe("new");
+    }
+  });
+
+  it("overlapping_renders_never_make_an_old_page_fresh", async () => {
+    const cache = await start();
+    for (const last of ["old", "new"]) {
+      const first = cache();
+      expect(await first.get(last, PAGE)).toBeNull();
+      await sleep(5);
+      await cache().revalidateTag("chapter:9");
+      await sleep(5);
+      const second = cache(); // Next.js lets a prefetch render beside the first request
+      expect(await second.get(last, PAGE)).toBeNull();
+      if (last === "new") await first.set(last, page("old", "chapter:9"), saved);
+      await second.set(last, page("new", "chapter:9"), saved);
+      if (last === "old") await first.set(last, page("old", "chapter:9"), saved);
+      const html = (await cache().get(last, PAGE))?.value.html;
+      if (last === "new") expect(html).toBe("new");
+      else expect(html, "a miss is fine, the old page is not").not.toBe("old");
+    }
+  });
+
+  it("file_time_is_the_start_of_the_render", async () => {
+    let cache = await start();
+    const request = cache();
+    await request.get("/slow", PAGE);
+    await sleep(50);
+    const revalidated = Date.now();
+    await cache().revalidateTag("chapter:9");
+    await sleep(50);
+    await request.set("/slow", page("old", "chapter:9"), saved);
+    const folder = path.join(dir, "build-1");
+    const [file, ...more] = fs.readdirSync(folder).filter((name) => name !== "tags.log");
+    expect(more).toEqual([]);
+    // At a restart, tags older than every file are forgotten. A file dated by its write would lose this one.
+    expect(fs.statSync(path.join(folder, file ?? "")).mtimeMs).toBeLessThan(revalidated);
+    cache = await start();
+    expect(await cache().get("/slow", PAGE)).toBeNull();
+  });
+
   it("first_call_after_a_restart_can_be_a_tag", async () => {
     let cache = await start();
     await cache().set("/one", page("one", "chapter:9"), saved);

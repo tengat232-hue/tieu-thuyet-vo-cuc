@@ -38,6 +38,9 @@
     "handler > set_replaces_and_null_removes",
     "handler > keys_cannot_leave_the_directory",
     "handler > revalidated_tag_hides_page_even_after_restart",
+    "handler > render_started_before_a_revalidation_is_not_fresh",
+    "handler > overlapping_renders_never_make_an_old_page_fresh",
+    "handler > file_time_is_the_start_of_the_render",
     "handler > first_call_after_a_restart_can_be_a_tag",
     "handler > tags_are_saved_at_once_and_stay_few",
     "handler > fetch_entries_use_context_tags",
@@ -51,6 +54,7 @@
     "handler > concurrent_writes_leave_one_entry",
     "server > read_only_build_keeps_pages_after_crash",
     "server > revalidated_before_restart_is_rendered_after",
+    "server > revalidated_during_a_render_is_rendered_again",
     "server > made_up_urls_stay_within_limit"
   ],
   "coder_must_add": [],
