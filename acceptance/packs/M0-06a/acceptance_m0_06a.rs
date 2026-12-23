@@ -107,9 +107,7 @@ fn app(db: Db, name: &str, modules: &[ModuleDef]) -> Router {
 
 /// Two levels of context, as a repository and a service would add them.
 fn nested_error() -> AppError {
-    AppError::internal(
-        anyhow::anyhow!("o-dia-day").context("khong-ghi-duoc-chuong"),
-    )
+    AppError::internal(anyhow::anyhow!("o-dia-day").context("khong-ghi-duoc-chuong"))
 }
 
 fn test_routes() -> Router<AppState> {
@@ -214,7 +212,10 @@ mod faults {
             let lines = errors_of(id);
             assert_eq!(lines.len(), 1, "{uri}: {lines:?}");
             assert!(
-                lines[0]["cause"].as_str().unwrap().contains("does not exist"),
+                lines[0]["cause"]
+                    .as_str()
+                    .unwrap()
+                    .contains("does not exist"),
                 "{lines:?}"
             );
         }
@@ -374,7 +375,10 @@ mod logs {
             ("/dau-doc-mot", "acc-06a-path-1"),
             ("/api/v1/dau-doc-hai", "acc-06a-path-2"),
         ] {
-            assert_eq!(get_page(&app, uri, id).await.status(), StatusCode::NOT_FOUND);
+            assert_eq!(
+                get_page(&app, uri, id).await.status(),
+                StatusCode::NOT_FOUND
+            );
         }
         let known = get_page(&app, "/api/v1/stories/khong-co-truyen", "acc-06a-path-3").await;
         assert_eq!(known.status(), StatusCode::NOT_FOUND);
@@ -418,11 +422,22 @@ mod config {
         ] {
             assert_eq!(with_level(good).expect(good).log_level, good);
         }
-        for bad in ["warning", "infoo", "sqlx=warn", "info,warning", "info,sqlx=loud"] {
-            let error = with_level(bad).err().unwrap_or_else(|| panic!("{bad} was accepted"));
+        for bad in [
+            "warning",
+            "infoo",
+            "sqlx=warn",
+            "info,warning",
+            "info,sqlx=loud",
+        ] {
+            let error = with_level(bad)
+                .err()
+                .unwrap_or_else(|| panic!("{bad} was accepted"));
             assert_eq!(error.problems.len(), 1, "{error}");
             assert!(error.problems[0].contains("VOCUC_LOG_LEVEL"), "{error}");
-            assert!(!error.to_string().contains(bad), "values are never printed: {error}");
+            assert!(
+                !error.to_string().contains(bad),
+                "values are never printed: {error}"
+            );
         }
         let map = config_map("postgres://u@localhost/x");
         assert_eq!(Config::from_map(&map).unwrap().log_level, "info");
