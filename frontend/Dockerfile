@@ -13,11 +13,11 @@ COPY . .
 RUN mkdir -p public && pnpm build \
     && find .next/standalone/node_modules/.pnpm -maxdepth 1 -type d \
       \( -name '@img+sharp-*' -o -name '@next+swc-*' \) \
-      ! -name '*linux-arm64*' -exec rm -rf {} +
+      ! -name "*linux-$(node -p process.arch)*" -exec rm -rf {} +
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
