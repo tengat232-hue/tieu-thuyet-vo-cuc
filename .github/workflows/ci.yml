@@ -297,6 +297,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.fe.outputs.exists == 'true'
         working-directory: frontend
+      # The contract tests run `cargo run -p server`; compiling inside a test would eat its time limit.
+      - name: build the server for the contract tests
+        if: steps.fe.outputs.exists == 'true'
+        working-directory: backend
+        run: cargo build -q -p server
       - name: just check-fe + test-fe
         if: steps.fe.outputs.exists == 'true'
         run: |
