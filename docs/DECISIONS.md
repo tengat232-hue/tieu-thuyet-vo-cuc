@@ -449,6 +449,7 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 - **Amendment (owner, 2026-12-20): deploys are manual.** Deploying on every merge restarted the site on this small shared machine too often, and the agent polled every minute. `release.yml` now runs only on *Run workflow*. The timer is disabled, and `install.sh` leaves it off unless given `--auto`. The owner deploys with `systemctl start vocuc-test-deploy.service` after a release build. The pull model and its security properties are unchanged.
 - **Amendment (owner, 2026-12-22): no root.** The agent and the containers run as the deploy user on a rootless Docker engine, in `~/vocuc`, started with `systemctl --user start vocuc-deploy.service`. This replaces `/srv/vocuc-test`, `/usr/local/bin/vocuc-test-deploy` and the system units named above. The scripts refuse to run as root or on a root engine. See DEPLOYMENT §2 and §8.
 - **Amendment (owner, 2026-12-22): this VPS is production only.** It is not a test environment, so "test site" now means a separate machine provided by the owner (DEPLOYMENT §13). The deploy path is tested in GitHub CI on a real rootless engine, and `release.yml` refuses a commit whose CI has not passed. The names change from `vocuc-test` to `vocuc`.
+- **Amendment (owner, 2026-12-23): the test site is a separate Intel machine of the owner** (DEPLOYMENT §13.1). From M0-19 on, a release therefore holds an arm64 and an amd64 variant of each image under one tag. Production still runs only arm64.
 
 ## ADR-047 — Test vectors and mutation testing
 

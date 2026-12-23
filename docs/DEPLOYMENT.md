@@ -105,7 +105,7 @@ The rootless engine is a systemd **user** service. It starts at boot because lin
 
 **Never build on the server.** Compiling Rust and building Next.js would use all 3 cores and several GB of RAM for minutes, starving the live site and the other workloads.
 
-1. **CI (GitHub Actions):** on merge to `main`, build `linux/arm64` images on GitHub's ARM runners (free for public repositories; native ARM, no emulation), run tests, push to GHCR with the commit SHA as tag.
+1. **CI (GitHub Actions):** tests run on GitHub's ARM runners (free for public repositories; native ARM, no emulation). A release builds each image for `linux/arm64` (production) and `linux/amd64` (the test site, §13.1), each on a native runner, and pushes them to GHCR under **one tag**, the commit SHA; every machine pulls its own variant.
 2. **Release: manual, by the owner (ADR-046 and its amendments).** `release.yml` runs on demand, refuses a commit whose CI has not passed, and pushes the image to GHCR. The owner then starts the pull-based agent on the server (`deploy/agent/`), which pulls the new digest, recreates the service, waits for its health check, and rolls back on failure. CI never holds SSH keys to the server: the server pulls, nothing pushes in.
 3. **Deploy procedure** (M0-22, one command `vocuc-deploy`; a release is the pair of api and web images from one commit):
    1. `pull` the new images (no downtime).
@@ -184,11 +184,12 @@ Longer term, production data should not share a host with experimental agents. I
 | Environment | Where | Used for |
 |---|---|---|
 | **CI** | GitHub-hosted machines | every automated test, including the real deploy path: rootless install, deploy, broken release with rollback, engine restart |
-| **Test site** | a separate machine provided by the owner, **never this VPS** (address not decided yet) | owner review on a real URL, integration runs, the M0-22 rehearsal, load tests L1–L6 |
+| **Test site** | a separate Intel machine of the owner, **never this VPS** (decided 2026-12-23): `linux/amd64`, 4 cores, 7 GB of memory, Ubuntu. Its web address is not decided yet | owner review on a real URL, integration runs, the M0-22 rehearsal, load tests L1–L6 |
 | **Production** | this VPS | only images released from a `main` commit whose CI passed |
 
 - Wherever the documents and specs say "test site", they mean the separate machine in this table.
-- **Load test results only predict this VPS if the test site is similar:** `linux/arm64`, 3 cores, and the container limits of §4. On different hardware, report the numbers but do not turn them into a verdict about this VPS.
+- **Load test results only predict this VPS if the test site is similar:** `linux/arm64`, 3 cores, and the container limits of §4. On different hardware, report the numbers but do not turn them into a verdict about this VPS. **The test machine is different** (Intel, 4 cores): it finds errors, wrong results and the point where the system breaks, and M0-24 reports its timings as `NO VERDICT`.
+- **Test runs on the test machine stay inside containers**, with memory limits, no published ports, and names that start with `vocuc-test`. The machine also runs other services of the owner; they are never stopped or changed.
 - Nothing is started on this VPS "to try it": no second copy of the stack, no load tool, no seeded test data.
 
 ### 13.2 How the test site differs from production
@@ -204,7 +205,7 @@ Longer term, production data should not share a host with experimental agents. I
 | Access | HTTP basic auth (credentials in the server's env, never in the repo) | HTTP basic auth **until launch**, then public |
 | Data | seeded test data only; **never a copy of production user data** | real data only |
 | Compose project / env | `vocuc`, `~/vocuc/prod/.env` (mode 600), its own secrets | `vocuc`, `~/vocuc/prod/.env` (mode 600), its own secrets; a separate user before real user data (§8) |
-| Images | same images and digests as production (what is tested is what ships) | same |
+| Images | built from the same commit and Dockerfiles, `linux/amd64` | `linux/arm64`, which is what CI tests |
 
 ### 13.3 Server setup on this VPS
 1. ✅ **Certificate renewed (2026-12-19, approved by the owner).** It had expired on 2026-12-18; renewed with certbot (nginx plugin), now valid until 2027-03-19.
