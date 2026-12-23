@@ -58,7 +58,7 @@ jobs:
           fi
           mkdir -p out
           code=0
-          k6 run --quiet --no-usage-report --out "json=raw.json" "load/$SCENARIO.js" > k6.txt 2>&1 || code=$?
+          k6 run --quiet --no-usage-report --out "json=raw.json" "load/$SCENARIO.js" > summary.txt 2> k6.txt || code=$?
           # 99: a threshold was missed. The report judges that; everything else is a failed run.
           if [ "$code" -ne 0 ] && [ "$code" -ne 99 ]; then
             echo "::error::k6 stopped with code $code"; exit 1
@@ -68,6 +68,8 @@ jobs:
           jq -c 'select(.type == "Point" and (.metric == "http_req_duration" or .metric == "http_req_failed"))
                  | {type, metric, data: {time: .data.time, value: .data.value,
                     tags: {endpoint: .data.tags.endpoint, status: .data.tags.status}}}' raw.json | gzip > out/k6.jsonl.gz
+          # Numbers only: the summary can hold nothing else, whatever the scripts print.
+          jq '{requests, failed, notSent, expectedReads, answersFromACache} | map_values(select(type == "number"))' summary.txt > out/summary.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.scenario }}-${{ inputs.run }}-${{ inputs.cache }}
