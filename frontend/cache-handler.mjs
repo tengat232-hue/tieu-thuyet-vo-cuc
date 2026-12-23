@@ -40,10 +40,10 @@ function now() {
 }
 
 /** The error text can quote a page, so only the code or the name is logged. */
-function report(error) {
+function report(error, effect = "pages that cannot be stored are rendered again") {
   if (now() < quietUntil) return;
   quietUntil = now() + MINUTE;
-  console.warn(`page cache: ${error.code ?? error.name}. Pages that cannot be stored are rendered again.`);
+  console.warn(`page cache: ${error.code ?? error.name}, ${effect}`);
 }
 
 function removeFile(file) {
@@ -58,8 +58,11 @@ function sha256(data) {
   return createHash("sha256").update(data).digest();
 }
 
+/** v8 stores a Vietnamese string with two bytes for each letter, twice the size of the page. */
 function encode(entry) {
-  const body = v8.serialize(entry);
+  const { value } = entry;
+  const small = typeof value.html === "string" ? { ...value, html: Buffer.from(value.html) } : value;
+  const body = v8.serialize({ ...entry, value: small });
   return Buffer.concat([sha256(body), body]);
 }
 
@@ -67,7 +70,9 @@ function encode(entry) {
 function decode(file) {
   const body = file.subarray(DIGEST_BYTES);
   if (!sha256(body).equals(file.subarray(0, DIGEST_BYTES))) throw new Error("damaged entry");
-  return v8.deserialize(body);
+  const entry = v8.deserialize(body);
+  if (entry.value.html) entry.value.html = entry.value.html.toString();
+  return entry;
 }
 
 const isRevalidated = (names, lastModified) => names.some((tag) => tags.get(tag) >= lastModified);
@@ -285,7 +290,7 @@ class Store {
 }
 
 function removeInBackground(folder) {
-  fs.promises.rm(folder, { recursive: true, force: true }).catch(report);
+  fs.promises.rm(folder, { recursive: true, force: true }).catch((error) => report(error));
 }
 
 /**
@@ -308,11 +313,14 @@ function limitBytes() {
   return (megabytes >= 0 ? megabytes : DEFAULT_LIMIT_MB) * 1024 * 1024;
 }
 
-/** The store, or undefined while the folder cannot be used; that is tried again after a minute. */
-function openStore() {
+/**
+ * The store, or undefined while the folder cannot be used; that is tried again after a minute.
+ * `cwd` is a parameter because `next build` reads this file for paths: with `process.cwd()` in
+ * them it copies the whole project into the standalone output.
+ */
+function openStore(cwd) {
   if (store || now() < retryAt) return store;
   try {
-    const cwd = process.cwd();
     const root = path.resolve(cwd, process.env.VOCUC_PAGE_CACHE_DIR || ".next/cache/pages");
     const build = fs.readFileSync(path.join(cwd, ".next/BUILD_ID"), "utf8").trim();
     const robots = process.env.VOCUC_PUBLIC_INDEXABLE === "true" ? "index" : "noindex";
@@ -321,8 +329,8 @@ function openStore() {
     try {
       opened = new Store(folder, limitBytes());
     } catch (error) {
-      report(error);
-      fs.rmSync(folder, { recursive: true, force: true }); // in doubt, start empty
+      report(error, "the stored pages cannot be trusted and are deleted");
+      fs.rmSync(folder, { recursive: true, force: true });
       opened = new Store(folder, limitBytes());
     }
     // Once: if two servers ever overlap, the old one must not delete the pages of the new one.
@@ -350,7 +358,7 @@ export default class CacheHandler {
   }
 
   async get(key, ctx) {
-    const current = this.#isOff ? undefined : openStore();
+    const current = this.#isOff ? undefined : openStore(process.cwd());
     const name = sha256(key).toString("hex");
     const entry = current?.find(name);
     if (!entry) return null;
@@ -375,7 +383,7 @@ export default class CacheHandler {
   }
 
   async set(key, data, ctx) {
-    const current = this.#isOff ? undefined : openStore();
+    const current = this.#isOff ? undefined : openStore(process.cwd());
     if (!current) return;
     const name = sha256(key).toString("hex");
     if (!data) return current.remove(name);
@@ -396,7 +404,7 @@ export default class CacheHandler {
   /** Every tag hides its pages at once; `durations` could only allow old pages for longer. */
   async revalidateTag(tagOrTags) {
     const names = [tagOrTags].flat();
-    const current = this.#isOff ? undefined : openStore();
+    const current = this.#isOff ? undefined : openStore(process.cwd());
     const time = now();
     // Kept even without a folder: it may come back with old pages in it.
     for (const tag of names) tags.set(tag, time);

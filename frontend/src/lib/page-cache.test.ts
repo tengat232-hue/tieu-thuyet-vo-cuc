@@ -221,7 +221,7 @@ describe("in doubt, a page is missing", () => {
     let cache = await start();
     await cache().set("/a", page("a"));
     fs.rmSync(journal);
-    const write = vi.spyOn(fs, "writeFileSync").mockImplementationOnce(() => {
+    const write = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {
       throw fail("ENOSPC");
     });
     await cache().revalidateTag("chapter:1");
@@ -334,6 +334,18 @@ describe("in doubt, a page is missing", () => {
     });
     expect(await cache().get("/a")).toBeNull();
     expect((await cache().get("/a"))?.value.html).toBe("new");
+  });
+});
+
+describe("an entry", () => {
+  it("keeps its text, and needs one byte for a plain letter and three for a Vietnamese one", async () => {
+    const cache = await start();
+    const html = "Tiểu thuyết ".repeat(5000); // 12 letters, 2 of them with three bytes
+    await cache().set("/a", page(html));
+    await cache().set("/empty", page(""));
+    expect((await cache().get("/a"))?.value.html).toBe(html);
+    expect((await cache().get("/empty"))?.value.html).toBe("");
+    expect(sizeOf(folder)).toBeLessThan(5000 * 16 + 1000);
   });
 });
 
