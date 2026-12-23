@@ -75,6 +75,7 @@ e2e-ic:
     #!/usr/bin/env bash
     set -euo pipefail
     export VOCUC_TEST_DATABASE_URL="${VOCUC_TEST_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@127.0.0.1:55432/postgres}"
+    command -v psql >/dev/null || { echo "e2e-ic needs psql (the PostgreSQL client) on the PATH" >&2; exit 1; }
     if [ -z "${VOCUC_BIN:-}" ]; then
       # Built from backend/: rust-toolchain.toml counts only below that folder.
       cd backend
