@@ -43,6 +43,7 @@ Printed by `scripts/board.py`, never written here:
 | M0-08 | `GET /api/v1/stories/{slug}` | be | M0-06, M0-26 | — | [M0-08](specs/M0-08.md) |
 | M0-09 | `GET /api/v1/stories/{slug}/chapters/{number}` | be | M0-08 | — | [M0-09](specs/M0-09.md) |
 | M0-10 | `vocuc publish` + event `catalog.chapter_published.v1` | be | M0-26, M0-06 | — | [M0-10](specs/M0-10.md) |
+| M0-34 | `vocuc add-story`: a real story from a text file | be | M0-10 | for the first production deploy | [M0-34](specs/M0-34.md) |
 | M0-11 | `vocuc seed --test-data` (500 × 100) | be | M0-26, M0-28 | — | [M0-11](specs/M0-11.md) |
 | M0-11a | seed: never on production; works in a read-only container | be | M0-11 | must finish before M0-22 | [M0-11a](specs/M0-11a.md) |
 | M0-12 | stats: schema, aggregator, 60 s flush, partitions | be | M0-26, M0-05 | — | [M0-12](specs/M0-12.md) |

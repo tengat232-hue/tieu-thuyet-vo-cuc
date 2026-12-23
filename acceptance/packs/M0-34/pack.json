@@ -1,0 +1,40 @@
+{
+  "module": "M0-34",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "acceptance_m0_34.rs", "dest": "backend/crates/modules/catalog/tests/acceptance_m0_34.rs" },
+    { "src": "acceptance_m0_34_cli.rs", "dest": "backend/crates/server/tests/acceptance_m0_34_cli.rs" }
+  ],
+  "suites": [
+    { "runner": "cargo", "package": "catalog", "test_target": "acceptance_m0_34" },
+    { "runner": "cargo", "package": "server", "test_target": "acceptance_m0_34_cli" }
+  ],
+  "tests": [
+    "add_story::story_and_first_chapter_are_visible",
+    "add_story::next_chapter_gets_number_two",
+    "add_story::emits_one_event_for_chapter_one",
+    "add_story::nothing_is_left_when_emit_fails",
+    "add_story::known_pen_name_is_used_again",
+    "add_story::slug_comes_from_the_title",
+    "add_story::bad_slugs_are_refused",
+    "add_story::slug_in_use_is_a_conflict",
+    "add_story::two_calls_with_one_slug_give_one_story",
+    "add_story::texts_are_cleaned",
+    "add_story::length_limits_are_exact",
+    "add_story::all_broken_fields_are_named",
+    "add_story::control_characters_are_refused",
+    "add_story::invalid_content_writes_nothing",
+    "cli::adds_a_story_from_a_file",
+    "cli::reads_standard_input",
+    "cli::publish_reads_standard_input",
+    "cli::failures_print_no_result_and_write_nothing",
+    "cli::bad_options_never_reach_the_database",
+    "cli::refuses_bad_or_huge_input"
+  ],
+  "coder_must_add": [
+    "catalog::api::{NewStory, AddedStory, add_story}",
+    "vocuc add-story, and --file - for vocuc publish, in backend/crates/server/src/cli.rs"
+  ],
+  "allowed_protected_paths": []
+}

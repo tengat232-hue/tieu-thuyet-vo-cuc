@@ -406,7 +406,7 @@ Merges do not deploy: the owner deploys by hand (ADR-046 amendment). An unverifi
 | M0-11a | `module/m0-11a-seed-targets` | M0-20 | `module/m0-20-compose` |
 | M0-06a | `module/m0-06a-server-faults` | M0-33 | `module/m0-33-archtest` |
 | M0-12a | `module/m0-12a-read-partitions` | M0-21 | `module/m0-21-nginx` |
-| M0-13a | `module/m0-13a-route-budget` | — | — |
+| M0-13a | `module/m0-13a-route-budget` | M0-34 | `module/m0-34-add-story` |
 | M0-14 | `module/m0-14-renderer` | M0-22 | `module/m0-22-deploy` |
 | M0-15 | `module/m0-15-story-page` | M0-23 | `module/m0-23-k6` |
 | M0-16 | `module/m0-16-chapter-page` | M0-24 | `module/m0-24-load-run` |
