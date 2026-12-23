@@ -32,16 +32,16 @@ Appendix A: the script.
 
 *Proof.* Consider the renewal cycles that start at each miss. A cycle is the time T during which the entry is valid, plus the time until the next request arrives. By memorylessness, that wait has mean 1/λ_i. Each cycle contains exactly 1 miss and, on average, λ_i·T hits (the expected number of Poisson arrivals in a window of length T). By the renewal-reward theorem, the long-run hit ratio is λ_i·T / (λ_i·T + 1). ∎
 
-**Computed** for λ = 30 requests/s (the design burst) and N = 50,500 pages:
+**Computed** for λ = 50 requests/s (the design burst, ALGORITHMS §1) and N = 50,500 pages:
 
 | TTL T | hit, Zipf(1.0) | origin req/s | hit, Zipf(0.8) | origin req/s |
 |---|---|---|---|---|
-| 30 s | 0.43 | 17.0 | 0.20 | 24.1 |
-| 600 s | 0.69 | 9.2 | 0.52 | 14.6 |
-| 3,600 s | 0.84 | 4.9 | 0.77 | 7.1 |
-| 86,400 s | 0.98 | 0.5 | 0.98 | 0.6 |
+| 30 s | 0.48 | 26.1 | 0.24 | 38.1 |
+| 600 s | 0.74 | 13.2 | 0.59 | 20.7 |
+| 3,600 s | 0.87 | 6.3 | 0.83 | 8.6 |
+| 86,400 s | 0.99 | 0.5 | 0.99 | 0.6 |
 
-**Consequence: a correction.** ALGORITHMS.md first claimed that the 30-second micro-cache serves about 70–90% of requests. The theorem gives 20–43%. A short TTL protects only the head of the distribution, while Zipf traffic has a heavy tail. Two conclusions follow:
+**Consequence: a correction.** ALGORITHMS.md first claimed that the 30-second micro-cache serves about 70–90% of requests. The theorem gives 24–48%. A short TTL protects only the head of the distribution, while Zipf traffic has a heavy tail. Two conclusions follow:
 1. The component that actually bears the load is the **Next.js ISR cache**: every page is rendered once and then served from disk or memory, so an nginx miss is a cheap file read, not a render.
 2. The way to a high hit ratio is a **long TTL with explicit refresh on change**, not a shorter TTL.
 
@@ -379,7 +379,7 @@ The tables marked *computed* come from this code (pure Python 3, no libraries), 
 
 ```python
 import math
-def ttl_hit(s, T, N=50500, lam=30.0):
+def ttl_hit(s, T, N=50500, lam=50.0):
     w = [i ** -s for i in range(1, N + 1)]; W = sum(w)
     miss = sum((lam * x / W) / (1 + lam * x / W * T) for x in w)
     return 1 - miss / lam, miss
