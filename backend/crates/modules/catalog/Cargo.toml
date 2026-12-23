@@ -14,6 +14,7 @@ anyhow.workspace = true
 axum = "0.8"
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
+rand_chacha = "0.3"
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
