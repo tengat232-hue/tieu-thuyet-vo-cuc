@@ -111,3 +111,15 @@ async fn a_full_stdout_exits_1() {
     assert!(stderr.contains("the manifest was not printed"), "{stderr}");
     std::fs::remove_dir(cwd).expect("no file was created");
 }
+
+#[test]
+fn without_test_data_nothing_starts() {
+    // No environment either: the usage line comes before the configuration.
+    let out = Command::new(env!("CARGO_BIN_EXE_vocuc"))
+        .args(["seed", "--stories", "1"])
+        .env_clear()
+        .output()
+        .expect("run vocuc");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("usage: vocuc seed --test-data"));
+}
