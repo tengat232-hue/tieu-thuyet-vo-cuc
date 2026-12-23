@@ -1,0 +1,50 @@
+# Weekly dependency updates (ADR-038, SECURITY §7).
+# Related updates come as one pull request, because each one runs the whole CI.
+# A new version waits 7 days first: hijacked releases are mostly found within days.
+# These branches are not module branches, so the guard's module rules do not
+# apply; the acceptance tests of all finished modules still run on them.
+# Not covered: legacy/ (v1 code, never built), and the images in the Compose files.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /backend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      # M0-20 copies the definition of a table that sqlx creates: review it alone.
+      sqlx:
+        patterns: ["sqlx*"]
+      cargo:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      # M0-17a relies on how Next.js calls the cache handler: review it alone.
+      next:
+        patterns: ["next", "eslint-config-next", "react", "react-dom", "@types/react", "@types/react-dom"]
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Add /backend and /frontend when their Dockerfiles exist (M0-19).
+  - package-ecosystem: docker
+    directory: /deploy/placeholder
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      docker:
+        patterns: ["*"]

@@ -1,0 +1,8 @@
+# Copy to /etc/nginx/vocuc/refresh-listen.conf and put in the real addresses. Never commit that copy.
+#
+# The address the worker reaches this machine at (VOCUC_WARM_BASE_URL is http://<address>:8008).
+# With a rootless engine that is the machine's own private address, and the connection also comes
+# from it, so both lines name the same address (docs/DEPLOYMENT.md section 2).
+# Never a public address, and never "listen 8008;" alone: that listens on all of them.
+listen 192.0.2.10:8008;
+allow 192.0.2.10;

@@ -51,9 +51,10 @@ Printed by `scripts/board.py`, never written here:
 | M0-18 | catalog handler `revalidate_pages` (revalidate → warm) | be | M0-10, M0-30 | — | [M0-18](specs/M0-18.md) |
 | M0-33 | Architecture tests (graph, public surface, schema ownership) | be | M0-26, M0-12 | — | [M0-33](specs/M0-33.md) |
 | M0-13 | Next.js skeleton, tooling, frontend CI | fe | M0-01, M0-25 | — | [M0-13](specs/M0-13.md) |
+| M0-13a | JavaScript budget per page | fe | M0-13 | — | [M0-13a](specs/M0-13a.md) |
 | M0-32 | API client, generated types, cache tags, error codes | fe | M0-13, M0-09 | — | [M0-32](specs/M0-32.md) |
 | M0-14 | Chapter block renderer | fe | M0-32 | — | [M0-14](specs/M0-14.md) |
-| M0-15 | Story page (ISR) | fe | M0-17, M0-32 | — | [M0-15](specs/M0-15.md) |
+| M0-15 | Story page (ISR) | fe | M0-17, M0-32, M0-13a | — | [M0-15](specs/M0-15.md) |
 | M0-16 | Chapter page (on-demand ISR) + read beacon | fe | M0-14, M0-15, M0-31, M0-32 | — | [M0-16](specs/M0-16.md) |
 | M0-17 | Revalidation route `POST /api/revalidate` | fe | M0-32 | — | [M0-17](specs/M0-17.md) |
 | M0-17a | Page cache on disk: size limit, tags survive a restart | fe | M0-15, M0-17 | must finish before M0-20 is used | [M0-17a](specs/M0-17a.md) |
@@ -64,7 +65,7 @@ Printed by `scripts/board.py`, never written here:
 | IC-2 | Checkpoint: Next.js renders from the API, served from ISR | e2e | IC-1, M0-15, M0-16, M0-20 | — | [IC-2](specs/IC-2.md) |
 | IC-3 | Checkpoint: publish → revalidate → warm → visible, one render | e2e | IC-2, M0-05a, M0-10, M0-17, M0-18, M0-21 | — | [IC-3](specs/IC-3.md) |
 | IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | IC-1, M0-31 | — | [IC-4](specs/IC-4.md) |
-| M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11a | execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |
+| M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11a, M0-06a | execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |
 | M0-23 | k6 scripts for L1–L6 | load | M0-16 | — | [M0-23](specs/M0-23.md) |
 | M0-24 | Run L1–L6 from outside the VPS; M0 report | load | M0-22, M0-23, IC-3, IC-4 | needs owner go-ahead for the run window + GitHub secret | [M0-24](specs/M0-24.md) |
 

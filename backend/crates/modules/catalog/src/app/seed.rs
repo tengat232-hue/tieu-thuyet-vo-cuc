@@ -1,8 +1,11 @@
 //! Seed test data (M0-11).
 
+use std::path::Path;
 use std::time::Duration;
 
 use kernel::{AppError, BlockDocument, ChapterId, StoryId};
+use rand_chacha::ChaCha8Rng;
+use rand_chacha::rand_core::{RngCore as _, SeedableRng as _};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -20,6 +23,7 @@ pub struct SeedOptions {
     pub seed: u64,
     pub public_origin: String,
     pub force_append: bool,
+    /// Where the manifest is written; `-` writes no file (the caller prints it).
     pub manifest_path: std::path::PathBuf,
 }
 
@@ -36,24 +40,24 @@ pub struct SeedReport {
     pub manifest: Vec<SeedManifestEntry>,
 }
 
-/// Deterministic picker: hashes (seed, counter) with the standard
-/// library hasher, so there is no hand-rolled arithmetic to get wrong.
-struct Rng {
-    seed: u64,
-    counter: u64,
+impl SeedReport {
+    /// The manifest as JSON text: `{"stories": [{"slug": ..., "weight": ...}]}`.
+    pub fn manifest_json(&self) -> String {
+        format!("{:#}", serde_json::json!({ "stories": self.manifest }))
+    }
 }
+
+/// Deterministic picker. `ChaCha8` gives the same numbers on every platform
+/// and with every Rust version (ALGORITHMS-MATH §15).
+struct Rng(ChaCha8Rng);
 
 impl Rng {
     fn new(seed: u64) -> Self {
-        Self { seed, counter: 0 }
+        Self(ChaCha8Rng::seed_from_u64(seed))
     }
     fn below(&mut self, n: usize) -> usize {
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        self.seed.hash(&mut hasher);
-        self.counter.hash(&mut hasher);
-        self.counter += 1;
-        usize::try_from(hasher.finish() % u64::try_from(n.max(1)).unwrap_or(1)).unwrap_or(0)
+        let n = u64::try_from(n.max(1)).unwrap_or(1);
+        usize::try_from(self.0.next_u64() % n).unwrap_or(0)
     }
 }
 
@@ -61,15 +65,45 @@ const SYLLABLES: &str = include_str!("../../data/vi_syllables.txt");
 
 static SYLLABLE_LIST: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
 
+/// Only a test site may be seeded: this machine, or a host whose first label is
+/// `test` or starts with `test-`. An address that cannot be parsed is refused.
 fn origin_allowed(origin: &str) -> bool {
-    let host = origin
-        .split("://")
-        .nth(1)
-        .unwrap_or(origin)
-        .split(['/', ':', '?', '#'])
-        .next()
-        .unwrap_or("");
-    host == "localhost" || host == "127.0.0.1" || host.contains("duckdns.org")
+    let Ok(uri) = origin.parse::<axum::http::Uri>() else {
+        return false;
+    };
+    let host = uri.host().unwrap_or_default().to_ascii_lowercase();
+    let first_label = host.split('.').next().unwrap_or_default();
+    host == "localhost"
+        || host == "127.0.0.1"
+        || first_label == "test"
+        || first_label.starts_with("test-")
+}
+
+async fn refuse_non_empty(conn: &mut sqlx::PgConnection) -> Result<(), AppError> {
+    let existing: i64 = sqlx::query_scalar("select count(*) from catalog.stories")
+        .fetch_one(conn)
+        .await
+        .map_err(db_err)?;
+    if existing > 0 {
+        return Err(AppError::conflict("catalog.seed_non_empty"));
+    }
+    Ok(())
+}
+
+/// Proves that the manifest can be written, and keeps the content of an older one.
+fn open_manifest(path: &Path) -> Result<(), AppError> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map(drop)
+        .map_err(|e| manifest_err(path, e))
+}
+
+fn manifest_err(path: &Path, e: std::io::Error) -> AppError {
+    let source = anyhow::Error::from(e);
+    AppError::internal(source.context(format!("cannot write the manifest {}", path.display())))
 }
 
 async fn insert_chapters(
@@ -193,15 +227,6 @@ async fn seed_tx(
     rng: &mut Rng,
 ) -> Result<SeedReport, AppError> {
     let pick = |rng: &mut Rng| syllables[rng.below(syllables.len())];
-    if !opts.force_append {
-        let existing: i64 = sqlx::query_scalar("select count(*) from catalog.stories")
-            .fetch_one(&mut *conn)
-            .await
-            .map_err(db_err)?;
-        if existing > 0 {
-            return Err(AppError::conflict("catalog.seed_non_empty"));
-        }
-    }
     let author_ids = insert_authors(conn, syllables, rng).await?;
 
     let mut used_slugs: std::collections::HashSet<String> =
@@ -290,18 +315,25 @@ pub async fn seed_test_data(db: &platform::Db, opts: &SeedOptions) -> Result<See
     let syllables: &'static [&'static str] =
         SYLLABLE_LIST.get_or_init(|| SYLLABLES.lines().filter(|l| !l.is_empty()).collect());
     let mut rng = Rng::new(opts.seed);
-    let manifest_path = opts.manifest_path.clone();
     let opts = opts.clone();
-    let report = platform::with_tx(db, |conn| {
-        Box::pin(async move { seed_tx(conn, &opts, syllables, &mut rng).await })
+    // The manifest is opened before the first row and written before the commit,
+    // so there is never seeded data without its manifest.
+    platform::with_tx(db, |conn| {
+        Box::pin(async move {
+            if !opts.force_append {
+                refuse_non_empty(conn).await?;
+            }
+            let path = opts.manifest_path.as_path();
+            let to_file = path != Path::new("-");
+            if to_file {
+                open_manifest(path)?;
+            }
+            let report = seed_tx(conn, &opts, syllables, &mut rng).await?;
+            if to_file {
+                std::fs::write(path, report.manifest_json()).map_err(|e| manifest_err(path, e))?;
+            }
+            Ok(report)
+        })
     })
-    .await?;
-
-    let manifest_json = serde_json::json!({ "stories": report.manifest });
-    std::fs::write(
-        &manifest_path,
-        serde_json::to_string_pretty(&manifest_json).map_err(|e| AppError::internal(e.into()))?,
-    )
-    .map_err(|e| AppError::internal(e.into()))?;
-    Ok(report)
+    .await
 }

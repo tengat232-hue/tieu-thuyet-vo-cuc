@@ -213,12 +213,22 @@ fn report(result: anyhow::Result<()>) -> i32 {
 }
 
 async fn seed(args: &[String]) -> i32 {
-    if !args.iter().any(|a| a == "--test-data") {
+    use std::io::Write as _;
+
+    // `None` when `--manifest` stands without a value.
+    let manifest = match args.iter().position(|a| a == "--manifest") {
+        None => Some("seed-manifest.json"),
+        Some(i) => args
+            .get(i + 1)
+            .map(String::as_str)
+            .filter(|path| !path.starts_with("--")),
+    };
+    let (true, Some(manifest)) = (args.iter().any(|a| a == "--test-data"), manifest) else {
         eprintln!(
-            "usage: vocuc seed --test-data [--stories N] [--chapters N] [--words N] [--seed N] [--force-append]"
+            "usage: vocuc seed --test-data [--stories N] [--chapters N] [--words N] [--seed N] [--force-append] [--manifest <path>|-]"
         );
         return 2;
-    }
+    };
     let num = |flag: &str, default: usize| -> usize {
         args.windows(2)
             .find(|w| w[0] == flag)
@@ -247,14 +257,24 @@ async fn seed(args: &[String]) -> i32 {
         seed: num("--seed", 42) as u64,
         public_origin: origin,
         force_append: args.iter().any(|a| a == "--force-append"),
-        manifest_path: std::path::PathBuf::from("seed-manifest.json"),
+        manifest_path: std::path::PathBuf::from(manifest),
     };
     match catalog::api::seed_test_data(&db, &opts).await {
         Ok(report) => {
-            println!(
+            let summary = format!(
                 "seeded {} stories, {} chapters",
                 report.stories, report.chapters
             );
+            if manifest != "-" {
+                println!("{summary}");
+                return 0;
+            }
+            // stdout holds the manifest and nothing else.
+            eprintln!("{summary}");
+            if let Err(e) = writeln!(std::io::stdout(), "{}", report.manifest_json()) {
+                eprintln!("seed failed: the data is stored, but the manifest was not printed: {e}");
+                return 1;
+            }
             0
         }
         Err(e) if e.status == 403 || e.status == 409 || e.status == 422 => {
@@ -262,6 +282,7 @@ async fn seed(args: &[String]) -> i32 {
             2
         }
         Err(e) => {
+            // The chain names the manifest path or the database problem.
             eprintln!("seed failed: {}", chain(e));
             1
         }
