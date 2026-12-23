@@ -6,6 +6,7 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS builder
+ARG TARGETARCH
 RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -13,7 +14,7 @@ COPY . .
 RUN mkdir -p public && pnpm build \
     && find .next/standalone/node_modules/.pnpm -maxdepth 1 -type d \
       \( -name '@img+sharp-*' -o -name '@next+swc-*' \) \
-      ! -name '*linux-arm64*' -exec rm -rf {} +
+      ! -name "*linux-${TARGETARCH}*" -exec rm -rf {} +
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 WORKDIR /app
