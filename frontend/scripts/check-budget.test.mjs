@@ -50,19 +50,27 @@ function check() {
 
 it("charges a route for all pages that Next.js draws on it", () => {
   write("static/chunks/2-1.js", "the parallel page");
-  pages({ "/page": ["/", [["1", CHUNK]]], "/@modal/page": ["/", [["1", CHUNK, "2", "static/chunks/2-1.js"]]] });
-  expect(check().routes).toEqual({ "/": size("page") + size("the parallel page") });
+  pages({ "/page": ["/", [["1", CHUNK]]], "/@modal/page": ["/", [["2", "static/chunks/2-1.js"]]] });
+  const { routes, onDemand } = check();
+  expect(routes).toEqual({ "/": size("page") + size("the parallel page") });
+  expect(onDemand).toEqual([]);
 });
 
 it("reads a manifest without running it", () => {
-  const json = JSON.stringify({ clientModules: { a: { chunks: ["1", CHUNK] } } });
+  const json = JSON.stringify({ clientModules: { "a;b": { chunks: ["1", CHUNK] } } });
   manifest("/page", `process.exit(0);globalThis.__RSC_MANIFEST["/page"]=${json};\n`);
   expect(check()).toEqual({ ok: true, violations: [], routes: { "/": size("page") }, onDemand: [] });
 });
 
 it("rejects a manifest that it does not understand", () => {
   pages({ "/page": ["/", [["1", CHUNK, "2"]]] });
-  expect(check().error).toBe("page / has no readable manifest: chunks are not pairs of id and file");
+  expect(check()).toEqual({
+    ok: false,
+    violations: [],
+    error: "page / has no readable manifest: chunks are not pairs of id and file",
+    routes: {},
+    onDemand: [],
+  });
   manifest("/page", 'globalThis.__RSC_MANIFEST["/other/page"]={"clientModules":{}}');
   expect(check().error).toBe("page / has no readable manifest: the entry is missing");
   for (const value of ["{}", '{"clientModules":{"a":{}}}', '{"clientModules":{}};more()']) {
