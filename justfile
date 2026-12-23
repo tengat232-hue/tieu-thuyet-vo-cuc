@@ -102,3 +102,7 @@ run-worker:
 images:
     docker build --platform linux/arm64 -t vocuc-api:local backend
     docker build --platform linux/arm64 -t vocuc-web:local frontend
+
+# Every load scenario with 5 users for 30 s against the stack of `just up-full` on this machine (load/README.md).
+load-smoke:
+    node load/smoke.mjs
