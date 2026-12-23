@@ -29,7 +29,7 @@ This is the overview. Details live in:
 |---|---|
 | Product | Vietnamese novel reading and publishing platform; free first, monetize later |
 | Roles | Reader, Author, Staff (capability bundles), Admin; the owner is a protected admin (DOMAIN §2, ADR-030) |
-| Load target | 1,000 concurrent users at peak, read-heavy (≈ 50–150 page views/s) |
+| Load target | 1,000 concurrent users at peak, read-heavy: ≈ 18 page views/s, bursts of 50/s at our own server, 150/s only behind the CDN (ALGORITHMS §1) |
 | Hosting | one shared Oracle VPS ARM: 3 cores / 16 GB (≈ 9.7 GB free; project budget ≈ 6 GB) / 136 GB disk |
 | Performance | p95 chapter page < 800 ms under load; chapter first-party JS < 50 KB gzipped on top of the runtime |
 | Qualities | **security, stability, evolvability** — each with mechanisms and automatic checks in §1.1 |
@@ -148,7 +148,7 @@ Four containers (`next`, `api`, `worker`, `postgres`) plus the host's nginx. **N
 
 ## 6. Capacity plan and peak rules
 
-Read math: 1,000 concurrent readers ≈ 50–150 page views/s at peak. With Cloudflare at an indicative 90% hit ratio, the VPS sees ≈ 10–20 page requests/s, mostly answered by the nginx micro-cache or ISR; the API sees mainly personal calls, beacons, comments and auth. The hit ratio is an estimate until measured in Phase 5. The project uses ≈ 5.4 GB RAM and 2.7 CPU of the shared host (DEPLOYMENT §4).
+Read math: 1,000 concurrent readers ≈ 18 page views/s, and the server alone is designed for bursts of 50/s (ALGORITHMS §1). Bursts up to 150/s need the CDN: with Cloudflare at an indicative 90% hit ratio, the VPS then sees ≈ 15 page requests/s, mostly answered by the nginx micro-cache or ISR; the API sees mainly personal calls, beacons, comments and auth. The hit ratio is an estimate until measured in Phase 5. The project uses ≈ 5.4 GB RAM and 2.7 CPU of the shared host (DEPLOYMENT §4).
 
 ### 6.1 Peak-time rules (the real bottleneck is the single Next.js process)
 1. **CDN first.** Public pages and media are cacheable at Cloudflare; anything personal comes from separate API calls.

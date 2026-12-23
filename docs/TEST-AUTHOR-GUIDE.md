@@ -41,7 +41,7 @@ acceptance/packs/<ID>/
 | `suites` | how to run them; `runner` is one of `cargo` (needs `package`, `test_target` = the test file's stem), `script` (one bash script = one test, named after the file), `vitest` or `playwright` (need `test_files`) |
 | `tests` | **every** test name exactly as the runner reports it; for cargo that is `module::test_name`. CI fails if any listed test is missing, ignored or failed |
 | `coder_must_add` | what the coder must add for your tests to compile: dev-dependencies, root re-exports, `publish = false`, and so on |
-| `allowed_protected_paths` | protected paths this module legitimately creates or edits, e.g. `"justfile"` or `"frontend/vitest.config.*"`. Keep it minimal. Never list `.github/**`, `acceptance/**` or `testdata/**` |
+| `allowed_protected_paths` | protected paths this module legitimately creates or edits, e.g. `"justfile"` or `"frontend/vitest.config.*"`. Keep it minimal. Never list `.github/**`, `acceptance/**` or `testdata/**`. A test the spec asks for is never listed here: ship it in `files` |
 
 **Where test files go**
 - **Rust:** `backend/crates/<crate>/tests/acceptance_<id>.rs`, e.g. `acceptance_m0_05.rs`. One file per module; group tests in `mod` blocks named after the spec's test names (`blocks::golden_roundtrip`). Start the file with `#![allow(clippy::pedantic)]`. It must be `rustfmt --edition 2024` clean and pass `clippy -D warnings` (default lints).
@@ -107,7 +107,7 @@ A pack is accepted only with evidence from GitHub CI that it is **red without th
 3. **Close the verify PR and delete the `verify/` branch.** Never merge it.
 
 Local commands that save CI rounds:
-- `python3 scripts/acceptance/pack_lint.py [<ID>]`: static checks, no build needed. CI runs it on every pack: every listed test exists and every test is listed, every test asserts, no `#[ignore]`/`.skip`, every spec "Required tests" name is in `pack.json`. Sleeps are warnings; justify one with `// pack-lint: allow-sleep <reason>`.
+- `python3 scripts/acceptance/pack_lint.py [<ID>]`: static checks, no build needed. CI runs it on every pack: every listed test exists and every test is listed, every test asserts, no `#[ignore]`/`.skip`, every spec "Required tests" name is in `pack.json`. It also fails when the spec's "File scope" names a protected path that the pack neither ships nor allows, because the guard would block the coder (this check needs Python 3.11 or `tomli`). Sleeps are warnings; justify one with `// pack-lint: allow-sleep <reason>`.
 - `python3 scripts/acceptance/packs.py run <ID>`, with Rust installed and `VOCUC_TEST_DATABASE_URL` pointing at `just up`;
 - `rustfmt --edition 2024 --check <file>`.
 
