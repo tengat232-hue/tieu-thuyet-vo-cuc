@@ -387,6 +387,11 @@ fn healthcheck() -> i32 {
     let mut buf = [0u8; 1024];
     let mut filled = 0;
     while filled < buf.len() && !buf[..filled].windows(2).any(|w| w == b"\r\n") {
+        let left = remaining();
+        if left.is_zero() {
+            break;
+        }
+        let _ = stream.set_read_timeout(Some(left));
         match stream.read(&mut buf[filled..]) {
             Ok(0) => break,
             Ok(n) => filled += n,
