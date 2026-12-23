@@ -32,7 +32,7 @@ echo "== gh without a token"; gh --version | head -1
 clean gh attestation verify "oci://$IMG@$D" -R $R; echo "exit $?"
 clean gh attestation verify "oci://$IMG@$D" -R $R --bundle-from-oci; echo "exit $?"
 echo "== docker pull: which digest"; docker version --format '{{.Server.Version}}'; docker info --format '{{.Driver}} {{.DriverStatus}}'
-UV=ghcr.io/github/github-mcp-server:latest
+UV=ghcr.io/actions/actions-runner:latest
 index="$(docker buildx imagetools inspect "$UV" --format '{{.Manifest.Digest}}')"
 one="$(docker buildx imagetools inspect "$UV" --raw | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['mediaType']); print([m['digest'] for m in d['manifests'] if m['platform'].get('architecture')=='$arch'][0])")"
 echo "index in the registry: $index"; echo "type and $arch manifest: $one"
@@ -41,6 +41,6 @@ docker pull -q "$UV"; docker image inspect --format '{{json .RepoDigests}} id={{
 echo "== an attestation on an index, checked on the index and on the platform manifest"
 for d in "$index" "$(tail -1 <<< "$one")"; do
   clean timeout 120 ./cosign verify-attestation --type slsaprovenance1 --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    --certificate-identity-regexp '^https://github.com/github/github-mcp-server/' "${UV%:*}@$d" > out 2> err; echo "$d exit $?"; tail -n 2 err | cut -c1-300
+    --certificate-identity-regexp '^https://github.com/actions/runner/' "${UV%:*}@$d" > out 2> err; echo "$d exit $?"; tail -n 2 err | cut -c1-300
 done
 exit $bad

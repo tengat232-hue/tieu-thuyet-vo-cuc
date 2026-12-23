@@ -63,9 +63,6 @@ if as 'docker -H unix:///var/run/docker.sock ps' > /dev/null 2>&1; then fail "th
 step "user part (step 2)"
 as 'mkdir -p -m 700 ~/vocuc/docker-cli
     DOCKER_CONFIG=~/vocuc/docker-cli dockerd-rootless-setuptool.sh install --force > setup.log 2>&1 || { cat setup.log; exit 1; }
-    mkdir -p ~/.config/docker; echo "{\"features\": {\"containerd-snapshotter\": true}}" > ~/.config/docker/daemon.json
-    systemctl --user restart docker; sleep 3
-    DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock docker info --format "store: {{.Driver}} {{.DriverStatus}}"
     repo/deploy/agent/install.sh'
 # A registry inside the rootless engine stands in for GHCR.
 as '~/vocuc/bin/vdocker run -d --name registry --restart unless-stopped -p 127.0.0.1:5000:5000 registry:2 > /dev/null
@@ -162,7 +159,7 @@ as 'systemctl --user restart docker'; wait_serves v2
 
 step "clean up deletes the broken releases and nothing of others"
 release v6 3; deploy; wait_serves v6
-images="$(as '~/vocuc/bin/vdocker image ls --digests')"; echo "$images"; echo "v4: $V4"
+images="$(as '~/vocuc/bin/vdocker image ls --digests')"
 if grep -qF "${V4#*@}" <<< "$images"; then echo "$images"; fail "the images of v4 were kept"; fi
 as '~/vocuc/bin/vdocker image inspect registry:2 > /dev/null' || fail "the image of another container was deleted"
 
