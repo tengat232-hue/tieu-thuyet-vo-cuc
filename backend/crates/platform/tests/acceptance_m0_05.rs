@@ -246,6 +246,58 @@ async fn fetch_job(db: &Db, id: i64) -> JobRow {
     .unwrap()
 }
 
+/// Keeps a copy of a job each time its lock is released. The delay before a
+/// retry is random and can be close to 0, so a test that reads the job itself
+/// can come too late and see the next attempt.
+async fn init_released_table(db: &Db) {
+    sqlx::raw_sql(
+        "create table platform.acc_released (like platform.jobs, released_at timestamptz);
+         create function platform.acc_keep_released() returns trigger language plpgsql as $$
+         begin
+             insert into platform.acc_released select new.*, now();
+             return null;
+         end $$;
+         create trigger acc_keep_released after update on platform.jobs
+         for each row when (old.locked_until is not null and new.locked_until is null)
+         execute function platform.acc_keep_released();",
+    )
+    .execute(db.pool())
+    .await
+    .unwrap();
+}
+
+/// The job as it was right after this attempt.
+async fn job_after_attempt(db: &Db, id: i64, attempt: i32) -> JobRow {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let row = sqlx::query_as(
+            "select attempts::int as attempts,
+                    max_attempts::int as max_attempts,
+                    locked_by,
+                    last_error,
+                    (finished_at is not null) as is_finished,
+                    (dead_at is not null) as is_dead,
+                    (locked_until is not null) as is_locked,
+                    extract(epoch from (run_at - released_at))::float8 as run_at_secs_from_now
+             from platform.acc_released
+             where id = $1 and attempts = $2",
+        )
+        .bind(id)
+        .bind(attempt)
+        .fetch_optional(db.pool())
+        .await
+        .unwrap();
+        if let Some(row) = row {
+            return row;
+        }
+        if Instant::now() >= deadline {
+            let job = fetch_job(db, id).await;
+            panic!("attempt {attempt} not released after 5 s; job: {job:?}");
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+}
+
 fn record_handler(
     ctx: JobContext,
     payload: Value,
@@ -482,6 +534,7 @@ mod jobs {
         run_with_timeout("jobs::retry_then_dead", async {
             let t = TestDb::new().await;
             init_runs_table(&t.db).await;
+            init_released_table(&t.db).await;
 
             let id = enqueue_one(
                 &t.db,
@@ -510,12 +563,7 @@ mod jobs {
             )));
 
             // Attempt 1: cap = 10 s (wait until lock is released after failure)
-            wait_until(Duration::from_secs(5), "attempt 1 released", || async {
-                let r = fetch_job(&t.db, id).await;
-                (r.attempts == 1 && !r.is_locked, format!("{r:?}"))
-            })
-            .await;
-            let row1 = fetch_job(&t.db, id).await;
+            let row1 = job_after_attempt(&t.db, id, 1).await;
             assert!(
                 !row1.is_dead && !row1.is_finished,
                 "not dead after attempt 1"
@@ -543,12 +591,7 @@ mod jobs {
             .execute(t.db.pool())
             .await
             .unwrap();
-            wait_until(Duration::from_secs(5), "attempt 2 released", || async {
-                let r = fetch_job(&t.db, id).await;
-                (r.attempts == 2 && !r.is_locked, format!("{r:?}"))
-            })
-            .await;
-            let row2 = fetch_job(&t.db, id).await;
+            let row2 = job_after_attempt(&t.db, id, 2).await;
             assert!(
                 !row2.is_dead && !row2.is_finished,
                 "not dead after attempt 2"
