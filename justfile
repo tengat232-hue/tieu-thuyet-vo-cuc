@@ -74,3 +74,8 @@ run-api:
 
 run-worker:
     cd backend && cargo run -p server -- worker
+
+# Build both container images for linux/arm64 (M0-19).
+images:
+    docker build --platform linux/arm64 -t vocuc-api:local backend
+    docker build --platform linux/arm64 -t vocuc-web:local frontend
