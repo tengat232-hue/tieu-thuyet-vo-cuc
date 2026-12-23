@@ -58,6 +58,7 @@ check-drift:
     #!/usr/bin/env bash
     set -euo pipefail
     (cd backend && cargo run -q -p server -- openapi > /tmp/openapi.generated.json && diff -u openapi.json /tmp/openapi.generated.json)
+    (cd frontend && pnpm check:contracts)
 
 e2e:
     #!/usr/bin/env bash
