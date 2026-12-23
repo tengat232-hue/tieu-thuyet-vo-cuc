@@ -260,16 +260,11 @@ jobs:
         if: steps.diff.outputs.rust == 'true'
         env:
           HEAD_REF: ${{ github.head_ref }}
-<<<<<<< Updated upstream
-        run: python3 scripts/acceptance/mutation_score.py backend/mutants.out --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-=======
           EXIT_CODE: ${{ steps.mutants.outputs.exit_code }}
         run: >-
           python3 scripts/acceptance/mutation_score.py rust backend/mutants.out
           --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@v7
->>>>>>> Stashed changes
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.diff.outputs.rust == 'true'
         with:
           name: mutants-out
@@ -430,55 +425,6 @@ jobs:
           # they match nothing and those files would silently skip the gate.
           mutate=$(printf '%s\n' "$CHANGED_FILES" | sed 's|^frontend/||; s/[][()]/?/g' | paste -sd, -)
           echo "mutating: $mutate"
-<<<<<<< Updated upstream
-          pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json
-          python3 - "$HEAD_REF" <<'PY'
-          import json, re, sys
-          from pathlib import Path
-          sys.path.insert(0, str(Path("..") / "scripts" / "acceptance"))
-          from packs import PACKS, branch_module
-          branch = sys.argv[1]
-          mid = branch_module(re.sub(r"^verify/", "module/", branch))
-          critical = False
-          if mid:
-              pj = PACKS / mid / "pack.json"
-              if pj.is_file():
-                  critical = bool(json.loads(pj.read_text(encoding="utf-8")).get("critical", False))
-          report = Path("reports/mutation/mutation.json")
-          if not report.is_file():
-              print("warning: reports/mutation/mutation.json not found; relying on stryker exit code")
-              sys.exit(0)
-          data = json.loads(report.read_text(encoding="utf-8"))
-          killed = survived = timeout = nocov = 0
-          survivors = []
-          for fname, fdata in data.get("files", {}).items():
-              for m in fdata.get("mutants", []):
-                  st = m.get("status")
-                  if st == "Killed":
-                      killed += 1
-                  elif st == "Timeout":
-                      timeout += 1
-                  elif st == "Survived":
-                      survived += 1
-                      loc = m.get("location", {}).get("start", {})
-                      survivors.append(f"{fname}:{loc.get('line')}:{loc.get('column')} {m.get('mutatorName')} ({m.get('replacement')!r})")
-                  elif st == "NoCoverage":
-                      nocov += 1
-                      loc = m.get("location", {}).get("start", {})
-                      survivors.append(f"{fname}:{loc.get('line')}:{loc.get('column')} [NoCoverage] {m.get('mutatorName')}")
-          total = killed + timeout + survived + nocov
-          score = 100.0 if total == 0 else 100.0 * (killed + timeout) / total
-          need = 100.0 if critical else 85.0
-          print(f"frontend mutation: module={mid or '(none)'} critical={critical} killed={killed} timeout={timeout} survived={survived} nocov={nocov} score={score:.1f}% (needs {need:.0f}%)")
-          if survivors:
-              print("Surviving / uncovered mutants:")
-              for s in survivors:
-                  print("  -", s)
-          if score + 1e-9 < need:
-              sys.exit(1)
-          PY
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-=======
           set +e
           pnpm exec stryker run --mutate "$mutate" --reporters html,clear-text,json --fileLogLevel info
           code=$?
@@ -492,8 +438,7 @@ jobs:
         run: >-
           python3 scripts/acceptance/mutation_score.py typescript frontend/reports/mutation/mutation.json
           --log frontend/stryker.log --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@v7
->>>>>>> Stashed changes
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.diff.outputs.ts == 'true'
         with:
           name: stryker-report
