@@ -281,12 +281,7 @@ mod flush_order {
                 shared[0] = 0xff;
                 let mut batch: Vec<_> = chapters
                     .iter()
-                    .flat_map(|c| {
-                        [
-                            (TODAY, ViewerKey(own), *c),
-                            (TODAY, ViewerKey(shared), *c),
-                        ]
-                    })
+                    .flat_map(|c| [(TODAY, ViewerKey(own), *c), (TODAY, ViewerKey(shared), *c)])
                     .collect();
                 match writer {
                     0 => {}
@@ -306,7 +301,11 @@ mod flush_order {
                     .unwrap_or_else(|e| panic!("round {round}, writer {writer}: {e:?}"))
                     .new_reads;
             }
-            assert_eq!(new_reads, CHAPTERS * (usize::from(WRITERS) + 1), "round {round}");
+            assert_eq!(
+                new_reads,
+                CHAPTERS * (usize::from(WRITERS) + 1),
+                "round {round}"
+            );
         }
         let each = i64::from(ROUNDS) * (i64::from(WRITERS) + 1);
         for (table, rows, reads) in [
