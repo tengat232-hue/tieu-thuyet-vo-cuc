@@ -35,3 +35,19 @@ impl Clock for FixedClock {
         *self.0.lock().expect("fixed clock poisoned")
     }
 }
+
+/// Verify run only.
+#[must_use]
+pub const fn verify_big(n: u32) -> bool {
+    n > 10
+}
+
+#[cfg(test)]
+mod verify_tests {
+    #[test]
+    fn verify_big_works() {
+        assert!(super::verify_big(11));
+        assert!(!super::verify_big(5));
+        assert!(!super::verify_big(10));
+    }
+}
