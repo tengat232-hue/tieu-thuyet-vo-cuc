@@ -1,4 +1,4 @@
-//! CLI modes: serve, worker, migrate, openapi, check (BACKEND §9).
+//! CLI modes: serve, worker, migrate, openapi, cache-tags, error-codes, check (BACKEND §9).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,6 +24,14 @@ fn openapi_json() -> String {
         doc.merge((module.openapi)());
     }
     serde_json::to_string_pretty(&doc).unwrap_or_else(|_| "{}".to_owned())
+}
+
+/// Every error code a module declares, sorted, for the frontend contract check (INTEGRATION §8.2).
+fn print_error_codes() -> anyhow::Result<()> {
+    let mut codes = Registry::build(MODULES)?.error_codes();
+    codes.sort_unstable();
+    println!("{}", serde_json::json!(codes));
+    Ok(())
 }
 
 async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
@@ -184,12 +192,17 @@ pub async fn run(args: &[String]) -> i32 {
             println!("{}", openapi_json());
             0
         }
+        Some("cache-tags") if args[2..] == ["--json"] => {
+            println!("{}", serde_json::json!(kernel::CacheTag::all_patterns()));
+            0
+        }
+        Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
         Some("check") => check().await,
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|seed --test-data|publish --story <slug> --title <title> --file <path.txt>>"
             );
             2
         }
