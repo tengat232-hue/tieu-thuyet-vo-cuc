@@ -145,6 +145,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Consequences.** Correct counts with cached pages; dedupe per account, or per device cookie + IP prefix for guests; at most one minute of counts at risk on a crash.
 
+**Amendment (2026-12-23, owner, #122).** The rule above (80% scrolled **or** the time) stands for M0. In Release 1, together with public rankings, a read counts only after 80% scroll **and** a minimum reading time (ALGORITHMS §6).
+
 ## ADR-012 — Precomputed rankings and recommendations
 
 **Decision.** The worker recomputes rankings (hot, weekly, monthly, top-rated, new) every 10 minutes into `ranking_snapshots`, and "readers also read" recommendations nightly. Pages read snapshots; nothing is computed per request.
