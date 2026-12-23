@@ -11,7 +11,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 /// SHA-256 of all titles and texts of the run in `golden_titles_and_texts`.
-const GOLDEN: &str = "to be taken from CI";
+const GOLDEN: &str = "9694815c38d4efefc2ac7c93c753f2344f90c63ba86e85e4c306c7d99062da0b";
 
 fn temp_path(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("vocuc-seed-targets-{name}-{}", Uuid::now_v7()))
