@@ -166,7 +166,12 @@ mod cli {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn reads_standard_input() {
         let t = TestDb::new().await;
-        let run = vocuc(&url_of(&t), &add_args("Truyện Kiều", "-"), Some(TEXT.as_bytes())).await;
+        let run = vocuc(
+            &url_of(&t),
+            &add_args("Truyện Kiều", "-"),
+            Some(TEXT.as_bytes()),
+        )
+        .await;
         let json = result(&run);
         assert_eq!(json["slug"], "truyen-kieu");
         let row = stored(&t, json["chapterId"].as_str().unwrap()).await;
@@ -179,7 +184,13 @@ mod cli {
         let url = url_of(&t);
         result(&vocuc(&url, &add_args("Truyện Kiều", "-"), Some(TEXT.as_bytes())).await);
         let args = [
-            "publish", "--story", "truyen-kieu", "--title", "Hồi 2", "--file", "-",
+            "publish",
+            "--story",
+            "truyen-kieu",
+            "--title",
+            "Hồi 2",
+            "--file",
+            "-",
         ];
         let json = result(&vocuc(&url, &args, Some(TEXT.as_bytes())).await);
         assert_eq!(json["number"], 2);
@@ -196,12 +207,20 @@ mod cli {
             (add_args("Truyện Kiều", "-"), TEXT, "catalog.slug_taken"),
             (add_args("K", "-"), TEXT, "catalog.invalid_story"),
             (add_args("Truyện khác", "-"), " \n\n", "content.invalid"),
-            (add_args("Truyện khác", "/nonexistent/x.txt"), "", "/nonexistent/x.txt"),
+            (
+                add_args("Truyện khác", "/nonexistent/x.txt"),
+                "",
+                "/nonexistent/x.txt",
+            ),
         ] {
             let run = vocuc(&url, &args, Some(input.as_bytes())).await;
             assert!(!run.ok, "{reason}: must fail");
             assert_eq!(run.out, "", "{reason}: nothing on stdout");
-            assert!(run.err.contains(reason), "{reason} is missing in {:?}", run.err);
+            assert!(
+                run.err.contains(reason),
+                "{reason} is missing in {:?}",
+                run.err
+            );
             assert_eq!(stories(&t).await, 1, "{reason}");
         }
         // The name of a broken field helps the person at the keyboard.
@@ -246,11 +265,19 @@ mod cli {
         let url = url_of(&t);
         result(&vocuc(&url, &add_args("Truyện Kiều", "-"), Some(TEXT.as_bytes())).await);
         let publish = [
-            "publish", "--story", "truyen-kieu", "--title", "Hồi 2", "--file", "-",
+            "publish",
+            "--story",
+            "truyen-kieu",
+            "--title",
+            "Hồi 2",
+            "--file",
+            "-",
         ];
         // Paragraphs of legal size, 64 MiB of them. The pipe holds 64 KiB, so a command
         // that stops at 4 MiB ends long before everything was handed over.
-        let huge = format!("{}\n\n", "a ".repeat(500)).repeat(67_000).into_bytes();
+        let huge = format!("{}\n\n", "a ".repeat(500))
+            .repeat(67_000)
+            .into_bytes();
         let not_utf8 = b"Tr\xc4 kh\xff\n".to_vec();
         for args in [add_args("Truyện khác", "-"), publish.to_vec()] {
             for (what, input) in [("not UTF-8", &not_utf8), ("too large", &huge)] {

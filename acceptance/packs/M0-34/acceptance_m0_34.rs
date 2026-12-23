@@ -125,7 +125,9 @@ fn fields(e: &AppError) -> Vec<String> {
 
 #[track_caller]
 fn assert_invalid(result: Result<AddedStory, AppError>, expected: &[&str], what: &str) {
-    let e = result.err().unwrap_or_else(|| panic!("{what}: must be refused"));
+    let e = result
+        .err()
+        .unwrap_or_else(|| panic!("{what}: must be refused"));
     assert_eq!((e.code, e.status), ("catalog.invalid_story", 422), "{what}");
     assert_eq!(fields(&e), expected, "{what}");
 }
@@ -196,12 +198,11 @@ mod add_story {
                     added.story.author_id.as_uuid()
                 )
             );
-            let revisions: Vec<(i32, uuid::Uuid)> = sqlx::query_as(
-                "select revision_no, created_by from catalog.chapter_revisions",
-            )
-            .fetch_all(&mut *conn)
-            .await
-            .unwrap();
+            let revisions: Vec<(i32, uuid::Uuid)> =
+                sqlx::query_as("select revision_no, created_by from catalog.chapter_revisions")
+                    .fetch_all(&mut *conn)
+                    .await
+                    .unwrap();
             assert_eq!(revisions, [(1, added.story.author_id.as_uuid())]);
         })
         .await;
@@ -315,9 +316,14 @@ mod add_story {
     async fn slug_comes_from_the_title() {
         limited(async {
             let t = TestDb::new().await;
-            let added = add(&t, new_story(None, "  Đoạn Trường: Tân Thanh! "), "Một", doc(TEXT))
-                .await
-                .unwrap();
+            let added = add(
+                &t,
+                new_story(None, "  Đoạn Trường: Tân Thanh! "),
+                "Một",
+                doc(TEXT),
+            )
+            .await
+            .unwrap();
             assert_eq!(added.story.slug, "doan-truong-tan-thanh");
             // Nothing in this title can become part of an address.
             assert_invalid(
@@ -325,9 +331,14 @@ mod add_story {
                 &["slug"],
                 "a title without Latin letters",
             );
-            let named = add(&t, new_story(Some("hong-lau-mong"), "红楼梦"), "Một", doc(TEXT))
-                .await
-                .unwrap();
+            let named = add(
+                &t,
+                new_story(Some("hong-lau-mong"), "红楼梦"),
+                "Một",
+                doc(TEXT),
+            )
+            .await
+            .unwrap();
             assert_eq!(named.story.title, "红楼梦");
         })
         .await;
@@ -339,8 +350,22 @@ mod add_story {
             let t = TestDb::new().await;
             let long = "a".repeat(81);
             for slug in [
-                "", "-", "-a", "a-", "a--b", "Truyen", "truyện", "a b", "a/b", "../a", "a.b",
-                "a%2Fb", "a\n", " a", "a_b", long.as_str(),
+                "",
+                "-",
+                "-a",
+                "a-",
+                "a--b",
+                "Truyen",
+                "truyện",
+                "a b",
+                "a/b",
+                "../a",
+                "a.b",
+                "a%2Fb",
+                "a\n",
+                " a",
+                "a_b",
+                long.as_str(),
             ] {
                 assert_invalid(
                     add(&t, new_story(Some(slug), "Truyện Kiều"), "Một", doc(TEXT)).await,
