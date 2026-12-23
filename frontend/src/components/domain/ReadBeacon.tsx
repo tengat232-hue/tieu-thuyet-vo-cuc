@@ -87,7 +87,7 @@ export function ReadBeacon({ chapterId, wordCount }: { chapterId: string; wordCo
     }
 
     const timer = setInterval(update, TICK_MS);
-    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("scroll", update);
     window.addEventListener("pagehide", update);
     document.addEventListener("visibilitychange", update);
     return stop;
