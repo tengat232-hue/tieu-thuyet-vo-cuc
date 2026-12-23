@@ -28,7 +28,8 @@
     "jobs::purged_rows",
     "jobs::noop_ok",
     "jobs::envelope_from_golden",
-    "jobs::worker_passes_ports"
+    "jobs::worker_passes_ports",
+    "jobs::no_connection_held_during_port_calls"
   ],
   "coder_must_add": [
     "backend/crates/platform/src/jobs/mod.rs: add pub ports: Arc<Ports> to JobContext, add run_worker_with_ports(db, ports, registry, opts, shutdown), keep run_worker delegating with Arc::new(Ports::default())",
