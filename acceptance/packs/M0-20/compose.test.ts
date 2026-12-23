@@ -489,7 +489,6 @@ describe("stack", () => {
       status = await get(url, 5000).then((r) => r.status, () => 0);
     }
     const seconds = (Date.now() - started) / 1000;
-    console.log(`a hung web server answered again after ${seconds} s`);
     expect(status, "the page is served again").toBe(200);
     expect(seconds).toBeLessThan(90);
     expect(restarts()).toBe(before + 1);
@@ -523,7 +522,10 @@ describe("stack", () => {
       run("docker", ["rm", "-f", box]);
       must("docker", ["run", "-d", "--init", "--name", box, "--network", "none", "--entrypoint", "node", "vocuc-web:pack", "-e", server]);
       try {
-        expect(run("docker", ["exec", box, ...check], 90_000).ok, `unhealthy: ${pages || "silent"}`).toBe(false);
+        // Several times, as Docker does: a check that counts its failures must not end the server either.
+        for (let i = 0; i < 6; i++) {
+          expect(run("docker", ["exec", box, ...check], 90_000).ok, `unhealthy: ${pages || "silent"}`).toBe(false);
+        }
         expect(must("docker", ["inspect", "-f", "{{.State.Running}}", box]), `left alone: ${pages || "silent"}`).toBe("true");
       } finally {
         run("docker", ["rm", "-f", box]);
