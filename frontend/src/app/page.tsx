@@ -30,25 +30,22 @@ export default async function Home() {
           <ul className="mt-5 divide-y divide-navy/15 border-y border-navy/15">
             {stories.map(({ id, slug, title, author, publishedChapterCount }) => (
               // The link covers its whole row, but its name is only the title.
-              <li
-                key={id}
-                className="group relative flex flex-col gap-1 py-4 hover:bg-navy/5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-8 sm:px-3"
-              >
-                <div className="min-w-0">
-                  <a
-                    href={`/truyen/${slug}`}
-                    className="font-display text-2xl leading-snug wrap-anywhere text-navy decoration-gold decoration-1 underline-offset-4 outline-none group-hover:text-sea group-hover:underline after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-sea"
-                  >
-                    {title}
-                  </a>
-                  <p className="mt-1 text-sm wrap-anywhere text-ink/70">{author.penName}</p>
-                </div>
-                <p className="shrink-0 text-sm text-sea tabular-nums">{`${publishedChapterCount} chương`}</p>
+              <li key={id} className="group relative py-4">
+                <a
+                  href={`/truyen/${slug}`}
+                  className="font-display text-2xl leading-snug wrap-anywhere text-navy decoration-gold decoration-1 underline-offset-4 outline-none group-hover:text-sea group-hover:underline after:absolute after:-inset-x-3 after:inset-y-0 group-hover:after:bg-navy/5 focus-visible:after:outline-2 focus-visible:after:outline-sea"
+                >
+                  {title}
+                </a>
+                <p className="mt-1 flex justify-between gap-6 text-sm">
+                  <span className="min-w-0 wrap-anywhere text-ink/70">{author.penName}</span>{" "}
+                  <span className="shrink-0 text-sea tabular-nums">{`${publishedChapterCount} chương`}</span>
+                </p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-5 border-y border-navy/15 py-10 text-center leading-relaxed text-ink/70">
+          <p className="mt-5 border-y border-navy/15 py-10 text-center leading-relaxed text-balance text-ink/70">
             {stories
               ? "Chưa có truyện nào."
               : "Danh sách truyện tạm thời chưa tải được. Vui lòng thử lại sau ít phút."}
