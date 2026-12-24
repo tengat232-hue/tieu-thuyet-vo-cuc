@@ -200,7 +200,8 @@ for branch in ("module/M0-32-x", "module/m032-x", "modules/m0-32-x", "Module/m0-
     report(p.returncode != 0 and "not a valid module branch" in p.stderr, f"6 packs.py ids {branch}", p.stdout + p.stderr)
 case("6 other branches are not judged", {A + "tests/old.rs": None}, None, "fix/m0-32")
 
-# ci.yml: the lists of changed files keep such names
+# ci.yml: the list of changed TypeScript files and the diffs for cargo-mutants keep such names
+diffs = re.findall(r"^ +(git .*) > backend/pr\.diff$", CI, re.M)
 blocks = re.findall(r"^ +files=\$\(git .*?\|\| true\)$", CI, re.M | re.S)
 head = branch_with({"backend/é.rs": "\n", 'backend/q".rs': "\n", "frontend/src/é.ts": "\n", 'frontend/src/q".ts': "\n",
                     "frontend/src/é.test.ts": "\n"})
@@ -208,9 +209,12 @@ git(repo, "update-ref", "refs/remotes/origin/main", BASE)
 git(repo, "checkout", "-q", "--detach", head)
 got = [subprocess.run(["bash", "-ec", b + '\nprintf %s "$files"'], cwd=repo, env=ENV, text=True, capture_output=True).stdout.split("\n")
        for b in blocks]
+rust = [subprocess.run(["bash", "-ec", d], cwd=repo, env=ENV, text=True, capture_output=True).stdout for d in diffs]
 git(repo, "checkout", "-q", "main")
-report([sorted(g) for g in got] == [['backend/q".rs', "backend/é.rs"], ['frontend/src/q".ts', "frontend/src/é.ts"]],
-       "1 ci.yml mutation jobs list non-ASCII and quoted names", repr(got))
+report([sorted(g) for g in got] == [['frontend/src/q".ts', "frontend/src/é.ts"]],
+       "1 ci.yml mutation job lists non-ASCII and quoted TypeScript names", repr(got))
+report(len(rust) == 2 and rust[0] == rust[1] and "+++ b/é.rs\n" in rust[0] and '+++ "b/q\\".rs"\n' in rust[0],
+       "1 ci.yml: plan and parts read the same Rust diff, with non-ASCII and quoted names", repr(rust))
 
 # ---------------------------------------------------------------------------
 # guard.py --post-status with a stand-in for GitHub. The stand-in reads
