@@ -116,3 +116,7 @@ down-full:
 
 ps:
     {{compose_full}} ps
+
+# Every load scenario with 5 users for 30 s against the stack of `just up-full` on this machine (load/README.md).
+load-smoke:
+    node load/smoke.mjs
