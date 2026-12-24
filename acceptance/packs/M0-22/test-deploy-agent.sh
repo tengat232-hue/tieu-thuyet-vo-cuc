@@ -171,7 +171,12 @@ case "$cmd" in
     [ "$(tr ' ' '\n' <<< "$*" | grep -cx postgres)" -ge 1 ] || { echo "unexpected: exec $*" >&2; exit 9; }
     case "$*" in
       *pg_dump*) note dump; echo "PGDMP schema $(cat "$FAKE/schema")"; if failing dump; then exit 1; fi; if ! failing "dump truncated"; then echo END; fi ;;
-      *pg_restore*) if failing restore; then exit 1; fi; input="$(cat)"; [ "$(tail -1 <<< "$input")" = END ] || { echo "pg_restore: error: could not read" >&2; exit 1; }; echo "; Archive" ;;
+      # As the real one (measured with PostgreSQL 18): --list reads only the head of a dump, so it accepts one that is cut off.
+      *pg_restore*) if failing restore; then exit 1; fi; input="$(cat)"
+        case " $* " in *" -d "*|*" --dbname"*|*" -d"[a-z]*) echo "unexpected: the agent restores a dump: $*" >&2; exit 9 ;; esac
+        case " $* " in *" --list "*|*" -l "*) echo "; Archive"; exit 0 ;; *" -f"*|*" --file"*) ;;
+          *) echo "pg_restore: error: one of -d/--dbname and -f/--file must be specified" >&2; exit 1 ;; esac
+        [ "$(tail -1 <<< "$input")" = END ] || { echo "pg_restore: error: could not read from input file: end of file" >&2; exit 1; } ;;
       *pg_database_size*) echo 1000000000 ;;
       *) echo "unexpected: exec $*" >&2; exit 9 ;;
     esac ;;
