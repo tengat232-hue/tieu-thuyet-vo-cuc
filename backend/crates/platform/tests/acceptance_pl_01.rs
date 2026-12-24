@@ -475,7 +475,7 @@ mod coalesce {
                 enqueue_merged(&mut conn, "test.overtaken", "k", json!({}), now)
                     .await
                     .unwrap();
-                if round % 2 == 0 {
+                if round.is_multiple_of(2) {
                     return Err(JobError::Permanent(anyhow!("fails for good")));
                 }
             }
