@@ -231,7 +231,13 @@ mod newest {
             story(&t, who, &format!("t-{n}"), n).await;
         }
         let expected: Vec<String> = (2..=21).rev().map(|n| format!("t-{n}")).collect();
-        for query in ["", "?limit=500", "?limit=1", "?cursor=x&sort=reads", "?limit=abc"] {
+        for query in [
+            "",
+            "?limit=500",
+            "?limit=1",
+            "?cursor=x&sort=reads",
+            "?limit=abc",
+        ] {
             let (status, _, body) = get(&t, &format!("{PATH}{query}")).await;
             assert_eq!(status, StatusCode::OK, "{query}");
             assert_eq!(slugs(&body), expected, "{query}");
