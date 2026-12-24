@@ -366,15 +366,14 @@ mod coalesce {
             assert!(stale.is_empty(), "missed the newest change: {stale:?}");
             let changes = i64::try_from(WRITERS * CHANGES).unwrap();
             assert_eq!(
-                int(
-                    &t.db,
-                    "select sum(version)::bigint from public.source"
-                )
-                .await,
+                int(&t.db, "select sum(version)::bigint from public.source").await,
                 changes
             );
             let runs = int(&t.db, "select sum(runs)::bigint from public.copy").await;
-            assert!(runs < changes, "{runs} runs for {changes} requests: nothing was merged");
+            assert!(
+                runs < changes,
+                "{runs} runs for {changes} requests: nothing was merged"
+            );
         })
         .await;
     }

@@ -108,7 +108,11 @@ mod parts {
                 assert!(at(need) < at(name), "{need} comes before {name}: {names:?}");
             }
         }
-        assert_eq!(names.len(), 11, "parts of one crate stand together: {names:?}");
+        assert_eq!(
+            names.len(),
+            11,
+            "parts of one crate stand together: {names:?}"
+        );
         Registry::build(&real).expect("the real parts fit together");
 
         // Two parts of one crate, as a crate lists them. `ModuleDef` is `Copy`.
@@ -214,7 +218,10 @@ mod config {
             .output()
             .expect("run vocuc");
         let all = [out.stdout, out.stderr].concat();
-        (out.status.code(), String::from_utf8_lossy(&all).into_owned())
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&all).into_owned(),
+        )
     }
 
     fn no_value_in(text: &str, settings: &[(&str, &str)]) {
@@ -260,7 +267,13 @@ mod config {
         no_value_in(&text, &all);
         let full = super::config(ORIGIN, &all);
         let shown = format!("{full:?} {full:#?}");
-        for secret in ["L3akRevalidate", "L3akSmtp", "L3akTelegram", "L3akTurnstile", KEY] {
+        for secret in [
+            "L3akRevalidate",
+            "L3akSmtp",
+            "L3akTelegram",
+            "L3akTurnstile",
+            KEY,
+        ] {
             assert!(!shown.contains(secret), "{secret} leaked in {shown}");
         }
         assert!(!shown.contains("17, 34, 51"), "key bytes leaked in {shown}");
