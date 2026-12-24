@@ -191,7 +191,7 @@ report() {  # the last lines of every run
 save_live() {  # save_live FILE TYPE: copies a live file to saved/, SUM is its name there
   local new="$SAVED/.new.$2"
   SUM=""
-  [ -f "$ROOT/$1" ] && install -m 600 -- "$ROOT/$1" "$new" || return 1
+  { [ -f "$ROOT/$1" ] && install -m 600 -- "$ROOT/$1" "$new"; } || return 1
   SUM="$(checksum "$new")"
   [[ "$SUM" =~ $CHECKSUM ]] || return 1
   if [ "$(checksum "$SAVED/$SUM.$2")" = "$SUM" ]; then rm -f "$new"; else sync "$new" && mv -f "$new" "$SAVED/$SUM.$2" && sync "$SAVED"; fi
@@ -213,8 +213,8 @@ fetch() {  # the newest release -> N_API, N_WEB, N_REV; 1 if there is none to in
       say "pull of $ref failed (no network, no such image yet, or the GHCR package is not public)"; return 1
     fi
   done
-  N_API="$(digest_of "$IMAGE_API" "$U_API")" && N_WEB="$(digest_of "$IMAGE_WEB" "$U_WEB")" \
-    && N_REV="$(revision_of "$N_API")" && other="$(revision_of "$N_WEB")" || refuse "the pulled images cannot be read"
+  { N_API="$(digest_of "$IMAGE_API" "$U_API")" && N_WEB="$(digest_of "$IMAGE_WEB" "$U_WEB")" \
+    && N_REV="$(revision_of "$N_API")" && other="$(revision_of "$N_WEB")"; } || refuse "the pulled images cannot be read"
   [[ "$N_API" =~ $IMAGE && "$N_WEB" =~ $IMAGE ]] || refuse "the pulled images have no digest"
   if [ "$N_REV" != "$other" ]; then say "api and web are not from the same commit yet"; return 1; fi
   [[ "$N_REV" =~ $REVISION ]] || refuse "the pulled images do not say which commit they are from"
@@ -227,10 +227,10 @@ keep_by_digest() {  # some engines forget a digest when its tag moves on; then g
 unproven() { log "origin not proven: $1: $2"; return 1; }
 prove() {  # prove IMAGE: only exit 0 of cosign is a proof (#170)
   local out code=0
-  [ -f "$COSIGN" ] && [ -x "$COSIGN" ] || unproven "$1" "$COSIGN is not installed (deploy/README.md)" || return 1
+  { [ -f "$COSIGN" ] && [ -x "$COSIGN" ]; } || unproven "$1" "$COSIGN is not installed (deploy/README.md)" || return 1
   out="$(timeout -k 10 "$STEP_TIMEOUT" "$COSIGN" version 2>&1)" || code=$?
   out="$(awk '$1 == "GitVersion:" { print $2 }' <<< "$out")"
-  [ "$code" = 0 ] && [ "$out" = "$COSIGN_WANTED" ] \
+  { [ "$code" = 0 ] && [ "$out" = "$COSIGN_WANTED" ]; } \
     || unproven "$1" "cosign has the version '$(printable "$out")', not $COSIGN_WANTED" || return 1
   # Its own DOCKER_CONFIG: the package is public, and an old login of the user must not get in the way.
   out="$(DOCKER_CONFIG="$BASE/docker-cli" timeout -k 10 "$STEP_TIMEOUT" "$COSIGN" verify-attestation --type slsaprovenance1 \
@@ -274,7 +274,7 @@ in_postgres() {  # the running database; the limit inside ends the program there
 }
 dump_database() {  # no good dump, no migration
   local size free name partial="$DUMPS/.partial"
-  mkdir -p "$DUMPS" && chmod 700 "$DUMPS" && rm -f "$partial" || { log "the folder dumps cannot be written"; return 1; }
+  { mkdir -p "$DUMPS" && chmod 700 "$DUMPS" && rm -f "$partial"; } || { log "the folder dumps cannot be written"; return 1; }
   size="$(in_postgres psql -U postgres -d vocuc -Atc "select pg_database_size('vocuc')" < /dev/null)" || size=""
   free="$(df --output=avail -B1 "$DUMPS" | tail -n 1)" || free=""
   size="${size//[[:space:]]/}"; free="${free//[[:space:]]/}"
@@ -310,7 +310,7 @@ blame() {  # what is never tried again; written before the way back starts
   fi
 }
 promote() {  # the candidate is healthy: from here on it is what is in use
-  sync "$CANDIDATE" && mv -f "$CANDIDATE" "$STATE" && sync "$ROOT" || return 1
+  { sync "$CANDIDATE" && mv -f "$CANDIDATE" "$STATE" && sync "$ROOT"; } || return 1
   load_state
   [ "$IN_USE" = yes ] && record_history
 }
@@ -339,7 +339,7 @@ clean_up() {  # our own old images and copies; everything else on this engine be
   done < <(tac "$HISTORY")
 
   for file in "$SAVED"/* "$SAVED"/.new.*; do
-    [ -f "$file" ] && [[ "$kept_files" != *" ${file##*/} "* ]] || continue
+    if [ ! -f "$file" ] || [[ "$kept_files" == *" ${file##*/} "* ]]; then continue; fi
     rm -f -- "$file" || failed=$((failed + 1))
   done
 
@@ -386,7 +386,7 @@ deploy() {
     exit 1
   fi
   if [ "$FRESH" = yes ]; then
-    prove "$N_API" && prove "$N_WEB" || refuse "release $N_REV is not installed"
+    { prove "$N_API" && prove "$N_WEB"; } || refuse "release $N_REV is not installed"
     if ! keep_by_digest; then say "pull of release $N_REV failed"; settle || exit 1; exit 0; fi
   fi
   write_candidate || refuse "the files in $ROOT cannot be written"
@@ -426,7 +426,7 @@ deploy() {
 
   # 7. Only now it is in use.
   promote || { log "the containers are healthy, but the files in $ROOT cannot be written: start again"; exit 1; }
-  rm -f "$NOT_APPLIED" && rm -f "$IN_PROGRESS" || { log "the files in $ROOT cannot be deleted: start again"; exit 1; }
+  { rm -f "$NOT_APPLIED" && rm -f "$IN_PROGRESS"; } || { log "the files in $ROOT cannot be deleted: start again"; exit 1; }
   log "release $U_REV is in use"
 
   # 8. and 9. A failure here is no failure of the release.
@@ -437,7 +437,7 @@ deploy() {
 # ---- vocuc-deploy --rollback -------------------------------------------------------------------
 rollback() {
   local rev api web yml live_env live_yml found=no
-  [ "$IN_USE" = yes ] && [ -s "$HISTORY" ] || die "there is no earlier release"
+  { [ "$IN_USE" = yes ] && [ -s "$HISTORY" ]; } || die "there is no earlier release"
   while read -r _ rev api web yml; do
     if [ "$api $web" = "$U_API $U_WEB" ] || is_bad "$api" "$web"; then continue; fi
     found=yes; break
@@ -445,7 +445,7 @@ rollback() {
   [ $found = yes ] || die "there is no earlier release that is not marked as bad"
   [[ "$rev" =~ $REVISION && "$api" =~ $IMAGE && "$web" =~ $IMAGE && "$yml" =~ $CHECKSUM ]] || die "the history is damaged"
   [ "$(checksum "$SAVED/$yml.yml")" = "$yml" ] || die "the compose.yml of release $rev is not in saved/"
-  revision_of "$api" > /dev/null && revision_of "$web" > /dev/null || die "the images of release $rev are not on this machine"
+  { revision_of "$api" && revision_of "$web"; } > /dev/null || die "the images of release $rev are not on this machine"
 
   N_REV="$rev"; N_API="$api"; N_WEB="$web"; N_ENV="$U_ENV"; N_YML="$yml"
   log "going back from release $U_REV to release $N_REV"
@@ -455,19 +455,19 @@ rollback() {
   if [ "$live_env $live_yml" != "$N_ENV $N_YML" ]; then
     mark_not_applied "$N_API" "$N_WEB" "${live_env:--}" "${live_yml:--}" || die "not-applied cannot be written"
   fi
-  write_candidate && replace "$IN_PROGRESS" "$(now) $N_REV" || die "the files in $ROOT cannot be written"
+  { write_candidate && replace "$IN_PROGRESS" "$(now) $N_REV"; } || die "the files in $ROOT cannot be written"
   if ! start_candidate; then
     mark_bad "$N_REV" "$N_API" "$N_WEB" || log "bad-releases cannot be written"
     log "release $N_REV is not healthy; going back to release $U_REV"
     start_in_use || exit 1
     exit 1
   fi
-  promote && rm -f "$IN_PROGRESS" || { log "the containers are healthy, but the files in $ROOT cannot be written: start again"; exit 1; }
+  { promote && rm -f "$IN_PROGRESS"; } || { log "the containers are healthy, but the files in $ROOT cannot be written: start again"; exit 1; }
   log "release $U_REV is in use"
 }
 
 # ---- start -------------------------------------------------------------------------------------
-[ -d "$ROOT" ] && [ -f "$ROOT/agent.conf" ] || die "not installed: run deploy/agent/install.sh"
+[ -f "$ROOT/agent.conf" ] || die "not installed: run deploy/agent/install.sh"
 STEP_TIMEOUT="$(conf STEP_TIMEOUT 1800)"; WAIT_TIMEOUT="$(conf WAIT_TIMEOUT 180)"; KEEP_DUMPS="$(conf KEEP_DUMPS 5)"
 for name in STEP_TIMEOUT WAIT_TIMEOUT KEEP_DUMPS; do
   [[ "${!name}" =~ ^[1-9][0-9]{0,6}$ ]] || die "$name in agent.conf must be a number above 0"
@@ -483,7 +483,7 @@ case "$(engine info --format '{{.SecurityOptions}}' 2> /dev/null)" in
   *) die "the rootless Docker engine is not available" ;;
 esac
 if [ $MODE = deploy ]; then
-  [ -f "$ROOT/.env" ] && [ ! -L "$ROOT/.env" ] && [ "$(stat -c %a "$ROOT/.env")" = 600 ] \
+  { [ -f "$ROOT/.env" ] && [ ! -L "$ROOT/.env" ] && [ "$(stat -c %a "$ROOT/.env")" = 600 ]; } \
     || die "$ROOT/.env must be a file with mode 600 (deploy/README.md)"
 fi
 

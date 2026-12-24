@@ -1,22 +1,43 @@
-# Deploy agent (production server)
+# Deploy agent
 
-**The production server only runs released versions. It is never used for tests** (owner decision 2026-12-22, DEPLOYMENT §13). The whole path below is tested on a GitHub machine by the CI job "deploy without root (real engine)": install, deploy, update, a broken release that must roll back, and an engine restart.
+This file says how the agent works, and how to set up the engine once. **Installing, updating, going back and restoring: [`../README.md`](../README.md).**
 
-**Nothing here runs as root** (owner decision 2026-12-22). The agent and the containers run as the deploy user (`opc` today) on that user's own **rootless** Docker engine. The scripts refuse to run as root or on a root engine.
+**The production server only runs released versions. It is never used for tests** (owner decision 2026-12-22, DEPLOYMENT §13). The CI job "deploy without root (real engine)" tests the whole path on a GitHub machine: install, deploy, migration, a broken release and a broken configuration that must go back, an engine restart, and `--rollback`.
 
-**Deploys are manual** (owner decision 2026-12-20, ADR-046 amendment). A merge to `main` builds nothing and deploys nothing. To deploy:
-1. GitHub → Actions → **release** → *Run workflow* on `main` (builds and pushes the image; refuses a commit whose CI has not passed).
-2. On the server, as the deploy user: `systemctl --user start vocuc-deploy.service` (pulls once, health-checks, rolls back on failure).
+**Nothing here runs as root** (owner decision 2026-12-22). The agent and the containers run as the deploy user on that user's own **rootless** Docker engine. The scripts refuse to run as root or on a root engine.
 
-How the pieces work:
-1. `release.yml` builds the arm64 image on GitHub and pushes it to GHCR as `:main` and `:sha-<commit>`, with a build-provenance attestation.
-2. The deploy service runs `~/vocuc/bin/vocuc-deploy`.
-   - It pulls `:main`. If the digest changed, it pins the new digest in `~/vocuc/prod/state.env` and recreates the service.
-   - It waits for the container health check. If the check fails, it restores the previous digest and does not retry the bad one.
-3. The timer (every 60 s) is installed but **disabled**; `install.sh --auto` turns it on (owner decision only).
+**Deploys are manual** (owner decision 2026-12-20, ADR-046 amendment). A merge to `main` builds nothing and deploys nothing. The timer (every 60 s) is installed but **disabled**; `install.sh --auto` turns it on (owner decision only).
+
+## What a deploy does
+
+A *release* is the pair of api and web images of one commit. The *configuration* is the pair `.env` + `compose.yml`.
+
+1. It copies the live `.env` and `compose.yml` to `saved/`, and works only with the copies.
+2. It pulls both images. If they are not from the same commit yet, it stops, and changes nothing.
+3. If nothing is new, it stops. If the release is new, `cosign` must prove that `release.yml` on `main` of this repository built both images. Until then nothing of them runs.
+4. It starts the database, if it does not run.
+5. `vocuc check`: if migrations are missing, it takes a dump, reads it back completely, and runs `vocuc migrate`. The old release keeps running.
+6. It replaces `postgres`, then `api` and `worker`, then `web`, each time waiting until they are healthy.
+7. Only then it writes `state.env`. If a container is not healthy, all of them go back to the release **and** the configuration of `state.env`.
+8. It loads the home page and up to 20 stories once, and deletes old images and copies of this project. It keeps those of 5 releases, so that going back needs no network.
+
+It can be killed at any moment: `state.env` always names one complete state, and the next start completes.
+
+| File in `~/vocuc/prod` | Content |
+|---|---|
+| `.env`, `compose.yml` | the live files. The agent reads them and never changes them |
+| `agent.conf` | the names of the images, time limits, number of dumps |
+| `state.env` | what is in use: two digests, and the names of the two copies in `saved/` |
+| `saved/` | copies of `.env` and `compose.yml`, named by their SHA-256. **They hold secrets, like `.env`.** Do not edit |
+| `history` | one line per release that became healthy |
+| `bad-releases`, `not-applied` | what failed, and is not tried again |
+| `in-progress` | exists while containers are being replaced |
+| `dumps/` | the database before each migration (the newest `KEEP_DUMPS`) |
+| `deploy.log` | what happened. Never holds a secret |
 
 **Security properties:**
 - GitHub holds no SSH key and no credential for the server; the server only pulls public images.
+- An image whose origin is not proven never runs, and no option skips that. The agent does not install or update `cosign`; you do (`../README.md`).
 - CI can change which image runs, but not the agent, the compose file or the host configuration. Those change only by running `install.sh` on the server, which needs the owner's go-ahead.
 - Containers run read-only, with all capabilities dropped and `no-new-privileges`, bound to `127.0.0.1`, with memory, CPU and PID limits.
 - Root inside a container is the deploy user outside it, never the host's root. The limit of this protection is in DEPLOYMENT §8.
@@ -48,35 +69,31 @@ deploy/agent/install.sh
 
 ## Operate
 
-As the deploy user. In the commands below, `$C` is:
-
-```sh
-C="$HOME/vocuc/bin/vdocker compose -f $HOME/vocuc/prod/compose.yml --env-file $HOME/vocuc/prod/state.env"
-```
+As the deploy user. More, with explanations: [`../README.md`](../README.md).
 
 | Task | Command |
 |---|---|
 | Install or update the agent | `deploy/agent/install.sh` from a checkout |
-| Deploy now | `systemctl --user start vocuc-deploy.service` |
+| Deploy now | `systemctl --user start vocuc-deploy.service` (exit 1 if it failed) |
 | Logs | `journalctl --user -u vocuc-deploy -n 50` or `~/vocuc/prod/deploy.log` |
-| Status | `$C ps` |
-| Roll back by hand | set `VOCUC_WEB_IMAGE=ghcr.io/tengat232-hue/vocuc-web@sha256:<old>` in `state.env`, then `$C up -d --wait web` |
+| Status | `~/vocuc/bin/vdocker ps -a` |
+| Go back one release | `~/vocuc/bin/vocuc-deploy --rollback` |
 | Automatic deploys (off) | `systemctl --user enable --now vocuc-deploy.timer` turns them on; `systemctl --user disable --now vocuc-deploy.timer` turns them off |
-| Remove everything | `deploy/agent/uninstall.sh --purge` |
+| Stop everything, remove the agent | `deploy/agent/uninstall.sh`; with `--purge` also the configuration and its secrets. The database volume and the dumps always stay |
 
 Always use `~/vocuc/bin/vdocker`. Plain `docker` talks to the system engine, which runs as root.
 
-The GHCR package `vocuc-web` must be **public** so that the server can pull it without a token.
+The GHCR packages `vocuc-api` and `vocuc-web` must be **public** so that the server can pull them without a token.
 
 ## Moving the live site from the old root agent
 
-Each step needs the owner's go-ahead. The site is down for a few seconds between steps 2 and 3.
+Each step needs the owner's go-ahead. The site is down between steps 2 and 3, for as long as the first deploy takes.
 
-1. Finish the setup above, then download the image in advance: `~/vocuc/bin/vdocker pull ghcr.io/tengat232-hue/vocuc-web:main`.
+1. Finish the setup above and "First installation" in [`../README.md`](../README.md), up to the first deploy. Download the images in advance: `~/vocuc/bin/vdocker pull ghcr.io/tengat232-hue/vocuc-api:main`, and the same for `vocuc-web`.
 2. Stop the old container on the root engine:
    ```sh
    sudo docker compose -f /srv/vocuc-test/compose.yml --env-file /srv/vocuc-test/state.env stop
    ```
 3. Start the new one: `systemctl --user start vocuc-deploy.service`.
-4. Check the public site. **To go back:** `$C stop`, then the command of step 2 with `start` in place of `stop`.
+4. Check the public site. **To go back:** `~/vocuc/bin/vdocker stop vocuc-web-1 vocuc-worker-1 vocuc-api-1 vocuc-postgres-1`, then the command of step 2 with `start` in place of `stop`.
 5. After a few good days, remove the old agent as root: run `deploy/agent/uninstall.sh --purge` **from commit `a3c59aa`**, the last version that manages the root agent.
