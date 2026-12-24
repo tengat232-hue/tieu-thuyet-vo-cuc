@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/archtest", "crates/kernel", "crates/platform", "crates/server", "crates/modules/catalog", "crates/modules/stats"]
+members = ["crates/archtest", "crates/kernel", "crates/platform", "crates/server", "crates/modules/*"]
 
 [workspace.package]
 edition = "2024"
@@ -26,3 +26,16 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 uuid = { version = "1", features = ["v7", "serde"] }
 unicode-normalization = "0.1"
 proptest = "1"
+
+# Release 1 (PL-01). A crate takes them with `<name>.workspace = true`.
+argon2 = "0.5"
+hmac = "0.12"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+lettre = { version = "0.11", default-features = false, features = ["builder", "ring", "rustls", "smtp-transport", "tokio1", "tokio1-rustls", "webpki-roots"] }
+moka = { version = "0.12", features = ["future"] }
+quick-xml = "0.43"
+rand = "0.8"
+sha1 = "0.10"
+sha2 = "0.10"
+webp = { version = "0.3", default-features = false }
+zip = { version = "8", default-features = false, features = ["deflate"] }

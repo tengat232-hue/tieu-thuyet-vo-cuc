@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use platform::{Config, ConfigError, Mode, Secret};
 
-/// The M0 variable set (BACKEND §8 + this spec). Exact, in any order.
+/// The M0 variable set (BACKEND §8 + this spec), in any order. Later releases add more.
 const M0_VARIABLES: [&str; 13] = [
     "VOCUC_MODE",
     "VOCUC_BIND",
@@ -113,8 +113,8 @@ mod config {
     fn variables_const_is_exact() {
         let got: BTreeSet<&str> = Config::VARIABLES.iter().copied().collect();
         let want: BTreeSet<&str> = M0_VARIABLES.iter().copied().collect();
-        assert_eq!(got, want);
-        assert_eq!(Config::VARIABLES.len(), want.len(), "no duplicates");
+        assert!(got.is_superset(&want), "missing: {:?}", &want - &got);
+        assert_eq!(Config::VARIABLES.len(), got.len(), "no duplicates");
     }
 
     #[test]

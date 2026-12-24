@@ -5,7 +5,7 @@ Scope: [ROADMAP.md](ROADMAP.md) §3, unchanged. Maths: [ALGORITHMS-R1.md](ALGORI
 
 ## 1. The idea in short
 
-Release 1 is cut into **39 modules** with **172 acceptance tests**. (The first draft had 133 modules and 479 tests; the owner asked for fewer.)
+Release 1 is cut into **39 modules** with **175 acceptance tests**. (The first draft had 133 modules and 479 tests; the owner asked for fewer.)
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
 2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file.
@@ -43,7 +43,7 @@ A module starts as soon as its own dependencies are merged. If every module took
 - **Generated files** (`openapi.json`, `schema.ts`, `Cargo.lock`): after a conflict take `main` and generate again. Never merge them by hand.
 - **A signature is missing or wrong:** stop with `BLOCKED: contract`. The chief engineer changes the contract in a small pull request.
 - **A module is large:** build it part by part, in the order of the spec, one commit per part. If it does not fit one session, the next session continues on the same branch.
-- **A facade that is not built yet** returns `server.not_built`. `vocuc check --release` refuses a release while one exists.
+- **A facade that is not built yet** returns `server.not_built`. `scripts/check-release.py` refuses a release while one exists.
 
 ## 4. Changes to earlier documents
 

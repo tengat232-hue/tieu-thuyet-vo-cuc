@@ -1,0 +1,39 @@
+{
+  "module": "PL-01",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    {
+      "src": "acceptance_pl_01.rs",
+      "dest": "backend/crates/platform/tests/acceptance_pl_01.rs"
+    },
+    {
+      "src": "acceptance_pl_01_server.rs",
+      "dest": "backend/crates/server/tests/acceptance_pl_01_server.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_pl_01"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_pl_01_server"
+    }
+  ],
+  "tests": [
+    "lanes::urgent_starts_with_100k_waiting",
+    "lanes::heavy_at_most_one",
+    "coalesce::random_interleavings_lose_nothing",
+    "coalesce::uncommitted_request_is_not_missed",
+    "coalesce::rerun_keeps_fencing",
+    "parts::two_parts_of_one_crate",
+    "migrations::late_lower_number_runs",
+    "config::pairs_checked"
+  ],
+  "coder_must_add": [],
+  "allowed_protected_paths": []
+}

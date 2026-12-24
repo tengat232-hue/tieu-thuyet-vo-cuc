@@ -6,6 +6,8 @@
 //!
 //! Needs `VOCUC_TEST_DATABASE_URL` (via `platform::testing::TestDb`).
 #![allow(clippy::pedantic)]
+// `..Ports::default()` stands for the ports that Release 1 adds (PL-01).
+#![allow(clippy::needless_update)]
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -404,6 +406,7 @@ async fn attempt_with_failures(f: &Fixture, failed: &[(String, u16)]) -> (JobSta
     let port = Arc::new(ScriptedRevalidator::new(failed));
     let ports = Arc::new(Ports {
         page_revalidator: Arc::clone(&port) as Arc<dyn PageRevalidator>,
+        ..Ports::default()
     });
     let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
     // Retries are delayed at random; do not let a later worker pick this job up.
@@ -527,6 +530,7 @@ mod jobs {
             });
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&probe) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
             assert!(state.finished, "{state:?}");
@@ -571,6 +575,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&t.db, job_id, ports, registry.job_handlers()).await;
             assert!(state.finished && !state.dead, "state={state:?}");
@@ -649,6 +654,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let s1 = run_one_job(&t.db, j1, Arc::clone(&ports), registry.job_handlers()).await;
             let s2 = run_one_job(&t.db, j2, ports, registry.job_handlers()).await;
@@ -697,6 +703,7 @@ mod jobs {
             });
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&failing) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&t.db, job_id, ports, registry.job_handlers()).await;
             assert!(state.attempts >= 1);
@@ -738,6 +745,7 @@ mod jobs {
             });
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&failing) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&t.db, job_id, ports, registry.job_handlers()).await;
             assert_eq!(state.attempts, 1);
@@ -858,6 +866,7 @@ mod jobs {
             )]));
             let ports = Arc::new(Ports {
                 page_revalidator: failing as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let first = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
             assert!(!first.finished && !first.dead, "{first:?}");
@@ -871,6 +880,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let second = run_job_until(
                 &f.t.db,
@@ -928,6 +938,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
             assert!(state.finished && !state.dead, "{state:?}");
@@ -997,6 +1008,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&f.t.db, job_id, ports, f.registry.job_handlers()).await;
             assert!(state.finished && !state.dead, "{state:?}");
@@ -1105,6 +1117,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let state = run_one_job(&t.db, job_id, ports, registry.job_handlers()).await;
             assert!(state.finished && !state.dead);
@@ -1181,6 +1194,7 @@ mod jobs {
             let fake = Arc::new(FakeRevalidator::default());
             let ports = Arc::new(Ports {
                 page_revalidator: Arc::clone(&fake) as Arc<dyn PageRevalidator>,
+                ..Ports::default()
             });
             let token1 = CancellationToken::new();
             let w1 = tokio::spawn(run_worker_with_ports(
