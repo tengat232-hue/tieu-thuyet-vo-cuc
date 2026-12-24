@@ -70,7 +70,53 @@ Printed by `scripts/board.py`, never written here:
 | M0-23 | k6 scripts for L1–L6 | load | M0-16 | — | [M0-23](specs/M0-23.md) |
 | M0-24 | Run L1–L6 from outside the VPS; M0 report | load | M0-22, M0-23, IC-3, IC-4 | needs owner go-ahead for the run window + GitHub secret | [M0-24](specs/M0-24.md) |
 
-## Release 1 epics (split into modules just in time after IC-3, ADR-043)
+## Release 1 modules (order = priority)
+
+Plan, rules for parallel work and maths: [docs/RELEASE-1.md](../docs/RELEASE-1.md). All product modules wait for IC-3, directly or through another row; OP-01 waits only for M0-22.
+
+| ID | Title | Layer | Depends on | Note | Spec |
+|---|---|---|---|---|---|
+| PL-01 | Ground: crates, parts, settings, ports, job lanes | be | IC-3 | — | [PL-01](specs/PL-01.md) |
+| FE-01 | Frontend ground and basic components | fe | IC-3 | — | [FE-01](specs/FE-01.md) |
+| OP-01 | Production user, separate network, backups | ops | M0-22 | must finish before accounts open; needs owner go-ahead | [OP-01](specs/OP-01.md) |
+| CN-01 | Contracts 1: governance, accounts, media | be | PL-01 | — | [CN-01](specs/CN-01.md) |
+| PL-02 | Request protection: limits, cache, access, one effect per request | be | PL-01 | — | [PL-02](specs/PL-02.md) |
+| PL-03 | Adapters: mail, captcha, alerts, file store | be | PL-01 | — | [PL-03](specs/PL-03.md) |
+| CN-02 | Contracts 2: chapter blocks, catalog, library | be | CN-01 | — | [CN-02](specs/CN-02.md) |
+| ID-01 | Log in: passwords, sessions, owner account | be | CN-01, PL-02 | — | [ID-01](specs/ID-01.md) |
+| MD-01 | Covers: upload, process, serve | be | CN-01, PL-02, PL-03 | — | [MD-01](specs/MD-01.md) |
+| OP-02 | Alerts and nightly checks | be | PL-03 | — | [OP-02](specs/OP-02.md) |
+| CN-03 | Contracts 3: community, statistics, rankings, notifications, moderation, control room | be | CN-02 | — | [CN-03](specs/CN-03.md) |
+| CT-01 | Public catalog: genres, lists, story data | be | CN-02 | — | [CT-01](specs/CT-01.md) |
+| CT-04 | Hiding content and refreshing pages | be | CN-02 | — | [CT-04](specs/CT-04.md) |
+| ID-03 | Two-factor login, sanctions and the admin area | be | ID-01 | — | [ID-03](specs/ID-03.md) |
+| ID-02 | Register, new password, my account, leaving | be | ID-01, PL-03 | — | [ID-02](specs/ID-02.md) |
+| CM-02 | Ratings, follows and story counters | be | CN-03, PL-02 | — | [CM-02](specs/CM-02.md) |
+| CM-01 | Comments | be | CN-03, PL-02 | — | [CM-01](specs/CM-01.md) |
+| FE-02 | Page frame, session, story cards, chart and table | fe | CN-03, FE-01 | — | [FE-02](specs/FE-02.md) |
+| LB-01 | Bookshelf, progress, bookmarks | be | CN-03, PL-02 | — | [LB-01](specs/LB-01.md) |
+| UI-04 | Reader | fe | CN-03, FE-01 | — | [UI-04](specs/UI-04.md) |
+| CT-05 | Search and suggestions | be | CN-03, PL-02 | — | [CT-05](specs/CT-05.md) |
+| NT-01 | Notifications | be | CN-03, PL-02 | — | [NT-01](specs/NT-01.md) |
+| ST-02 | Readers online, Studio statistics, control room | be | CN-03, PL-02 | — | [ST-02](specs/ST-02.md) |
+| CT-02 | Studio stories: author, story, review state, milestones | be | CM-02, CT-01 | — | [CT-02](specs/CT-02.md) |
+| CT-03 | Writing: chapters, drafts, publishing, paragraph ids | be | CM-02 | — | [CT-03](specs/CT-03.md) |
+| OP-03 | Edge: shared page cache, limits, CDN | ops | CT-04, FE-02 | the server change needs owner go-ahead | [OP-03](specs/OP-03.md) |
+| ST-01 | Trusted reads, rankings, unusual traffic | be | CM-02, LB-01 | — | [ST-01](specs/ST-01.md) |
+| UI-01 | Home and rankings | fe | FE-02 | — | [UI-01](specs/UI-01.md) |
+| UI-02 | Genres and search | fe | FE-02 | — | [UI-02](specs/UI-02.md) |
+| UI-03 | Story page, thread, buttons, author page | fe | FE-02 | — | [UI-03](specs/UI-03.md) |
+| UI-05 | Comments in all places | fe | FE-02, UI-04 | — | [UI-05](specs/UI-05.md) |
+| UI-06 | Bookshelf and notifications | fe | FE-02 | — | [UI-06](specs/UI-06.md) |
+| UI-07 | Account pages and legal pages | fe | FE-02 | — | [UI-07](specs/UI-07.md) |
+| UI-08 | Studio: stories, chapters, statistics | fe | FE-02 | — | [UI-08](specs/UI-08.md) |
+| UI-09 | Studio: editor and publishing | fe | FE-02 | — | [UI-09](specs/UI-09.md) |
+| UI-10 | Staff: queue, control room, admin | fe | FE-02 | — | [UI-10](specs/UI-10.md) |
+| MO-01 | Moderation: reports, queue, decisions, sanctions | be | CM-01, CT-02, CT-04, ID-03, PL-03 | — | [MO-01](specs/MO-01.md) |
+| IC-5 | Final check of Release 1: all flows and the load test | e2e | CT-03, CT-05, ID-02, MD-01, MO-01, NT-01, OP-01, OP-02, OP-03, ST-01, ST-02, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10 | needs owner go-ahead for the load test | [IC-5](specs/IC-5.md) |
+| MD-02 | Import and export of files | be | CT-03, UI-08 | can move to a later release | [MD-02](specs/MD-02.md) |
+
+## Release 1 epics (ADR-043; split into the modules above on 2026-12-24)
 
 | Epic | Prefix | Depends on | Content (details: reports/02-architecture-gap-review.md G5) |
 |---|---|---|---|
