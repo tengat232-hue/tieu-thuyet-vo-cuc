@@ -144,7 +144,11 @@ pub async fn list_stories(
         Ok(stories) => {
             let items = stories.into_iter().map(ListedStoryDto::from).collect();
             let cache = "public, s-maxage=60, stale-while-revalidate=300";
-            ([(header::CACHE_CONTROL, cache)], Json(StoryListDto { items })).into_response()
+            (
+                [(header::CACHE_CONTROL, cache)],
+                Json(StoryListDto { items }),
+            )
+                .into_response()
         }
         Err(err) => error_response(&err, &request_id),
     }

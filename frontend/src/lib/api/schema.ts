@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_stories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stories/{slug}": {
         parameters: {
             query?: never;
@@ -94,6 +110,18 @@ export interface components {
             publishedAt: string;
             title: string;
         };
+        ListedStoryDto: {
+            author: components["schemas"]["AuthorDto"];
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastChapterAt: string;
+            progress: string;
+            /** Format: int32 */
+            publishedChapterCount: number;
+            slug: string;
+            title: string;
+        };
         ReadRequest: {
             /** Format: uuid */
             chapterId: string;
@@ -123,6 +151,9 @@ export interface components {
             title: string;
             /** Format: int64 */
             wordCount: number;
+        };
+        StoryListDto: {
+            items: components["schemas"]["ListedStoryDto"][];
         };
     };
     responses: never;
@@ -174,6 +205,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_stories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public stories updated last, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryListDto"];
+                };
             };
         };
     };

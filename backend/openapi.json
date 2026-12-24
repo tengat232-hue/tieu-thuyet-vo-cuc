@@ -40,6 +40,24 @@
         }
       }
     },
+    "/api/v1/stories": {
+      "get": {
+        "tags": [],
+        "operationId": "list_stories",
+        "responses": {
+          "200": {
+            "description": "The public stories updated last, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stories/{slug}": {
       "get": {
         "tags": [],
@@ -247,6 +265,45 @@
           }
         }
       },
+      "ListedStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "author",
+          "progress",
+          "publishedChapterCount",
+          "lastChapterAt"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/AuthorDto"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastChapterAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "progress": {
+            "type": "string"
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "ReadRequest": {
         "type": "object",
         "required": [
@@ -329,6 +386,20 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "StoryListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedStoryDto"
+            }
           }
         }
       }
