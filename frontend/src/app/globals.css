@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
 
 @theme {
   --color-paper: #f3efe6;
@@ -13,7 +14,27 @@
 }
 
 body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--c-page);
+  color: var(--c-text);
   font-family: var(--font-ui);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-action);
+  outline-offset: 2px;
+}
+
+/* A window is open: the page behind does not scroll. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }

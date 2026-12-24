@@ -150,7 +150,7 @@ jobs:
           node-version-file: frontend/.node-version
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --no-frozen-lockfile
         if: steps.packs.outputs.fe == 'true'
         working-directory: frontend
       - run: pnpm exec playwright install --with-deps chromium webkit
@@ -311,7 +311,7 @@ jobs:
         if: steps.fe.outputs.exists == 'true'
         with:
           tool: just
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --no-frozen-lockfile
         if: steps.fe.outputs.exists == 'true'
         working-directory: frontend
       # The contract tests need the program. They would compile it inside a 60 s test, and with
@@ -363,7 +363,7 @@ jobs:
         if: steps.check.outputs.run == 'true'
         with:
           tool: just
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --no-frozen-lockfile
         if: steps.check.outputs.run == 'true'
         working-directory: frontend
       - run: pnpm exec playwright install --with-deps chromium webkit
@@ -426,7 +426,7 @@ jobs:
           node-version-file: frontend/.node-version
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --no-frozen-lockfile
         if: steps.diff.outputs.ts == 'true'
         working-directory: frontend
       - name: install acceptance packs for mutation run

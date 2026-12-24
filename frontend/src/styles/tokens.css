@@ -1,0 +1,77 @@
+/* Colours of the three themes (FE-01). */
+:root {
+  --c-page: #f3efe6;
+  --c-surface: #ffffff;
+  --c-subtle: #e6efee;
+  --c-inverse: #0b2230;
+  --c-text: #14181b;
+  --c-text-2: #5b5647;
+  --c-link: #0b5a68;
+  --c-accent: #7a5f18;
+  --c-action: #0b5a68;
+  --c-action-strong: #084550;
+  --c-on-action: #ffffff;
+  --c-on-inverse: #f3efe6;
+  --c-line: #d8d2c2;
+  --c-line-input: #7d7868;
+  --c-danger: #b42318;
+  --c-success: #1b6e43;
+}
+
+:root[data-theme="sepia"] {
+  --c-page: #f4ecd8;
+  --c-surface: #fbf5e6;
+  --c-subtle: #eadfc4;
+  --c-inverse: #3b2f20;
+  --c-text: #3b2f20;
+  --c-text-2: #5c4b37;
+  --c-link: #0b5a68;
+  --c-accent: #6f5615;
+  --c-action: #0b5a68;
+  --c-action-strong: #084550;
+  --c-on-action: #ffffff;
+  --c-on-inverse: #f4ecd8;
+  --c-line: #d9cba8;
+  --c-line-input: #7f6f55;
+  --c-danger: #a11f15;
+  --c-success: #1b6239;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --c-page: #14181b;
+  --c-surface: #1d2327;
+  --c-subtle: #263037;
+  --c-inverse: #d6d3cc;
+  --c-text: #d6d3cc;
+  --c-text-2: #a3acb1;
+  --c-link: #6fc3cb;
+  --c-accent: #e8c766;
+  --c-action: #5fb8c0;
+  --c-action-strong: #8ad0d6;
+  --c-on-action: #0b2230;
+  --c-on-inverse: #14181b;
+  --c-line: #333c42;
+  --c-line-input: #74828a;
+  --c-danger: #ff9a8f;
+  --c-success: #7ccb9c;
+}
+
+@theme inline {
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-subtle: var(--c-subtle);
+  --color-inverse: var(--c-inverse);
+  --color-text: var(--c-text);
+  --color-text-2: var(--c-text-2);
+  --color-link: var(--c-link);
+  --color-accent: var(--c-accent);
+  --color-action: var(--c-action);
+  --color-action-strong: var(--c-action-strong);
+  --color-on-action: var(--c-on-action);
+  --color-on-inverse: var(--c-on-inverse);
+  --color-line: var(--c-line);
+  --color-line-input: var(--c-line-input);
+  --color-danger: var(--c-danger);
+  --color-success: var(--c-success);
+}
