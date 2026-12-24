@@ -1,4 +1,6 @@
 //! Coder's own tests (M0-18): failures of `catalog.revalidate_pages` that the pack does not cover.
+// `..Ports::default()` stands for the ports that Release 1 adds (PL-01).
+#![allow(clippy::needless_update)]
 
 use std::io::Write;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -73,6 +75,7 @@ async fn attempt(t: &TestDb, port: Arc<Port>, payload: Value) -> Outcome {
         t.db.clone(),
         Arc::new(Ports {
             page_revalidator: port,
+            ..Ports::default()
         }),
         Registry::build(&[catalog::module()])
             .expect("registry")

@@ -143,9 +143,9 @@ All documented in `deploy/env.example`; none have production defaults for secret
 | `VOCUC_DATABASE_URL`, `VOCUC_DATABASE_MIGRATOR_URL` | app and migration roles |
 | `VOCUC_PUBLIC_ORIGIN` | e.g. `https://thuvienvocuc.duckdns.org`; used for CSRF origin check and links in emails |
 | `VOCUC_TRUSTED_PROXY` | nginx address allowed to set `X-Real-IP` |
-| `VOCUC_SESSION_KEY`, `VOCUC_TOTP_ENC_KEY` | secrets (32 bytes, base64) |
+| `VOCUC_COOKIE_KEY`, `VOCUC_MFA_KEY` | secrets (32 bytes, 64 hexadecimal digits): signed cookies, 2FA secrets |
 | `VOCUC_SMTP_URL`, `VOCUC_MAIL_FROM` | email |
-| `VOCUC_TURNSTILE_SECRET` | captcha (empty = disabled, test/dev only) |
+| `VOCUC_TURNSTILE_SECRET` | captcha (empty = accepts everybody on `localhost`, refuses everybody elsewhere) |
 | `VOCUC_MEDIA_DIR`, `VOCUC_MEDIA_PUBLIC_BASE` | storage |
 | `VOCUC_REVALIDATE_URL`, `VOCUC_REVALIDATE_SECRET` | Next.js revalidation |
 | `VOCUC_CF_ZONE_ID`, `VOCUC_CF_API_TOKEN` | CDN purge (empty = no CDN, test site) |
