@@ -1,0 +1,1 @@
+IC-2 | Checkpoint: Next.js renders from the real API and serves from ISR | PR #291 | reports/IC-2.md | provides: frontend/e2e-stack/ (Playwright against the whole M0-20 stack: content, page cache, cookies, beacon)
