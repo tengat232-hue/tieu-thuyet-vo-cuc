@@ -102,7 +102,7 @@ struct PublishStoryRow {
 const VISIBLE_STORY: &str =
     "s.review_state = 'approved' and s.published_chapter_count > 0 and s.deleted_at is null";
 
-fn db_err(e: sqlx::Error) -> AppError {
+pub(crate) fn db_err(e: sqlx::Error) -> AppError {
     AppError::internal(anyhow::Error::from(e))
 }
 
@@ -335,6 +335,7 @@ pub const fn module() -> ModuleDef {
     }
 }
 
+pub use crate::app::add_story::{AddedStory, NewStory, add_story};
 pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test_data};
 pub mod events {
     use kernel::{ChapterId, Event, StoryId, UserId};
@@ -393,6 +394,21 @@ pub async fn publish_new_chapter_with_event(
     let Some(row) = row.filter(|r| r.visible) else {
         return Err(AppError::not_found("catalog.story_not_found"));
     };
+    let author = UserId::from_uuid(row.author_id);
+    append_chapter(conn, ctx, registry, story, author, title, &content).await
+}
+
+/// Number, store and announce one more chapter. The caller has validated the content, holds
+/// the story row and knows that readers may see the story: nothing here checks that.
+pub(crate) async fn append_chapter(
+    conn: &mut PgConnection,
+    ctx: &kernel::Ctx,
+    registry: &platform::Registry,
+    story: StoryId,
+    author_id: UserId,
+    title: &str,
+    content: &BlockDocument,
+) -> Result<(ChapterRef, Uuid), AppError> {
     let next: i32 = sqlx::query_scalar(
         "select coalesce(max(number), 0) + 1 from catalog.chapters where story_id = $1",
     )
@@ -426,9 +442,9 @@ pub async fn publish_new_chapter_with_event(
     )
     .bind(revision_id.as_uuid())
     .bind(chapter_id.as_uuid())
-    .bind(serde_json::to_value(&content).map_err(|e| AppError::internal(e.into()))?)
+    .bind(serde_json::to_value(content).map_err(|e| AppError::internal(e.into()))?)
     .bind(i32::try_from(words).unwrap_or(i32::MAX))
-    .bind(row.author_id)
+    .bind(author_id.as_uuid())
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
@@ -447,7 +463,7 @@ pub async fn publish_new_chapter_with_event(
         story_id: story,
         chapter_id,
         number,
-        author_id: UserId::from_uuid(row.author_id),
+        author_id,
     };
     let event_id = platform::emit(conn, registry, &kernel::FixedClock::new(ctx.now), &event)
         .await
