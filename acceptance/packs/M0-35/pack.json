@@ -1,0 +1,42 @@
+{
+  "module": "M0-35",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "acceptance_m0_35.rs", "dest": "backend/crates/modules/catalog/tests/acceptance_m0_35.rs" },
+    { "src": "acceptance_m0_35.test.tsx", "dest": "frontend/src/lib/acceptance_m0_35.test.tsx" },
+    { "src": "acceptance_m0_35.spec.ts", "dest": "frontend/e2e-packs/acceptance_m0_35.spec.ts" }
+  ],
+  "suites": [
+    { "runner": "cargo", "package": "catalog", "test_target": "acceptance_m0_35" },
+    { "runner": "vitest", "cwd": "frontend", "test_files": ["src/lib/acceptance_m0_35.test.tsx"] },
+    { "runner": "playwright", "cwd": "frontend", "config": "e2e-packs/pages.config.ts", "test_files": ["acceptance_m0_35.spec.ts"] }
+  ],
+  "tests": [
+    "newest::exact_answer",
+    "newest::no_story_is_an_empty_list",
+    "newest::only_public_stories",
+    "newest::newest_first_and_ties_by_id",
+    "newest::twenty_at_most_whatever_is_asked",
+    "newest::reads_only_what_it_shows",
+    "newest::openapi_has_the_path",
+    "home-page > lists_the_stories_in_order",
+    "home-page > texts_stay_plain_text",
+    "home-page > cached_60s_with_both_tags",
+    "home-page > empty_list_says_so",
+    "home-page > every_failure_still_gives_a_page",
+    "home > lists_stories_and_links_work",
+    "home > second_request_cached",
+    "home > both_tags_refetch",
+    "home > survives_a_broken_api",
+    "home > cookie_never_forwarded",
+    "home > almost_no_first_party_js",
+    "home > fits_a_phone"
+  ],
+  "coder_must_add": [
+    "catalog::api::{ListedStory, newest_stories}; GET /stories in catalog's routes and openapi",
+    "backend/openapi.json and frontend/src/lib/api/schema.ts generated again",
+    "frontend/src/app/page.tsx: async default export without parameters"
+  ],
+  "allowed_protected_paths": []
+}
