@@ -1,0 +1,1 @@
+IC-3 | Checkpoint: publish → event → revalidate → warm → new chapter visible, one render | PR #294 | reports/IC-3.md | provides: frontend/e2e-stack/ic3.test.ts (Vitest against the M0-20 stack behind the M0-21 nginx: publish, refresh, warm-up, takedown, render counts)
