@@ -173,9 +173,9 @@ Use `~/vocuc/bin/vdocker`, never plain `docker`: that is another engine, which r
 | `not enough disk space for a dump` | free some space. Never by deleting volumes |
 | `the live .env is not in use`, `the live compose.yml is not in use` | the site runs with the last good copy. Correct the file, and deploy again |
 | `… is marked as bad` | the release failed, or somebody went back from it. Fix it with a new release |
-| `manual action needed` | the site may be down. Look at `vdocker ps -a` and the logs of the container that is not healthy. If you corrected something: start the deploy again. Else ask for help, with the last 50 lines of the log |
+| `manual action needed` | the site may be down. Look at `vdocker ps -a` and the logs of the container that is not healthy. If you corrected something: start the deploy again. Else ask for help, with the last 50 lines of `deploy.log` |
 
-Passwords are never in these logs, so you may send them to somebody. That is why the agent does not show messages of Compose. To see one yourself (**do not send it to anybody**: it can hold a password):
+Passwords are never in `deploy.log` and in the journal of the agent, so you may send those to somebody. That is why the agent does not show messages of Compose. To see one yourself (**do not send it to anybody**: it can hold a password):
 
 ```sh
 cd ~/vocuc/prod && ~/vocuc/bin/vdocker compose -p vocuc -f compose.yml --env-file .env --env-file .candidate.env config --quiet

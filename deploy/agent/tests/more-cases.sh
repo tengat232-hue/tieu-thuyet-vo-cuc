@@ -56,7 +56,7 @@ ok
 
 reset a_success_forgets_what_failed_before
 installed; publish 1 1; keep good; deployed; echo "WEB_PORT=4001" >> "$P/.env"; keep second; breaks "up web"; refused; breaks ""
-live good good; deploy || true; runs 1; echo "WEB_PORT=4002" >> "$P/.env"; deployed; live second second; deployed; runs_with second second
+live good good; deployed; runs 1; echo "WEB_PORT=4002" >> "$P/.env"; deployed; live second second; deployed; runs_with second second
 ok
 
 reset clean_up_does_not_keep_a_release_somebody_left
