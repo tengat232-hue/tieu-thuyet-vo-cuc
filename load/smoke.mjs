@@ -84,7 +84,7 @@ async function publish(slug, folder) {
   const file = path.join(folder, "chapter.txt");
   fs.writeFileSync(file, "Chương thử tải. ".repeat(500));
   const stdin = fs.openSync(file, "r");
-  const args = ["publish", "--story", slug, "--title", "Chương thử tải", "--file", "/dev/stdin"];
+  const args = ["publish", "--story", slug, "--title", "Chương thử tải", "--file", "-"];
   const { code } = await run([...VOCUC, ...args], { stdin });
   fs.closeSync(stdin);
   return code === 0;
