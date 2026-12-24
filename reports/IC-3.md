@@ -1,13 +1,14 @@
 # IC-3 — Checkpoint: publish → event → revalidate → warm → new chapter visible, one render
 
-- Status: PASS, with one gap: the CI log does not show the measured timeline or the render counts (see "Run for real")
+- Status: BLOCKED: the setup of the suite failed in the second of two CI runs, and the CI log does not show why (see "The failed run")
 - Agent: claude-coder-ic-3 / Claude Opus 5.6
 - Date: 2026-12-24
-- Branch / commit: `module/ic-3-publish-visible` @ `0d64d56` (installed pack), tested by CI together with `main` @ `addccdc` — [CI run](https://github.com/tengat232-hue/tieu-thuyet-vo-cuc/actions/runs/51489476761). The later commit only adds this report and the done line; the result of its run is in PR #294.
+- Branch / commit: `module/ic-3-publish-visible` @ `0d64d56` (installed pack), tested by CI together with `main` @ `addccdc` — [CI run](https://github.com/tengat232-hue/tieu-thuyet-vo-cuc/actions/runs/51489476761). Commit `ea0bffc` only added this report and the done line, and its [CI run](https://github.com/tengat232-hue/tieu-thuyet-vo-cuc/actions/runs/51493858926) failed. The result of the run on the last commit is in PR #294.
 
 ## Summary
-- The checkpoint passes, 9 of 9 tests, on the first run. A chapter published with `vocuc publish` appears on the story page through nginx within the 10 s limit, and is rendered once.
-- No product code was added and no finished module had to change.
+- Run 1 (`0d64d56`): 9 of 9 tests passed. A chapter published with `vocuc publish` appears on the story page through nginx within the 10 s limit, and is rendered once.
+- Run 2 (`ea0bffc`, same code and tests): 0 of 9. The setup failed and every test was skipped. The cause is unknown.
+- No product code was added and no finished module was changed.
 - The tests check the times and render counts against limits, but the exact values are not in the CI log.
 
 ## Interface (the only section future agents read — keep it exact)
@@ -19,6 +20,8 @@ frontend/e2e-stack/ic3.test.ts, ic3.config.ts   Vitest suite: the whole stack of
 ```
 
 ## Acceptance criteria → tests
+Results of run 1. In run 2 none of these tests ran.
+
 | # | Criterion (short) | Test name(s) | Result |
 |---|---|---|---|
 | 1 | Visible on the story page within 10 s; its page returns 200 after an earlier 404 | `ic3 > visible_within_10s`, `ic3 > early_404_replaced` | pass |
@@ -42,10 +45,10 @@ Everything ran in GitHub CI. Nothing was run locally: the pack needs Docker and 
 | 7 | Mutation | CI mutation jobs | both skipped themselves: no Rust and no `frontend/src` file changed |
 | 8 | Commands via `just` recipes | `just up-full` | the pack starts the stack with it |
 | 9 | Scope | `git diff --stat origin/main` | below |
-| 10 | CI green | CI run above | 12 of 12 checks green @ `0d64d56`; required again on the final commit before the PR is marked ready |
+| 10 | CI green | CI runs above | **not met**: 12 of 12 checks green @ `0d64d56`, 11 of 12 @ `ea0bffc` (`acceptance` red, only IC-3 failed) |
 
 ### Run for real
-All the output of the IC-3 suite in the CI log, without the install lines:
+All the output of the IC-3 suite in the CI log of run 1, without the install lines:
 ```
 02:37:40 $ (cd frontend && pnpm exec vitest run --reporter=json --outputFile=<tmp>/vitest-results.json --config e2e-stack/ic3.config.ts)
 02:41:21 JSON report written to <tmp>/vitest-results.json
@@ -75,6 +78,19 @@ test ic3 > no_dead_jobs ... ok
 | Renders after a publish in the 100-chapter story, all 101 pages requested again | 2 or 3; the log does not show which |
 | `catalog.revalidate_pages` jobs at the end | exactly 4, and no job of any kind dead or with an error |
 
+### The failed run
+All the output of the IC-3 suite in run 2, without the install lines; the other eight tests have the same line:
+```
+02:50:57 $ (cd frontend && pnpm exec vitest run --reporter=json --outputFile=<tmp>/vitest-results.json --config e2e-stack/ic3.config.ts)
+02:52:24 JSON report written to <tmp>/vitest-results.json
+test ic3 > visible_within_10s ... skipped
+== IC-3: 0/9 acceptance tests passed
+  - IC-3: the suite did not build or run
+```
+- Vitest listed all nine tests and skipped them, so I conclude that `beforeAll` threw. It builds the images, starts the stack, seeds two stories and starts nginx. The log does not show which step failed: no error text was printed, and `packs.py` does not keep the JSON report.
+- One known difference: the done line adds IC-3 to the finished modules, so it ran directly after IC-2. In run 1 it ran last, after M0-20 and M0-21. Whether the order matters is not shown. The pack also passed once alone, on the chief engineer's branch `verify/ic-3-early`.
+- No other pack failed in run 2.
+
 **Scope**
 ```
  frontend/e2e-stack/ic3.config.ts |   8 ++
@@ -84,8 +100,8 @@ test ic3 > no_dead_jobs ... ok
 plus this report and `work/done/IC-3.md`. The two files are byte for byte those of the pack.
 
 ## Out-of-scope findings
-- **The console output of Vitest packs is lost in CI** (`scripts/acceptance/packs.py`, `run_vitest`: `--reporter=json` only). Besides the missing timeline, a failure of this pack would come without the container logs it tries to print. Adding a second reporter that prints to the console should fix it; I did not try it.
+- **The console output of Vitest packs is lost in CI** (`scripts/acceptance/packs.py`, `run_vitest`: `--reporter=json` only). It hides the timeline, and in run 2 it hid the error of the setup and the container logs. Adding a second reporter that prints to the console should fix it; I did not try it.
 
 ## Remaining risks
 - How close a publish comes to the 10 s limit is unknown until the timeline is visible.
-- The suite ran once on this commit. One run does not show whether the timing is stable.
+- Until the setup failure is explained, merging this PR could make the `acceptance` job fail for other pull requests: the done line adds this pack to every run.
