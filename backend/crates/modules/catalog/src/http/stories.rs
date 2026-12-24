@@ -1,4 +1,4 @@
-//! `GET /stories/{slug}` (M0-08).
+//! `GET /stories` (M0-35) and `GET /stories/{slug}` (M0-08).
 
 use std::collections::BTreeMap;
 
@@ -13,13 +13,25 @@ use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::{PublicStory, StoryProgress};
+use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress, db_err, newest_stories};
+
+/// How many stories `GET /stories` gives. The reader cannot ask for another number.
+const NEWEST: u32 = 20;
 
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthorDto {
     pub user_id: Uuid,
     pub pen_name: String,
+}
+
+impl From<AuthorRef> for AuthorDto {
+    fn from(a: AuthorRef) -> Self {
+        Self {
+            user_id: a.user_id.as_uuid(),
+            pen_name: a.pen_name,
+        }
+    }
 }
 
 #[derive(Serialize, ToSchema)]
@@ -55,10 +67,7 @@ impl From<PublicStory> for StoryDto {
             slug: s.slug,
             title: s.title,
             synopsis: s.synopsis,
-            author: AuthorDto {
-                user_id: s.author.user_id.as_uuid(),
-                pen_name: s.author.pen_name,
-            },
+            author: s.author.into(),
             progress: s.progress,
             published_chapter_count: s.published_chapter_count,
             word_count: s.word_count,
@@ -76,11 +85,73 @@ impl From<PublicStory> for StoryDto {
     }
 }
 
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedStoryDto {
+    pub id: Uuid,
+    pub slug: String,
+    pub title: String,
+    pub author: AuthorDto,
+    #[schema(value_type = String)]
+    pub progress: StoryProgress,
+    pub published_chapter_count: u32,
+    #[schema(value_type = String, format = DateTime)]
+    pub last_chapter_at: Timestamp,
+}
+
+impl From<ListedStory> for ListedStoryDto {
+    fn from(s: ListedStory) -> Self {
+        Self {
+            id: s.id.as_uuid(),
+            slug: s.slug,
+            title: s.title,
+            author: s.author.into(),
+            progress: s.progress,
+            published_chapter_count: s.published_chapter_count,
+            last_chapter_at: s.last_chapter_at,
+        }
+    }
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct StoryListDto {
+    pub items: Vec<ListedStoryDto>,
+}
+
 pub(crate) fn valid_slug(slug: &str) -> bool {
     (1..=80).contains(&slug.len())
         && slug
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/stories",
+    responses(
+        (status = 200, description = "The public stories updated last, newest first", body = StoryListDto)
+    )
+)]
+pub async fn list_stories(
+    State(state): State<AppState>,
+    axum::Extension(request_id): axum::Extension<RequestId>,
+) -> Response {
+    let listed = async {
+        let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+        newest_stories(&mut conn, NEWEST).await
+    };
+    match listed.await {
+        Ok(stories) => {
+            let items = stories.into_iter().map(ListedStoryDto::from).collect();
+            let cache = "public, s-maxage=60, stale-while-revalidate=300";
+            (
+                [(header::CACHE_CONTROL, cache)],
+                Json(StoryListDto { items }),
+            )
+                .into_response()
+        }
+        Err(err) => error_response(&err, &request_id),
+    }
 }
 
 #[utoipa::path(
@@ -133,8 +204,8 @@ pub async fn get_story(
 
 #[derive(utoipa::OpenApi)]
 #[openapi(
-    paths(get_story),
-    components(schemas(StoryDto, AuthorDto, ChapterItemDto))
+    paths(list_stories, get_story),
+    components(schemas(StoryListDto, ListedStoryDto, StoryDto, AuthorDto, ChapterItemDto))
 )]
 struct StoryApi;
 

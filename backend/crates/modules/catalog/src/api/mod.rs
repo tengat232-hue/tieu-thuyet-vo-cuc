@@ -45,6 +45,18 @@ pub struct PublicStory {
     pub chapters: Vec<ChapterListItem>,
 }
 
+/// One row of [`newest_stories`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedStory {
+    pub id: StoryId,
+    pub slug: String,
+    pub title: String,
+    pub author: AuthorRef,
+    pub progress: StoryProgress,
+    pub published_chapter_count: u32,
+    pub last_chapter_at: Timestamp,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublicChapter {
     pub id: ChapterId,
@@ -180,6 +192,57 @@ pub async fn public_story_by_slug(
         last_chapter_at: row.last_chapter_at.map_or_else(Timestamp::now, ts),
         chapters,
     }))
+}
+
+/// The public stories updated last, newest first; equal times by id, descending (M0-35).
+///
+/// The inner query stops after `limit` rows of `stories_visible_recent_idx`, before the join.
+/// That index puts null first, hence `is not null`.
+pub async fn newest_stories(
+    conn: &mut PgConnection,
+    limit: u32,
+) -> Result<Vec<ListedStory>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: Uuid,
+        slug: String,
+        title: String,
+        author_id: Uuid,
+        pen_name: String,
+        progress: StoryProgress,
+        published_chapter_count: i32,
+        last_chapter_at: OffsetDateTime,
+    }
+    let rows: Vec<Row> = sqlx::query_as(&format!(
+        "select n.id, n.slug, n.title, n.author_id, a.pen_name::text as pen_name, \
+         n.progress, n.published_chapter_count, n.last_chapter_at \
+         from (select s.id, s.slug::text as slug, s.title, s.author_id, s.progress, \
+                 s.published_chapter_count, s.last_chapter_at \
+               from catalog.stories s \
+               where {VISIBLE_STORY} and s.last_chapter_at is not null \
+               order by s.last_chapter_at desc, s.id desc limit $1) n \
+         join catalog.author_profiles a on a.user_id = n.author_id \
+         order by n.last_chapter_at desc, n.id desc"
+    ))
+    .bind(i64::from(limit))
+    .fetch_all(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| ListedStory {
+            id: StoryId::from_uuid(r.id),
+            slug: r.slug,
+            title: r.title,
+            author: AuthorRef {
+                user_id: UserId::from_uuid(r.author_id),
+                pen_name: r.pen_name,
+            },
+            progress: r.progress,
+            published_chapter_count: u32::try_from(r.published_chapter_count).unwrap_or(0),
+            last_chapter_at: ts(r.last_chapter_at),
+        })
+        .collect())
 }
 
 pub async fn public_chapter(

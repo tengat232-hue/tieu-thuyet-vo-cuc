@@ -1,24 +1,57 @@
-// M0-13 skeleton home. Owner asked to see the brand language early so
-// aesthetics can be iterated: paper, sea-teal, gold, serif display.
-// Real screens arrive in M0-15/16 and Release 1 (E13/E14).
-export default function Home() {
+import { getNewestStories } from "../lib/data/home";
+
+/** Until UI-01 (Release 1) brings the real home page: the brand and the newest stories. */
+export default async function Home() {
+  const stories = await getNewestStories();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center px-6 text-center">
-      <p className="font-mono text-xs tracking-[0.35em] text-sea uppercase">
-        Thư viện truyện Việt
-      </p>
-      <h1 className="font-display mt-6 text-6xl leading-none text-navy sm:text-7xl">
-        Tiểu Thuyết <em className="text-gold-deep italic">Vô Cực</em>
-      </h1>
-      <div className="mt-8 flex items-center gap-3" aria-hidden>
-        <span className="h-px w-16 bg-gold" />
-        <span className="text-gold">∞</span>
-        <span className="h-px w-16 bg-gold" />
-      </div>
-      <p className="mt-8 max-w-md text-base leading-relaxed text-ink/70">
-        Đọc và đăng truyện tiếng Việt, miễn phí. Nền tảng đang được dựng
-        từng module một — trang này là khung đầu tiên.
-      </p>
+    <main className="mx-auto max-w-3xl px-6 pt-16 pb-24 sm:pt-24">
+      <header className="flex flex-col items-center text-center">
+        <p className="font-mono text-xs tracking-[0.35em] text-sea uppercase">
+          Thư viện truyện Việt
+        </p>
+        <h1 className="font-display mt-6 text-6xl leading-none text-navy sm:text-7xl">
+          Tiểu Thuyết <em className="text-gold-deep italic">Vô Cực</em>
+        </h1>
+        <div className="mt-8 flex items-center gap-3" aria-hidden>
+          <span className="h-px w-16 bg-gold" />
+          <span className="text-gold">∞</span>
+          <span className="h-px w-16 bg-gold" />
+        </div>
+        <p className="mt-8 max-w-md text-base leading-relaxed text-ink/70">
+          Đọc và đăng truyện tiếng Việt, miễn phí.
+        </p>
+      </header>
+
+      <section className="mt-16 sm:mt-20" aria-labelledby="newest">
+        <h2 id="newest" className="font-display text-3xl text-navy">
+          Truyện mới cập nhật
+        </h2>
+        {stories?.length ? (
+          <ul className="mt-5 divide-y divide-navy/15 border-y border-navy/15">
+            {stories.map(({ id, slug, title, author, publishedChapterCount }) => (
+              // The link covers its whole row, but its name is only the title.
+              <li key={id} className="group relative py-4">
+                <a
+                  href={`/truyen/${slug}`}
+                  className="font-display text-2xl leading-snug wrap-anywhere text-navy decoration-gold decoration-1 underline-offset-4 outline-none group-hover:text-sea group-hover:underline after:absolute after:-inset-x-3 after:inset-y-0 group-hover:after:bg-navy/5 focus-visible:after:outline-2 focus-visible:after:outline-sea"
+                >
+                  {title}
+                </a>
+                <p className="mt-1 flex justify-between gap-6 text-sm">
+                  <span className="min-w-0 wrap-anywhere text-ink/70">{author.penName}</span>{" "}
+                  <span className="shrink-0 text-sea tabular-nums">{`${publishedChapterCount} chương`}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-5 border-y border-navy/15 py-10 text-center leading-relaxed text-balance text-ink/70">
+            {stories
+              ? "Chưa có truyện nào."
+              : "Danh sách truyện tạm thời chưa tải được. Vui lòng thử lại sau ít phút."}
+          </p>
+        )}
+      </section>
     </main>
   );
 }
