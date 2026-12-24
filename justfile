@@ -103,6 +103,20 @@ images:
     docker build --platform linux/arm64 -t vocuc-api:local backend
     docker build --platform linux/arm64 -t vocuc-web:local frontend
 
+compose_full := "docker compose -f deploy/compose.yml --env-file .env.full"
+
+# Full production-shaped stack (M0-20): postgres, migrate, then all healthy.
+up-full:
+    {{compose_full}} up -d --wait postgres
+    {{compose_full}} --profile tools run --rm migrate
+    {{compose_full}} up -d --wait
+
+down-full:
+    {{compose_full}} down
+
+ps:
+    {{compose_full}} ps
+
 # Every load scenario with 5 users for 30 s against the stack of `just up-full` on this machine (load/README.md).
 load-smoke:
     node load/smoke.mjs

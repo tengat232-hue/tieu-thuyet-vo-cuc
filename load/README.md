@@ -74,6 +74,9 @@ Runs every script with 5 users for 30 s against the stack on this machine (`just
 failed and that every sample has its endpoint. It needs k6 and Node 24, takes about 5 minutes and accepts only
 addresses on `127.0.0.1` or `localhost`. It measures nothing.
 
+- In `.env.full`, set `VOCUC_PUBLIC_ORIGIN=http://localhost:3000` before `just up-full`. `vocuc seed` refuses every
+  address that is not a test address, also the `https://example.com` of `.env.full.example`.
+- If you changed `WEB_PORT` or `API_PORT` there, set `SMOKE_WEB_URL` and `SMOKE_API_URL` to match.
 - Without `load/seed-manifest.json` it stores 10 small stories in the database, which must be empty, and writes the file.
 - With the file, the database must hold those stories. If it holds others, move the file away and start with an empty
   database.

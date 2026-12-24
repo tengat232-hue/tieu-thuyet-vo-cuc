@@ -1,23 +1,172 @@
-# Compose project "vocuc" on the production server (DEPLOYMENT §13). Installed to ~/vocuc/prod/compose.yml by deploy/agent/install.sh.
-# Runs on the deploy user's rootless Docker engine, never on the root engine (ADR-046, amendment 2026-12-22).
-# Image references are pinned by digest in ~/vocuc/prod/state.env, written only by the deploy agent.
-# M0-20 extends this file with api, worker and postgres (same rules: limits, health checks, 127.0.0.1 ports).
+# Production-shaped stack (M0-20, DEPLOYMENT §4-5). Same file locally
+# (just up-full), on the test site and in production; only the env file
+# differs. Secrets have no defaults: compose refuses to start without them.
 name: vocuc
+
+x-common: &common
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 256
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-app: &app
+  <<: *common
+  read_only: true
+  tmpfs:
+    - /tmp
+
 services:
-  web:
-    image: ${VOCUC_WEB_IMAGE:-ghcr.io/tengat232-hue/vocuc-web:main}
+  postgres:
+    <<: *common
+    image: ${VOCUC_POSTGRES_IMAGE:-postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579}
     restart: unless-stopped
+    user: "999:999"
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: vocuc
+      POSTGRES_PASSWORD: ${VOCUC_PG_SUPERUSER_PASSWORD:?VOCUC_PG_SUPERUSER_PASSWORD is required}
+      VOCUC_MIGRATOR_PASSWORD: ${VOCUC_MIGRATOR_PASSWORD:?VOCUC_MIGRATOR_PASSWORD is required}
+      VOCUC_APP_PASSWORD: ${VOCUC_APP_PASSWORD:?VOCUC_APP_PASSWORD is required}
+      VOCUC_READONLY_PASSWORD: ${VOCUC_READONLY_PASSWORD:?VOCUC_READONLY_PASSWORD is required}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    cpus: 0.7
+    mem_limit: 3g
+    shm_size: 128m
+    oom_score_adj: ${VOCUC_PG_OOM_SCORE_ADJ:--500}
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vocuc"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    <<: *app
+    image: ${VOCUC_API_IMAGE:?VOCUC_API_IMAGE is required}
+    command: ["serve"]
+    restart: unless-stopped
+    environment:
+      VOCUC_DATABASE_URL: postgres://vocuc_app:${VOCUC_APP_PASSWORD:?VOCUC_APP_PASSWORD is required}@postgres:5432/vocuc
+      VOCUC_PUBLIC_ORIGIN: ${VOCUC_PUBLIC_ORIGIN:?VOCUC_PUBLIC_ORIGIN is required}
+      VOCUC_BIND: 0.0.0.0:8080
+      VOCUC_TRUSTED_PROXY: ${VOCUC_GATEWAY_IP:-172.30.0.1}
     ports:
-      - "127.0.0.1:3000:8080"
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop: [ALL]
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 64m
-    cpus: 0.2
-    pids_limit: 64
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpus: 0.7
+    mem_limit: 512m
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "vocuc", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *app
+    image: ${VOCUC_API_IMAGE:?VOCUC_API_IMAGE is required}
+    command: ["worker"]
+    restart: unless-stopped
+    environment:
+      VOCUC_DATABASE_URL: postgres://vocuc_app:${VOCUC_APP_PASSWORD:?VOCUC_APP_PASSWORD is required}@postgres:5432/vocuc
+      VOCUC_PUBLIC_ORIGIN: ${VOCUC_PUBLIC_ORIGIN:?VOCUC_PUBLIC_ORIGIN is required}
+      VOCUC_REVALIDATE_URL: http://web:3000/api/revalidate
+      VOCUC_REVALIDATE_SECRET: ${VOCUC_REVALIDATE_SECRET:?VOCUC_REVALIDATE_SECRET is required}
+      VOCUC_WARM_BASE_URL: ${VOCUC_WARM_BASE_URL:-http://host.docker.internal:8008}
+    extra_hosts:
+      - "host.docker.internal:${VOCUC_HOST_IP:-host-gateway}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpus: 0.3
+    mem_limit: 384m
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "vocuc", "check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    <<: *app
+    image: ${VOCUC_WEB_IMAGE:?VOCUC_WEB_IMAGE is required}
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_OPTIONS: --max-old-space-size=1024
+      VOCUC_INTERNAL_API_URL: http://api:8080/api/v1
+      REVALIDATE_SECRET: ${VOCUC_REVALIDATE_SECRET:?VOCUC_REVALIDATE_SECRET is required}
+      VOCUC_PUBLIC_INDEXABLE: ${VOCUC_PUBLIC_INDEXABLE:-false}
+      VOCUC_PAGE_CACHE_DIR: /app/.next/cache/pages
+      VOCUC_PAGE_CACHE_MB: "2048"
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    volumes:
+      - isr_cache:/app/.next/cache
+    depends_on:
+      api:
+        condition: service_healthy
+    cpus: 1.0
+    mem_limit: 1536m
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const http = require('http');
+          const get = (path, timeout) => new Promise((resolve) => {
+            const req = http.get({ host: '127.0.0.1', port: 3000, path, timeout }, (res) => {
+              res.resume();
+              resolve(res.statusCode);
+            });
+            req.on('timeout', () => { req.destroy(); resolve(0); });
+            req.on('error', () => resolve(0));
+          });
+          (async () => {
+            if (await get('/', 10000) === 200) process.exit(0);
+            const deadline = Date.now() + 45000;
+            while (Date.now() < deadline) {
+              if (await get('/api/revalidate', 5000) !== 0) process.exit(1);
+              await new Promise((r) => setTimeout(r, 1000));
+            }
+            process.kill(-1, 'SIGKILL');
+          })();
+      interval: 10s
+      timeout: 75s
+      retries: 3
+
+  migrate:
+    <<: *app
+    image: ${VOCUC_API_IMAGE:?VOCUC_API_IMAGE is required}
+    command: ["migrate"]
+    profiles: ["tools"]
+    restart: "no"
+    environment:
+      VOCUC_DATABASE_URL: postgres://vocuc_app:${VOCUC_APP_PASSWORD:?VOCUC_APP_PASSWORD is required}@postgres:5432/vocuc
+      VOCUC_DATABASE_MIGRATOR_URL: postgres://vocuc_migrator:${VOCUC_MIGRATOR_PASSWORD:?VOCUC_MIGRATOR_PASSWORD is required}@postgres:5432/vocuc
+      VOCUC_PUBLIC_ORIGIN: ${VOCUC_PUBLIC_ORIGIN:?VOCUC_PUBLIC_ORIGIN is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 384m
+
+volumes:
+  pgdata:
+  isr_cache:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${VOCUC_SUBNET:-172.30.0.0/24}
+          gateway: ${VOCUC_GATEWAY_IP:-172.30.0.1}

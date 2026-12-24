@@ -22,7 +22,7 @@ install -d -m 700 "$base" "$base/bin" "$root"
 install -d "$units"
 install -m 700 "$here/vdocker" "$base/bin/vdocker"
 install -m 700 "$here/vocuc-deploy.sh" "$base/bin/vocuc-deploy"
-install -m 600 "$here/../compose.yml" "$root/compose.yml"
+install -m 600 "$here/../placeholder/compose.yml" "$root/compose.yml"
 [ -f "$root/agent.conf" ] || install -m 600 "$here/agent.conf.example" "$root/agent.conf"
 install -m 644 "$here/vocuc-deploy.service" "$here/vocuc-deploy.timer" "$units/"
 systemctl --user daemon-reload

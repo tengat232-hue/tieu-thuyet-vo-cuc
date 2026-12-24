@@ -43,7 +43,7 @@ function k6({ from = T0, to = T0 + HOLD, n = 3000, ms = 200, endpoints = ["story
   const lines = [];
   const point = (time, value, endpoint, status = "200") => {
     lines.push(JSON.stringify({ type: "Point", metric: "http_req_duration", data: { time: iso(time), value, tags: { endpoint, status } } }));
-    lines.push(JSON.stringify({ type: "Point", metric: "http_req_failed", data: { time: iso(time), value: Number(status) >= 400 ? 1 : 0, tags: { endpoint, status } } }));
+    lines.push(JSON.stringify({ type: "Point", metric: "http_req_failed", data: { time: iso(time), value: Number(status) >= 400 || status === "0" ? 1 : 0, tags: { endpoint, status } } }));
   };
   for (const endpoint of endpoints) {
     for (let i = 0; i < n; i++) point(from + Math.floor(((i + 0.5) * (to - from)) / n), ms * (0.5 + ((i * 7919) % n) / n), endpoint, i < failed ? "500" : "200");
@@ -77,7 +77,7 @@ const l1 = (change = () => ({})) =>
       metrics: metrics({ from, to, ...c.metrics }),
     };
   });
-const l4 = (m = {}, k = {}, c = {}) => ({ meta: meta("l4", { renders: 1, ...m }), k6: k6({ endpoints: ["chapter"], ...k }), metrics: metrics(c) });
+const l4 = (m = {}, k = {}, c = {}) => ({ meta: meta("l4", { renders: 1, notSent: 0, ...m }), k6: k6({ endpoints: ["chapter"], ...k }), metrics: metrics(c) });
 const apiLog = ({ n = 2500, ms = 2, route = "/api/v1/reads" } = {}) => {
   const line = (time, latency, r = route) => JSON.stringify({ timestamp: iso(time), level: "INFO", message: "request", route: r, status: 204, latency_ms: latency });
   const lines = Array.from({ length: n }, (_, i) => line(T0 + Math.floor(((i + 0.5) * HOLD) / n), ms));
@@ -85,7 +85,7 @@ const apiLog = ({ n = 2500, ms = 2, route = "/api/v1/reads" } = {}) => {
   return `banner\n${lines.join("\n")}\n`;
 };
 const l5 = (m = {}, log = {}, c = {}) => ({
-  meta: meta("l5", { expectedReads: 2400, countedReads: 2400, ...m }),
+  meta: meta("l5", { expectedReads: 2400, countedReads: 2400, notSent: 0, ...m }),
   k6: k6({ endpoints: ["reads"], ms: 60 }),
   metrics: metrics(c),
   apiLog: apiLog(log),
@@ -201,6 +201,19 @@ describe("evaluate", () => {
     verdict("l4", [l4({}, {}, { oom: 2 })], "FAIL", /memory|oom/i);
   });
 
+  it("fast error answers do not pass L4", () => {
+    verdict("l4", [l4({}, { failed: 3000, ms: 5 })], "FAIL", /fail|error/i);
+    verdict("l4", [l4({}, { failed: 3 })], "FAIL", /fail|error/i); // 3 of 3,000 = 0.1%, not below it
+    verdict("l4", [l4({}, { failed: 2 })], "PASS");
+  });
+
+  it("requests that k6 could not send count", () => {
+    verdict("l4", [l4({ notSent: 1 })], "FAIL", /sen[dt]/i);
+    verdict("l4", [l4({ notSent: undefined })], "FAIL", /sen[dt]/i);
+    verdict("l5", [l5({ notSent: 1 })], "FAIL", /sen[dt]/i);
+    verdict("l5", [l5({ notSent: undefined })], "FAIL", /sen[dt]/i);
+  });
+
   it("L5 is judged on the API log", () => {
     assert.equal(verdict("l5", [l5()], "PASS").stages.reads.n, 2500);
     verdict("l5", [l5({ countedReads: 2399 })], "FAIL", /2399|count/i);
@@ -213,10 +226,15 @@ describe("evaluate", () => {
   });
 
   it("L6 needs both restarts and a short gap", () => {
-    const burst = (seconds) => Array.from({ length: seconds * 2 + 1 }, (_, i) => [both.web + i * 500, 502]);
+    const burst = (seconds, status = () => 502) =>
+      Array.from({ length: seconds * 2 + 1 }, (_, i) => [both.web + i * 500, status(i)]);
     verdict("l6", [l6()], "PASS");
     verdict("l6", [l6(burst(5))], "PASS");
     verdict("l6", [l6(burst(6))], "FAIL", /5xx|6/);
+    // No answer at all is an outage too, also mixed with error answers.
+    verdict("l6", [l6(burst(5, () => 0))], "PASS");
+    verdict("l6", [l6(burst(6, () => 0))], "FAIL", /5xx|answer|6/);
+    verdict("l6", [l6(burst(6, (i) => (i % 2 ? 0 : 502)))], "FAIL", /5xx|answer|6/);
     verdict("l6", [l6([], { restart: { web: both.web } })], "FAIL", /api/);
     verdict("l6", [l6([], { restart: { api: both.api } })], "FAIL", /web/);
     verdict("l6", [l6([], { restart: { ...both, web: T0 - 30_000 } })], "FAIL", /web/);

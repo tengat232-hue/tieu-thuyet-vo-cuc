@@ -73,7 +73,7 @@ async function stories() {
   if (!fs.existsSync(MANIFEST)) {
     const size = ["--stories", "10", "--chapters", "40", "--words", "1000"];
     const { code, stdout } = await run([...VOCUC, "seed", "--test-data", ...size, "--manifest", "-"]);
-    if (code !== 0) throw new Error("vocuc seed failed, so there is no load/seed-manifest.json");
+    if (code !== 0) throw new Error("vocuc seed failed: it needs an empty database and a test VOCUC_PUBLIC_ORIGIN (see load/README.md)");
     fs.writeFileSync(MANIFEST, stdout);
   }
   return JSON.parse(fs.readFileSync(MANIFEST, "utf8")).stories;
