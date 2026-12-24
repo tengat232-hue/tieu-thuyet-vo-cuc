@@ -206,11 +206,53 @@ jobs:
           just check-be
           just test-be
 
-  mutation-backend:
-    name: mutation (changed Rust code)
+  # One mutant takes about a minute, so a large module does not fit into one job:
+  # count the mutants, test them on up to 8 machines, judge all results together.
+  mutation-plan:
+    name: mutation plan
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 10
     if: github.event_name == 'pull_request'
+    outputs:
+      total: ${{ steps.plan.outputs.total }}
+      count: ${{ steps.plan.outputs.count }}
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-mutants
+      - name: count the mutants of this change
+        id: plan
+        run: |
+          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
+          cd backend
+          # Without any mutant in the diff the tool prints nothing and exits with 0.
+          cargo mutants --in-diff pr.diff --list --json > "$RUNNER_TEMP/list.json"
+          total=0
+          if [ -s "$RUNNER_TEMP/list.json" ]; then total=$(jq length "$RUNNER_TEMP/list.json"); fi
+          count=$(( (total + 21) / 22 ))
+          if [ "$count" -gt 8 ]; then count=8; fi
+          parts=$(jq -cn --argjson n "$count" '[range($n)]')
+          echo "$total mutants in $count part(s)"
+          {
+            echo "total=$total"
+            echo "count=$count"
+            echo "parts=$parts"
+          } >> "$GITHUB_OUTPUT"
+
+  mutation-part:
+    name: mutation part ${{ matrix.part }}
+    needs: mutation-plan
+    if: needs.mutation-plan.outputs.total != '0'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.mutation-plan.outputs.parts) }}
     services:
       postgres:
         image: postgres:18
@@ -229,58 +271,56 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: skip when no Rust changed
-        id: diff
-        run: |
-          git -c core.quotePath=false diff origin/main...HEAD -- backend > pr.diff
-          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
-          files=$(git diff -z --name-only --diff-filter=ACMR origin/main...HEAD -- backend | tr '\0' '\n' \
-            | grep -E '\.rs$' \
-            | grep -vE '(^|/)tests/|_test\.rs$' \
-            || true)
-          if [ -n "$files" ]; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "rust=false" >> "$GITHUB_OUTPUT"
-            echo "skip: no changed non-test Rust files under backend/"
-          fi
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
-        if: steps.diff.outputs.rust == 'true'
         with:
           tool: cargo-mutants
       - name: cargo mutants --in-diff (tests include the acceptance packs)
-        id: mutants
-        if: steps.diff.outputs.rust == 'true'
         env:
           VOCUC_REPO_ROOT: ${{ github.workspace }}
           HEAD_REF: ${{ github.head_ref }}
+          PART: ${{ matrix.part }}/${{ needs.mutation-plan.outputs.count }}
         run: |
+          git -c core.quotePath=false diff --relative=backend origin/main...HEAD -- backend > backend/pr.diff
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
           # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
           # cargo-mutants copies only backend/: a symlink to ../testdata
           # would dangle in the copy, so materialize it.
           if [ -L backend/testdata ]; then rm backend/testdata; cp -r testdata backend/testdata; fi
+          mkdir mutation-part
           cd backend
           set +e
-          cargo mutants --in-diff pr.diff -j 2 --timeout-multiplier 3
+          cargo mutants --in-diff pr.diff --shard "$PART" --output ../mutation-part -j 2 --timeout-multiplier 3
           code=$?
           echo "cargo-mutants exit code $code"
-          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          echo "$code" > ../mutation-part/exit-code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants-${{ matrix.part }}
+          path: mutation-part/
+          overwrite: true
+
+  mutation-backend:
+    name: mutation (changed Rust code)
+    needs: [mutation-plan, mutation-part]
+    # always(): a skipped job would count as passed, also when a part was stopped.
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-*
+          path: mutation-parts
       - name: mutation score gate (critical 100%, others 85%)
-        if: steps.diff.outputs.rust == 'true'
         env:
           HEAD_REF: ${{ github.head_ref }}
-          EXIT_CODE: ${{ steps.mutants.outputs.exit_code }}
+          TOTAL: ${{ needs.mutation-plan.outputs.total }}
         run: >-
-          python3 scripts/acceptance/mutation_score.py rust backend/mutants.out
-          --exit-code "$EXIT_CODE" --branch "$HEAD_REF"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.diff.outputs.rust == 'true'
-        with:
-          name: mutants-out
-          path: backend/mutants.out/
-          if-no-files-found: ignore
+          python3 scripts/acceptance/mutation_score.py rust-parts mutation-parts
+          --planned "$TOTAL" --branch "$HEAD_REF"
 
   check-frontend:
     name: frontend (lint, typecheck, audit, build, budget, tests)
@@ -437,6 +477,13 @@ jobs:
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
           # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
+      # Why: see the same step in the frontend job.
+      - name: build the server for the contract tests
+        if: steps.diff.outputs.ts == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: stryker on changed files
         id: stryker
         if: steps.diff.outputs.ts == 'true'

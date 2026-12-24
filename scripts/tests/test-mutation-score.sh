@@ -60,8 +60,8 @@ def rust_line(kind: str, i: int) -> str:
 
 
 def rust(caught=0, missed=0, timeout=0, unviable=0, planned=None, code=None, branch=OTHER,
-         baseline="Success", phases=(), drop=(), edit=None, raw=None) -> subprocess.CompletedProcess:
-    out = fresh() / "mutants.out"
+         baseline="Success", phases=(), drop=(), edit=None, raw=None, part=None) -> subprocess.CompletedProcess:
+    out = (part or fresh()) / "mutants.out"
     out.mkdir()
     n = {"caught": caught, "missed": missed, "timeout": timeout, "unviable": unviable}
     judged = sum(n.values())
@@ -79,6 +79,8 @@ def rust(caught=0, missed=0, timeout=0, unviable=0, planned=None, code=None, bra
         (out / name).unlink()
     if code is None:
         code = 3 if timeout else 2 if missed else 0
+    if part:
+        (part / "exit-code").write_text(f"{code}\n", encoding="utf-8")
     return gate("rust", out, "--exit-code", code, "--branch", branch)
 
 
@@ -187,6 +189,37 @@ expect(rust(baseline=None, caught=1), 1, "no baseline")
 # the lists and outcomes.json do not agree
 expect(rust(caught=1, missed=1, drop=["missed.txt"]), 1, "inconsistent mutation results", "missed=1")
 expect(rust(caught=1, edit={"caught": 2}), 1, "inconsistent mutation results", "caught=2")
+
+# --- Rust, divided into parts ---
+
+
+def parts(planned: object, *each: dict, branch=OTHER, remove=()) -> subprocess.CompletedProcess:
+    root = fresh()
+    for i, kinds in enumerate(each):
+        (root / f"mutants-{i}").mkdir()
+        rust(part=root / f"mutants-{i}", **kinds)
+    for name in remove:
+        (root / name).unlink()
+    return gate("rust-parts", root, "--planned", planned, "--branch", branch)
+
+
+expect(parts(5, {"caught": 2}, {"caught": 1, "timeout": 1, "unviable": 1}), 0, "caught 3, timeout 1", "score 100.0%")
+expect(parts(2, {"caught": 2}, {}), 0, "score 100.0%")
+expect(parts(0), 0, "nothing to mutate")
+# the score is that of all parts together, and survivors of every part are shown
+expect(parts(20, {"caught": 10}, {"caught": 7, "missed": 3}, branch=NORMAL), 0, "score 85.0%")
+expect(parts(20, {"caught": 10}, {"caught": 6, "missed": 4}, branch=NORMAL), 1, "score 80.0%", rust_line("missed", 3))
+expect(parts(11, {"caught": 9, "missed": 1}, {"caught": 1}, branch=CRITICAL), 1, "needs 100%", rust_line("missed", 0))
+# a part that is missing, was stopped, or is bad fails the gate
+expect(parts(4, {"caught": 2}), 1, "partial result: 2 of 4")
+expect(parts(4), 1, "partial result: 0 of 4")
+expect(parts(4, {"caught": 2}, {"caught": 2}, remove=["mutants-1/exit-code"]), 1, "mutants-1 did not run to completion")
+expect(parts(4, {"caught": 2}, {"caught": 1, "planned": 2}), 1, "mutants-1: partial result: 1 of 2")
+expect(parts(4, {"caught": 2}, {"baseline": "Failure", "planned": 2, "code": 4}), 1, "mutants-1: baseline failed")
+# the plan failed, so the number is unknown
+expect(parts(""), 2)
+expect(gate("rust-parts", fresh(), "--branch", OTHER), 2)
+expect(gate("rust", fresh(), "--branch", OTHER), 2)
 
 # --- TypeScript only ---
 

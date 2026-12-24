@@ -44,7 +44,7 @@ GCRA (ALGORITHMS-MATH §10) keeps one number per key, the theoretical arrival ti
 
 ## 2. Job lanes, and merging jobs without losing an update
 
-**Lanes.** Four slots; lanes `urgent`, `normal`, `heavy`. One slot takes only urgent jobs, and at most one slot runs a heavy job. Free slots take the oldest due job of the highest lane they may run.
+**Lanes.** Four slots (a worker with fewer than 3 slots reserves none); lanes `urgent`, `normal`, `heavy`. One slot takes only urgent jobs, and at most one slot runs a heavy job. Free slots take the oldest due job of the highest lane they may run.
 - An urgent job therefore never waits for a normal or heavy one. With 100 publishes an hour and 2 s per refresh, the reserved slot is busy ρ = 0.056 of the time, and the mean wait is ρ/(1 − ρ)·E[S]·(1 + c²)/2 ≈ 0.12 s for c = 1, plus the polling interval.
 - Normal jobs keep at least 2 slots, so they cannot starve.
 
@@ -54,7 +54,9 @@ GCRA (ALGORITHMS-MATH §10) keeps one number per key, the theoretical arrival ti
 |---|---|---|
 | none | insert, waiting | — |
 | waiting | touch the row (see below) | — |
-| running | `run_again = true` | flag set: back to waiting, flag cleared, `attempts = 0`; otherwise finished |
+| running | `run_again = true` | flag set: back to waiting, flag cleared, `attempt_base = attempts`; otherwise finished |
+
+`attempts` itself is never set back: it is the fencing token, and a worker that lost its lease could otherwise finish a later run of the same row. The attempt number is `attempts − attempt_base`.
 
 **Theorem.** After the last request for X commits, a run of X starts that reads the data of that request.
 *Proof.* Every request locks the row (`on conflict … do update`, never `do nothing`). *Waiting:* the claim uses `skip locked`, so it cannot take the row before the request commits; the run starts after the commit and sees the data. *Running:* the job's end also needs the row lock, so it comes after the commit, sees the flag and schedules a new run. *None:* the insert becomes visible with the commit. ∎
@@ -63,7 +65,7 @@ With `do nothing`, a worker can claim and read between the request's statement a
 
 The browser has the same problem with autosave and with follow buttons. It uses the same four states: `clean`, `dirty`, `saving`, `saving+dirty`. At most one request is in flight, and the last wish always wins.
 
-**Tests:** `lanes::urgent_starts_with_100k_waiting`, `lanes::heavy_at_most_one`, `coalesce::random_interleavings_lose_nothing`, `coalesce::uncommitted_request_is_not_missed`.
+**Tests:** `lanes::urgent_starts_with_100k_waiting`, `lanes::heavy_at_most_one`, `coalesce::random_interleavings_lose_nothing`, `coalesce::uncommitted_request_is_not_missed`, `coalesce::rerun_keeps_fencing`.
 
 ## 3. Cache removal that cannot be undone by a late loader
 
