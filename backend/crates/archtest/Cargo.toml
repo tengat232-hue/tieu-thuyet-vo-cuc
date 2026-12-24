@@ -13,4 +13,4 @@ workspace = true
 [dev-dependencies]
 regex = "1"
 serde_json.workspace = true
-syn = { version = "2", features = ["full"] }
+syn = { version = "3", features = ["full"] }
