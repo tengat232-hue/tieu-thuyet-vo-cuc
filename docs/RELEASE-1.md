@@ -5,7 +5,7 @@ Scope: [ROADMAP.md](ROADMAP.md) §3, unchanged. Maths: [ALGORITHMS-R1.md](ALGORI
 
 ## 1. The idea in short
 
-Release 1 is cut into **39 modules** with **175 acceptance tests**. (The first draft had 133 modules and 479 tests; the owner asked for fewer.)
+Release 1 is cut into **39 modules** with **178 acceptance tests**. (The first draft had 133 modules and 479 tests; the owner asked for fewer.)
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
 2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file.
