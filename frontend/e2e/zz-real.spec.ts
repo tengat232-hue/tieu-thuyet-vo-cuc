@@ -9,7 +9,7 @@ const sh = (cmd: string) => {
   const p = spawnSync("bash", ["-c", cmd], { encoding: "utf8" });
   console.log(`$ ${cmd}\n${p.stdout}${p.stderr}`);
 };
-const home = () => sh(`curl -si http://127.0.0.1:3131/ | sed 's/<script.*//' | grep -aoE '^HTTP.*|^(Cache-Control|x-nextjs-cache):.*|<h2.*</section>' | sed -E 's/ class="[^"]*"//g'`);
+const home = () => sh(`curl -si http://127.0.0.1:3131/ | grep -aoP '^HTTP.*|^(Cache-Control|x-nextjs-cache):.*|<h2.*?</section>' | sed -E 's/ class="[^"]*"//g'`);
 const list = () => sh(`curl -si http://127.0.0.1:8131/api/v1/stories | grep -iE '^(HTTP|cache-control|\\{)'`);
 
 test("real", async ({}, info) => {
@@ -28,7 +28,7 @@ test("real", async ({}, info) => {
       await sleep(8_000);
       list(); home(); home();
     }
-    console.log("API requests:", JSON.stringify((await apiRequests()).map((r) => `${r.route} ${r.status}`)));
+    console.log("API requests:", (await apiRequests()).length);
     compose(["stop", "api"]);
     await sleep(62_000);
     home(); await sleep(6_000); home(); await sleep(35_000);
