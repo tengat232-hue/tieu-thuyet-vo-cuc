@@ -19,7 +19,7 @@ platform = { path = "../../platform" }
 rand = "0.8"
 serde.workspace = true
 serde_json.workspace = true
-sha2 = "0.10"
+sha2 = "0.11"
 sqlx.workspace = true
 time.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
