@@ -128,7 +128,8 @@ def run_vitest(suite: dict, env: dict) -> dict[str, str]:
         out_file = Path(tmp) / "vitest-results.json"
         cmd = [
             "pnpm", "exec", "vitest", "run",
-            "--reporter=json", f"--outputFile={out_file}",
+            # `default` shows what the JSON report leaves out: an error in beforeAll, and console output.
+            "--reporter=default", "--reporter=json", f"--outputFile.json={out_file}",
             *suite.get("test_files", []),
         ]
         print(f"$ (cd {suite.get('cwd', 'frontend')} && {' '.join(cmd)})", flush=True)
