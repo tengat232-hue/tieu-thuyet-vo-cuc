@@ -1,6 +1,9 @@
-# ~/vocuc/prod/agent.conf — read by vocuc-deploy.sh. Not secret.
-SERVICES="web"
+# ~/vocuc/prod/agent.conf: read by vocuc-deploy, never executed. Not secret. One NAME=value per line.
+IMAGE_api=ghcr.io/tengat232-hue/vocuc-api:main
 IMAGE_web=ghcr.io/tengat232-hue/vocuc-web:main
-WAIT_TIMEOUT=120
-# Full stack (M0-20): images and secrets live in the env file, not here.
-COMPOSE_PROJECT_NAME=vocuc
+# Seconds until a container that is not healthy counts as failed.
+WAIT_TIMEOUT=180
+# Seconds after which any single step (a download, a dump, a migration) is stopped and has failed.
+STEP_TIMEOUT=1800
+# Database dumps kept in ~/vocuc/prod/dumps.
+KEEP_DUMPS=5

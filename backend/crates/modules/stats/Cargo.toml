@@ -12,7 +12,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
-base64 = "0.22"
+base64 = "0.23"
 catalog = { path = "../catalog" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
@@ -25,12 +25,12 @@ time.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = "0.7"
 tracing = "0.1"
-utoipa = { version = "5", features = ["axum_extras", "uuid"] }
+utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
 axum = "0.8"
-base64 = "0.22"
+base64 = "0.23"
 hex = "0.4"
 http-body-util = "0.1"
 proptest.workspace = true

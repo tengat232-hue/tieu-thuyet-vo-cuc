@@ -51,11 +51,19 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Add /backend and /frontend when their Dockerfiles exist (M0-19).
+  # The images are pinned by digest, so security fixes of the same tag come only
+  # through these updates.
   - package-ecosystem: docker
-    directory: /deploy/placeholder
+    directories: [/backend, /frontend, /deploy/placeholder]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    ignore:
+      # Change these by hand, together with backend/rust-toolchain.toml and
+      # frontend/.node-version: CI must test with the versions that are shipped.
+      - dependency-name: rust
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
     groups:
       docker:
         patterns: ["*"]
