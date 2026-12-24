@@ -5,6 +5,7 @@
  * Runs the whole stack of M0-20 with the nginx of M0-21 in front, on ports 80, 443, 3000, 8008
  * and 8080. Never run it on the shared server. The tests build on each other, in this order.
  */
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import https from "node:https";
 import os from "node:os";
@@ -117,13 +118,21 @@ describe("ic3", () => {
     fs.writeFileSync(path.join(site, "refresh-listen.conf"), "listen 8008;\nallow 172.31.78.0/24;\n");
     fs.writeFileSync(path.join(site, "load-test-key.conf"), `"${KEY}" "";\n`);
     fs.copyFileSync(path.join(root, "deploy/nginx/maintenance.html"), path.join(site, "maintenance.html"));
+    // Only on 127.0.0.1: GitHub's machines sometimes run a program of their own on 127.0.0.2:443.
+    const conf = fs.readFileSync(path.join(root, "deploy/nginx", `${HOST}.conf`), "utf8");
+    const local = conf.replace(/^(\s*listen\s+)(80|443)\b/gm, "$1127.0.0.1:$2");
+    expect(local.match(/^\s*listen\s+127\.0\.0\.1:(80|443)\b/gm), "listen lines of the site").toHaveLength(2);
+    fs.writeFileSync(path.join(work, "site.conf"), local);
     const mounts = [
-      `${path.join(root, "deploy/nginx", `${HOST}.conf`)}:/etc/nginx/conf.d/${HOST}.conf:ro`,
+      `${work}/site.conf:/etc/nginx/conf.d/${HOST}.conf:ro`,
       `${work}/letsencrypt:/etc/letsencrypt:ro`,
       `${site}:/etc/nginx/vocuc:ro`,
     ].flatMap((m) => ["-v", m]);
     run("docker", ["run", "-d", "--name", NGINX, "--network", "host", ...mounts, "nginx:1.20"], 180_000);
-    await until("nginx answers", 20_000, () => read("/robots.txt").then((r) => r.status === 200, () => false));
+    await until("nginx answers", 20_000, () => read("/robots.txt").then((r) => r.status === 200, () => false)).catch((e: Error) => {
+      const log = spawnSync("docker", ["logs", "--tail", "10", NGINX], { encoding: "utf8" });
+      throw new Error(`${e.message}\n${log.stdout}${log.stderr}`);
+    });
   }, 2_800_000);
 
   afterAll(() => {
