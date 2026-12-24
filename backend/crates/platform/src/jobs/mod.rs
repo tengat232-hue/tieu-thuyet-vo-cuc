@@ -63,12 +63,10 @@ fn lane_of(kind: &str) -> Lane {
 /// With 3 or more slots, slot 0 is kept free for urgent jobs. One slot runs heavy jobs.
 fn last_lane(slot: usize, slots: usize) -> Lane {
     let heavy = usize::from(slots >= 3);
-    if slot < heavy {
-        Lane::Urgent
-    } else if slot == heavy {
-        Lane::Heavy
-    } else {
-        Lane::Normal
+    match slot.cmp(&heavy) {
+        std::cmp::Ordering::Less => Lane::Urgent,
+        std::cmp::Ordering::Equal => Lane::Heavy,
+        std::cmp::Ordering::Greater => Lane::Normal,
     }
 }
 

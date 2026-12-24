@@ -1,0 +1,28 @@
+name: verify-pack
+on: { push: { branches: ["verify/**"] } }
+permissions: { contents: read }
+concurrency: { group: "verify-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  pack:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: vocuc, POSTGRES_PASSWORD: vocuc_ci_only, POSTGRES_DB: vocuc_test }
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U vocuc -d vocuc_test" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: contains(github.ref, 'fe-')
+        with: { package_json_file: frontend/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: contains(github.ref, 'fe-')
+        with: { node-version-file: frontend/.node-version }
+      - if: contains(github.ref, 'fe-')
+        working-directory: frontend
+        run: pnpm install --no-frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - run: python3 scripts/acceptance/packs.py run $(cat acceptance/verify-ids.txt)

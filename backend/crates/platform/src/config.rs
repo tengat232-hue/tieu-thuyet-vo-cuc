@@ -238,14 +238,7 @@ impl Config {
 
         let log_level = parse_log_level(get("VOCUC_LOG_LEVEL"), &mut problem);
 
-        let swagger_ui = match get("VOCUC_SWAGGER_UI") {
-            None | Some("false") => false,
-            Some("true") => true,
-            Some(_) => {
-                problem("VOCUC_SWAGGER_UI", "must be true|false");
-                false
-            }
-        };
+        let swagger_ui = parse_swagger_ui(get("VOCUC_SWAGGER_UI"), &mut problem);
 
         let secret = |name: &str| get(name).map(|v| Secret::new(v.to_owned()));
         let cookie_key = parse_key(get("VOCUC_COOKIE_KEY"), "VOCUC_COOKIE_KEY", &mut problem);
@@ -281,6 +274,13 @@ impl Config {
     }
 }
 
+fn parse_swagger_ui(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> bool {
+    if !matches!(value, None | Some("true" | "false")) {
+        problem("VOCUC_SWAGGER_UI", "must be true|false");
+    }
+    value == Some("true")
+}
+
 /// 32 bytes, written as 64 hexadecimal digits.
 fn parse_key(
     value: Option<&str>,
@@ -295,8 +295,9 @@ fn parse_key(
     let mut key = [0_u8; 32];
     match digits {
         Some(digits) if digits.len() == 64 => {
-            for (byte, pair) in key.iter_mut().zip(digits.chunks_exact(2)) {
-                *byte = pair[0] << 4 | pair[1];
+            let (pairs, _) = digits.as_chunks::<2>();
+            for (byte, [high, low]) in key.iter_mut().zip(pairs) {
+                *byte = high << 4 | low;
             }
             Some(Secret::new(key))
         }
