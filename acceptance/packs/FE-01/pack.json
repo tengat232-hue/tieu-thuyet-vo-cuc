@@ -1,0 +1,31 @@
+{
+  "module": "FE-01",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "acceptance_fe_01_api.test.ts", "dest": "frontend/src/acceptance_fe_01_api.test.ts" },
+    { "src": "acceptance_fe_01.spec.ts", "dest": "frontend/e2e-ui/acceptance_fe_01.spec.ts" },
+    { "src": "gallery.tsx", "dest": "frontend/e2e-ui/gallery.tsx" },
+    { "src": "index.html", "dest": "frontend/e2e-ui/index.html" },
+    { "src": "ui.config.ts", "dest": "frontend/e2e-ui/ui.config.ts" },
+    { "src": "vite.config.ts", "dest": "frontend/e2e-ui/vite.config.ts" }
+  ],
+  "suites": [
+    { "runner": "vitest", "cwd": "frontend", "test_files": ["src/acceptance_fe_01_api.test.ts"] },
+    { "runner": "playwright", "cwd": "frontend", "config": "e2e-ui/ui.config.ts", "test_files": ["acceptance_fe_01.spec.ts"] }
+  ],
+  "tests": [
+    "testapi > typed_answers",
+    "features > no_import_from_another_feature",
+    "ui > axe_all_states [phone-360]",
+    "ui > axe_all_states [laptop-1440]",
+    "ui > dialog_focus [phone-360]",
+    "ui > dialog_focus [laptop-1440]",
+    "ui > controls_by_keyboard_and_touch [phone-360]",
+    "ui > controls_by_keyboard_and_touch [laptop-1440]"
+  ],
+  "coder_must_add": [
+    "frontend/package.json devDependencies: @axe-core/playwright and vite (the version that vitest already uses), exact versions"
+  ],
+  "allowed_protected_paths": []
+}
