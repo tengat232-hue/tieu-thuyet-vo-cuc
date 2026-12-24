@@ -63,7 +63,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 ### catalog — public
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
-| `GET /stories` | public | read | pub-60 | filters: `genre`, `tag`, `progress`, `length`, `sort` (updated, reads, rating, new) |
+| `GET /stories` | public | read | pub-60 | filters: `genre`, `tag`, `progress`, `length`, `sort` (updated, reads, rating, new). Until CT-01: the 20 stories updated last as `{items}`, no parameters (M0-35) |
 | `GET /stories/{slug}` | public | read | pub-60 | 301-style `redirect` field for old slugs; 404 / 410 for hidden |
 | `GET /stories/{slug}/chapters` | public | read | pub-60 | metadata only (number, title, publishedAt, wordCount), grouped by volume |
 | `GET /stories/{slug}/chapters/{number}` | public | read | pub-60 | latest revision blocks + prev/next numbers; one chapter per request |

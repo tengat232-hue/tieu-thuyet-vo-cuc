@@ -265,6 +265,7 @@ Public URL scheme, built only by `catalog::api::public_paths`, mirrored by the N
 
 | Screen | Server-side (ISR, no cookies) | Browser (after paint) |
 |---|---|---|
+| Home `/` | `GET /stories` | — |
 | Story page `/truyen/{slug}` | `GET /stories/{slug}` | — |
 | Chapter page `/truyen/{slug}/chuong-{n}` | `GET /stories/{slug}/chapters/{n}` | `POST /reads` (beacon) |
 
