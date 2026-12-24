@@ -437,6 +437,13 @@ jobs:
           ids=$(python3 scripts/acceptance/packs.py ids --branch "$HEAD_REF")
           # shellcheck disable=SC2086 # several ids
           [ -z "$ids" ] || python3 scripts/acceptance/packs.py install $ids
+      # Why: see the same step in the frontend job.
+      - name: build the server for the contract tests
+        if: steps.diff.outputs.ts == 'true'
+        working-directory: backend
+        run: |
+          cargo build -q -p server
+          echo "VOCUC_BIN=$PWD/target/debug/vocuc" >> "$GITHUB_ENV"
       - name: stryker on changed files
         id: stryker
         if: steps.diff.outputs.ts == 'true'
