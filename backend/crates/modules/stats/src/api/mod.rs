@@ -288,6 +288,9 @@ pub const fn module() -> ModuleDef {
     }
 }
 
+/// Parts of Release 1 (PL-01).
+pub const PARTS: &[ModuleDef] = &[];
+
 #[cfg(test)]
 mod tests {
     use super::*;

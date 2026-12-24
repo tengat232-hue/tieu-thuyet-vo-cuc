@@ -493,3 +493,6 @@ pub async fn story_id_by_slug(
     .map_err(db_err)?;
     Ok(id.map(StoryId::from_uuid))
 }
+
+/// Parts of Release 1 (PL-01).
+pub const PARTS: &[ModuleDef] = &[];

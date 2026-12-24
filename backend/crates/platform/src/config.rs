@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
+use std::path::PathBuf;
 
 use url::Url;
 
@@ -54,6 +55,14 @@ pub struct Config {
     pub stats_flush_secs: u64,
     pub log_level: String,
     pub swagger_ui: bool,
+    pub smtp_url: Option<Secret<String>>,
+    pub mail_from: Option<String>,
+    pub telegram_token: Option<Secret<String>>,
+    pub telegram_chat: Option<String>,
+    pub turnstile_secret: Option<Secret<String>>,
+    pub media_dir: Option<PathBuf>,
+    pub cookie_key: Option<Secret<[u8; 32]>>,
+    pub mfa_key: Option<Secret<[u8; 32]>>,
 }
 
 #[derive(Debug)]
@@ -70,7 +79,7 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 impl Config {
-    pub const VARIABLES: [&str; 13] = [
+    pub const VARIABLES: [&str; 21] = [
         "VOCUC_MODE",
         "VOCUC_BIND",
         "VOCUC_DATABASE_URL",
@@ -84,6 +93,14 @@ impl Config {
         "VOCUC_STATS_FLUSH_SECS",
         "VOCUC_LOG_LEVEL",
         "VOCUC_SWAGGER_UI",
+        "VOCUC_SMTP_URL",
+        "VOCUC_MAIL_FROM",
+        "VOCUC_TELEGRAM_TOKEN",
+        "VOCUC_TELEGRAM_CHAT",
+        "VOCUC_TURNSTILE_SECRET",
+        "VOCUC_MEDIA_DIR",
+        "VOCUC_COOKIE_KEY",
+        "VOCUC_MFA_KEY",
     ];
 
     /// # Errors
@@ -93,7 +110,55 @@ impl Config {
             .iter()
             .filter_map(|name| std::env::var(name).ok().map(|v| ((*name).to_owned(), v)))
             .collect();
-        Self::from_map(&map)
+        let config = Self::from_map(&map)?;
+        config.check_groups()?;
+        Ok(config)
+    }
+
+    /// Settings that only work together: all or none.
+    fn check_groups(&self) -> Result<(), ConfigError> {
+        let groups: [&[(&str, bool)]; 3] = [
+            &[
+                ("VOCUC_REVALIDATE_URL", self.revalidate_url.is_some()),
+                ("VOCUC_REVALIDATE_SECRET", self.revalidate_secret.is_some()),
+                ("VOCUC_WARM_BASE_URL", self.warm_base_url.is_some()),
+            ],
+            &[
+                ("VOCUC_SMTP_URL", self.smtp_url.is_some()),
+                ("VOCUC_MAIL_FROM", self.mail_from.is_some()),
+            ],
+            &[
+                ("VOCUC_TELEGRAM_TOKEN", self.telegram_token.is_some()),
+                ("VOCUC_TELEGRAM_CHAT", self.telegram_chat.is_some()),
+            ],
+        ];
+        let problems: Vec<String> = groups
+            .iter()
+            .filter(|group| group.iter().any(|(_, set)| *set))
+            .flat_map(|group| group.iter().filter(|(_, set)| !set))
+            .map(|(name, _)| format!("{name}: is required by the settings that belong to it"))
+            .collect();
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(ConfigError { problems })
+        }
+    }
+
+    /// Settings Release 1 needs that are not set, for `vocuc check --release`.
+    #[must_use]
+    pub fn missing_for_release(&self) -> Vec<&'static str> {
+        [
+            ("VOCUC_SMTP_URL", self.smtp_url.is_none()),
+            ("VOCUC_MAIL_FROM", self.mail_from.is_none()),
+            ("VOCUC_TURNSTILE_SECRET", self.turnstile_secret.is_none()),
+            ("VOCUC_MEDIA_DIR", self.media_dir.is_none()),
+            ("VOCUC_COOKIE_KEY", self.cookie_key.is_none()),
+            ("VOCUC_MFA_KEY", self.mfa_key.is_none()),
+        ]
+        .into_iter()
+        .filter_map(|(name, missing)| missing.then_some(name))
+        .collect()
     }
 
     /// # Errors
@@ -182,8 +247,20 @@ impl Config {
             }
         };
 
+        let secret = |name: &str| get(name).map(|v| Secret::new(v.to_owned()));
+        let cookie_key = parse_key(get("VOCUC_COOKIE_KEY"), "VOCUC_COOKIE_KEY", &mut problem);
+        let mfa_key = parse_key(get("VOCUC_MFA_KEY"), "VOCUC_MFA_KEY", &mut problem);
+
         if problems.is_empty() {
             Ok(Self {
+                smtp_url: secret("VOCUC_SMTP_URL"),
+                mail_from: get("VOCUC_MAIL_FROM").map(str::to_owned),
+                telegram_token: secret("VOCUC_TELEGRAM_TOKEN"),
+                telegram_chat: get("VOCUC_TELEGRAM_CHAT").map(str::to_owned),
+                turnstile_secret: secret("VOCUC_TURNSTILE_SECRET"),
+                media_dir: get("VOCUC_MEDIA_DIR").map(PathBuf::from),
+                cookie_key,
+                mfa_key,
                 mode,
                 bind,
                 database_url,
@@ -200,6 +277,32 @@ impl Config {
             })
         } else {
             Err(ConfigError { problems })
+        }
+    }
+}
+
+/// 32 bytes, written as 64 hexadecimal digits.
+fn parse_key(
+    value: Option<&str>,
+    name: &str,
+    problem: &mut impl FnMut(&str, &str),
+) -> Option<Secret<[u8; 32]>> {
+    let text = value?;
+    let digits: Option<Vec<u8>> = text
+        .chars()
+        .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
+        .collect();
+    let mut key = [0_u8; 32];
+    match digits {
+        Some(digits) if digits.len() == 64 => {
+            for (byte, pair) in key.iter_mut().zip(digits.chunks_exact(2)) {
+                *byte = pair[0] << 4 | pair[1];
+            }
+            Some(Secret::new(key))
+        }
+        _ => {
+            problem(name, "must be 64 hexadecimal digits (32 bytes)");
+            None
         }
     }
 }

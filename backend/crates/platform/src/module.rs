@@ -19,6 +19,7 @@ pub struct SubscriptionDef {
     pub handler_kind: &'static str,
 }
 
+#[derive(Clone, Copy)]
 pub struct ModuleDef {
     pub name: &'static str,
     pub routes: fn(Router<AppState>) -> Router<AppState>,
@@ -29,6 +30,18 @@ pub struct ModuleDef {
     pub error_codes: &'static [ErrorCode],
     /// Long-running tasks that `vocuc serve` starts and stops with the process (M0-31 contract).
     pub background: &'static [BackgroundDef],
+}
+
+/// What a declared but unbuilt route or facade returns. `scripts/check-release.py` finds
+/// the calls and refuses a release.
+#[must_use]
+pub fn not_built(part: &'static str) -> kernel::AppError {
+    kernel::AppError {
+        code: "server.not_built",
+        status: 501,
+        fields: None,
+        source: Some(anyhow::anyhow!("not built yet: {part}")),
+    }
 }
 
 /// The function a background task runs: it gets the application state and a token that

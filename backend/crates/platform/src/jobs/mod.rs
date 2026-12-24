@@ -37,6 +37,41 @@ pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
 /// A job goes dead when this many runs never reported back.
 const MAX_LOST_RUNS: i32 = 5;
 
+/// Who runs first, and who may wait (ALGORITHMS-R1 section 2). Stored as 0, 1, 2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(i16)]
+pub enum Lane {
+    Urgent = 0,
+    Normal = 1,
+    Heavy = 2,
+}
+
+/// Job kind and its lane; every other kind is [`Lane::Normal`].
+pub const LANES: &[(&str, Lane)] = &[
+    ("catalog.revalidate_pages", Lane::Urgent),
+    ("media.process", Lane::Heavy),
+];
+
+fn lane_of(kind: &str) -> Lane {
+    LANES
+        .iter()
+        .find(|(known, _)| *known == kind)
+        .map_or(Lane::Normal, |(_, lane)| *lane)
+}
+
+/// The last lane that worker slot `slot` takes; it takes every lane before it too.
+/// With 3 or more slots, slot 0 is kept free for urgent jobs. One slot runs heavy jobs.
+fn last_lane(slot: usize, slots: usize) -> Lane {
+    let heavy = usize::from(slots >= 3);
+    if slot < heavy {
+        Lane::Urgent
+    } else if slot == heavy {
+        Lane::Heavy
+    } else {
+        Lane::Normal
+    }
+}
+
 /// Time a worker has to report a result after the handler timeout.
 const LEASE_MARGIN: Duration = Duration::from_secs(30);
 
@@ -69,8 +104,8 @@ impl Default for NewJob {
 pub async fn enqueue(conn: &mut PgConnection, job: NewJob) -> anyhow::Result<Option<i64>> {
     let run_at = job.run_at.map(|t| t.as_offset());
     let id: Option<i64> = sqlx::query_scalar(
-        "insert into platform.jobs (kind, payload, dedupe_key, run_at, max_attempts)
-         values ($1, $2, $3, coalesce($4, now()), $5)
+        "insert into platform.jobs (kind, payload, dedupe_key, run_at, max_attempts, lane)
+         values ($1, $2, $3, coalesce($4, now()), $5, $6)
          on conflict (dedupe_key) where finished_at is null do nothing
          returning id",
     )
@@ -79,9 +114,44 @@ pub async fn enqueue(conn: &mut PgConnection, job: NewJob) -> anyhow::Result<Opt
     .bind(&job.dedupe_key)
     .bind(run_at)
     .bind(i32::from(job.max_attempts))
+    .bind(lane_of(job.kind) as i16)
     .fetch_optional(conn)
     .await?;
     Ok(id)
+}
+
+/// Ask for "bring `key` up to date" in the caller's transaction. One open row per kind and
+/// key: a waiting job is moved forward if needed; a running one runs once more afterwards.
+/// `payload` names what to refresh, never the change itself.
+///
+/// # Errors
+/// Propagates database errors.
+pub async fn enqueue_merged(
+    conn: &mut PgConnection,
+    kind: &str,
+    key: &str,
+    payload: serde_json::Value,
+    run_at: Timestamp,
+) -> anyhow::Result<()> {
+    // Always an update, never `do nothing`: the row lock makes the worker wait for this commit.
+    sqlx::query(
+        "insert into platform.jobs as j (kind, payload, dedupe_key, run_at, lane)
+         values ($1, $2, $1::text || ':' || $3::text, $4, $5)
+         on conflict (dedupe_key) where finished_at is null do update set
+                payload = excluded.payload,
+                run_at = case when j.locked_by is not null and not j.run_again
+                              then excluded.run_at
+                              else least(j.run_at, excluded.run_at) end,
+                run_again = j.locked_by is not null",
+    )
+    .bind(kind)
+    .bind(payload)
+    .bind(key)
+    .bind(run_at.as_offset())
+    .bind(lane_of(kind) as i16)
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub enum JobError {
@@ -209,7 +279,9 @@ struct Claimed {
     id: i64,
     kind: String,
     payload: serde_json::Value,
-    /// Value after this claim: 1-based, and the fencing token.
+    /// Value after this claim: the fencing token.
+    token: i32,
+    /// Run of the current request: 1-based.
     attempts: i32,
     max_attempts: i32,
     lost_runs: i32,
@@ -222,8 +294,13 @@ impl Claimed {
     }
 }
 
-async fn claim(db: &Db, worker_id: &str, lease: Duration) -> anyhow::Result<Option<Claimed>> {
-    let row: Option<(i64, String, serde_json::Value, i32, i32, i32)> = sqlx::query_as(
+async fn claim(
+    db: &Db,
+    worker_id: &str,
+    lease: Duration,
+    last_lane: Lane,
+) -> anyhow::Result<Option<Claimed>> {
+    let row: Option<(i64, String, serde_json::Value, i32, i32, i32, i32)> = sqlx::query_as(
         "update platform.jobs set
                 attempts = attempts + 1,
                 lost_runs = lost_runs + case when locked_by is null then 0 else 1 end,
@@ -231,21 +308,23 @@ async fn claim(db: &Db, worker_id: &str, lease: Duration) -> anyhow::Result<Opti
                 locked_until = now() + make_interval(secs => $2)
          where id = (select id from platform.jobs
                      where finished_at is null and dead_at is null
-                       and run_at <= now()
+                       and run_at <= now() and lane <= $3
                        and (locked_until is null or locked_until <= now())
-                     order by run_at, id
+                     order by lane, run_at, id
                      for update skip locked limit 1)
-         returning id, kind, payload, attempts, max_attempts, lost_runs",
+         returning id, kind, payload, attempts, attempts - attempt_base, max_attempts, lost_runs",
     )
     .bind(worker_id)
     .bind(lease.as_secs_f64())
+    .bind(last_lane as i16)
     .fetch_optional(db.pool())
     .await?;
     Ok(row.map(
-        |(id, kind, payload, attempts, max_attempts, lost_runs)| Claimed {
+        |(id, kind, payload, token, attempts, max_attempts, lost_runs)| Claimed {
             id,
             kind,
             payload,
+            token,
             attempts,
             max_attempts,
             lost_runs,
@@ -267,12 +346,15 @@ fn warn_if_dropped(job_id: i64, update: Result<PgQueryResult, sqlx::Error>) {
 
 async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
     let update = sqlx::query(
-        "update platform.jobs set finished_at = now(), locked_by = null, locked_until = null
+        "update platform.jobs set locked_by = null, locked_until = null, run_again = false,
+                finished_at = case when run_again then null else now() end,
+                attempt_base = case when run_again then attempts else attempt_base end,
+                lost_runs = case when run_again then 0 else lost_runs end
          where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
     )
     .bind(job.id)
     .bind(worker_id)
-    .bind(job.attempts)
+    .bind(job.token)
     .execute(db.pool())
     .await;
     warn_if_dropped(job.id, update);
@@ -283,16 +365,18 @@ async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, perma
     let delay_secs = backoff_delay(u16::try_from(job.attempts).unwrap_or(u16::MAX)).as_secs_f64();
     let update = sqlx::query(
         "update platform.jobs set last_error = $4,
-                locked_by = null, locked_until = null,
-                run_at = case when $5 then run_at
+                locked_by = null, locked_until = null, run_again = false,
+                run_at = case when $5 or run_again then run_at
                               else now() + make_interval(secs => $6) end,
-                dead_at = case when $5 then now() else null end,
-                finished_at = case when $5 then now() else null end
+                dead_at = case when $5 and not run_again then now() else null end,
+                finished_at = case when $5 and not run_again then now() else null end,
+                attempt_base = case when run_again then attempts else attempt_base end,
+                lost_runs = case when run_again then 0 else lost_runs end
          where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
     )
     .bind(job.id)
     .bind(worker_id)
-    .bind(job.attempts)
+    .bind(job.token)
     .bind(truncate_error(error))
     .bind(dead)
     .bind(delay_secs)
@@ -441,11 +525,12 @@ pub async fn run_worker_with_ports(
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
             let worker_id = format!("worker-{}-{slot}", std::process::id());
+            let last_lane = last_lane(slot, concurrency);
             loop {
                 if shutdown.is_cancelled() {
                     break;
                 }
-                match claim(&db, &worker_id, lease).await {
+                match claim(&db, &worker_id, lease, last_lane).await {
                     Ok(Some(job)) => {
                         process(&db, &handlers, &clock, &ports, &worker_id, job).await;
                     }

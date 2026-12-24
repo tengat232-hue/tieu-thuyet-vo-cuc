@@ -12,7 +12,7 @@ use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
-use crate::modules::MODULES;
+use crate::modules::modules;
 
 fn openapi_json() -> String {
     let mut doc = utoipa::openapi::OpenApiBuilder::new()
@@ -24,7 +24,7 @@ fn openapi_json() -> String {
         )
         .build();
     doc.openapi = utoipa::openapi::OpenApiVersion::Version31;
-    for module in MODULES {
+    for module in modules() {
         doc.merge((module.openapi)());
     }
     serde_json::to_string_pretty(&doc).unwrap_or_else(|_| "{}".to_owned())
@@ -32,7 +32,7 @@ fn openapi_json() -> String {
 
 /// Every error code a module declares, sorted, for the frontend contract check (INTEGRATION §8.2).
 fn print_error_codes() -> anyhow::Result<()> {
-    let mut codes = Registry::build(MODULES)?.error_codes();
+    let mut codes = Registry::build(&modules())?.error_codes();
     codes.sort_unstable();
     println!("{}", serde_json::json!(codes));
     Ok(())
@@ -40,7 +40,7 @@ fn print_error_codes() -> anyhow::Result<()> {
 
 async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
     let db = Db::connect(&config).await?;
-    let registry = Registry::build(MODULES).map_err(anyhow::Error::from)?;
+    let registry = Registry::build(&modules()).map_err(anyhow::Error::from)?;
     Ok(AppState {
         ports: Arc::new(Ports::from_config(&config)),
         config: Arc::new(config),
@@ -91,9 +91,9 @@ async fn serve() -> anyhow::Result<()> {
             ),
         );
     }
-    let background = BackgroundTasks::start(MODULES, &state);
+    let background = BackgroundTasks::start(&modules(), &state);
     let closing = CancellationToken::new();
-    let app = crate::http::build_closable_router(state, MODULES, extra, closing.clone());
+    let app = crate::http::build_closable_router(state, &modules(), extra, closing.clone());
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
     let server = axum::serve(
@@ -144,8 +144,12 @@ async fn worker() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn check() -> anyhow::Result<()> {
+async fn check(release: bool) -> anyhow::Result<()> {
     let config = Config::from_env()?;
+    if release {
+        let missing = config.missing_for_release();
+        anyhow::ensure!(missing.is_empty(), "not set: {}", missing.join(", "));
+    }
     let db = Db::connect(&config).await?;
     db.ping().await.context("database unreachable")?;
     let applied: Vec<i64> =
@@ -194,14 +198,17 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") => report(check().await.context("check failed")),
+        Some("check") => {
+            let release = args[2..] == ["--release"];
+            report(check(release).await.context("check failed"))
+        }
         Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         Some("add-story") => report(add_story(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
             );
             2
         }

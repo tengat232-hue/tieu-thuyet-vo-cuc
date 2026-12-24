@@ -2,14 +2,36 @@
 //! The app pool only ever uses `database_url`; migrations run with the
 //! migrator URL.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use futures::future::BoxFuture;
 use kernel::AppError;
+use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::config::Config;
+
+static MIGRATOR: Migrator = sqlx::migrate!("../../migrations");
+
+const COUNT: usize = match &MIGRATOR.migrations {
+    Cow::Borrowed(all) => all.len(),
+    Cow::Owned(_) => 0,
+};
+
+/// The versions of the embedded migrations, in ascending order.
+pub const VERSIONS: &[i64] = &{
+    let mut versions = [0; COUNT];
+    if let Cow::Borrowed(all) = &MIGRATOR.migrations {
+        let mut i = 0;
+        while i < COUNT {
+            versions[i] = all[i].version;
+            i += 1;
+        }
+    }
+    versions
+};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -114,9 +136,8 @@ pub async fn migrate(migrator_url: &str) -> Result<MigrateReport, AppError> {
     let mut conn = PgConnection::connect(migrator_url)
         .await
         .map_err(|e| AppError::internal(anyhow::Error::from(e)))?;
-    let migrator = sqlx::migrate!("../../migrations");
     let before: Vec<i64> = applied_versions(&mut conn).await;
-    migrator
+    MIGRATOR
         .run(&mut conn)
         .await
         .map_err(|e| AppError::internal(anyhow::Error::from(e)))?;

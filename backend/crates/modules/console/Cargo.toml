@@ -1,0 +1,20 @@
+[package]
+name = "console"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+stats = { path = "../stats" }
+moderation = { path = "../moderation" }
+catalog = { path = "../catalog" }
+governance = { path = "../governance" }
+identity = { path = "../identity" }
+kernel = { path = "../../kernel" }
+platform = { path = "../../platform" }
+utoipa = "6"

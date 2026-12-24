@@ -6,6 +6,7 @@ export const errorMessages: Record<string, string> = {
   "catalog.bad_chapter_number": "Số chương không hợp lệ.",
   "stats.bad_beacon": "Dữ liệu lượt đọc không hợp lệ.",
   "stats.bad_origin": "Yêu cầu không đến từ trang web này.",
+  "server.not_built": "Chức năng này chưa sẵn sàng.",
   "server.not_ready": "Hệ thống đang khởi động. Vui lòng thử lại sau ít phút.",
   "server.timeout": "Máy chủ phản hồi quá lâu. Vui lòng thử lại.",
   "server.body_too_large": "Nội dung gửi lên quá lớn.",
@@ -21,6 +22,7 @@ export const errorMessages: Record<string, string> = {
 export const codesOutsideRegistry: readonly string[] = [
   "stats.bad_beacon",
   "stats.bad_origin",
+  "server.not_built",
   "server.not_ready",
   "server.timeout",
   "server.body_too_large",

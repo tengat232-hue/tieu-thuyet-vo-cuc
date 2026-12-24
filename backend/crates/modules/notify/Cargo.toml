@@ -1,0 +1,19 @@
+[package]
+name = "notify"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+identity = { path = "../identity" }
+catalog = { path = "../catalog" }
+community = { path = "../community" }
+moderation = { path = "../moderation" }
+kernel = { path = "../../kernel" }
+platform = { path = "../../platform" }
+utoipa = "6"

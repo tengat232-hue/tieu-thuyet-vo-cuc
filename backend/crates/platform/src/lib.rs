@@ -16,7 +16,7 @@ pub use config::{Config, ConfigError, Mode, Secret};
 pub use db::{Db, MigrateReport, migrate, with_tx};
 pub use events::{emit, emit_with_id};
 pub use module::{
-    BackgroundDef, BackgroundTasks, ModuleDef, Registry, RegistryError, SubscriptionDef,
+    BackgroundDef, BackgroundTasks, ModuleDef, Registry, RegistryError, SubscriptionDef, not_built,
 };
 pub use state::{AppState, Ports};
 pub use telemetry::{init_telemetry, json_subscriber};
