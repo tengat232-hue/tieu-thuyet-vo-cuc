@@ -29,7 +29,7 @@ tokio-util = "0.7"
 tower = "0.5"
 tower-http = { version = "0.6", features = ["catch-panic", "compression-gzip", "compression-br", "limit", "timeout"] }
 tracing = "0.1"
-utoipa = "5"
+utoipa = "6"
 uuid.workspace = true
 
 [dev-dependencies]
