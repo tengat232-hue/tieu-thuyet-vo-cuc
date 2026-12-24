@@ -54,6 +54,27 @@ wrap 'case "$*" in *" migrate check") echo "WARN[0000] The \"s3cret\" variable i
 refused; unleaked; grep -q "check failed: no route" "$tmp/out" || fail "hides a harmless message"
 ok
 
+reset a_success_forgets_what_failed_before
+installed; publish 1 1; keep good; deployed; echo "WEB_PORT=4001" >> "$P/.env"; keep second; breaks "up web"; refused; breaks ""
+live good good; deploy || true; runs 1; echo "WEB_PORT=4002" >> "$P/.env"; deployed; live second second; deployed; runs_with second second
+ok
+
+reset clean_up_does_not_keep_a_release_somebody_left
+installed; for i in 1 2 3 4 5 6; do publish $i 1; deployed; done; deployed --rollback; publish 7 1; deployed
+[ "$(images_of "$API")" = api2,api3,api4,api5,api7 ] || fail "images: $(images_of "$API")"
+ok
+
+reset every_service_goes_back_also_if_one_fails
+installed; publish 1 1; deployed; publish 2 1; breaks "up web web2" "up api api1"; refused
+grep -q "^web .*web1" "$FAKE/running" || fail "web is still the broken release"
+grep -q "manual action needed" "$tmp/out" || fail "does not ask for help"
+ok
+
+reset a_release_that_failed_in_a_rollback_is_not_chosen_again
+installed; for i in 1 2 3; do publish $i 1; deployed; done; breaks "up web web2"; refused --rollback; runs 3
+breaks ""; deployed --rollback; pinned 1; runs 1
+ok
+
 reset the_agent_conf_of_the_placeholder_is_refused
 installed; publish 1 1
 printf 'SERVICES="web"\nIMAGE_web=%s:main\nWAIT_TIMEOUT=120\n' "$WEB" > "$P/agent.conf"
