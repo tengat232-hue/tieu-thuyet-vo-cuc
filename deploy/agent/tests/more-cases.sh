@@ -2,7 +2,7 @@
 # More cases for the deploy agent, on the simulated engine of the acceptance test (M0-22):
 #   bash deploy/agent/tests/more-cases.sh        as an ordinary user, never on a server
 # It takes the engine and the helper functions from the acceptance test, up to its first case.
-# shellcheck disable=SC1090,SC2015,SC2016,SC2154  # sourced file; `fail` ends the script; the fake commands expand their variables themselves
+# shellcheck disable=SC1091,SC2012,SC2015,SC2016,SC2154  # sourced file; `fail` ends the script; the fake commands expand their variables themselves
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 source /dev/stdin <<< "$(sed -e '/^cd "/d' -e '/^# ---- installation ---/,$d' scripts/tests/test-deploy-agent.sh)"
@@ -22,6 +22,18 @@ reset containers_lost_before_the_release_starts_come_back
 installed; publish 1 1; keep one; deployed; publish 2 1
 wrap 'case "$*" in *" migrate check") sed -i "/^api /d; /^web /d" "$FAKE/running"; echo "check failed: network gone" >&2; exit 1 ;; esac'
 refused; calls "up api api1,up web web1"; pinned 1; runs 1; runs_with one one
+ok
+
+reset a_migration_that_never_ends_is_removed
+installed; publish 1 1; deployed; publish 2 2; sed -i 's/^STEP_TIMEOUT=.*/STEP_TIMEOUT=2/' "$P/agent.conf"
+wrap 'case "$*" in *" migrate migrate") touch "$FAKE/tool"; exec sleep 60 ;; "rm -f vocuc-agent-tool") rm -f "$FAKE/tool"; exit 0 ;; rm*) echo "$*" >> "$FAKE/removed" ;; esac'
+refused; pinned 1; runs 1; [ ! -e "$FAKE/tool" ] || fail "the migration still works in the database"
+[ ! -e "$FAKE/removed" ] || fail "removed: $(cat "$FAKE/removed")"
+ok
+
+reset both_images_are_kept_by_their_digest
+installed; publish 1 1; wrap 'case "$1" in pull) echo "${@: -1}" >> "$FAKE/pulled" ;; esac'; deployed
+grep -qx "$API@sha256:api1" "$FAKE/pulled" && grep -qx "$WEB@sha256:web1" "$FAKE/pulled" || fail "pulled: $(cat "$FAKE/pulled")"
 ok
 
 reset the_shell_of_the_caller_changes_nothing
