@@ -87,13 +87,14 @@ describe("testapi", () => {
       const route = `"GET /api/v1/stories/{slug}"`;
       expect(typeErrors(dir, "plain", `${route}: story`)).toBe("");
       expect(typeErrors(dir, "call", `${route}: () => fakeError(404, "catalog.story_not_found")`)).toBe("");
-      for (const [name, answers, word] of [
-        ["missing", `${route}: { ...story, title: undefined }`, "title"],
-        ["wrong", `${route}: () => ({ ...story, wordCount: "12" })`, "wordCount"],
-        ["route", `"GET /api/v1/story/{slug}": story`, "/api/v1/story/"],
-        ["method", `"POST /api/v1/stories/{slug}": story`, "POST"],
+      for (const [name, answers, code] of [
+        ["missing", `${route}: { ...story, title: undefined }`, "TS2322"],
+        ["wrong", `${route}: () => ({ ...story, wordCount: "12" })`, "TS2322"],
+        ["route", `"GET /api/v1/story/{slug}": story`, "TS2353"],
+        ["method", `"POST /api/v1/stories/{slug}": story`, "TS2353"],
       ]) {
-        expect(typeErrors(dir, name, answers), name).toContain(word);
+        // 2322: the value does not fit. 2353: the key does not exist.
+        expect(typeErrors(dir, name, answers), name).toContain(`error ${code}`);
       }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
