@@ -114,7 +114,9 @@ Why this is meaningful: most real bugs are small, and tests that detect small fa
 | TypeScript | StrykerJS (Vitest runner) | `stryker run --mutate <changed files>` |
 
 - **Only the code changed by the PR is mutated** (`--in-diff`, `--mutate`). The cost then scales with the module, not with the repository.
+- Rust: more than 22 mutants are divided among up to 8 machines (`--shard`). The gate judges all parts together and fails if one is missing.
 - Integration tests run against the CI PostgreSQL service as usual.
+- cargo-mutants runs only the tests of the crate it changes: a test in `server` does not count for code in `platform`.
 - Results (`mutants.out/`, Stryker HTML report) are uploaded as CI artifacts and linked in the report.
 
 **Excluded** (configured once in `.cargo/mutants.toml` and `stryker.config.mjs`):

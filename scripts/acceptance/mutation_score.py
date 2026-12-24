@@ -2,10 +2,16 @@
 """Mutation score gate (ADR-047, enforced by ADR-048), one for both languages.
 
   mutation_score.py rust <mutants.out dir> --exit-code N --branch NAME
+  mutation_score.py rust-parts <dir> --planned N --branch NAME
   mutation_score.py typescript <mutation.json> --log <stryker.log> --exit-code N --branch NAME
 
 --exit-code is the exit code of cargo-mutants or Stryker, --branch the head
 branch of the pull request.
+
+rust-parts judges a run that was divided with `cargo mutants --shard`: <dir> has
+one folder per part, each with mutants.out/ and a file exit-code. --planned is
+the number of mutants of the whole change, counted before it was divided, so a
+part that is missing or was stopped cannot go unnoticed.
 
 Score = (caught + timeout) / (caught + timeout + missed - approved equivalents).
 Critical modules (pack.json "critical": true) and any branch that is not a
@@ -111,6 +117,25 @@ def read_rust(out: Path, exit_code: int) -> Run | None:
     return Run(len(found["caught"]), len(found["timeout"]), found["missed"], len(found["unviable"]))
 
 
+def read_rust_parts(root: Path, planned: int) -> Run | None:
+    """The results of all parts of a divided run; None when there was nothing to mutate."""
+    whole = Run(0, 0, [], 0)
+    for out in sorted(root.rglob("mutants.out")):
+        if not (out.parent / "exit-code").is_file():
+            raise GateError(f"{out.parent.name} did not run to completion: it has no exit code")
+    for code in sorted(root.rglob("exit-code")):
+        try:
+            part = read_rust(code.parent / "mutants.out", int(code.read_text(encoding="utf-8")))
+        except (GateError, ValueError) as exc:
+            raise GateError(f"{code.parent.name}: {exc}")
+        if part:
+            whole = Run(*(a + b for a, b in zip(whole, part)))
+    judged = whole.caught + whole.timeout + len(whole.missed) + whole.not_counted
+    if judged != planned:
+        raise GateError(f"partial result: {judged} of {planned} planned mutants were judged in all parts together")
+    return whole if planned else None
+
+
 def stryker_line(name: str, mutant: dict) -> str:
     # The end is part of the name: `a && b` and `a` start at the same place and
     # can both become `true`, but only one of them may be equivalent.
@@ -184,16 +209,23 @@ def judge(run: Run, branch: str) -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Mutation score gate (ADR-047, ADR-048)")
-    parser.add_argument("language", choices=("rust", "typescript"))
-    parser.add_argument("results", type=Path, help="mutants.out directory, or Stryker's mutation.json")
+    parser.add_argument("language", choices=("rust", "rust-parts", "typescript"))
+    parser.add_argument("results", type=Path, help="mutants.out directory, directory of the parts, or Stryker's mutation.json")
     parser.add_argument("--log", type=Path, help="Stryker's log file (typescript only)")
-    parser.add_argument("--exit-code", type=int, required=True)
+    parser.add_argument("--exit-code", type=int)
+    parser.add_argument("--planned", type=int, help="mutants of the whole change (rust-parts only)")
     parser.add_argument("--branch", required=True)
     args = parser.parse_args(argv)
     if (args.language == "typescript") != (args.log is not None):
         parser.error("--log is needed for typescript, and only there")
+    if (args.language == "rust-parts") != (args.planned is not None):
+        parser.error("--planned is needed for rust-parts, and only there")
+    if (args.language == "rust-parts") != (args.exit_code is None):
+        parser.error("--exit-code is needed, except for rust-parts")
     try:
-        if args.language == "rust":
+        if args.language == "rust-parts":
+            run = read_rust_parts(args.results, args.planned)
+        elif args.language == "rust":
             run = read_rust(args.results, args.exit_code)
         else:
             run = read_typescript(args.results, args.log, args.exit_code)
