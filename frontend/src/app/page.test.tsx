@@ -1,11 +1,22 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ unstable_cache: (fn: () => Promise<unknown>) => fn }));
+
 import Home from "./page";
 import RootLayout, { metadata } from "./layout";
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
 describe("home", () => {
-  it("home.renders_brand", () => {
-    render(<Home />);
+  it("home.renders_brand", async () => {
+    vi.stubEnv("VOCUC_INTERNAL_API_URL", "http://api.test");
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ items: [] })));
+    // `await`: the page may be async (M0-35).
+    render(await Home());
     expect(screen.getByText("Thư viện truyện Việt")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
       "Tiểu Thuyết",
