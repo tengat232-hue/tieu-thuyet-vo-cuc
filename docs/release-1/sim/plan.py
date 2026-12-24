@@ -3,7 +3,7 @@
 
 - every dependency exists and there is no circle;
 - two modules that may be built at the same time never own the same file;
-- LT-01 checks every module;
+- IC-5 checks every module except MD-02, which may move to a later release;
 - number of rounds for k coders, if every module took the same time.
 """
 import re
@@ -14,9 +14,9 @@ ROOT = Path(__file__).resolve().parents[3]
 board = (ROOT / "work/BOARD.md").read_text(encoding="utf-8")
 ROW = re.compile(r"^\| ([A-Z]+\d*-\d+[a-z]?) \| [^|]+ \| \w+ \| ([^|]+) \|", re.M)
 deps = {m[1]: [d.strip() for d in m[2].split(",") if d.strip() != "—"] for m in ROW.finditer(board)}
-R1 = re.compile(r"(PL|GV|ID|MD|CT|LB|CM|ST|DS|NT|MO|CO|FE|UI|OP|LT)-\d|IC-[567]$")
+R1 = re.compile(r"(PL|CN|ID|MD|CT|LB|CM|ST|NT|MO|FE|UI|OP)-\d|IC-5$")
 mods = {i for i in deps if R1.match(i)}
-# Generated files: every base module adds to them, and conflicts are solved by generating again.
+# Generated files: the contract modules add to them, and conflicts are solved by generating again.
 SHARED = ("backend/openapi.json", "frontend/src/lib/api/schema.ts", "backend/Cargo.lock",
           "backend/contracts/events/**", "frontend/src/i18n/errors/platform.ts")
 bad = [f"{i}: unknown dependency {d}" for i in mods for d in deps[i] if d not in deps]
@@ -48,7 +48,7 @@ for n, (p, i) in enumerate(owned):
             continue
         if p == q or (p.endswith("**") and q.startswith(p[:-2])) or (q.endswith("**") and p.startswith(q[:-2])):
             bad.append(f"{i} and {j} both own {p} / {q}")
-bad += [f"{i}: not checked by LT-01" for i in sorted(mods - anc["LT-01"] - {"LT-01"})]
+bad += [f"{i}: not checked by IC-5" for i in sorted(mods - anc["IC-5"] - {"IC-5", "MD-02"})]
 
 users = {i: [j for j in mods if i in deps[j]] for i in mods}
 height = {}
@@ -70,6 +70,6 @@ def rounds(k):
 
 
 print(f"{len(mods)} modules, waves:", {w: list(wave.values()).count(w) for w in sorted(set(wave.values()))})
-print("rounds:", {k: rounds(k) for k in (1, 3, 5, 10, 20, len(mods))})
+print("rounds:", {k: rounds(k) for k in (1, 3, 5, 8, 10, len(mods))})
 print("\n".join(bad) if bad else "plan ok")
 sys.exit(bool(bad))

@@ -1,79 +1,81 @@
-# IC-5 — Checkpoint: accounts
+# IC-5 — Final check of Release 1: all flows and the load test
 
 - Layer: e2e
-- Depends on: ID-04, ID-05, ID-06, ID-07, ID-08, ID-10, ID-11, ID-12, UI-15, UI-16, UI-17, UI-19, UI-31, UI-32, GV-02, GV-03, MO-05, OP-01, OP-02, OP-07
-- Status: draft (the owner approves it by merging the Release 1 spec set)
-- Size check: one folder or file
+- Depends on: CT-03, CT-05, ID-02, MD-01, MO-01, NT-01, OP-01, OP-02, OP-03, ST-01, ST-02, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10
+- Status: draft (the owner approves it by merging the Release 1 plan)
+- Size check: 4 parts, larger than WORKFLOW §3 allows; permitted for Release 1 by ADR-049. Build and commit one part after the other.
 
 ## Goal
-Register, confirm, log in, reset, 2FA, leave.
+- Register, confirm, log in, reset, 2FA, leave.
+- The main loop of the site works from the first word to the notification.
+- Reads, comments and follows arrive in statistics, rankings and control room.
+- Release 1 meets its goals under load, and every exit rule is checked.
 
 ## Context pack (the ONLY things the agent reads besides this spec)
 - `docs/INTEGRATION.md` §9
 - `docs/ROADMAP.md` §3.3
+- `docs/ARCHITECTURE.md` §6
+- `work/specs/M0-24.md`
 
 ## Interfaces you can use
-**ID-04** — Register and confirm the e-mail address: Handlers of the part `register`, job `identity.email_send`.
-
-**ID-05** — Login, logout, CSRF cookie: Handlers of the part `login`.
-
-**ID-06** — Forgotten and changed passwords: Handlers of the part `reset`.
-
-**ID-07** — Two-factor authentication: Handlers of the part `mfa`: setup, enable, login step, re-check, disable.
-
-**ID-08** — My account: read and change: Handlers of the part `me`.
-
-**ID-10** — Admin: find users, give roles: Handlers of the part `admin_users`.
-
-**ID-11** — Delete an account: Handler and jobs of the part `deletion`, event `identity.user_deleted.v1`.
-
-**ID-12** — Create the owner on the command line: `vocuc admin bootstrap --email <e>` and `vocuc admin reset-2fa --email <e>`.
-
-**UI-15** — Register, log in, confirm: Routes `/dang-ky`, `/dang-nhap` (with the 2FA step), `/xac-minh-email`.
-
-**UI-16** — New password; account page: Routes `/quen-mat-khau`, `/dat-lai-mat-khau`, `/tai-khoan` (profile, password, "Trở thành tác giả").
-
-**UI-17** — Two-factor setup; delete account: Pages `/tai-khoan/bao-mat` and `/tai-khoan/xoa`.
-
-**UI-19** — Legal pages and copyright form: Routes `/dieu-khoan`, `/quyen-rieng-tu`, `/ban-quyen`; 404 and error pages with content without JavaScript.
-
-**UI-31** — Admin: users: Routes `/quan-tri/nguoi-dung`, `/[id]`; Window for a fresh 2FA code (`lib/reauth`).
-
-**UI-32** — Admin: settings, flags, banner, audit: Routes `/quan-tri/tinh-nang`, `/thong-bao-chung`, `/nhat-ky`.
-
-**GV-02** — Admin: settings, flags, audit list: Handlers of the parts `admin_config` and `audit_list`.
-
-**GV-03** — Announcement banner: Handlers of the part `announcement`.
-
-**MO-05** — Sanctions and legal takedown: `POST /admin/users/{id}/sanctions`, `DELETE /admin/sanctions/{id}`, `POST /admin/takedowns` (part `sanctions`).
-
-**OP-01** — Production: own user, separate database network: Service user without `sudo`; networks `edge` (web, api) and `data` (api, worker, database); roles `vocuc_app` and `vocuc_migrate`.
-
-**OP-02** — Backups away from the machine, with a restore test: `deploy/backup/`: hourly WAL archive, nightly full backup, encrypted before upload; `restore.sh`; weekly test in CI.
-
-**OP-07** — Limits at the door: login and made-up addresses: nginx: own zones for `/api/v1/auth/`, search and unknown addresses; `proxy.ts` limits the form of addresses.
+Section "What to provide" of [CT-03](CT-03.md), [CT-05](CT-05.md), [ID-02](ID-02.md), [MD-01](MD-01.md), [MO-01](MO-01.md), [NT-01](NT-01.md), [OP-01](OP-01.md), [OP-02](OP-02.md), [OP-03](OP-03.md), [ST-01](ST-01.md), [ST-02](ST-02.md), [UI-01](UI-01.md), [UI-02](UI-02.md), [UI-03](UI-03.md), [UI-05](UI-05.md), [UI-06](UI-06.md), [UI-07](UI-07.md), [UI-08](UI-08.md), [UI-09](UI-09.md), [UI-10](UI-10.md).
 
 ## What to provide
+
+### Checkpoint: accounts
 One test with real server, worker, database and browser; a report.
 
+### Checkpoint: write, review, read, talk
+One test with real server, worker, database and browser; a report.
+
+### Checkpoint: numbers and rankings
+One test with real server, worker, database and browser; a report.
+
+### Load test and exit check of Release 1
+k6 scripts for reading, search, login and comments; report with all exit rules.
+
 ## Maths and design
+### Checkpoint: accounts
 - Mails are read from Mailpit. The run also counts requests: a guest page view makes no personal request.
 
+### Checkpoint: write, review, read, talk
+- Author writes and submits; staff approves; the page is visible; a follower is told; a reader comments on a paragraph; the author edits, and the comment stays; staff hides, and the page is gone.
+
+### Checkpoint: numbers and rankings
+- A generated day of traffic with a known result, including one attacker with changing cookies.
+
+### Load test and exit check of Release 1
+- 1,000 readers, one page every 40 s each: 25 pages a second, plus a peak of 5 times as much for one minute after a new chapter (Little: 1,000 = 25 × 40).
+- From outside the server, in a time window that the owner chooses. Medians of 3 runs.
+
 ## File scope (only these paths may change, plus tests and reports/IC-5.md)
-- `frontend/e2e/ic-5.spec.ts`
+- `load/release1/**`
 - `frontend/e2e/ic-5/**`
 - `reports/IC-5.md`
 
-## Acceptance criteria (each must map to at least one test)
+## Acceptance criteria (the coder covers each one with a small test of their own, unless the pack does)
 1. The whole way in one run, on phone and laptop size.
 2. After logout and reset, an old cookie opens nothing.
 3. SECURITY.md is checked row by row for `identity`.
+4. Published chapter visible within 5 s, hidden page gone within 20 s.
+5. One notification, one audit row per decision.
+6. The comment is still at its paragraph after the edit.
+7. Displayed numbers equal the generated ones.
+8. The attacker's story is not in the top 10, and it is listed as unusual.
+9. The totals in Studio, ranking and control room fit together.
+10. p95 of the ARCHITECTURE bar.
+11. No error over 0.1%, no container over its memory limit.
+12. Every exit rule has a proof or an open issue.
 
 ## Required tests
-- The run described under "Maths and design".
+Acceptance pack, written by the chief engineer:
+- `ic5.accounts`
+- `ic5.write_review_read_comment`
+- `ic5.numbers_and_rankings`
+- `load.1000_readers`
 
 ## Spec-specific checks (Definition of Done item 7)
-- The report contains the raw numbers and the commit that was tested.
+- The report has the raw numbers and the tested commit.
 
 ## Out of scope
 - New features. A failure becomes an issue for the module that causes it.

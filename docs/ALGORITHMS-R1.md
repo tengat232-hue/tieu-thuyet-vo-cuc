@@ -6,27 +6,27 @@ Numbers marked *simulated* come from the scripts in [release-1/sim/](release-1/s
 
 | § | Topic | Used by |
 |---|---|---|
-| 1 | Rate limits with a bounded table | PL-03 |
-| 2 | Job lanes, and merging jobs without losing an update | PL-04, UI-07, UI-26 |
-| 3 | Cache removal that cannot be undone by a late loader | PL-05, ID-03 |
-| 4 | One effect per event, one answer per request | PL-06 |
-| 5 | Login throttling that cannot lock out the owner of an account | ID-02 |
-| 6 | One-time codes | ID-07 |
-| 7 | Counting state changes | CM-02, CM-05, ST-03 |
-| 8 | Trusted reads for rankings | ST-02 |
-| 9 | Unusual traffic | ST-06 |
-| 10 | Rankings and movement | CT-02, DS-02 |
-| 11 | Search with typing errors | CT-16, DS-03, DS-04 |
-| 12 | Drafts and autosave | CT-10, UI-26 |
-| 13 | Paragraph ids after an edit | CT-12 |
-| 14 | Refreshing pages twice | CT-15 |
-| 15 | Followers: two sorted lists, one notification | NT-02 |
-| 16 | Order of the review queue | MO-01 |
-| 17 | Reading state of one reader | LB-01, LB-02 |
-| 18 | Readers online | ST-04 |
-| 19 | Covers | MD-03 |
-| 20 | Layouts computed on the server | UI-03, UI-06 |
-| 21 | Alerts without false alarms | OP-03, OP-05 |
+| 1 | Rate limits with a bounded table | PL-02 |
+| 2 | Job lanes, and merging jobs without losing an update | PL-01, UI-03, UI-09 |
+| 3 | Cache removal that cannot be undone by a late loader | PL-02, ID-01 |
+| 4 | One effect per event, one answer per request | PL-02 |
+| 5 | Login throttling that cannot lock out the owner of an account | ID-01 |
+| 6 | One-time codes | ID-03 |
+| 7 | Counting state changes | CM-01, CM-02 |
+| 8 | Trusted reads for rankings | ST-01 |
+| 9 | Unusual traffic | ST-01 |
+| 10 | Rankings and movement | CM-02, ST-01 |
+| 11 | Search with typing errors | CT-05 |
+| 12 | Drafts and autosave | CT-03, UI-09 |
+| 13 | Paragraph ids after an edit | CT-03 |
+| 14 | Refreshing pages twice | CT-04 |
+| 15 | Followers: two sorted lists, one notification | NT-01 |
+| 16 | Order of the review queue | CN-03 |
+| 17 | Reading state of one reader | CN-02, LB-01 |
+| 18 | Readers online | ST-02 |
+| 19 | Covers | MD-01 |
+| 20 | Layouts computed on the server | UI-02, UI-03 |
+| 21 | Alerts without false alarms | OP-02 |
 
 ## 1. Rate limits with a bounded table
 
@@ -98,7 +98,7 @@ Blocking an account after some failures lets anybody lock out a reader by typing
 |---|---|---|
 | A | account + IP prefix | 5 free failures, then a delay of min(15 min, 30 s·2^(k−5)) after failure k |
 | B | account, all addresses | after 3 failures a captcha is needed (skipped while the flag `captcha` is off, its value at the start); above 20 failures an hour only **known devices** may try |
-| C | IP prefix | class `auth` of PL-03 |
+| C | IP prefix | class `auth` of PL-02 |
 
 **Known device:** after a successful login the browser gets the cookie `__Host-vc_dev2` = device id, user id, HMAC, valid for 1 year. It grants nothing; it only exempts the device from limit B. The owner's phone therefore always gets in, whatever an attacker does from elsewhere.
 
