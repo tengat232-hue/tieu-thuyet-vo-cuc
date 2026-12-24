@@ -8,6 +8,7 @@ use platform::AppState;
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
     router
+        .route("/stories", axum::routing::get(stories::list_stories))
         .route("/stories/{slug}", axum::routing::get(stories::get_story))
         .route(
             "/stories/{slug}/chapters/{number}",
