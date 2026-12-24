@@ -214,7 +214,7 @@ describe("ic4", () => {
     dbUrl = url.toString();
     port = await freePort();
     cli("migrate");
-    cli("seed", "--test-data", "--stories", "5", "--chapters", "10", "--seed", "7");
+    cli("seed", "--test-data", "--stories", "5", "--chapters", "10", "--seed", "7", "--manifest", "-");
     chapters = psql(
       dbUrl,
       `select id from catalog.chapters where state = 'published' order by md5(id::text) limit ${CHAPTERS}`,

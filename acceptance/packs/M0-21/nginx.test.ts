@@ -11,6 +11,7 @@ import fs from "node:fs";
 import http from "node:http";
 import http2 from "node:http2";
 import https from "node:https";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -88,6 +89,17 @@ function serveApi(req: http.IncomingMessage, res: http.ServerResponse): void {
     res.end(req.method === "POST" ? undefined : '{"ok":true}');
   });
 }
+
+/** With host networking a port in use would only show as nginx that never answers. */
+const requireFree = (port: number) =>
+  new Promise<void>((resolve, reject) => {
+    const probe = net.connect(port, "127.0.0.1");
+    probe.once("connect", () => {
+      probe.destroy();
+      reject(new Error(`port ${port} is in use on this machine: a fault of the machine, not of the module. Run the job again.`));
+    });
+    probe.once("error", () => resolve());
+  });
 
 const listen = (server: http.Server, port: number) =>
   new Promise<void>((resolve, reject) => {
@@ -258,20 +270,32 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(site, "load-test-key.conf"), `"${LOAD_KEY}" "";\n`);
   fs.copyFileSync(path.join(source, "maintenance.html"), path.join(site, "maintenance.html"));
   fs.writeFileSync(path.join(work, "nginx.conf"), HOST_NGINX_CONF);
+  // Other programs of the machine may listen on another loopback address (GitHub's runners have a
+  // proxy on 127.0.0.2:443), so nginx takes only the address that these tests use.
+  let local = fs.readFileSync(conf, "utf8");
+  for (const [line, only] of [
+    ["listen 80;", "listen 127.0.0.1:80;"],
+    ["listen 443 ssl http2;", "listen 127.0.0.1:443 ssl http2;"],
+  ]) {
+    expect(local.split(line).length - 1, `"${line}" exactly once in the site file`).toBe(1);
+    local = local.replace(line, only);
+  }
+  fs.writeFileSync(path.join(work, "site.conf"), local);
 
   webServer = http.createServer(serveWeb);
   apiServer = http.createServer(serveApi);
+  docker(["rm", "-f", NAME]); // left by a run that was killed
+  for (const port of [80, 443, 3000, 8008, 8080]) await requireFree(port);
   await listen(webServer, 3000);
   await listen(apiServer, 8080);
 
   const mounts = [
     `${work}/nginx.conf:/etc/nginx/nginx.conf:ro`,
-    `${conf}:/etc/nginx/conf.d/${HOST}.conf:ro`,
+    `${work}/site.conf:/etc/nginx/conf.d/${HOST}.conf:ro`,
     `${work}/letsencrypt:/etc/letsencrypt:ro`,
     `${site}:/etc/nginx/vocuc:ro`,
   ].flatMap((m) => ["-v", m]);
   docker(["pull", "-q", IMAGE], 180_000);
-  docker(["rm", "-f", NAME]);
   const started = docker(["run", "-d", "--name", NAME, "--network", "host", ...mounts, IMAGE]);
   expect(started.status, started.stderr.toString()).toBe(0);
   for (let i = 0; ; i++) {
