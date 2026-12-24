@@ -45,6 +45,13 @@ it("gives the list and logs nothing", async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
+it("names each link after its story and keeps the pen name and the count apart", async () => {
+  fetchMock.mockResolvedValue(Response.json({ items: [STORY] }));
+  const doc = new DOMParser().parseFromString(renderToStaticMarkup(await Home()), "text/html");
+  expect(doc.querySelector("li a")?.textContent).toBe("Kiếm Đạo");
+  expect(doc.querySelector("li p")?.textContent).toBe("Mộng Sinh 12 chương");
+});
+
 it("sends nothing about the reader to the API", async () => {
   fetchMock.mockResolvedValue(Response.json({ items: [] }));
   await getNewestStories();
