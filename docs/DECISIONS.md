@@ -525,3 +525,11 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
   - **Also protected:** the vector link `backend/testdata`; cargo, toolchain, clippy and rustfmt configuration in any directory; `.pnpmfile.*`, `.npmrc`, `pnpm-workspace.yaml`; `frontend/scripts/check-budget.mjs`; `test = false` in a `Cargo.toml`.
   - **`frontend/package.json`:** existing scripts must stay as they are. New ones are allowed, unless they run inside an existing check (`prebuild`, `postinstall`) or replace a tool (`vitest`).
   - **Not closed: forging.** A branch in this repository can carry a workflow with `statuses: write` that posts the guard's status itself; GitHub sees the same app. Forks cannot, their token is read-only. The guard reports every workflow change on a module branch loudly, but a forged status can overwrite its result until the next push to `main`. The complete fix is a separate GitHub App for the guard, with branch protection accepting the status only from that app. That is an **owner decision**.
+
+## ADR-049 — Release 1 as small modules with contracts first
+
+- **Status:** proposed 2026-12-24; accepted when the owner merges the Release 1 plan.
+- **Decision:** Release 1 is split into the modules of [RELEASE-1.md](RELEASE-1.md). Each backend area starts with a base module (tables, signatures, routes, API types); features own one folder each; pages are built against a fake API made from the same types. This completes the split that ADR-043 announced.
+- **Changes to earlier decisions** are listed in RELEASE-1 §4, and new algorithms in [ALGORITHMS-R1.md](ALGORITHMS-R1.md). Where these differ from older documents, they win.
+- **Cost:** more modules and more acceptance packs than with whole epics, and base modules that show nothing to a reader.
+- **Change our mind when** base modules need contract corrections more often than once per three feature modules: then the areas should be built one after another.

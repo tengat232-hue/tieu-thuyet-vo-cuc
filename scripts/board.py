@@ -21,7 +21,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ROW = re.compile(r"^\| ((?:M0|IC)-\d+[a-z]?) \| ([^|]+) \| (\w+) \| ([^|]+) \| ([^|]*) \|", re.M)
+ROW = re.compile(r"^\| ([A-Z]+\d*-\d+[a-z]?) \| ([^|]+) \| (\w+) \| ([^|]+) \| ([^|]*) \|", re.M)
 
 
 def modules() -> list[dict]:
@@ -51,7 +51,7 @@ def status(mid: str) -> str:
 def claimed() -> set[str]:
     out = subprocess.run(["git", "ls-remote", "--heads", "origin", "module/*"], cwd=ROOT,
                          text=True, capture_output=True).stdout
-    return {m.group(1).upper() + m.group(2) for m in re.finditer(r"refs/heads/module/((?:m0|ic)-\d+)([a-z]?)", out)}
+    return {m.group(1).upper() + m.group(2) for m in re.finditer(r"refs/heads/module/([a-z]+\d*-\d+)([a-z]?)(?=-|$)", out, re.M)}
 
 
 def main() -> None:
