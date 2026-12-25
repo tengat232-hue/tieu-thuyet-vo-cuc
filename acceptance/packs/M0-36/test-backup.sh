@@ -74,6 +74,7 @@ no_plaintext() {  # everything on both machines except the scripts, also hidden 
   if grep -rlaE "$MARK|PGDMP" "$HOME" "$T" 2> /dev/null | grep -v "^$HOME/vocuc/bin/" > "$tmp/found"; then fail "unencrypted: $(cat "$tmp/found")"; fi
 }
 refused() {  # a run that must fail, say why, and change nothing
+  sleep 1.1   # a new second: "this name exists" must not be the reason
   local before lines=0; before="$(files)"; [ ! -f "$B/backup.log" ] || lines="$(wc -l < "$B/backup.log")"
   bad "$V"; [ "$(files)" = "$before" ] || fail "files changed: $(files)"
   [ "$(wc -l < "$B/backup.log")" -gt "$lines" ] || fail "no reason in backup.log"; no_plaintext
