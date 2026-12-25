@@ -37,7 +37,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck deploy/agent/*.sh deploy/agent/vdocker scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
+        run: |
+          shopt -s nullglob   # deploy/backup comes with M0-36
+          shellcheck deploy/agent/*.sh deploy/agent/vdocker deploy/backup/*.sh acceptance/packs/M0-36/*.sh \
+            scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
       - name: actionlint (every workflow)
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
       - name: compose config
