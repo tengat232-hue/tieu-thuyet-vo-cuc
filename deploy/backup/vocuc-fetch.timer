@@ -1,0 +1,11 @@
+[Unit]
+Description=Collect the encrypted backups of Tieu Thuyet Vo Cuc every 6 hours
+
+[Timer]
+# One of the four is soon after the backup at 19:30 UTC.
+OnCalendar=*-*-* 02/6:00:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

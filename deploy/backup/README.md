@@ -1,0 +1,411 @@
+# Daily encrypted backup
+
+Every day the server makes an encrypted copy of the database. A **second machine** of yours fetches it. If the server breaks, is lost or is taken over by an intruder, you lose about one day of stories at most.
+
+All commands are for copying, in this order. `<…>` is a value that you fill in, without the signs `<` and `>`. Copy one grey block at a time, and wait until it has finished. Each step says what you should see. **If you see something else, stop there**; nothing before the last step starts by itself.
+
+| I want to … | Section |
+|---|---|
+| set it up | [1. The key pair](#1-the-key-pair) to [5. First run](#5-first-run) |
+| know if it works | [Is everything all right?](#is-everything-all-right) |
+| test a backup, every three months | [Trial restore](#trial-restore) |
+| start again on a new server | [Restore on a new server](#restore-on-a-new-server) |
+| stop the second machine from collecting, or change a key | [Take a key back](#take-a-key-back) |
+
+## The two keys
+
+| Key | What it does | Where it is |
+|---|---|---|
+| **private key** | opens the backups | in your password manager, and one copy offline (on paper, or on a USB stick in a drawer). **Never on the server or the second machine for longer than one task** |
+| public key | makes backups, cannot open them | on the server, `~/vocuc/backup/recipient`. Not secret |
+
+**If you lose the private key, all backups become unreadable, for ever. Nobody can help then.** So keep both copies, and do the trial restore.
+
+An intruder on the server can neither read the old backups nor delete those on the second machine. The ssh key of the second machine can list and fetch backups, and nothing else.
+
+What is **not** in a backup: the passwords in `.env` (a new server gets new ones) and everything outside the database.
+
+## 1. The key pair
+
+**On the second machine**, as your own user, who may use `sudo`. It needs Linux with systemd, and 5 GB more free disk space than the backups take.
+
+Before you start here, and later before each block with `sudo` if some minutes have passed, run `sudo -v` and enter your password. Otherwise the question for the password swallows the rest of the block.
+
+1. Install [`age`](https://github.com/FiloSottile/age), the program that encrypts:
+
+   ```sh
+   (
+     set -e
+     cd "$(mktemp -d)"
+     case "$(uname -m)" in
+       x86_64)  file=age-v1.4.0-linux-amd64.tar.gz; sum=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd ;;
+       aarch64) file=age-v1.4.0-linux-arm64.tar.gz; sum=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436 ;;
+     esac
+     curl -fLO "https://github.com/FiloSottile/age/releases/download/v1.4.0/$file"
+     echo "$sum  $file" | sha256sum -c -
+     tar xzf "$file"
+     sudo install -m 755 age/age age/age-keygen /usr/local/bin/
+   )
+   age --version
+   ```
+
+   You see `…tar.gz: OK` and `v1.4.0`.
+
+2. Make the key pair. `/dev/shm` is a folder in the memory, not on the disk:
+
+   ```sh
+   (umask 077; age-keygen -o /dev/shm/vocuc-key && age-keygen -y /dev/shm/vocuc-key > ~/vocuc-recipient)
+   cat /dev/shm/vocuc-key
+   ```
+
+   You see three lines. The last one starts with `AGE-SECRET-KEY-`: that is the private key.
+
+3. Save all three lines in your password manager. Make the offline copy too.
+
+4. Check the saved copy. Copy the three lines **from the password manager**, run this, paste, then press Enter and Ctrl+D:
+
+   ```sh
+   (umask 077; cat > /dev/shm/vocuc-key-check)
+   ```
+
+   Then compare:
+
+   ```sh
+   age-keygen -y /dev/shm/vocuc-key-check | cmp - ~/vocuc-recipient && echo "the saved key is right"
+   ```
+
+   Go on **only** after `the saved key is right`.
+
+5. Delete the private key from this machine, and show the public key:
+
+   ```sh
+   rm /dev/shm/vocuc-key /dev/shm/vocuc-key-check
+   cat ~/vocuc-recipient; sha256sum < ~/vocuc-recipient
+   ```
+
+   You see one very long line (about 1,960 signs) that starts with `age1`, and a checksum. Keep this window open for the next step.
+
+## 2. The server
+
+**On the server**, as the deploy user (the user that runs the site, not root), in a checkout of this repository.
+
+1. Install the backup program. This starts nothing:
+
+   ```sh
+   deploy/backup/install.sh
+   ```
+
+   You see `installed; nothing was started`, and a list of what is still to do. The next steps do it.
+
+2. Install `age`:
+
+   ```sh
+   (
+     set -e
+     cd "$(mktemp -d)"
+     case "$(uname -m)" in
+       x86_64)  file=age-v1.4.0-linux-amd64.tar.gz; sum=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd ;;
+       aarch64) file=age-v1.4.0-linux-arm64.tar.gz; sum=2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436 ;;
+     esac
+     curl -fLO "https://github.com/FiloSottile/age/releases/download/v1.4.0/$file"
+     echo "$sum  $file" | sha256sum -c -
+     tar xzf "$file"
+     install -m 700 age/age ~/vocuc/bin/age
+   )
+   ~/vocuc/bin/age --version
+   ```
+
+   You see `…tar.gz: OK` and `v1.4.0`.
+
+3. Put the **public** key there. Run this, paste the long line that starts with `age1`, then press Enter and Ctrl+D:
+
+   ```sh
+   cat > ~/vocuc/backup/recipient
+   ```
+
+   Then show its checksum:
+
+   ```sh
+   sha256sum < ~/vocuc/backup/recipient
+   ```
+
+   You see the same checksum as in step 1.5. If not, do this step again.
+
+4. Make the first backup:
+
+   ```sh
+   ~/vocuc/bin/vocuc-backup
+   ls -l ~/vocuc/backup/files
+   ```
+
+   You see `backup vocuc-….dump.age, … bytes`, and the file.
+
+5. Show the key by which the second machine will recognise this server:
+
+   ```sh
+   echo "<server> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+   ```
+
+   `<server>` is the name or address of the server, as the second machine reaches it. If ssh uses another port than 22, write `[<server>]:<port>` instead of `<server>`. You see one line with `ssh-ed25519`. You need it in step 3.3.
+
+## 3. The second machine
+
+**On the second machine**, as your own user. First get the files of this repository:
+
+```sh
+git clone https://github.com/tengat232-hue/tieu-thuyet-vo-cuc && cd tieu-thuyet-vo-cuc
+```
+
+1. Make a user without a login, a folder for the settings, and the program:
+
+   ```sh
+   sudo useradd --system --user-group --no-create-home --home-dir /var/lib/vocuc-fetch --shell /usr/sbin/nologin vocuc-fetch
+   sudo install -d -m 750 -o root -g vocuc-fetch /etc/vocuc-fetch
+   sudo install -m 755 deploy/backup/vocuc-fetch.sh /usr/local/bin/vocuc-fetch
+   sudo install -m 644 deploy/backup/vocuc-fetch.service deploy/backup/vocuc-fetch.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   ```
+
+   You see nothing. That is right.
+
+2. Make the ssh key of this machine, and show its public part:
+
+   ```sh
+   sudo ssh-keygen -q -t ed25519 -N '' -C vocuc-fetch -f /etc/vocuc-fetch/key
+   sudo chown vocuc-fetch: /etc/vocuc-fetch/key && sudo chmod 400 /etc/vocuc-fetch/key
+   sudo cat /etc/vocuc-fetch/key.pub
+   ```
+
+   You see one line: `ssh-ed25519 … vocuc-fetch`. You need it in step 4.
+
+3. Tell this machine which server is the right one. Run this, paste the line of step 2.5, then press Enter and Ctrl+D:
+
+   ```sh
+   sudo tee /etc/vocuc-fetch/known_hosts
+   ```
+
+4. Write the settings. Fill in the first two lines before you copy; `<user>` is the deploy user of the server, `<server>` exactly as in step 2.5 (without brackets and port):
+
+   ```sh
+   sudo tee /etc/vocuc-fetch/settings << 'END'
+   VOCUC_FETCH_FROM=<user>@<server>
+   VOCUC_FETCH_PORT=22
+   VOCUC_FETCH_KEY=/etc/vocuc-fetch/key
+   VOCUC_FETCH_KNOWN_HOSTS=/etc/vocuc-fetch/known_hosts
+   VOCUC_FETCH_DIR=/var/lib/vocuc-fetch
+   END
+   ```
+
+   If your terminal keeps waiting, type `END` alone at the start of a line and press Enter.
+
+The backups go to `/var/lib/vocuc-fetch`. For a folder on another disk: make it, `sudo chown vocuc-fetch: <folder>`, change `VOCUC_FETCH_DIR`, and allow the folder with `sudo systemctl edit vocuc-fetch.service`, where you write the two lines `[Service]` and `ReadWritePaths=<folder>`. A folder below `/home` does not work.
+
+## 4. Allow the second machine to collect
+
+**On the server**, as the deploy user. Put the line of step 3.2 in place of `<line of step 3.2>`. Stay logged in until you have seen in a second window that your own login still works.
+
+```sh
+(
+  umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys
+  [ -z "$(tail -c 1 ~/.ssh/authorized_keys)" ] || echo >> ~/.ssh/authorized_keys
+  echo "restrict,command=\"$HOME/vocuc/bin/vocuc-backup serve\" <line of step 3.2>" >> ~/.ssh/authorized_keys
+)
+tail -n 1 ~/.ssh/authorized_keys
+```
+
+You see one line that starts with `restrict,command="/…/vocuc/bin/vocuc-backup serve" ssh-ed25519`. **The part before `ssh-ed25519` matters:** without it this key could do everything on the server.
+
+Now test that. **On the second machine**, this asks for something that is not allowed:
+
+```sh
+sudo -u vocuc-fetch ssh -F /dev/null -i /etc/vocuc-fetch/key -p 22 -o UserKnownHostsFile=/etc/vocuc-fetch/known_hosts -o StrictHostKeyChecking=yes <user>@<server> id; echo "exit $?"
+```
+
+You see `vocuc-backup: only 'list' and 'get <name>'` and `exit 2`. If you see `uid=…`, the line is wrong: delete it at once, and do this step again.
+
+## 5. First run
+
+1. **On the second machine**, collect the first backup:
+
+   ```sh
+   sudo systemctl start vocuc-fetch.service; echo "exit $?"
+   sudo journalctl -u vocuc-fetch.service -n 20 --no-pager
+   sudo ls -l /var/lib/vocuc-fetch
+   ```
+
+   You see `exit 0`, `stored vocuc-…`, `all good: 1 backups stored, 1 of them new`, and the file.
+
+2. **On the server**, look at both sides:
+
+   ```sh
+   ~/vocuc/bin/vocuc-backup status; echo "exit $?"
+   ```
+
+   You see two lines that end with `ok`, and `exit 0`.
+
+3. Do the [trial restore](#trial-restore) now. A backup that nobody has opened is only a hope.
+
+4. Turn on both timers. From here on it works by itself: a backup every day at 19:30 UTC, a collection every 6 hours. What was missed while a machine was off is done when it is on again.
+
+   ```sh
+   systemctl --user enable --now vocuc-backup.timer      # on the server, as the deploy user
+   sudo systemctl enable --now vocuc-fetch.timer         # on the second machine
+   ```
+
+   To see the next times: `systemctl --user list-timers vocuc-backup.timer` and `systemctl list-timers vocuc-fetch.timer`.
+
+## Is everything all right?
+
+Nothing sends you a message yet (that comes with OP-02). So look once a week, **on the second machine**:
+
+```sh
+systemctl --failed
+sudo journalctl -u vocuc-fetch.service -n 20 --no-pager
+```
+
+Good: `vocuc-fetch.service` is **not** in the first list, and the last line of the second is `all good: …`. A failed unit stays in the list until a later run is good. After you have solved the problem, start a run by hand: `sudo systemctl start vocuc-fetch.service`.
+
+| The log of the second machine says | What it means, and what to do |
+|---|---|
+| `the server gave no complete list (exit 255…)` | No connection. The server or the network is down, or the ssh key is not allowed. The line `from ssh:` above it says more. |
+| `from ssh: Host key verification failed` | Another machine answers in place of the server. If you have **not** set up the server again, this can be an attack: do not change `known_hosts`, and look for the reason. |
+| `the newest stored backup is … hours old, more than 48`, or `no backup is stored …` | The server makes no backups. Look at `status` on the server. |
+| `… is not the encrypted file that the server announced`, `its date is after today`, `… lines of the list are not …` | A damaged file, a wrong clock, **or somebody has changed something on the server.** If it comes again, treat the server as taken over. |
+| `… must stay free` | The disk is nearly full. Make room; 5 GB always stay free. |
+| `exit 124` | The server was too slow. If it comes again, look at the server and the network. |
+| `another run is working` | Two runs at the same time. Nothing to do. |
+
+**On the server:**
+
+```sh
+~/vocuc/bin/vocuc-backup status; echo "exit $?"
+tail -n 20 ~/vocuc/backup/backup.log
+```
+
+| `status` says | What it means, and what to do |
+|---|---|
+| both lines end with `ok`, `exit 0` | all good |
+| `newest backup: PROBLEM …` | No backup for more than 26 hours. The reason is in `backup.log`. Then try `~/vocuc/bin/vocuc-backup` by hand. |
+| `last collection: PROBLEM …` | The second machine has fetched nothing for more than 48 hours. Is it on? Look at its log. |
+
+| `backup.log` says, after `no backup was made:` | What to do |
+|---|---|
+| `… is not installed`, `… is missing`, `… must hold one public key`, `age does not accept the key` | Do step 2.2 or 2.3 again. The public key is in the password manager, in the line `# public key:`. |
+| `the database does not answer` | Is the site running? `~/vocuc/bin/vdocker ps` |
+| `the dump failed, was cut off, or was not encrypted` | The line above says which part. Look at the free disk space with `df -h ~`. If it comes again, the database can be damaged: get help before you change anything. |
+
+**What is kept.** On the server: the 14 newest backups. On the second machine: all of the last 14 days, the first one of each of the last 8 weeks, and the first one of each of the last 12 months. The second machine deletes only in a run that has stored something new.
+
+## Trial restore
+
+**Every three months**, and after each change here. Put it in your calendar. It runs **on the second machine**, in a throwaway database without a network. **It never touches the live database or the server.** It needs Docker there, and more free memory than the database is big, because nothing unencrypted goes to the disk. Run `sudo -v` first, and enter your password.
+
+1. Put the private key into the memory. Copy it from the password manager, run this, paste, then press Enter and Ctrl+D. Use the **offline copy** every second time, so that you know it works too.
+
+   ```sh
+   (umask 077; cat > /dev/shm/vocuc-key)
+   ```
+
+2. Start an empty throwaway database:
+
+   ```sh
+   sudo docker run -d --rm --name vocuc-trial --network none --shm-size 128m --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=trial -e POSTGRES_DB=vocuc postgres:18
+   sleep 20; sudo docker exec vocuc-trial pg_isready -h 127.0.0.1 -U postgres -d vocuc
+   ```
+
+   You see `accepting connections`. If not, wait and repeat the second line.
+
+3. Restore the newest backup into it:
+
+   ```sh
+   file="$(sudo ls /var/lib/vocuc-fetch | grep '^vocuc-.*\.dump\.age$' | tail -n 1)"; echo "$file"
+   sudo cat "/var/lib/vocuc-fetch/$file" | age -d -i /dev/shm/vocuc-key | sudo docker exec -i vocuc-trial pg_restore -U postgres -d vocuc --no-owner --no-privileges --exit-on-error --single-transaction; echo "exit ${PIPESTATUS[*]}"
+   ```
+
+   You see the name of the newest file, and `exit 0 0 0`.
+
+4. Look inside:
+
+   ```sh
+   sudo docker exec vocuc-trial psql -U postgres -d vocuc -c 'select (select count(*) from catalog.stories) as stories, (select count(*) from catalog.chapters) as chapters'
+   sudo docker exec vocuc-trial psql -U postgres -d vocuc -c 'select title, updated_at from catalog.stories order by updated_at desc limit 5'
+   ```
+
+   The numbers and the newest stories fit the website, as it was at the time in the file name (UTC).
+
+5. Clean up, also if a step failed:
+
+   ```sh
+   sudo docker rm -f vocuc-trial; rm /dev/shm/vocuc-key; ls /dev/shm
+   ```
+
+   `vocuc-key` is no longer in the list.
+
+## Restore on a new server
+
+For the day when the old server is gone. You need the second machine, the private key, and a new server.
+
+1. **Set up the new server** with [First installation](../README.md#first-installation), up to and including the first deploy. It gets new passwords, and an empty site. Then do step 2.2 above on it: it needs `age`.
+
+2. **Choose the backup, on the second machine.** Normally the newest one. If an intruder was on the old server, take one from before that day.
+
+   ```sh
+   sudo ls -l /var/lib/vocuc-fetch
+   sudo install -m 600 -o "$USER" "/var/lib/vocuc-fetch/<file>" ~/
+   ```
+
+3. **Copy it to the new server.** The file is encrypted, so the way does not matter. For example, on the computer from which you log in to both machines:
+
+   ```sh
+   scp -3 "<you>@<second machine>:<file>" "<user>@<new server>:"
+   ```
+
+4. **On the new server, stop the site and empty the database.** The first command stops the site. Then do [Empty the database](../README.md#empty-the-database): the backup can come from an older version, and must not be mixed with the new tables.
+
+   ```sh
+   ~/vocuc/bin/vdocker stop vocuc-web-1 vocuc-worker-1 vocuc-api-1
+   ```
+
+5. **Put the private key into the memory of the new server.** Never do this on a server that an intruder may still use. Run this, paste, then press Enter and Ctrl+D:
+
+   ```sh
+   (umask 077; cat > /dev/shm/vocuc-key)
+   ```
+
+6. **Restore.** It succeeds completely, or changes nothing:
+
+   ```sh
+   ~/vocuc/bin/age -d -i /dev/shm/vocuc-key ~/<file> | ~/vocuc/bin/vdocker exec -i vocuc-postgres-1 pg_restore -U postgres -d vocuc --clean --if-exists --exit-on-error --single-transaction; echo "exit ${PIPESTATUS[*]}"
+   rm /dev/shm/vocuc-key
+   ```
+
+   Go on only after `exit 0 0`. Otherwise read the message, and do steps 5 and 6 again.
+
+7. **Start the site.** This also brings an older backup up to the installed version:
+
+   ```sh
+   systemctl --user start vocuc-deploy.service; echo "exit $?"
+   curl -s http://127.0.0.1:8080/ready; echo
+   ```
+
+   Open one chapter in the browser.
+
+8. **Turn the backup on again:** steps 2 and 4 above on the new server, step 3.3 (the new server has another host key) and `VOCUC_FETCH_FROM` on the second machine, then step 5. Use the same public key. If the old server was taken over, make a [new key pair](#take-a-key-back).
+
+## Take a key back
+
+**The second machine may no longer collect** (it is lost, sold or stolen). On the server, as the deploy user:
+
+```sh
+cp -p ~/.ssh/authorized_keys ~/.ssh/authorized_keys.old
+sed -i '/vocuc-backup serve/d' ~/.ssh/authorized_keys
+grep -c 'vocuc-backup serve' ~/.ssh/authorized_keys
+```
+
+You see `0`. Your own login does not change. The backups on the lost machine stay encrypted. Set up another second machine with steps 3 to 5.
+
+**A new ssh key for the same machine:** the commands above, then `sudo rm /etc/vocuc-fetch/key /etc/vocuc-fetch/key.pub` on the second machine, then steps 3.2 and 4.
+
+**Somebody else has, or may have, the private key:** he can read every backup that he can get. Make a new key pair with step 1, and put the new public key on the server with step 2.3. **Keep the old private key too**: the old backups open only with it. Name both in the password manager with their dates. After 12 months the last old backup is gone from the second machine.
+
+**Stop everything:** `systemctl --user disable --now vocuc-backup.timer` on the server, and `sudo systemctl disable --now vocuc-fetch.timer` on the second machine. The backups stay where they are.
