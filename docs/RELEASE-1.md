@@ -9,7 +9,7 @@ Release 1 is cut into **39 modules** with **178 acceptance tests**. (The first d
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
 2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file.
-3. **Few acceptance tests, at the dangerous places:** counters, login, lost text, wrong rights, jobs that run twice. At most 8 per module. Smaller things are covered by the coder's own small tests, and the mutation check shows whether those are good enough.
+3. **Few acceptance tests, at the dangerous places:** counters, login, lost text, wrong rights, jobs that run twice. At most 8 per module. Smaller things are covered by the coder's own small tests, and the mutation check shows whether those are good enough. What each test does: [release-1/tests/](release-1/tests/README.md).
 
 ## 2. Order
 

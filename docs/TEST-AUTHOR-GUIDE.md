@@ -23,6 +23,8 @@ Take the first module that `python3 scripts/board.py` shows as `TESTS` whose dep
 
 ## 3. What a pack contains
 
+For Release 1, the content of every named test is already designed: [release-1/tests/](release-1/tests/README.md). Read its §1 and §2 and the rows of your module.
+
 ```
 acceptance/packs/<ID>/
   pack.json        the manifest (below)
