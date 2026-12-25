@@ -138,7 +138,11 @@ What is **not** in a backup: the passwords in `.env` (a new server gets new ones
 
 ## 3. The second machine
 
-**On the second machine**, as your own user, in a checkout of this repository.
+**On the second machine**, as your own user. First get the files of this repository:
+
+```sh
+git clone https://github.com/tengat232-hue/tieu-thuyet-vo-cuc && cd tieu-thuyet-vo-cuc
+```
 
 1. Make a user without a login, a folder for the settings, and the program:
 
