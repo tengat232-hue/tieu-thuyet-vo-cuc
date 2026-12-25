@@ -1,0 +1,16 @@
+{
+  "module": "M0-36",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "test-backup.sh", "dest": "scripts/tests/test-backup.sh" }
+  ],
+  "suites": [
+    { "runner": "script", "script": "scripts/tests/test-backup.sh" }
+  ],
+  "tests": ["test-backup"],
+  "coder_must_add": [
+    "deploy/backup/{vocuc-backup.sh,vocuc-fetch.sh,install.sh,README.md} and the four unit files"
+  ],
+  "allowed_protected_paths": []
+}
