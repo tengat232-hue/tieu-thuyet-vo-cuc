@@ -13,7 +13,7 @@ The specs name 178 acceptance tests. This folder says for each one what it sets 
 | [5-pages.md](5-pages.md) | FE-01, FE-02, UI-01 to UI-10 | 41 |
 | [6-whole-site.md](6-whole-site.md) | OP-01 to OP-03, IC-5, and the visual check | 11 |
 
-PL-01 and FE-01 have their packs on `main` already. They are listed only for completeness.
+PL-01 and FE-01 have their packs on `main` already. They are listed only for completeness. Texts for handing a module to another AI: [HAND-OVER.md](../HAND-OVER.md).
 
 ## 1. How to read a row
 
@@ -89,17 +89,16 @@ All of these, each with a link to its proof:
 
 ## 5. Contradictions found while designing the tests
 
-### The owner decides (what the site does)
+### Decided by the owner on 2026-12-25 (what the site does)
 
-| # | Question | Sources | Recommendation |
-|---|---|---|---|
-| Q1 | May a reader with an unconfirmed e-mail log in? | DOMAIN §3.1: may read, use the shelf and follow. ID-01: "unconfirmed" looks the same as a wrong password | **Yes**, with `verified: false`. Otherwise nobody can ask for a new confirmation mail |
-| Q2 | Shortest chapter | DOMAIN §5: 300 words. CT-03: one non-empty block | Allow it, and warn below 300 words. An author's note is short |
-| Q3 | Comments of accounts younger than 24 h | DOMAIN §5: 5 an hour. CM-01: 5 a minute, 60 an hour for everybody | Keep the 5 an hour: it is the cheapest protection against spam |
-| Q4 | Length of a story title and synopsis | DOMAIN §5: 2–120, synopsis 50–3,000. CN-02: titles 1–150. CT-02: synopsis at most 3,000 | Titles of stories 2–120, of chapters 1–150. The lower limit of the synopsis only when submitting, so a draft can be saved |
-| Q5 | Where do the hourly backups go? | OP-01: R2. Owner, 2026-12-25: a second machine (M0-36) | Keep the second machine; OP-01 adds the hourly archive to it |
+| # | Question | Decision |
+|---|---|---|
+| Q1 | May a reader with an unconfirmed e-mail log in? | **Yes**, with `verified: false`: read, use the shelf, follow, ask for a new mail. No comments, ratings or reports |
+| Q2 | Shortest chapter | No lower limit except one non-empty block. Below 300 words the page warns before publishing |
+| Q3 | Comments of accounts younger than 24 h | At most 5 an hour |
+| Q4 | Story title and synopsis | Title 2–120 characters. Synopsis at most 3,000, and at least 50 **when submitting**; a draft may have less. Chapter titles stay 1–150 |
 
-Until an answer is recorded here, the rows marked with the question are written last. No pack guesses.
+**Q5, still a recommendation:** the hourly backups of OP-01 also go to the second machine of M0-36, not to R2.
 
 ### Decided here (how it is built)
 

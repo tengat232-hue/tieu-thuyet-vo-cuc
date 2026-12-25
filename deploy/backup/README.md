@@ -294,7 +294,7 @@ tail -n 20 ~/vocuc/backup/backup.log
 | `the database does not answer` | Is the site running? `~/vocuc/bin/vdocker ps` |
 | `the dump failed, was cut off, or was not encrypted` | The line above says which part. Look at the free disk space with `df -h ~`. If it comes again, the database can be damaged: get help before you change anything. |
 
-**What is kept.** On the server: the 14 newest backups. On the second machine: all of the last 14 days, the first one of each of the last 8 weeks, and the first one of each of the last 12 months. The second machine deletes only in a run that has stored something new.
+**What is kept.** On the server: the 14 newest backups. On the second machine, which takes one backup a day (a second one made by hand on the same day stays on the server only): all of the last 14 days, the first one of each of the last 8 weeks, and the first one of each of the last 12 months. The second machine deletes only in a run that has stored something new.
 
 ## Trial restore
 
@@ -402,7 +402,7 @@ sed -i '/vocuc-backup serve/d' ~/.ssh/authorized_keys
 grep -c 'vocuc-backup serve' ~/.ssh/authorized_keys
 ```
 
-You see `0`. Your own login does not change. The backups on the lost machine stay encrypted. Set up another second machine with steps 3 to 5.
+You see `0`. Your own login does not change. A transfer that is running at this moment may still finish. The backups on the lost machine stay encrypted. Set up another second machine with steps 3 to 5.
 
 **A new ssh key for the same machine:** the commands above, then `sudo rm /etc/vocuc-fetch/key /etc/vocuc-fetch/key.pub` on the second machine, then steps 3.2 and 4.
 
