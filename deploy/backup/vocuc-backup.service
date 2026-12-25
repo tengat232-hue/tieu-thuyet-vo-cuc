@@ -1,0 +1,13 @@
+# User unit of the deploy user, on the server.
+[Unit]
+Description=Encrypted backup of the Tieu Thuyet Vo Cuc database (M0-36)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/vocuc/bin/vocuc-backup
+NoNewPrivileges=yes
+Nice=10
+# A program that crashes must not write its memory, with parts of the dump, to the disk.
+LimitCORE=0
+TimeoutStartSec=2h
