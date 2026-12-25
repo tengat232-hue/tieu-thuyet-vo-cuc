@@ -56,13 +56,25 @@ Answer in one comment: PASS or FAIL, the commit, the problems with file and line
 
 ## 5. Text for a prototype of a missing screen
 
-These have no approved design yet: rankings, search, author page, notifications, account pages, legal pages, moderation queue. Each needs one **before** its module starts.
+Seven screens have no approved design yet. Each needs one **before** its module starts, and each already has a brief in [06-NEW-SCREENS.md](../frontend/06-NEW-SCREENS.md). Replace `<n>` and `<file>`:
+
+| `<n>` | `<file>` | Screen | Needed before |
+|---|---|---|---|
+| 2 | `rankings.html` | Rankings | UI-01 |
+| 3 | `search.html` | Search | UI-02 |
+| 4 | `author.html` | Author page | UI-03 |
+| 5 | `notifications.html` | Notifications | UI-06 |
+| 6 | `account.html` | Register, log in, account | UI-07 |
+| 7 | `legal.html` | Legal and error pages | UI-07 |
+| 8 | `moderation.html` | Moderation queue | UI-10 |
 
 ```text
-You are a designer for the public GitHub repository tengat232-hue/tieu-thuyet-vo-cuc. Your one screen is <screen>. You make a prototype, not product code.
-Read docs/DESIGN-DIRECTION.md, docs/frontend/01-TOKENS.md, docs/frontend/02-COMPONENTS.md, the section of the screen in docs/frontend/03-SCREENS.md, and look at the approved prototypes homepage-p-vong-vo-cuc.html and story-detail.html in prototypes/.
-Make prototypes/<screen>.html: one file, no library from outside, Vietnamese text, for 390 px and 1440 px, in the themes Giấy, Vàng and Đêm, with the states full, empty, loading and error. Same colours, type and spacing as the approved ones. Do not imitate another site.
-Open a pull request with pictures of both sizes. The owner decides.
+You are a designer for the public GitHub repository tengat232-hue/tieu-thuyet-vo-cuc. You make one prototype, prototypes/<file>, not product code.
+Clone the repository into a new folder. Read docs/frontend/06-NEW-SCREENS.md §1 and §<n>, the table "Colours" in work/specs/FE-01.md, docs/frontend/05-COPY-AND-STATES.md, and look at the approved prototypes/story-detail.html (and prototypes/admin.html for §8) for the common look. Read nothing else.
+Make one HTML file without any library from outside. Fonts: only the three of §1, loaded from Google Fonts (in the prototype only). Build the one idea of the section well and keep everything else quiet. Do not add a second effect, do not invent data, do not imitate another site.
+Show all states of §1 and of the section through the small bar at the bottom.
+Check it yourself at 320, 390 and 1440 px, with the keyboard only, with reduced motion and with script switched off. Correct what you find.
+Open a pull request from design/<file name without .html> that contains only this file. Put pictures at 390 and 1440 px and a list of what differs from the brief into the pull request. The owner decides; do not merge.
 ```
 
 ## 6. What the owner checks before a merge

@@ -51,7 +51,7 @@ Real server, worker, PostgreSQL, nginx, Mailpit and browser. Each runs at 360 px
 
 The 178 tests say whether the site works, not whether it is beautiful. The first release showed that this gap matters, so each screen also passes these two steps.
 
-**By machine, for each screen below** (new job `visual`, not a pack): pictures at 390 px and 1440 px in the themes Giấy, Vàng and Đêm, with the same data every time.
+**By machine, for each screen below** (new job `visual`, not a pack): pictures at 390 px and 1440 px with the same data every time; the reader also in the themes Vàng and Đêm (the other pages have only one theme).
 - The picture stands beside its prototype in the report of the pull request.
 - After the owner's approval it becomes the reference. A later change of more than 0.1% of the pixels needs a new approval.
 - Fonts: no sign of the Vietnamese alphabet comes from a replacement font. Contrast at least 4.5. No text is cut.
@@ -70,7 +70,7 @@ The 178 tests say whether the site works, not whether it is beautiful. The first
 | Admin, control room | `prototypes/admin.html` | UI-10 |
 | Rankings, search, author page, notifications, account, legal pages, moderation queue | **no prototype yet** | UI-01 to UI-03, UI-06, UI-07, UI-10 |
 
-For the last row a prototype comes first and is approved, before the module starts. Otherwise the coder has to invent the look.
+For the last row a prototype comes first and is approved, before the module starts. Otherwise the coder has to invent the look. The briefs: [06-NEW-SCREENS.md](../../frontend/06-NEW-SCREENS.md).
 
 ## 4. Security: proof for each threat
 
