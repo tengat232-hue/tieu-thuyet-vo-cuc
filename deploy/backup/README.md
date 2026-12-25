@@ -2,7 +2,7 @@
 
 Every day the server makes an encrypted copy of the database. A **second machine** of yours fetches it. If the server breaks, is lost or is taken over by an intruder, you lose about one day of stories at most.
 
-All commands are for copying, in this order. `<…>` is a value that you fill in, without the signs `<` and `>`. Each step says what you should see. **If you see something else, stop there**; nothing before the last step starts by itself.
+All commands are for copying, in this order. `<…>` is a value that you fill in, without the signs `<` and `>`. Copy one grey block at a time, and wait until it has finished. Each step says what you should see. **If you see something else, stop there**; nothing before the last step starts by itself.
 
 | I want to … | Section |
 |---|---|
@@ -28,6 +28,8 @@ What is **not** in a backup: the passwords in `.env` (a new server gets new ones
 ## 1. The key pair
 
 **On the second machine**, as your own user, who may use `sudo`. It needs Linux with systemd, and 5 GB more free disk space than the backups take.
+
+Before you start here, and later before each block with `sudo` if some minutes have passed, run `sudo -v` and enter your password. Otherwise the question for the password swallows the rest of the block.
 
 1. Install [`age`](https://github.com/FiloSottile/age), the program that encrypts:
 
@@ -64,6 +66,11 @@ What is **not** in a backup: the passwords in `.env` (a new server gets new ones
 
    ```sh
    (umask 077; cat > /dev/shm/vocuc-key-check)
+   ```
+
+   Then compare:
+
+   ```sh
    age-keygen -y /dev/shm/vocuc-key-check | cmp - ~/vocuc-recipient && echo "the saved key is right"
    ```
 
@@ -114,6 +121,11 @@ What is **not** in a backup: the passwords in `.env` (a new server gets new ones
 
    ```sh
    cat > ~/vocuc/backup/recipient
+   ```
+
+   Then show its checksum:
+
+   ```sh
    sha256sum < ~/vocuc/backup/recipient
    ```
 
@@ -286,7 +298,7 @@ tail -n 20 ~/vocuc/backup/backup.log
 
 ## Trial restore
 
-**Every three months**, and after each change here. Put it in your calendar. It runs **on the second machine**, in a throwaway database without a network. **It never touches the live database or the server.** It needs Docker there, and more free memory than the database is big, because nothing unencrypted goes to the disk.
+**Every three months**, and after each change here. Put it in your calendar. It runs **on the second machine**, in a throwaway database without a network. **It never touches the live database or the server.** It needs Docker there, and more free memory than the database is big, because nothing unencrypted goes to the disk. Run `sudo -v` first, and enter your password.
 
 1. Put the private key into the memory. Copy it from the password manager, run this, paste, then press Enter and Ctrl+D. Use the **offline copy** every second time, so that you know it works too.
 
