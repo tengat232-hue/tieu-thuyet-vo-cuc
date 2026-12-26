@@ -132,6 +132,7 @@ textarea.ui-input { min-height: 96px; resize: vertical; }
   border-radius: 12px; background: var(--c-inverse); color: var(--c-on-inverse);
   box-shadow: 0 12px 32px rgb(11 34 48 / 0.25);
   animation: ui-rise 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
 }
 .ui-toast-danger { border: 2px solid var(--c-danger); }
 .ui-toast-text { flex: 1; line-height: 1.45; }
@@ -139,6 +140,7 @@ textarea.ui-input { min-height: 96px; resize: vertical; }
   min-width: 44px; min-height: 44px; padding: 8px 12px;
   border: 0; border-radius: 8px; background: transparent;
   color: inherit; font: inherit; font-weight: 700; cursor: pointer;
+  pointer-events: auto;
 }
 @media (max-width: 640px) { .ui-toast { left: 16px; right: 16px; max-width: none; } }
 
