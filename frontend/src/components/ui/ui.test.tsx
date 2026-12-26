@@ -574,3 +574,41 @@ describe("focus and exact rendering", () => {
     expect(() => showToast({ text: "Hai" })).not.toThrow();
   });
 });
+
+describe("defaults", () => {
+  it("button without handler, field types, select and textarea wiring", () => {
+    const { container } = render(
+      <>
+        <Button>Không handler</Button>
+        <Field label="Tên" name="name" />
+        <Field label="Mật khẩu" name="pw" type="password" />
+        <Select label="Loại" name="kind" hint="Chọn" error="Sai" options={[{ value: "a", label: "A" }]} />
+        <TextArea label="Ghi chú" name="note" error="Thiếu" maxLength={5} value="1234" readOnly />
+        <Skeleton />
+        <Tabs label="Trống" active="x" onChange={() => {}} tabs={[]} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Không handler" }));
+    expect((screen.getByLabelText("Tên") as HTMLInputElement).type).toBe("text");
+    expect(screen.getByLabelText("Mật khẩu").className).toBe("ui-input ui-input-password");
+    const select = screen.getByLabelText("Loại");
+    expect(select.id).toBe("field-kind");
+    expect(select.getAttribute("aria-describedby")).toBe("field-kind-error");
+    expect(screen.getByText("Sai").id).toBe("field-kind-error");
+    const area = screen.getByLabelText("Ghi chú");
+    expect(area.getAttribute("aria-invalid")).toBe("true");
+    expect(area.getAttribute("aria-describedby")).toBe("field-note-error");
+    expect(screen.getByText("4/5")).toBeTruthy();
+    expect(container.querySelector(".ui-skeleton")?.className).toBe("ui-skeleton");
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+    expect(screen.getByRole("tablist").className).toBe("ui-tabs");
+  });
+
+  it("second Toaster takes over; unmounting the first keeps the second", () => {
+    const first = render(<Toaster />);
+    render(<Toaster />);
+    first.unmount();
+    act(() => showToast({ text: "Vẫn hiện" }));
+    expect(screen.getByRole("status").textContent).toContain("Vẫn hiện");
+  });
+});

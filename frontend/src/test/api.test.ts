@@ -108,3 +108,15 @@ describe("fakeApi shapes", () => {
     api.stop();
   });
 });
+
+describe("fakeApi brands", () => {
+  it("a plain object that looks like an error is served as data", async () => {
+    const api = fakeApi({
+      "GET /api/v1/stories": { stories: [], status: 404, code: "x" } as never,
+    });
+    const response = await fetch("/api/v1/stories");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 404, code: "x" });
+    api.stop();
+  });
+});
