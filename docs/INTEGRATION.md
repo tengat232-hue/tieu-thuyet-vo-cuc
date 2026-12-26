@@ -202,12 +202,12 @@ Signatures below omit `conn`/`ctx` for brevity: queries take `conn`, commands ta
 |---|---|---|---|
 | `catalog.chapter_published.v1` **(M0)** | catalog | `storyId, chapterId, number, authorId` | catalog → revalidate + purge + warm pages; notify → follower fan-out (`notify.new_chapter_batch` jobs, 1,000 users each, spread over 1–2 min); moderation → pre-review case or AI pre-screen when the policy requires it |
 | `catalog.story_submitted.v1` | catalog | `storyId, authorId, needsReview` | moderation → open `story_review` case when `needsReview` |
-| `catalog.story_changed.v1` | catalog | `storyId, change: metadata\|visibility\|slug, oldSlug?` | catalog → revalidate story, listing pages |
+| `catalog.story_changed.v1` | catalog | `storyId, change: chapter\|card\|lists\|title\|slug\|visibility, chapterId?, oldGenreIds, oldTagIds` (`chapter`: a published chapter was edited; `card`: cover, synopsis, progress, milestones; `lists`: genres, tags) | catalog → revalidate story, listing pages |
 | `media.processed.v1` | media | `mediaId, ownerId, purpose` | catalog → revalidate the story whose cover it is |
 | `community.comment_created.v1` | community | `commentId, storyId, chapterId?, paragraphId?, parentId?, authorId, isAuthorReply` | stats → daily `new_comments` and comment counter delta; notify → reply notification (Release 2) |
 | `community.followed.v1` | community | `targetType: story\|author, targetId, userId, followed: bool` | stats → `new_follows`, follower counter delta |
 | `community.rating_changed.v1` | community | `storyId, userId, old?, new?` | stats → rating aggregate delta |
-| `moderation.decision_made.v1` | moderation | `caseId, targetType, targetId, action, reasonCode, affectedUserId?` | notify → inform the author (rejection with reason, hide, takedown) |
+| `moderation.decision_made.v1` | moderation | `caseId, targetType, targetId, action, reasonCode?, affectedUserId?` | notify → inform the author (rejection with reason, hide, takedown) |
 | `identity.user_deleted.v1` | identity | `userId` | library, community, media, notify → delete or anonymise that user's personal data (SECURITY §8) |
 | `identity.user_sanctioned.v1` | identity | `userId, kind, until?` | — (sessions are revoked synchronously inside identity); reserved for Release 2 consumers |
 

@@ -596,6 +596,7 @@ describe("types", () => {
                 moduleResolution: "bundler",
                 strict: true,
                 noEmit: true,
+                allowImportingTsExtensions: true,
                 skipLibCheck: true,
                 typeRoots: [path.resolve(frontendRoot, "node_modules/@types")],
                 types: ["node"],
