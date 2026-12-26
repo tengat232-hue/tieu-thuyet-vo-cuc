@@ -98,15 +98,17 @@ All of these, each with a link to its proof:
 | Q3 | Comments of accounts younger than 24 h | At most 5 an hour |
 | Q4 | Story title and synopsis | Title 2–120 characters. Synopsis at most 3,000, and at least 50 **when submitting**; a draft may have less. Chapter titles stay 1–150 |
 
-**Q5, still a recommendation:** the hourly backups of OP-01 also go to the second machine of M0-36, not to R2.
+**Q5:** the hourly backups of OP-01 also go to the second machine, as the owner chose for the daily ones (M0-36), not to R2. The spec is written for it.
 
 ### Decided here (how it is built)
+
+D1 to D5 are also written into the specs of the modules, because coders do not read this folder.
 
 | # | Point | Decision |
 |---|---|---|
 | D1 | CT-02 allows `hide` only for approved stories, CT-04 for every state | `hide` works in every state except `deleted`, and `restore` returns to the state before |
 | D2 | `submit` on a rejected story | refused with `story.invalid_transition`; any saved change turns `rejected` into `draft`, which can be submitted |
 | D3 | Error codes that no spec names | `auth.bad_credentials` 401, `auth.suspended` 403, `auth.banned` 403 (both only after the right password), `auth.captcha_required` 403, `auth.busy` 503, `comment.closed` 403, `comment.duplicate` 409 |
-| D4 | Lines of a chart for whole numbers | the smallest step of 1, 2, 5 × 10ᵏ that needs at most 6 lines, never below 1; the axis reaches at least 4 |
+| D4 | Lines of a chart for whole numbers | the smallest step of 1, 2, 5 × 10ᵏ that needs at most 6 lines, the line at 0 included, never below 1; the axis reaches at least 4 |
 | D5 | `f(c)` in the database | `double precision`; tests compare with a relative error of 10⁻⁹ |
 | D6 | A day in a test | the Vietnam day, through the one function in `kernel` |

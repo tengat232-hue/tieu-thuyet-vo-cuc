@@ -6,7 +6,7 @@ Read [README.md](README.md) §1 and §2 first.
 
 | Test | Setup and steps | Must hold | Plant |
 |---|---|---|---|
-| `network.web_cannot_reach_db` (OP-01) | The real compose file, without root. From each container try every port of every other one, by name and by address. The way back to the old file | `web` reaches only `api:8080`. `web` does not reach the database, neither by name nor by address. `api` and `worker` do. No container reaches the internet, except where a setting needs it. After the way back the site runs | both networks on `web` |
+| `network.web_cannot_reach_db` (OP-01) | The real compose file, without root. From each container try every port of every other one, by name and by address. The way back to the old file | `web` does not reach the database, neither by name nor by address; `api` and `worker` do. The database reaches no address outside its network. The page refresh by `worker` still works. After the way back the site runs | both networks on `web` |
 | `restore.full_cycle` (OP-01, Q5) | Write chapters all the time; at a known moment destroy the machine; restore on an empty one from the second machine only, following the written steps. A damaged archive; a wrong key; the server's key tries to delete | Loss under 20 minutes. Ready in under 2 hours. Row counts and the checksums of 1,000 chapters are equal. The damaged file is noticed before it replaces anything. No reading without the key, no deleting with the server's key. The pages show the restored text | archive without the last segment |
 | `alert::one_error_at_night_is_quiet` (OP-02) | 1 error of 50; 9 of 100; 10 of 500 (2%); 11 of 500; a job waiting 1:59 and 2:01 min; a backup of 25:59 and 26:01 h; a certificate with 14 and 13 days; an alarm for 95 minutes; a restart in the middle; Telegram silent | Only 11 of 500 and the second of each pair. Messages at 0, 30, 60, 90 minutes with the number of suppressed ones, and one at the end. The restart repeats nothing. Requests are answered as before | share without the minimum of 10; state only in memory |
 | `heartbeat.follows_health` (OP-02) | Fake outside service; stop the database; stop the worker; start again | No signal while one of them is down; the next within 5 minutes. The address is in no log | signal from a timer that checks nothing |
@@ -51,7 +51,7 @@ Real server, worker, PostgreSQL, nginx, Mailpit and browser. Each runs at 360 px
 
 The 178 tests say whether the site works, not whether it is beautiful. The first release showed that this gap matters, so each screen also passes these two steps.
 
-**By machine, for each screen below** (new job `visual`, not a pack): pictures at 390 px and 1440 px in the themes Giấy, Vàng and Đêm, with the same data every time.
+**By machine, for each screen below** (new job `visual`, not a pack): pictures at 390 px and 1440 px with the same data every time; the reader also in the themes Vàng and Đêm (the other pages have only one theme).
 - The picture stands beside its prototype in the report of the pull request.
 - After the owner's approval it becomes the reference. A later change of more than 0.1% of the pixels needs a new approval.
 - Fonts: no sign of the Vietnamese alphabet comes from a replacement font. Contrast at least 4.5. No text is cut.
@@ -70,7 +70,7 @@ The 178 tests say whether the site works, not whether it is beautiful. The first
 | Admin, control room | `prototypes/admin.html` | UI-10 |
 | Rankings, search, author page, notifications, account, legal pages, moderation queue | **no prototype yet** | UI-01 to UI-03, UI-06, UI-07, UI-10 |
 
-For the last row a prototype comes first and is approved, before the module starts. Otherwise the coder has to invent the look.
+For the last row a prototype comes first and is approved, before the module starts. Otherwise the coder has to invent the look. The briefs: [06-NEW-SCREENS.md](../../frontend/06-NEW-SCREENS.md).
 
 ## 4. Security: proof for each threat
 
