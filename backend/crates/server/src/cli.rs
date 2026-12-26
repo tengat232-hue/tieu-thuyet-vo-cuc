@@ -145,8 +145,45 @@ async fn worker() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn check() -> anyhow::Result<()> {
+/// Settings Release 1 needs before it can open (PL-01): mail, captcha key,
+/// cookie key, 2FA key, media folder. Each missing one is named, never a value.
+fn missing_release_settings(config: &Config) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    if config.smtp_url.is_none() {
+        missing.push("VOCUC_SMTP_URL");
+    }
+    if config.mail_from.is_none() {
+        missing.push("VOCUC_MAIL_FROM");
+    }
+    if config.turnstile_secret.is_none() {
+        missing.push("VOCUC_TURNSTILE_SECRET");
+    }
+    if config.cookie_key.is_none() {
+        missing.push("VOCUC_COOKIE_KEY");
+    }
+    if config.mfa_key.is_none() {
+        missing.push("VOCUC_MFA_KEY");
+    }
+    if config.media_dir.is_none() {
+        missing.push("VOCUC_MEDIA_DIR");
+    }
+    missing
+}
+
+async fn check(release: bool) -> anyhow::Result<()> {
     let config = Config::from_env()?;
+    if release {
+        let missing = missing_release_settings(&config);
+        anyhow::ensure!(
+            missing.is_empty(),
+            "{}",
+            missing
+                .iter()
+                .map(|name| format!("{name}: is required for Release 1"))
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
+    }
     let db = Db::connect(&config).await?;
     db.ping().await.context("database unreachable")?;
     let applied: Vec<i64> =
@@ -195,14 +232,17 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") => report(check().await.context("check failed")),
+        Some("check") if args[2..] == ["--release"] => {
+            report(check(true).await.context("check failed"))
+        }
+        Some("check") => report(check(false).await.context("check failed")),
         Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         Some("add-story") => report(add_story(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
             );
             2
         }

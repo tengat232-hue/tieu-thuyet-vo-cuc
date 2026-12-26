@@ -1,39 +1,89 @@
-//! Shared application state (M0-29, INTEGRATION section 4).
+//! Shared application state (M0-29, PL-01, INTEGRATION section 4).
 
 use std::sync::Arc;
 
 use kernel::Clock;
+use url::Host;
 
 use crate::config::{Config, Secret};
 use crate::db::Db;
 use crate::module::Registry;
-use crate::ports::{NextJsRevalidator, NoopRevalidator, PageRevalidator};
+use crate::ports::{
+    Alerter, Captcha, CdnPurger, LogAlerter, LogCdnPurger, LogMailer, Mailer, NextJsRevalidator,
+    NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, UnavailableAlerter,
+    UnavailableCaptcha, UnavailableMailer, UnavailableObjectStore,
+};
 
 /// Ports to outside systems (ARCHITECTURE section 10).
 pub struct Ports {
     pub page_revalidator: Arc<dyn PageRevalidator>,
+    pub mailer: Arc<dyn Mailer>,
+    pub alerter: Arc<dyn Alerter>,
+    pub captcha: Arc<dyn Captcha>,
+    pub store: Arc<dyn ObjectStore>,
+    pub cdn: Arc<dyn CdnPurger>,
 }
 
 impl Default for Ports {
     fn default() -> Self {
         Self {
             page_revalidator: Arc::new(NoopRevalidator),
+            mailer: Arc::new(LogMailer),
+            alerter: Arc::new(LogAlerter),
+            captcha: Arc::new(NoKeyCaptcha { accept: false }),
+            store: Arc::new(UnavailableObjectStore),
+            cdn: Arc::new(LogCdnPurger),
         }
     }
+}
+
+/// Without a captcha key only a local site accepts everybody (PL-01).
+fn captcha_without_key(config: &Config) -> NoKeyCaptcha {
+    let accept = match config.public_origin.host() {
+        Some(Host::Domain(domain)) => domain == "localhost",
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    };
+    NoKeyCaptcha { accept }
 }
 
 impl Ports {
     #[must_use]
     pub fn from_config(config: &Config) -> Self {
-        match (&config.revalidate_url, &config.revalidate_secret) {
-            (Some(url), Some(secret)) => Self {
-                page_revalidator: Arc::new(NextJsRevalidator::new(
+        let page_revalidator: Arc<dyn PageRevalidator> =
+            match (&config.revalidate_url, &config.revalidate_secret) {
+                (Some(url), Some(secret)) => Arc::new(NextJsRevalidator::new(
                     url.clone(),
                     Secret::new(secret.expose().clone()),
                     config.warm_base_url.clone(),
                 )),
-            },
-            _ => Self::default(),
+                _ => Arc::new(NoopRevalidator),
+            };
+        // The adapters are PL-03: a configured service fails loudly until
+        // then, an unconfigured one logs one line and succeeds.
+        let mailer: Arc<dyn Mailer> = if config.smtp_url.is_some() {
+            Arc::new(UnavailableMailer)
+        } else {
+            Arc::new(LogMailer)
+        };
+        let alerter: Arc<dyn Alerter> = if config.telegram_token.is_some() {
+            Arc::new(UnavailableAlerter)
+        } else {
+            Arc::new(LogAlerter)
+        };
+        let captcha: Arc<dyn Captcha> = if config.turnstile_secret.is_some() {
+            Arc::new(UnavailableCaptcha)
+        } else {
+            Arc::new(captcha_without_key(config))
+        };
+        Self {
+            page_revalidator,
+            mailer,
+            alerter,
+            captcha,
+            store: Arc::new(UnavailableObjectStore),
+            cdn: Arc::new(LogCdnPurger),
         }
     }
 }
@@ -45,4 +95,130 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub clock: Arc<dyn Clock>,
     pub registry: Arc<Registry>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::{Alert, Mail, ObjectKey, PortError};
+    use bytes::Bytes;
+    use std::collections::HashMap;
+    use std::net::IpAddr;
+
+    fn config(origin: &str, extra: &[(&str, &str)]) -> Config {
+        let mut map: HashMap<String, String> = extra
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        map.insert(
+            "VOCUC_DATABASE_URL".to_owned(),
+            "postgres://app:pw@127.0.0.1:5432/vocuc".to_owned(),
+        );
+        map.insert("VOCUC_PUBLIC_ORIGIN".to_owned(), origin.to_owned());
+        Config::from_map(&map).unwrap()
+    }
+
+    fn mail() -> Mail {
+        Mail {
+            to: "reader@example.com".to_owned(),
+            subject: "subject".to_owned(),
+            body: "body".to_owned(),
+        }
+    }
+
+    #[tokio::test]
+    async fn default_ports_do_nothing_but_refuse_captcha() {
+        let ports = Ports::default();
+        assert_eq!(ports.mailer.send(mail()).await, Ok(()));
+        assert_eq!(
+            ports
+                .alerter
+                .alert(Alert {
+                    text: "wake up".to_owned()
+                })
+                .await,
+            Ok(())
+        );
+        assert_eq!(ports.cdn.purge(&[]).await, Ok(()));
+        let ip: IpAddr = "127.0.0.1".parse().unwrap();
+        assert_eq!(ports.captcha.verify("t", ip).await, Ok(false));
+        assert!(matches!(
+            ports.store.get(&ObjectKey::from("x")).await,
+            Err(PortError::Unavailable(_))
+        ));
+        assert_eq!(ports.page_revalidator.revalidate(&[]).await, Ok(0));
+    }
+
+    #[tokio::test]
+    async fn captcha_without_key_accepts_only_local_origins() {
+        let ip: IpAddr = "203.0.113.7".parse().unwrap();
+        for (origin, accepts) in [
+            ("http://localhost:3000", true),
+            ("http://localhost", true),
+            ("http://127.0.0.1:3000", true),
+            ("http://127.0.0.2:3000", true),
+            ("http://[::1]:3000", true),
+            ("https://thuvienvocuc.example", false),
+            ("http://localhost.example.com", false),
+            ("http://192.168.1.10:3000", false),
+            ("http://[::2]:3000", false),
+        ] {
+            let ports = Ports::from_config(&config(origin, &[]));
+            assert_eq!(ports.captcha.verify("t", ip).await, Ok(accepts), "{origin}");
+        }
+    }
+
+    #[tokio::test]
+    async fn configured_services_fail_until_their_adapter() {
+        let ip: IpAddr = "203.0.113.7".parse().unwrap();
+        let ports = Ports::from_config(&config(
+            "http://localhost:3000",
+            &[
+                ("VOCUC_SMTP_URL", "smtps://user:pw@mail.example:465"),
+                ("VOCUC_MAIL_FROM", "from@mail.example"),
+                ("VOCUC_TELEGRAM_TOKEN", "123:token"),
+                ("VOCUC_TELEGRAM_CHAT", "-10042"),
+                ("VOCUC_TURNSTILE_SECRET", "secret"),
+                ("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media"),
+            ],
+        ));
+        assert!(matches!(
+            ports.mailer.send(mail()).await,
+            Err(PortError::Unavailable(_))
+        ));
+        assert!(matches!(
+            ports
+                .alerter
+                .alert(Alert {
+                    text: "wake up".to_owned()
+                })
+                .await,
+            Err(PortError::Unavailable(_))
+        ));
+        assert!(matches!(
+            ports.captcha.verify("t", ip).await,
+            Err(PortError::Unavailable(_))
+        ));
+        assert!(matches!(
+            ports
+                .store
+                .put(&ObjectKey::from("x"), Bytes::from_static(b"x"))
+                .await,
+            Err(PortError::Unavailable(_))
+        ));
+        // No CDN setting exists yet, so the purge stays a log line.
+        assert_eq!(ports.cdn.purge(&[]).await, Ok(()));
+
+        let ports = Ports::from_config(&config("https://example.com", &[]));
+        assert_eq!(ports.mailer.send(mail()).await, Ok(()));
+        assert_eq!(
+            ports
+                .alerter
+                .alert(Alert {
+                    text: "wake up".to_owned()
+                })
+                .await,
+            Ok(())
+        );
+    }
 }

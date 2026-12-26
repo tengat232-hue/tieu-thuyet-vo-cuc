@@ -13,3 +13,8 @@ workspace = true
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
 utoipa = "6"
+image.workspace = true
+quick-xml.workspace = true
+sha2.workspace = true
+webp.workspace = true
+zip.workspace = true
