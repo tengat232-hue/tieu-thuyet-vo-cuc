@@ -71,7 +71,7 @@ Status: DRAFT for owner approval. Threats, controls and rules for v2. Related de
 
 ## 8. Privacy (Vietnamese personal data rules)
 
-Vietnam regulates personal data processing (Decree 13/2023/ND-CP and the Personal Data Protection Law taking effect in 2026). Design measures, to be confirmed against the legal text before launch:
+Vietnam regulates personal data processing: Law 91/2025/QH15 and, since 2026-01-01, Decree 356/2025/ND-CP in place of Decree 13/2023 (from summaries; a lawyer confirms the legal text before launch). A leak: `docs/RUNBOOK.md` §9. Design measures:
 - Collect only what is needed: email, handle, password hash; no phone numbers or real names in Release 1. Phone verification required by Decree 147/2024 is **deferred by the owner** until the project becomes a company; its design (encrypted numbers, anti-SMS-pumping limits) is kept in ADR-036.
 - Privacy policy and terms in Vietnamese, explicit consent at registration.
 - Users can export their own data (profile, comments, ratings, library) and delete their account (DOMAIN §3.1).

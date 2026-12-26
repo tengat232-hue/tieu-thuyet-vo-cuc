@@ -98,7 +98,7 @@ Staff and admin accounts require two-factor authentication.
 - Covers are real uploaded images; the platform generates the sizes it
   needs. (Prototype SVG covers are placeholders only.)
 - Content takedown path for copyright complaints; privacy policy and
-  Vietnamese data-protection compliance (Decree 13/2023) before public
+  Vietnamese data-protection compliance (SECURITY.md §8) before public
   launch.
 
 ## 7. Monetization
