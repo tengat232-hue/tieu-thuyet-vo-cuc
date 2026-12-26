@@ -1,0 +1,15 @@
+[package]
+name = "identity"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+kernel = { path = "../../kernel" }
+platform = { path = "../../platform" }
+utoipa = "6"

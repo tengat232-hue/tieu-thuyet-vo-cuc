@@ -274,6 +274,9 @@ const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
     run: crate::runtime::run,
 }];
 
+/// One definition per part; the contract modules create the parts.
+pub const PARTS: &[ModuleDef] = &[];
+
 #[must_use]
 pub const fn module() -> ModuleDef {
     ModuleDef {

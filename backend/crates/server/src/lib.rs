@@ -1,10 +1,15 @@
 //! The `vocuc` binary crate (M0-06): HTTP pipeline, CLI modes.
 
+pub mod alerts;
 pub mod cli;
 pub mod error;
+pub mod heartbeat;
 pub mod http;
 pub mod modules;
+pub mod session;
+pub mod story_state;
 
-/// Migration versions shipped in this binary; `/ready` and `check`
-/// require all of them applied.
-pub const KNOWN_MIGRATIONS: &[i64] = &[1, 2, 3, 4, 5, 6];
+/// Migration versions shipped in this binary, computed at compile time from
+/// the embedded migration list (PL-01); `/ready` and `check` require all of
+/// them applied.
+pub use platform::KNOWN_MIGRATIONS;

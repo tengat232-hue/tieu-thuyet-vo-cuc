@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use axum::Router;
 use futures::future::BoxFuture;
-use kernel::ErrorCode;
+use kernel::{AppError, ErrorCode};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -19,6 +19,7 @@ pub struct SubscriptionDef {
     pub handler_kind: &'static str,
 }
 
+#[derive(Clone, Copy)]
 pub struct ModuleDef {
     pub name: &'static str,
     pub routes: fn(Router<AppState>) -> Router<AppState>,
@@ -322,5 +323,18 @@ mod tests {
         ] {
             assert_ne!(err.to_string().len(), 0);
         }
+    }
+}
+
+/// A route or facade that is declared but not built yet (PL-01): 501, and the
+/// source names the part for the log. `scripts/check-release.py` refuses a
+/// release while such a call exists in the source.
+#[must_use]
+pub fn not_built(part: &'static str) -> AppError {
+    AppError {
+        code: "server.not_built",
+        status: 501,
+        fields: None,
+        source: Some(anyhow::anyhow!("{part} is declared but not built yet")),
     }
 }
