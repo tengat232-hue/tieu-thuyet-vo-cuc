@@ -8,7 +8,7 @@ die() { echo "install: $*" >&2; exit 1; }
 
 here="$(cd "$(dirname "$0")" && pwd)"
 base="$HOME/vocuc"; units="$HOME/.config/systemd/user"
-for f in vocuc-backup.sh vocuc-backup.service vocuc-backup.timer; do [ -f "$here/$f" ] || die "deploy/backup/$f is missing in this checkout"; done
+for f in vocuc-backup.sh vocuc-backup.service vocuc-backup.timer vocuc-telegram.py vocuc-telegram.service vocuc-telegram.timer; do [ -f "$here/$f" ] || die "deploy/backup/$f is missing in this checkout"; done
 
 put() {  # put MODE SOURCE TARGET: the target is the old file or the new one, never half of it
   install -m "$1" -- "$2" "$3.new"
@@ -20,6 +20,9 @@ install -d "$units"
 put 700 "$here/vocuc-backup.sh" "$base/bin/vocuc-backup"
 put 644 "$here/vocuc-backup.service" "$units/vocuc-backup.service"
 put 644 "$here/vocuc-backup.timer" "$units/vocuc-backup.timer"
+put 700 "$here/vocuc-telegram.py" "$base/bin/vocuc-telegram"
+put 644 "$here/vocuc-telegram.service" "$units/vocuc-telegram.service"
+put 644 "$here/vocuc-telegram.timer" "$units/vocuc-telegram.timer"
 systemctl --user daemon-reload || die "the files are in place, but systemd did not read them: systemctl --user daemon-reload"
 
 echo "installed; nothing was started"

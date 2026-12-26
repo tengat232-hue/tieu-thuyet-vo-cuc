@@ -409,3 +409,6 @@ You see `0`. Your own login does not change. A transfer that is running at this 
 **Somebody else has, or may have, the private key:** he can read every backup that he can get. Make a new key pair with step 1, and put the new public key on the server with step 2.3. **Keep the old private key too**: the old backups open only with it. Name both in the password manager with their dates. After 12 months the last old backup is gone from the second machine.
 
 **Stop everything:** `systemctl --user disable --now vocuc-backup.timer` on the server, and `sudo systemctl disable --now vocuc-fetch.timer` on the second machine. The backups stay where they are.
+
+## Send to Telegram
+BotFather, /revoke, `vocuc-telegram setup`, `vocuc-telegram check`, "Saved Messages", `cat <name>.*-of-*`, `systemctl --user enable --now vocuc-telegram.timer`, `systemctl --user disable --now vocuc-telegram.timer`
