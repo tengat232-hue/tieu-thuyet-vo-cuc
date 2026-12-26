@@ -6,7 +6,7 @@ Read [README.md](README.md) §1 and §2 first.
 
 `parts::two_parts_of_one_crate`, `migrations::late_lower_number_runs`, `config::pairs_checked`, `lanes::urgent_starts_with_100k_waiting`, `lanes::heavy_at_most_one`, `coalesce::random_interleavings_lose_nothing`, `coalesce::uncommitted_request_is_not_missed`, `coalesce::rerun_keeps_fencing`: see `acceptance/packs/PL-01/`.
 
-## PL-02 — Request protection (8 tests)
+## PL-02 — Request protection (10 tests)
 
 | Test | Setup and steps | Must hold | Plant |
 |---|---|---|---|
@@ -18,6 +18,8 @@ Read [README.md](README.md) §1 and §2 first.
 | `access::matrix` | One test route per extractor: `Session`, `Verified`, `Cap`, `FreshMfa`, `IfMatch`. Each person of the README calls each route. `mfa_at`: 9:59, 10:00 and 10:01 minutes ago, 1 s in the future, missing | The table in the test: guest 401 `auth.required`; `lan` 403 `auth.verify_email` on `Verified`; missing right 403 `auth.forbidden`; staff right without 2FA 403 `auth.mfa_required`; 10:00 passes, 10:01 and the future do not. `IfMatch` missing 428, old version 412. Answers to sessions carry `private, no-store` | check the role name instead of the capability; accept a future `mfa_at`; `Session` for a suspended actor |
 | `access::no_middleware_means_guest` | The same routes in a router **without** the session layer, with a cookie, an `Authorization` header and an `X-User-Id` header | Every protected route answers 401. Nothing panics | default actor when the extension is missing |
 | `csrf::table` | POST, PUT, PATCH, DELETE × token right / wrong / missing / only in the cookie / only in the header × origin right / foreign / missing / `null` / right host with another port or `http` | Only right + right passes. Everything else 403 `auth.csrf`. GET and HEAD are not checked. `/reads` and `/presence` are exempt, and nothing else is | accept a missing origin; compare with `starts_with`; exempt by prefix |
+| `body::limits_per_class` | One test route per class, and one that is in no table. Each at its limit and 1 byte past it, with `Content-Length` and in pieces. A guest sends 5 MB to `POST /media` and counts the bytes that were taken. 5 covers and 2 imports at once, held open | At the limit it passes; past it 413 `server.body_too_large` in the normal form. The unknown route has 64 KB. The guest gets 401 after fewer than 100 KB. The 5th and the 2nd get 503 with `Retry-After`; after one ends, the next passes | raise the default; read the body before the session check; free the slot only after success |
+| `access::every_route_has_a_row` | Compare `testdata/access-table.json` with all routes of `openapi.json`, both ways. Call each route as guest, `lan`, `binh`, `chi`, `vy` (no 2FA), `ha`, `khoa`, `phuc`, `an` | No route without a row, no row without a route. Whoever the row does not name gets exactly the code of the table; the others get anything except 401 and 403 | add a route without a row; forget the extractor on one route |
 
 ## PL-03 — Adapters (4 tests)
 
@@ -28,13 +30,14 @@ Read [README.md](README.md) §1 and §2 first.
 | `store::key_validation` | `orig/` + 64 hex, `v/<64 hex>/m.webp`; then upper-case hex, 63 and 65 characters, `..`, `%2e%2e`, `/`, `\`, a NUL, an empty name, `.webp.exe`, a full-width slash | The first two are accepted. For every other one no `ObjectKey` can be built, and no file outside the root is opened | check only for `..`; allow upper case |
 | `store::atomic_write_under_kill` | A child process writes 20 MB and is killed with SIGKILL at 20 random moments. Two processes write the same key at once. A small full disk | Under the real name there is either nothing or the whole content. Both writers succeed. Full disk: `media.storage_full`, and no temporary file is left after the next start | write directly under the real name; rename without `fsync` |
 
-## CN-01 — Contracts 1 (4 tests)
+## CN-01 — Contracts 1 (5 tests)
 
 | Test | Setup and steps | Must hold | Plant |
 |---|---|---|---|
 | `openapi::all_routes_declared` | Read `openapi.json`. Compare with the list of routes in the spec, written out in the test. Call each route once as `an` | Each route exists with its method, body and answer type. Not built yet means 501 `server.not_built`, never 404 or 200. No route exists that the list does not have | leave out one route; answer with an empty list instead of 501 |
 | `roles::seed_equals_domain_table` | Read the capabilities of every role from the database. The expected table is written out from DOMAIN §4 | Equal in both directions: nothing missing, nothing extra. `an` has all of them. A user with two bundles has the union, from one query. A second `is_owner` is refused by the database | one more capability for `staff-support`; owner rule only in code |
-| `audit::append_only` | As `vocuc_app`: insert, then `update`, `delete`, `truncate`. A change and its audit row in one transaction that rolls back | Insert works; the other three are refused by the database. After the rollback neither is there. `before` and `after` hold no e-mail address | `grant all`; audit through a second connection |
+| `audit::append_only` | As `vocuc_readonly`: read every table of `identity` and a table that a later migration creates, in a new database and in one that stopped at migration 0010 before. As `vocuc_app`: insert, then `update`, `delete`, `truncate`. A change and its audit row in one transaction that rolls back | `vocuc_readonly` is refused each time. Insert works; the other three are refused by the database. After the rollback neither is there. `before` and `after` hold no e-mail address | `grant all`; audit through a second connection |
+| `text::lookalike_names` | Against "Mộc Lan": `Moc Lan`, `MỘC LAN`, `Mộc-Lan`, `M0c Lan`; the name with U+200B, U+2060, U+00AD, U+202E, a Cyrillic "о", full-width letters. Then `Nguyễn Thị Ánh Ngọc`, `O'Neil`, `Đường 12`, each also decomposed. The refused characters of the spec in a line and in a text; a family emoji; 3 and 4 marks in a row | The first four have the same key. The next six are refused. The three names pass, composed and decomposed with equal results. Direction characters are refused in both kinds, U+200D only in a line | trim only; compare without NFKC; list without U+2066 |
 | `attach::only_own` | Picture of `chi`, states `processing`, `ready`, `failed`. `chi`, `dung` and an unknown id try to attach it. Attach and detach twice | Only `chi`, and not with `failed`. Foreign and unknown give the same answer `media.not_found`, byte for byte. The second call changes nothing | 403 for a foreign picture; no check of the state |
 
 ## CN-02 — Contracts 2 (4 tests)

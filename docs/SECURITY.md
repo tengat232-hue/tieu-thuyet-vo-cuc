@@ -22,8 +22,9 @@ Status: DRAFT for owner approval. Threats, controls and rules for v2. Related de
 
 - Passwords: Argon2id (BACKEND §4), common-password blocklist, no composition rules, no forced rotation.
 - Sessions: opaque 256-bit token in `__Host-vc_session` (HttpOnly, Secure, SameSite=Lax, Path=/), only its hash stored; 30 days idle / 90 days absolute; token rotated at login and on privilege change; all sessions revoked on password change, reset, ban.
-- 2FA: TOTP mandatory for staff/admin capabilities, optional for others; sensitive admin actions need a 2FA/password re-check within 10 minutes.
-- Account enumeration: login and reset responses do not reveal whether an email exists; registration reports "email already used" only after Turnstile passes.
+- 2FA: TOTP mandatory for staff/admin capabilities, optional for others; sensitive admin actions need a 2FA code of the last 10 minutes. A password never counts as a second factor (#300).
+- Account enumeration: login and reset responses do not reveal whether an email exists; registration reports "email already used" only after Turnstile passes, whatever the flag `captcha` says (it is about the login only).
+- An address is confirmed only together with a session or the password of the account, or by a new password set through the mail (#301).
 - Email verification required to write (comments, ratings, reports, publishing).
 
 ## 3. Abuse and scraping
@@ -43,8 +44,9 @@ Status: DRAFT for owner approval. Threats, controls and rules for v2. Related de
 
 - CSRF: double-submit token (`__Host-vc_csrf` cookie + `X-CSRF-Token` header) on all unsafe methods, plus `Origin` must equal `VOCUC_PUBLIC_ORIGIN`. GET never changes state.
 - Headers (set by nginx): `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, mic, geolocation off), `X-Frame-Options: DENY`.
-- **CSP**: `default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+- **CSP of public pages**: `default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
   Trade-off, stated honestly: nonce-based CSP would be stronger but makes ISR pages uncacheable (every response would differ). Because chapter text and comments can never contain HTML (ADR-008) and React escapes all text, the XSS surface is small; `'unsafe-inline'` scripts are accepted for v1 and revisited if Next.js static-page hashing becomes practical.
+  **Protected pages** (Studio, staff, admin, account) are never cached and get a nonce per request in Release 1 (OP-03, #307).
 
 ## 5. Authorization
 

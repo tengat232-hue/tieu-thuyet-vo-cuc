@@ -116,7 +116,7 @@ When a test fails:
 |---|---|---|
 | Backend unit tests | `cargo test` | Every domain rule, validation, state transition, permission check |
 | Backend integration tests | `cargo test` against a real PostgreSQL (one database per test, created from a migrated template) | Every use case, including transactions, jobs enqueued and audit entries |
-| API contract tests | Schemathesis generated from `openapi.json`, plus hand-written HTTP smoke tests per endpoint | Every endpoint: status codes, JSON shape, access levels, CSRF, rate-limit class |
+| API contract tests | The access table test over all routes of `openapi.json` (PL-02), plus hand-written HTTP smoke tests per endpoint | Every endpoint: status codes, JSON shape, access levels, CSRF, rate-limit class |
 | Contract drift | CI regenerates `openapi.json` and the frontend types | Every PR (fails on difference) |
 | Frontend unit tests | Vitest | Utility functions, formatters, block renderer, hooks |
 | Component tests | Vitest + Testing Library | Components render correct data and empty/error/loading states |

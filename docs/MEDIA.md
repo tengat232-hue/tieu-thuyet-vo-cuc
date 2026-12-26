@@ -198,7 +198,7 @@ A manga page (about 1.5 MB) is already close to c\*, so **each page is one reque
 
 **Content-addressed keys:** `orig/{sha256}`, `v/{sha256}/{role}-{width}.webp`.
 - **Deduplication for free:** the same page uploaded twice, for example after an author re-imports a chapter, is stored once. A `media_refs` count releases objects only when nothing refers to them.
-- **Immutable URLs:** a new image means a new hash and a new URL, so every variant can be cached for a year with `immutable`, and no purge is ever needed.
+- **Immutable URLs:** a new image means a new hash and a new URL, so every variant can be cached for a year with `immutable`, and no purge is needed for a change. The exception is a takedown: a blocked hash answers 410, and nginx asks again after at most 1 h (#304).
 - **Integrity:** the key is the checksum, so a corrupted object is detected at every read (spot-checked by a daily job that verifies a random 0.1%).
 
 Buckets:

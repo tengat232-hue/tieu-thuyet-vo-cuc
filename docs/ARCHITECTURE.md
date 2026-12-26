@@ -42,15 +42,15 @@ The owner's three non-negotiable qualities. Each is delivered by structure (so i
 
 | Mechanism | Where | Automatic check |
 |---|---|---|
-| Deny by default: every endpoint declares its access (public / session / capability / 2FA) in the route table; a route without a declaration does not compile | `server` router, `kernel::Actor` | test enumerates all routes from OpenAPI and asserts each has an access rule; per-endpoint 403 tests |
+| Deny by default: every endpoint declares its access (public / session / capability / 2FA) in the route table; a route without a row in the access table fails the CI (PL-02) | `server` router, `kernel::Actor` | test enumerates all routes from OpenAPI and asserts each has an access rule; per-endpoint 403 tests |
 | Capabilities + ownership checked in the backend application layer, never in the UI | each module's `app` layer | capability matrix test generated from DOMAIN §4 |
 | Opaque server sessions (`__Host-` cookie, HttpOnly, SameSite=Lax), CSRF double-submit, 2FA for all staff/admin, re-auth for sensitive actions | `identity` | integration tests; session revocation test (ban → next request 401) |
-| No stored HTML: chapters and comments are structured text rendered by React → no stored XSS path; strict CSP with nonces, no third-party scripts or fonts | `catalog`, frontend | CSP header test; lint bans `dangerouslySetInnerHTML` outside one audited component |
+| No stored HTML: chapters and comments are structured text rendered by React → no stored XSS path; CSP with nonces on protected pages (SECURITY §4), no third-party scripts or fonts except the captcha | `catalog`, frontend | CSP header test; lint bans `dangerouslySetInnerHTML` |
 | Uploads: size/type sniffing, re-encode with metadata stripped, random names, served with `nosniff` | `media` | malicious-file test corpus |
-| Least privilege in the database: separate DB roles for app, worker, migrations; audit log is insert-only for the app | DATA-MODEL §12 | migration test asserts grants |
+| Least privilege in the database: separate DB roles for the server (API and worker share one until payments exist), migrations, reading and backups; audit log is insert-only for the app | DATA-MODEL §12 | migration test asserts grants |
 | Every staff/admin write is audit-logged in the same transaction as the change | `governance::audit` called from `app` layer | test: each A-marked endpoint (API.md) produces exactly one audit row |
 | Rate limits per IP-prefix **and** per account, generous for CGNAT | `platform::RateLimitStore` | load scenario with many users behind one IP |
-| Secrets only from environment, never in the repo; dependency audit | config, CI | `gitleaks`, `cargo audit`/`cargo deny`, `npm audit` block the merge |
+| Secrets only from environment, never in the repo; dependency audit | config, CI | GitHub secret scanning refuses the push; `cargo audit`/`cargo deny`, `pnpm audit` block the merge |
 
 **Stability**
 

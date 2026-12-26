@@ -183,6 +183,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Decision.** The backend generates OpenAPI from code (utoipa); the generated `openapi.json` is committed; the frontend generates TypeScript types from it (openapi-typescript). CI fails if the committed contract and the code differ, and runs generated contract tests (Schemathesis) against it.
 
+**Amended (2026-12-26, #308).** Schemathesis was never set up. Release 1 does without it: the access table test of PL-02 calls every route in every role, and each pack tests wrong input for its own routes.
+
 **Consequences.** One source of truth; frontend and backend cannot silently disagree.
 
 ## ADR-019 — Capability-based permissions
