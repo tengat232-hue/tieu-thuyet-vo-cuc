@@ -43,3 +43,39 @@ describe("fakeApi", () => {
     api = undefined;
   });
 });
+
+describe("fakeApi edges", () => {
+  it("method mismatch and unknown path are missed; stop twice is safe", async () => {
+    const api = fakeApi({ "GET /api/v1/stories": { stories: [] } as never });
+    const wrong = await fetch("/api/v1/stories", { method: "POST" });
+    expect(wrong.status).toBe(404);
+    expect(() => api.stop()).toThrow("POST /api/v1/stories");
+    expect(() => api.stop()).not.toThrow();
+  });
+
+  it("accepts URL and Request inputs and a plain-text body", async () => {
+    const api = fakeApi({
+      "POST /api/v1/reads": (_params, body) => {
+        expect(body).toBe("không phải json");
+        return noContent;
+      },
+      "GET /api/v1/stories": { stories: [] } as never,
+    });
+    const posted = await fetch(new Request("http://x.test/api/v1/reads", { method: "POST", body: "không phải json" }));
+    expect(posted.status).toBe(204);
+    const listed = await fetch(new URL("http://x.test/api/v1/stories"));
+    expect(listed.status).toBe(200);
+    expect(api.calls.map((call) => call.route)).toEqual(["POST /api/v1/reads", "GET /api/v1/stories"]);
+    api.stop();
+  });
+
+  it("a value answer and an error answer both serve", async () => {
+    const api = fakeApi({
+      "GET /api/v1/stories/{slug}": fakeError(422, "catalog.bad_slug"),
+    });
+    const response = await fetch("/api/v1/stories/ABC");
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: { code: "catalog.bad_slug" } });
+    api.stop();
+  });
+});

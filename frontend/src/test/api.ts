@@ -100,7 +100,12 @@ export function fakeApi(answers: FakeAnswers): FakeApi {
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, "http://fake.invalid");
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    const body = parseBody(init?.body);
+    const body =
+      init?.body !== undefined
+        ? parseBody(init.body)
+        : input instanceof Request && method !== "GET"
+          ? parseBody(await input.clone().text())
+          : undefined;
     for (const candidate of planned) {
       if (candidate.method !== method) continue;
       const match = candidate.pattern.exec(url.pathname);

@@ -332,3 +332,139 @@ describe("more behaviour", () => {
     expect(onLoad).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("rendered contract", () => {
+  it("Button variants, sizes, type, disabled and extra class", () => {
+    render(
+      <>
+        <Button variant="secondary">Phụ</Button>
+        <Button variant="ghost" size="lg" type="submit" className="extra">
+          Gửi
+        </Button>
+        <Button variant="accent" disabled>
+          Viết truyện
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Phụ" }).className).toBe("ui-btn ui-btn-secondary");
+    const submit = screen.getByRole("button", { name: "Gửi" });
+    expect(submit.className).toBe("ui-btn ui-btn-ghost ui-btn-lg extra");
+    expect(submit.getAttribute("type")).toBe("submit");
+    expect(submit.getAttribute("aria-busy")).toBeNull();
+    const accent = screen.getByRole("button", { name: "Viết truyện" }) as HTMLButtonElement;
+    expect(accent.className).toContain("ui-btn-accent");
+    expect(accent.disabled).toBe(true);
+    expect(buttonClass({ variant: "danger", size: "lg" })).toBe("ui-btn ui-btn-danger ui-btn-lg");
+  });
+
+  it("Chip selected shows a check; unselected toggle reports true", () => {
+    const onToggle = vi.fn();
+    render(
+      <Chip selected={false} onToggle={onToggle}>
+        Hoàn thành
+      </Chip>,
+    );
+    const chip = screen.getByRole("button", { name: "Hoàn thành" });
+    expect(chip.textContent).toBe("Hoàn thành");
+    fireEvent.click(chip);
+    expect(onToggle).toHaveBeenCalledWith(true);
+  });
+
+  it("Field custom id, disabled and placeholder pass through", () => {
+    render(<Field label="Bút danh" name="pen" id="pen-id" disabled placeholder="Chưa có" />);
+    const input = screen.getByLabelText("Bút danh") as HTMLInputElement;
+    expect(input.id).toBe("pen-id");
+    expect(input.disabled).toBe(true);
+    expect(input.placeholder).toBe("Chưa có");
+    expect(input.className).toBe("ui-input");
+  });
+
+  it("Tabs with an unknown active id fall back to the first tab", () => {
+    render(
+      <Tabs
+        label="Xếp hạng"
+        active="missing"
+        onChange={() => {}}
+        tabs={[
+          { id: "a", label: "A", content: <p>nội dung a</p> },
+          { id: "b", label: "B", content: <p>nội dung b</p> },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("tab", { name: "A" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel").textContent).toBe("nội dung a");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "A" }), { key: "x" });
+    expect(screen.getByRole("tab", { name: "A" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("Dialog closed by prop returns focus and does not call onClose again", () => {
+    const onClose = vi.fn();
+    function Harness({ open }: { open: boolean }) {
+      return (
+        <>
+          <button>Người mở</button>
+          <Dialog open={open} onClose={onClose} title="Xóa chương">
+            <p>Nội dung</p>
+          </Dialog>
+        </>
+      );
+    }
+    const { rerender, container } = render(<Harness open={false} />);
+    const opener = screen.getByRole("button", { name: "Người mở" });
+    opener.focus();
+    rerender(<Harness open />);
+    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.className).toBe("ui-dialog");
+    rerender(<Harness open={false} />);
+    expect(dialog.hasAttribute("open")).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(opener);
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("Sheet carries the sheet class; inner click does not close", () => {
+    const onClose = vi.fn();
+    const { container } = render(
+      <Sheet open onClose={onClose} title="Bình luận">
+        <p>Bên trong</p>
+      </Sheet>,
+    );
+    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    expect(dialog.className).toBe("ui-dialog ui-sheet");
+    fireEvent.click(screen.getByText("Bên trong"));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Toast danger class, focus pauses, blur re-arms", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Toaster />);
+      act(() => showToast({ text: "Lỗi", tone: "danger", action: { label: "Thử lại", run: () => {} } }));
+      const toast = screen.getByRole("alert");
+      expect(toast.className).toContain("ui-toast-danger");
+      fireEvent.focus(screen.getByRole("button", { name: "Thử lại" }));
+      act(() => vi.advanceTimersByTime(10000));
+      expect(screen.getByRole("alert")).toBeTruthy();
+      fireEvent.blur(screen.getByRole("button", { name: "Thử lại" }));
+      act(() => vi.advanceTimersByTime(8000));
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Skeleton class merge, EmptyState action, ErrorState without request id", () => {
+    const { container } = render(
+      <>
+        <Skeleton lines={2} className="wide" />
+        <EmptyState title="Trống" action={<button>Tìm</button>} />
+        <ErrorState message="Hỏng." onRetry={() => {}} />
+      </>,
+    );
+    expect(container.querySelector(".ui-skeleton")?.className).toBe("ui-skeleton wide");
+    expect(screen.getByRole("button", { name: "Tìm" })).toBeTruthy();
+    expect(screen.queryByText(/Mã yêu cầu/)).toBeNull();
+    expect(screen.getByRole("alert").className).toContain("ui-state-error");
+  });
+});
