@@ -45,6 +45,7 @@ k6 scripts for reading, search, login and comments; report with all exit rules.
 - A generated day of traffic with a known result, including one attacker with changing cookies.
 
 ### Load test and exit check of Release 1
+- **L4 in Release 1:** after a publish the new chapter is built exactly twice, by the two refreshes of ALGORITHMS-R1 §14, and never by a reader. (M0-24 measures v0.1.0, which refreshes once: exactly one build.)
 - 1,000 readers, one page every 40 s each: 25 pages a second, plus a peak of 5 times as much for one minute after a new chapter (Little: 1,000 = 25 × 40).
 - From outside the server, in a time window that the owner chooses. Medians of 3 runs.
 

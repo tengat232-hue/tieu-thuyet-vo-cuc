@@ -61,6 +61,8 @@ GCRA (ALGORITHMS-MATH §10) keeps one number per key, the theoretical arrival ti
 **Theorem.** After the last request for X commits, a run of X starts that reads the data of that request.
 *Proof.* Every request locks the row (`on conflict … do update`, never `do nothing`). *Waiting:* the claim uses `skip locked`, so it cannot take the row before the request commits; the run starts after the commit and sees the data. *Running:* the job's end also needs the row lock, so it comes after the commit, sees the flag and schedules a new run. *None:* the insert becomes visible with the commit. ∎
 
+**`run_at` of a merged request means "no later than", never "not before".** Requests for one key share one row and keep the earliest time, and a request during a run starts the next run at once. So "now" and "again in 15 s" under one key become one run, now, and the second is lost. Whatever must not run early (a second refresh, the start or end of a banner) is an ordinary job with its own key.
+
 With `do nothing`, a worker can claim and read between the request's statement and its commit; the update is lost. *Simulated:* all interleavings of 4 requests: without the flag 3 end states miss an update, with it none.
 
 The browser has the same problem with autosave and with follow buttons. It uses the same four states: `clean`, `dirty`, `saving`, `saving+dirty`. At most one request is in flight, and the last wish always wins.
@@ -257,14 +259,20 @@ A lost id is harmless: the comments move to the chapter's own list ("Đoạn vă
 
 A refresh joins a page build that is already running, and that build may have read the data before the change. nginx has the same gap for a request that is on its way.
 
-**Rule.** After a change, the job refreshes the pages at once and **a second time 15 s later** (a merged job, §2).
+**Rule.** After a change, the pages are refreshed at once and **a second time 15 to 16 s later**.
 
-**Theorem.** Let R be the longest time a build can take. If the second refresh starts at least R after the commit, it stores a page with the change. *Proof:* a build that is still running then started after the commit. ∎
+1. The change asks for a merged job per scope (§2), for example `story:<id>`. By the theorem of §2 a run starts after the commit.
+2. **The first thing this run does** is to plan the second refresh, in a transaction of its own: an ordinary job with `run_at` = k seconds and the key `again:<scope>:<k>`, where k = ⌈now + 15 s⌉. Then it refreshes the pages.
+3. The second job refreshes the same scope and plans nothing.
+
+It must not be a merged job: a change 10 s after another one would share its second refresh, only 5 s after the change, while an old build may still be running. With the second in the key, changes within one second share a job, and at most 17 of them wait per scope, however many changes there are. If the run is repeated after an error, it plans another one, which is harmless.
+
+**Theorem.** Let R be the longest time a build can take. If the second refresh starts at least R after the commit, it stores a page with the change. *Proof:* a build that is still running then started after the commit. Step 2 runs after the commit, so its time is late enough for every change that the run has seen; a later change causes a run of its own. ∎
 R = 10 s (API timeout, BACKEND §3) plus rendering, so 15 s. A build that takes longer is cut off by the web server's own limit, which must be below 15 s.
 
-The second refresh is a must for hiding and takedowns. For a normal publish it is cheap: 4 pages.
+The second refresh is a must for hiding and takedowns. For a normal publish it is cheap: 4 pages. The new chapter is then built twice, both times by the worker and never by a reader; this is what L4 counts in Release 1 (IC-5).
 
-**Tests:** `refresh::slow_build_is_replaced` (a build held open during the change), `refresh::hidden_page_gone_within_20s`.
+**Tests:** `refresh::slow_build_is_replaced` (a build held open during the change, and a second change 10 s after the first), `refresh::hidden_page_gone_within_20s`.
 
 ## 15. Followers: two sorted lists, one notification
 
