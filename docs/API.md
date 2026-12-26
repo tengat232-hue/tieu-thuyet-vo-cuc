@@ -165,7 +165,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `GET /admin/unusual` | cap:admin.dashboard.view, 2fa | staff | priv | ALGORITHMS-R1 §9 |
 | `PUT /admin/announcement` · `DELETE /admin/announcement` | cap:announcement.manage, 2fa | staff | priv | A |
 | `POST /admin/takedowns` | cap:content.takedown, 2fa | staff | priv | `{caseId, targetType, targetId, legalReason}` — A |
-| `GET /admin/users` · `GET /admin/users/{id}` | cap:user.suspend, 2fa | staff | priv | search by the start of the handle or by the complete e-mail address |
+| `GET /admin/users` · `GET /admin/users/{id}` · `GET /admin/users/{id}/sanctions` | cap:user.view, 2fa | staff | priv | search by the start of the handle or by the complete e-mail address |
 | `POST /admin/users/{id}/sanctions` · `DELETE /admin/sanctions/{id}` | cap:user.suspend (≤ 30 days) / cap:user.ban, 2fa | staff | priv | A |
 | `PUT /admin/users/{id}/roles` | cap:user.roles.assign, 2fa | staff | priv | A; roles + staff bundles; never self, never the owner |
 | **R2** `GET /admin/roles` · `PUT /admin/roles/{key}` | cap:role.manage, 2fa | staff | priv | A; system roles' core capabilities read-only |
