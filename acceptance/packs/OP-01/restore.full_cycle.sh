@@ -13,7 +13,7 @@ cleanup() {
   docker compose -p vocuc --project-directory "$repo/deploy" -f "$repo/deploy/compose.yml" --env-file "$tmp/env" down -v > /dev/null 2>&1 || true
   chmod -R u+rwX "${tmp:?}"; rm -rf "${tmp:?}"
 }
-fail() { echo "FAIL $name: $*" >&2; tail -n 30 "$tmp/out" >&2 2> /dev/null || true; docker logs --tail 15 "$PG" >&2 2> /dev/null || true; exit 1; }
+fail() { echo "FAIL $name: $*" >&2; tail -n 30 "$tmp/out" >&2 2> /dev/null || true; docker logs --tail 40 "$PG" >&2 2>&1 || true; exit 1; }
 ok() { echo "ok   $name (${SECONDS} s)"; }
 if docker inspect "$PG" > /dev/null 2>&1; then echo "a container $PG exists: this is not a test machine" >&2; exit 1; fi
 trap cleanup EXIT
@@ -116,7 +116,7 @@ write_all_the_time 1000
 echo 6 > "$tmp/slow"; rm -f "$tmp/working"; "$V" base > "$tmp/base.out" 2>&1 & pid=$!
 for _ in $(seq 100); do [ -f "$tmp/working" ] && break; sleep 0.1; done
 seal; exec 8> "$B/.lock"; flock 8    # the daily dump of M0-36 works too
-timeout 5 "$V" wal > "$tmp/out" 2>&1 || fail "while a base or a dump is made, no WAL is encrypted: the loss is then hours"
+timeout 5 "$V" wal > "$tmp/out" 2>&1 || fail "vocuc-backup wal, while a base and a dump are made: without it the loss is hours"
 flock -u 8; [ -f "$F/wal-$SYS-$SEGMENT.zst.age" ] || fail "no wal-$SYS-$SEGMENT.zst.age: $(files "$F")"
 wait "$pid" || { cp "$tmp/base.out" "$tmp/out"; fail "vocuc-backup base"; }; rm "$tmp/slow"
 base="$(files "$F" | grep '^base-')"
@@ -171,7 +171,7 @@ mkdir -p "$HOME/vocuc/prod"; echo SECRET=top > "$HOME/vocuc/prod/.env"; ln -s ..
 for c in "list-wal x" "rm $first" "delete $first" "put $first" "get" "get ../pitr/$first" "get wal-$SYS-000000010000000000000099.zst.age" "get $first $second" "get $first;id" "get wal-*" 'get $(id)' $'list-wal\nid' "base" "wal"; do
   code=0; ask "$c" > "$tmp/o" || code=$?; [ "$code" = 2 ] && [ ! -s "$tmp/o" ] || fail "[$c] gave exit $code: $(head -c 200 "$tmp/o")"
 done
-[ -z "$(ask list-wal | grep 000000010000000000000099)" ] || fail "a link is listed"
+if ask list-wal | grep -q 000000010000000000000099; then fail "a link is listed"; fi
 rm "$F/wal-$SYS-000000010000000000000099.zst.age"; ok
 
 name=fetch
@@ -179,16 +179,20 @@ fetch() { env PATH="${FAKE:-}$PATH" VOCUC_FETCH_FROM="$me" VOCUC_FETCH_PORT="$po
 good fetch; [ "$(files "$T/pitr")" = "$(files "$F")" ] || fail "stored: $(files "$T/pitr")"
 for f in $(files "$F"); do cmp "$T/pitr/$f" "$F/$f" && [ "$(stat -c %a "$T/pitr/$f")" = 400 ] || fail "$f"; done
 good "$V" wal-status
-seal; good "$V" wal; good fetch; [ -f "$T/pitr/wal-$SYS-$SEGMENT.zst.age" ] || fail "the next segment is not collected"; no_plaintext; ok
+seal; good "$V" wal; good fetch; [ -f "$T/pitr/wal-$SYS-$SEGMENT.zst.age" ] || fail "the next segment is not collected"; no_plaintext
+# The mistake that --until takes back, and one more segment after it.
+UNTIL="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; THEN="$(sql 'select max(id) from catalog.chapters')"; EARLIER=$((LAST - 150)); sleep 2.1
+sql "delete from catalog.chapters where id <= 500; delete from identity.users where handle = 'lan'"
+seal; good "$V" wal; good fetch; ok
 
 # ---- the machine is gone -------------------------------------------------------------------------------------
-# From here on nothing of server 1 exists. LAST was written before the last collection, so it must come back.
+# From here on nothing of server 1 exists but what the second machine holds.
 gone() { docker kill "$PG" > /dev/null; HOME="$REAL_HOME" docker compose -p vocuc --project-directory "$repo/deploy" -f "$repo/deploy/compose.yml" --env-file "$tmp/env" down -v > "$tmp/out" 2>&1 || fail "down"; chmod -R u+rwX "$HOME"; rm -rf "${HOME:?}"; }
 new_server() {  # the written steps: a new server with an empty site, then the folder of the second machine
   new_env; up "$repo/deploy"; server "$1"; sql "create table public.of_the_new_server (id int)"; sql 'select pg_switch_wal()' > /dev/null
   R="$HOME/pitr"; cp -r "$T/pitr" "$R"; chmod -R u+w "$R"; authorize
 }
-restore() { env VOCUC_RESTORE_KEY="${KEY:-$tmp/private}" "$backup/restore.sh" "$@"; }
+restore() { timeout 300 env VOCUC_RESTORE_KEY="${KEY:-$tmp/private}" "$backup/restore.sh" "$@"; }
 refuses() {  # refuses WHAT TEXT ARGUMENTS...: it says what is wrong, and the database runs on as it was
   local what="$1" text="$2"; shift 2
   bad restore "$@"; grep -qF -- "$text" "$tmp/out" || fail "$what: the message does not name $text"
@@ -220,28 +224,27 @@ mv "$end" "$tmp/x"; mv "$R/$middle" "$end"; mv "$tmp/x" "$R/$middle"; refuses "t
 mv "$end" "$tmp/x"; mv "$R/$middle" "$end"; mv "$tmp/x" "$R/$middle"
 "$tmp/age/age" -d -i "$tmp/private" "$end" > "$tmp/x"; cp "$end" "$tmp/whole"; cp "$tmp/x" "$end"; refuses "a file without encryption" "${end##*/}" "$R"; cp "$tmp/whole" "$end"; ok
 
-name=server_2_restored
-begin=$SECONDS; good restore "$R"; SAID="$(cat "$tmp/out")"; echo "     restored in $((SECONDS - begin)) s"
-[ "$(sums)" = "$SUMS" ] || fail "the 1,000 chapters: $(sums)"
-[ "$(sql "select max(id) >= $LAST from catalog.chapters")" = t ] || fail "collected up to chapter $LAST, restored up to $(sql 'select max(id) from catalog.chapters')"
+name=server_2_until_before_the_mistake
+begin=$SECONDS; good restore "$R" --until "$UNTIL"; SAID="$(cat "$tmp/out")"; echo "     restored in $((SECONDS - begin)) s"
+[ "$(sums)" = "$SUMS" ] && [ "$(sql "select count(*) from identity.users")" = 2 ] || fail "what was deleted after $UNTIL is not back"
+[ "$(sql "select max(id) between $EARLIER and $THEN + 100 from catalog.chapters")" = t ] || fail "restored up to $(sql 'select max(id) from catalog.chapters'), not to $UNTIL ($THEN)"
 [ "$(sql "select count(*) = max(id) from catalog.chapters")" = t ] || fail "chapters are missing in between"
+[ "$(sql "select count(*) from pg_settings where name = 'recovery_target_time' and setting <> ''")" = 0 ] || fail "recovery_target_time stays set"
 restored; ok
 
-# ---- the next generation: the restored server makes backups again, into the same folder ----------------------------
+# The restored server makes backups again, into the same folder, and is destroyed too. Its first segment began on the
+# old timeline, and the segments of server 1 after UNTIL lie in the same folder.
 name=server_2_makes_backups
-max="$(sql 'select max(id) from catalog.chapters')"; good "$V" base; write_all_the_time "$max"; seal
-UNTIL="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; THEN="$(sql 'select max(id) from catalog.chapters')"; sleep 2.1
-sql "delete from catalog.chapters where id <= 500; delete from identity.users where handle = 'lan'"
-seal; good "$V" wal; good fetch; [ -f "$T/pitr/wal-$SYS-$SEGMENT.zst.age" ] || fail "after a restore nothing is archived or collected any more"
+good "$V" base; write_all_the_time "$(sql 'select max(id) from catalog.chapters')"; seal; COUNT="$(sql "select count(*) from catalog.chapters where id <= $LAST")"
+good "$V" wal; good fetch; [ -f "$T/pitr/wal-$SYS-$SEGMENT.zst.age" ] || fail "after a restore nothing is archived or collected any more"
 [ "$(files "$T/pitr" | grep -c '^wal-.*\.history')" = 1 ] || fail "the history of the new timeline is missing: later servers cannot follow it"; ok
 
-name=server_3_until_before_the_mistake
-gone; new_server 3; good restore "$R" --until "$UNTIL"; SAID="$(cat "$tmp/out")"
-[ "$(sums)" = "$SUMS" ] && [ "$(sql "select count(*) from identity.users")" = 2 ] || fail "what was deleted after $UNTIL is not back"
-[ "$(sql "select max(id) between $max and $THEN + 100 from catalog.chapters")" = t ] || fail "restored up to $(sql 'select max(id) from catalog.chapters'), not to $UNTIL"
-restored; [ "$(sql "select count(*) from pg_settings where name = 'recovery_target_time' and setting <> ''")" = 0 ] || fail "recovery_target_time stays set"
-sql "insert into catalog.chapters (title, content) values ('x', 'x')"; seal; good "$V" wal
-good "$V" base; good fetch; ok
+name=server_3_restored_completely
+gone; new_server 3; good restore "$R"; SAID="$(cat "$tmp/out")"
+[ "$(sums)" = "$SUMS" ] || fail "the 1,000 chapters: $(sums)"
+[ "$(sql "select count(*) from catalog.chapters where id <= $LAST")" = "$COUNT" ] || fail "collected up to chapter $LAST, restored up to $(sql 'select max(id) from catalog.chapters')"
+restored
+sql "insert into catalog.chapters (title, content) values ('x', 'x')"; seal; good "$V" wal; good "$V" base; good fetch; ok
 
 # ---- a hostile server, and what is kept ------------------------------------------------------------------------------
 E="$tmp/evil"; H="$tmp/hoard"; mkdir "$tmp/fake"
@@ -268,7 +271,8 @@ reset; offer "$(b 1 "$(seg 5)")" first; offer "$(w "$(seg 5)")" first; good fetc
 : > "$E/list"; run fetch "$H" || true; [ "$(files "$H/pitr")" = "$all" ] || fail "an empty list deletes: $(files "$H/pitr")"
 offer "$(w "$(seg 5)")" SECOND; bad fetch "$H"; [ "$(tail -n 1 "$H/pitr/$(w "$(seg 5)")")" = first ] || fail "a stored file was replaced"
 for x in "$(b -1 "$(seg 6)")" "base-7-20261332T256199Z-$(seg 6).tar.zst.age" "../$(w "$(seg 6)")" "wal-7-$(seg 6).zst.age;id" "wal-7-\$(id).zst.age"; do
-  : > "$E/list"; echo "$x 5 $(printf '%064d' 0)" >> "$E/list"; bad fetch "$H"; [ "$(files "$H/pitr")" = "$all" ] || fail "[$x], stored: $(files "$H/pitr")"
+  : > "$E/list"; offer "$x"; bad fetch "$H"   # a good file but for its name
+  [ "$(files "$H/pitr")" = "$all" ] && [ "$(files "$H")" = pitr ] || fail "[$x], stored: $(files "$H/pitr") $(files "$H")"
 done
 : > "$E/list"; offer "$(b 1 "$(seg 5)" 120000)" another; run fetch "$H" || true; [ "$(files "$H/pitr")" = "$all" ] || fail "two bases of one day: fake ones push out the good ones"
 for x in cut plain; do

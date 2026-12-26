@@ -3,7 +3,7 @@
 # production, first as an update of the old file (before-op-01/), then the way back, then forward again.
 # The api and web images are the stand-ins of M0-22. It changes the machine, so it refuses to run anywhere else.
 # PROTECTED (ADR-048): a module branch must not change it.
-# shellcheck disable=SC2016,SC2088  # quoted scripts expand later, in the other user's shell
+# shellcheck disable=SC2015,SC2016,SC2088  # `fail` ends the script; quoted scripts expand later, in the other user's shell
 set -euo pipefail
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "only on a GitHub-hosted machine, never on a server" >&2; exit 1
@@ -24,13 +24,18 @@ finish() {
 trap finish EXIT
 
 name=engine_without_root
-sudo apt-get update -qq; sudo apt-get install -y -qq uidmap slirp4netns dbus-user-session > /dev/null
+# The images are built on the engine of the machine meanwhile, and handed over.
+postgres="$(sed -n 's/^FROM \(postgres:[^ ]*\) AS base$/\1/p' scripts/tests/stand-in/Dockerfile)"
+{ for t in api web; do docker build -q --target $t --build-arg REVISION=v1 -t stand-in-$t scripts/tests/stand-in; done
+  docker pull -q "$postgres"; docker tag "$postgres" stand-in-postgres; } > "$RUNNER_TEMP/build.log" 2>&1 & build=$!
+export NEEDRESTART_SUSPEND=1
+sudo apt-get update -qq; sudo -E apt-get install -y -qq uidmap slirp4netns dbus-user-session > /dev/null
 if ! command -v dockerd-rootless-setuptool.sh > /dev/null; then
   sudo install -d -m 755 /etc/apt/keyrings
   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release) stable" \
     | sudo tee /etc/apt/sources.list.d/docker-ci.list > /dev/null
-  sudo apt-get update -qq; sudo apt-get install -y -qq docker-ce-rootless-extras > /dev/null
+  sudo apt-get update -qq; sudo -E apt-get install -y -qq docker-ce-rootless-extras > /dev/null
 fi
 sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
 sudo sed -i '/^XDG_/d' /etc/environment
@@ -41,25 +46,28 @@ sudo systemctl daemon-reload; sudo loginctl enable-linger "$U"
 for _ in $(seq 60); do [ -S "/run/user/$ID/bus" ] && break; sleep 0.5; done
 as 'dockerd-rootless-setuptool.sh install --force > setup.log 2>&1 || { cat setup.log; exit 1; }'
 tar c deploy scripts/tests/stand-in scripts/tests/before-op-01 | sudo -u "$U" tar x -C "/home/$U"
-as 'cd scripts/tests/stand-in; for t in api web; do docker build -q --target $t --build-arg REVISION=v1 -t stand-in-$t . > /dev/null; done
-    cd; umask 077
+wait "$build" || { cat "$RUNNER_TEMP/build.log" >&2; fail "the stand-in images"; }
+docker save stand-in-api stand-in-web stand-in-postgres | as 'docker load -q > /dev/null'
+as 'umask 077
     for v in VOCUC_PG_SUPERUSER_PASSWORD VOCUC_MIGRATOR_PASSWORD VOCUC_APP_PASSWORD VOCUC_READONLY_PASSWORD VOCUC_REVALIDATE_SECRET; do
       echo "$v=$(openssl rand -hex 32)"; done > env
-    printf "VOCUC_API_IMAGE=stand-in-api\nVOCUC_WEB_IMAGE=stand-in-web\nVOCUC_PUBLIC_ORIGIN=https://site.example\nVOCUC_HOST_IP=%s\nVOCUC_PG_OOM_SCORE_ADJ=0\n" "$(hostname -I | cut -d" " -f1)" >> env'
+    printf "VOCUC_API_IMAGE=stand-in-api\nVOCUC_WEB_IMAGE=stand-in-web\nVOCUC_POSTGRES_IMAGE=stand-in-postgres\nVOCUC_PUBLIC_ORIGIN=https://site.example\nVOCUC_HOST_IP=%s\nVOCUC_PG_OOM_SCORE_ADJ=0\n" "$(hostname -I | cut -d" " -f1)" >> env'
+# Only two waiting times differ from the real file: the health checks run more often, and the stand-ins are stopped sooner.
+as 'printf "services:\n  postgres: { healthcheck: { interval: 1s, retries: 60 } }\n" > quick.yml; for s in api worker web; do printf "  %s: { healthcheck: { interval: 1s, retries: 60 }, stop_grace_period: 1s }\n" $s >> quick.yml; done'
 # What the worker asks for on the host itself: the local nginx (VOCUC_WARM_BASE_URL, port 8008).
 as 'REVISION=nginx BROKEN= setsid perl scripts/tests/stand-in/serve.pl 8008 > /dev/null 2>&1 < /dev/null &'
 ok
 
 # ---- helpers ------------------------------------------------------------------------------------
-compose() { as "docker compose --project-name vocuc --project-directory $1 --profile tools -f $1/compose.yml --env-file env $2"; }
+compose() { as "docker compose --project-name vocuc --project-directory $1 --profile tools -f $1/compose.yml -f quick.yml --env-file env $2"; }
 answer() { curl -fsS --max-time 5 "http://127.0.0.1:$1/" 2> /dev/null || true; }
 start() {  # start FOLDER: as the deploy agent does it
-  compose "$1" "up -d --remove-orphans api worker web >> compose.log 2>&1" || fail "docker compose up with $1/compose.yml: $(as 'tail -n 5 compose.log')"
+  compose "$1" "up -d --remove-orphans api worker web >> compose.log 2>&1" || fail "docker compose up with $1/compose.yml: $(as 'tail -n 3 compose.log' | tr '\n' ' ')"
   for _ in $(seq 60); do [ "$(answer 3000 | cut -d' ' -f1) $(answer 8080 | cut -d' ' -f1)" = "v1 v1" ] && return; sleep 0.5; done
   fail "the site does not answer with $1/compose.yml"
 }
 inside() { as "docker exec vocuc-$1-1 $2"; }                 # inside SERVICE COMMAND
-reaches() { inside "$1" "timeout 3 bash -c 'exec 3<> /dev/tcp/$2/$3' 2> /dev/null"; }   # reaches FROM HOST PORT
+reaches() { inside "$1" "timeout 2 bash -c 'exec 3<> /dev/tcp/$2/$3' 2> /dev/null"; }   # reaches FROM HOST PORT
 addresses() { as "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' vocuc-$1-1"; }
 gateways() { as 'docker network ls -q --filter label=com.docker.compose.project=vocuc | xargs docker network inspect -f "{{range .IPAM.Config}}{{.Gateway}} {{end}}"'; }
 # Without what listens only inside the container, such as Docker's own name server at 127.0.0.11.
