@@ -177,11 +177,13 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 ## ADR-017 — Monorepo
 
-**Decision.** One repository: `backend/` (Rust workspace), `frontend/` (Next.js, pnpm), `deploy/` (Compose, nginx template, env example), `docs/`, `reports/`, `work/` (board and specs, ADR-034), `legacy/` (v1 code, reference only), `AGENTS.md`. CI on GitHub Actions with native ARM runners.
+**Decision.** One repository: `backend/` (Rust workspace), `frontend/` (Next.js, pnpm), `deploy/` (Compose, nginx template, env example), `docs/`, `reports/`, `work/` (board and specs, ADR-034), `AGENTS.md`. CI on GitHub Actions with native ARM runners.
 
 ## ADR-018 — API contract
 
 **Decision.** The backend generates OpenAPI from code (utoipa); the generated `openapi.json` is committed; the frontend generates TypeScript types from it (openapi-typescript). CI fails if the committed contract and the code differ, and runs generated contract tests (Schemathesis) against it.
+
+**Amended (2026-12-26, #308).** Schemathesis was never set up. Release 1 does without it: the access table test of PL-02 calls every route in every role, and each pack tests wrong input for its own routes.
 
 **Consequences.** One source of truth; frontend and backend cannot silently disagree.
 
@@ -202,6 +204,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 ## ADR-022 — v1 code is reference only
 
 **Decision.** v2 follows these documents, not v1. When a module is built, v1 code may be copied **only** where it already matches the module spec (candidates: Argon2 hashing, error envelope, Vietnamese genre seed data). The architecture-level review of v1 is in `reports/00-backend-audit.md`.
+
+**Amended (owner, 2026-12-26).** `legacy/v1-backend` is deleted: it was never built or deployed, and its old lock files caused 10 of 15 security alerts. All 66 files stay in Git under the tag `v1-backend-final`.
 
 ## ADR-023 — No unused tables
 

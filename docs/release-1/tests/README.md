@@ -2,12 +2,12 @@
 
 Status: proposed (2026-12-25). The owner approves it by merging the pull request.
 
-The specs name 178 acceptance tests. This folder says for each one what it sets up, what it does, which result is right, and which mistakes it must catch. Test authors turn it into packs; coders do not need to read it.
+The specs name 183 acceptance tests. This folder says for each one what it sets up, what it does, which result is right, and which mistakes it must catch. Test authors turn it into packs; coders do not need to read it.
 
 | File | Modules | Tests |
 |---|---|---|
-| [1-ground.md](1-ground.md) | PL-01 to PL-03, CN-01 to CN-03 | 33 |
-| [2-accounts.md](2-accounts.md) | ID-01 to ID-03, MD-01 | 27 |
+| [1-ground.md](1-ground.md) | PL-01 to PL-03, CN-01 to CN-03 | 36 |
+| [2-accounts.md](2-accounts.md) | ID-01 to ID-03, MD-01 | 29 |
 | [3-writing.md](3-writing.md) | CT-01 to CT-05, MD-02 | 30 |
 | [4-readers.md](4-readers.md) | LB-01, CM-01, CM-02, ST-01, ST-02, NT-01, MO-01 | 36 |
 | [5-pages.md](5-pages.md) | FE-01, FE-02, UI-01 to UI-10 | 41 |
@@ -78,7 +78,7 @@ Packs are written in the order of the waves in [RELEASE-1.md](../../RELEASE-1.md
 
 All of these, each with a link to its proof:
 
-1. 178 of 178 tests are green on `main` (172 without MD-02, if it moves to a later release).
+1. 183 of 183 tests are green on `main` (177 without MD-02, if it moves to a later release).
 2. Mutation score: 100% for critical parts, 85% for the rest.
 3. Every planted fault of this folder was caught.
 4. `scripts/check-release.py` finds no `server.not_built`.

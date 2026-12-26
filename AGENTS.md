@@ -22,7 +22,7 @@ One session = one module. Never start a second module in the same session.
 |---|---|
 | `AGENTS.md`, `work/BOARD.md` | `work/DONE.md`, except to look up one dependency's report link |
 | your spec `work/specs/<ID>.md` | other modules' reports, except the **Interface** section of a dependency your spec names |
-| files and doc sections listed in your spec's **Context pack** | `legacy/` (old v1 code), and the v1 code in `backend/` until M0-01 moves it |
+| files and doc sections listed in your spec's **Context pack** | the old v1 code (tag `v1-backend-final`) |
 | source files inside your spec's **File scope** | `docs/` sections not listed in your Context pack |
 | the test output you produce | `prototypes/*.html` other than the one your spec names (each is 100–250 KB) |
 | | git history of finished modules; other open PRs |

@@ -88,7 +88,7 @@ The MVP is the smallest release that is a real, safe reading and publishing site
 2. Load test: origin-only (test site) passes L1; with Cloudflare on the production domain, 1,000 concurrent readers pass the ARCHITECTURE §6 bar.
 3. Backups to R2 working and one restore drill completed.
 4. Security checklist (SECURITY.md) reviewed for every MVP endpoint.
-5. Privacy policy and terms published (SECURITY.md §8), consistent with Decree 13/2023.
+5. Privacy policy and terms published (SECURITY.md §8), consistent with the law in force (SECURITY.md §8).
 6. Every approved screen passes the owner's anti-imitation review and the motion checks (ADR-029); Vietnamese text renders in the chosen fonts with no fallback glyphs. Personal data export is handled on request by an admin until the self-service export ships in Release 2.
 7. ~~Legal gate (ADR-036)~~ — deferred by the owner (2026-12-19): Decree 147/2024 obligations (phone authentication, licensing) will be handled when the project becomes a company.
 8. Runbook written, alerts reach the owner, RTO/RPO proven by the restore drill (ADR-039).

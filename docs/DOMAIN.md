@@ -44,7 +44,7 @@ unverified ──verify email──▶ active ──suspend(until)──▶ susp
 ```
 - `unverified` can read, use the bookshelf and follow; cannot comment, rate, report or publish.
 - `suspended`/`banned`: all sessions are revoked; login shows the reason and end time.
-- Deletion anonymizes: handle → `deleted-<short id>`, email removed, comments kept as "Tài khoản đã xóa".
+- Deletion anonymizes: handle → `deleted-<short id>`, email removed. The texts of the comments are removed; one with replies stays as an empty place. Stories stay under "Tài khoản đã xóa".
 
 ### 3.2 Story (review state)
 ```
@@ -77,9 +77,9 @@ draft ──publish now──▶ published ──hide (mod)──▶ hidden ─�
 ```
 open ──claim (5-min soft lock)──▶ in_review ──decide──▶ resolved (action taken) | dismissed
 ```
-- One open case per target; new reports on the same target attach to it and raise its priority.
-- Case kinds: `story_review` (first story of an author), `content_report` (story, chapter, comment), `user_report`.
-- Every decision requires a reason and writes an audit entry.
+- One open case per target; new reports on the same target attach to it and move its deadline earlier.
+- Case kinds: `story_review` (first story of an author), `content_report` (story, chapter, comment), `user_report`, `copyright` (the public form).
+- Every decision writes an audit entry. Rejecting and hiding require a reason.
 
 ## 4. Capabilities
 
@@ -108,7 +108,7 @@ Staff accounts hold the `staff` role plus the bundles an admin grants; admins ca
 Rules:
 - Capabilities are checked in the backend on every request; the frontend only hides buttons (`CapabilityGate`).
 - **Ownership** is checked in addition to capabilities (`*.own` capabilities apply only to the actor's own stories and chapters).
-- Nobody can change their own roles or sanction themselves. The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
+- Nobody can change their own roles or sanction themselves. Only the owner gives or takes the role `admin` (#309). The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
 - Every `staff` and `admin` account requires 2FA (ADR-024); every staff and admin action is audit-logged.
 
 ## 5. Business rules and limits

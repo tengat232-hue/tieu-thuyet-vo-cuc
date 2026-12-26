@@ -3,7 +3,7 @@
 # A new version waits 7 days first: hijacked releases are mostly found within days.
 # These branches are not module branches, so the guard's module rules do not
 # apply; the acceptance tests of all finished modules still run on them.
-# Not covered: legacy/ (v1 code, never built), and the images in the Compose files.
+# Not covered: the images in the Compose files.
 version: 2
 updates:
   - package-ecosystem: cargo

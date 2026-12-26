@@ -70,7 +70,7 @@ Common rules for every component:
 
 ### Toast ⚡
 - Bottom center (phone, above bottom nav) / bottom left (laptop). Navy bg, white text, optional action ("Hoàn tác").
-- Auto-dismiss 4s (8s if it has an action); pauses on hover/focus; `role="status"` (or `alert` for errors).
+- Auto-dismiss 4s (10s if it has an action: "Hoàn tác" is promised for 10 s); pauses on hover/focus; `role="status"` (or `alert` for errors).
 - Max 1 visible; new ones replace.
 
 ### Avatar, Badge, Divider, Tooltip

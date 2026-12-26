@@ -49,7 +49,7 @@ Real server, worker, PostgreSQL, nginx, Mailpit and browser. Each runs at 360 px
 
 ## 3. Visual check
 
-The 178 tests say whether the site works, not whether it is beautiful. The first release showed that this gap matters, so each screen also passes these two steps.
+The 183 tests say whether the site works, not whether it is beautiful. The first release showed that this gap matters, so each screen also passes these two steps.
 
 **By machine, for each screen below** (new job `visual`, not a pack): pictures at 390 px and 1440 px with the same data every time; the reader also in the themes Vàng and Đêm (the other pages have only one theme).
 - The picture stands beside its prototype in the report of the pull request.
