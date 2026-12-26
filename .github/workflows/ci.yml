@@ -39,7 +39,7 @@ jobs:
       - name: shellcheck
         run: |
           shopt -s nullglob   # deploy/backup comes with M0-36
-          shellcheck deploy/agent/*.sh deploy/agent/vdocker deploy/backup/*.sh acceptance/packs/M0-36/*.sh \
+          shellcheck deploy/agent/*.sh deploy/agent/vdocker deploy/backup/*.sh acceptance/packs/M0-36/*.sh acceptance/packs/M0-37/*.sh \
             scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
       - name: actionlint (every workflow)
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
