@@ -7,7 +7,7 @@ use super::PortError;
 pub struct Mail {
     pub to: String,
     pub subject: String,
-    pub body: String,
+    pub text: String,
 }
 
 #[async_trait::async_trait]

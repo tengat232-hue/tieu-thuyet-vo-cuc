@@ -122,7 +122,7 @@ mod tests {
         Mail {
             to: "reader@example.com".to_owned(),
             subject: "subject".to_owned(),
-            body: "body".to_owned(),
+            text: "text".to_owned(),
         }
     }
 
