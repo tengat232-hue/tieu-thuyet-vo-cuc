@@ -203,6 +203,11 @@ mod access {
             let answer = visit(app, &BINH, path).await;
             assert_eq!(answer.header("cache-control"), own, "{path}");
         }
+        let request = bare("PUT", "/api/v1/acc/version", new_address());
+        let request = by(request, &BINH, app.now()).body(Body::empty()).unwrap();
+        let answer = app.send(request).await;
+        assert_eq!(answer.seen(), (403, "auth.csrf"));
+        assert_eq!(answer.header("cache-control"), own, "without a token");
         // The page of a guest may be stored, as the route says.
         for person in [&GUEST, &SON] {
             let answer = visit(app, person, "/acc/open").await;

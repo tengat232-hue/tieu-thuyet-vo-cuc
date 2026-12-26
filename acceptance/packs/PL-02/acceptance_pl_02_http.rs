@@ -488,7 +488,7 @@ mod body {
     use axum::http::Request;
     use platform::access::Session;
     use support::{Answer, CHI, GUEST, Person, answer, by, in_pieces};
-    use tokio::sync::mpsc;
+    use tokio::sync::{Notify, mpsc};
     use tokio::task::JoinHandle;
 
     use super::*;
@@ -503,8 +503,16 @@ mod body {
         body.len().to_string()
     }
 
+    /// Opens for a handler that has read its body and still works with it.
+    static WORK_ENDS: Notify = Notify::const_new();
+
     async fn closed(_: Session, body: Bytes) -> String {
-        open(body).await
+        let works = body == "work";
+        let answer = open(body).await;
+        if works {
+            WORK_ENDS.notified().await;
+        }
+        answer
     }
 
     fn routes(router: Router<AppState>) -> Router<AppState> {
@@ -705,6 +713,22 @@ mod body {
                 assert_eq!(one.end().await.seen(), (200, ""));
             }
         }
+
+        // The body has arrived, but the handler still has it in memory.
+        let path = "/studio/stories/7/import";
+        let before = CALLS.load(Ordering::SeqCst);
+        let first = request(app, &CHI, "POST", path, Body::from("work"));
+        let first = tokio::spawn(answer(app.router.clone(), first));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while CALLS.load(Ordering::SeqCst) == before {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the handler begins");
+        assert_busy(app, "POST", path).await;
+        WORK_ENDS.notify_one();
+        assert_eq!(first.await.expect("the request").seen(), (200, ""));
     }
 
     /// How long a request may take. The time of tokio stands still while something runs.
