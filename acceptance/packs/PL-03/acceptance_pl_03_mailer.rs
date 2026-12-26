@@ -228,6 +228,7 @@ async fn answers_are_sorted() {
         repeat("AUTH", 538),
         repeat("MAIL", 451),
         repeat("MAIL", 530),
+        last("MAIL", 500),
         last("MAIL", 552),
         repeat("RCPT", 450),
         repeat("RCPT", 451),

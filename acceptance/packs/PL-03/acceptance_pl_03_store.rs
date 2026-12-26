@@ -901,6 +901,8 @@ async fn play_small_disks() {
     let now = free(&root);
     for (length, min_free, enough) in [
         (4 * MB, now - 3 * MB, false),
+        (4 * MB, now - 4 * MB + 1, false),
+        (4 * MB, now - 4 * MB, true),
         (4 * MB, now - 5 * MB, true),
         (now + MB, 0, false),
         (MB, u64::MAX, false),
