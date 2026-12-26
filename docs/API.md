@@ -11,7 +11,8 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | Auth | session cookie `__Host-vc_session` (ADR-006); no tokens in URLs or localStorage |
 | CSRF | every `POST/PUT/PATCH/DELETE` needs header `X-CSRF-Token` matching cookie `__Host-vc_csrf`, and an allowed `Origin` |
 | Errors | `{"error": {"code": "story.not_found", "message": "...", "requestId": "..."}}`; `code` is stable and maps to Vietnamese text in the frontend dictionary; `message` is English for logs |
-| Validation errors | `422` with `error.fields: {"title": "too_short"}` |
+| Validation errors | `422` with `error.fields: {"title": "too_short"}`. Reasons: `required`, `too_short`, `too_long`, `too_small`, `too_large`, `too_many`, `duplicate`, `not_allowed`, `invalid`. A place in a list: `"3.title"` |
+| Errors with data | `error.details`, only for these codes: `request.version_conflict` 412 → `{current}`, the resource as `GET` answers it; a case that somebody else has claimed, 409 → `{displayName, until}`; `auth.suspended` 403 → `{reason, until}`; `auth.banned` 403 → `{reason}`. Never logged |
 | Pagination | cursor only: `?cursor=&limit=` (default 20, max 50) → `{items: [...], nextCursor: "..." \| null}`. No offsets, no "export all" (SECURITY.md §3) |
 | Idempotency | `Idempotency-Key` header accepted on create endpoints (stories, chapters, comments, reports, uploads); repeats within 24 h return the first response |
 | Concurrency | editable resources return `ETag`; updates send `If-Match` → `412` on conflict (e.g. chapter edited in two tabs) |
