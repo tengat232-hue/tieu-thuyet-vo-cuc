@@ -69,6 +69,7 @@ Printed by `scripts/board.py`, never written here:
 | IC-4 | Checkpoint: 1,000 beacons → exact deduplicated counts | e2e | IC-1, M0-31 | — | [IC-4](specs/IC-4.md) |
 | M0-22 | Deploy to the test site | ops | M0-20, M0-21, M0-11a, M0-06a | execution needs the owner's go-ahead (server change) | [M0-22](specs/M0-22.md) |
 | M0-36 | Daily encrypted backup, collected by a second machine | ops | M0-22 | before accounts open; installation needs the owner's go-ahead | [M0-36](specs/M0-36.md) |
+| M0-37 | Send the encrypted daily backup to Telegram | ops | M0-36 | before the first real story; installation needs the owner's go-ahead | [M0-37](specs/M0-37.md) |
 | M0-23 | k6 scripts for L1–L6 | load | M0-16 | — | [M0-23](specs/M0-23.md) |
 | M0-24 | Run L1–L6 from outside the VPS; M0 report | load | M0-22, M0-23, IC-3, IC-4 | needs owner go-ahead for the run window + GitHub secret | [M0-24](specs/M0-24.md) |
 
