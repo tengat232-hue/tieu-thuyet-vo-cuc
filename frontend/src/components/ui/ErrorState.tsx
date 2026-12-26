@@ -13,7 +13,7 @@ export function ErrorState({
 }) {
   return (
     <div className="ui-state ui-state-error" role="alert">
-      <h3>{message}</h3>
+      <h2>{message}</h2>
       {requestId ? (
         <p className="ui-request-id">Mã yêu cầu: {requestId}</p>
       ) : null}

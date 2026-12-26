@@ -163,7 +163,7 @@ textarea.ui-input { min-height: 96px; resize: vertical; }
   padding: 28px 20px; border: 1.5px dashed var(--c-line-input); border-radius: 16px;
   background: var(--c-surface); text-align: center;
 }
-.ui-state h3 { margin: 0 0 8px; line-height: 1.35; }
+.ui-state h2 { margin: 0 0 8px; line-height: 1.35; }
 .ui-state p { margin: 0 0 16px; color: var(--c-text-2); }
 .ui-state-error { border-style: solid; border-color: var(--c-danger); }
 .ui-request-id { font-family: var(--font-mono); font-size: 0.8125rem; }
