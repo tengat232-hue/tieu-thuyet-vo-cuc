@@ -20,6 +20,8 @@ export function LoadMore({
     setLoading(true);
     try {
       await onLoad();
+    } catch {
+      // The caller shows the error state; the button only stops being busy.
     } finally {
       busy.current = false;
       setLoading(false);

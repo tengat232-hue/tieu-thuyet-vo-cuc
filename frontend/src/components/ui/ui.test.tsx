@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Badge } from "./Badge";
 import { Button, buttonClass } from "./Button";
 import { Chip } from "./Chip";
@@ -15,6 +15,8 @@ import { Skeleton } from "./Skeleton";
 import { Tabs } from "./Tabs";
 import { TextArea } from "./TextArea";
 import { showToast, Toaster } from "./Toast";
+
+afterEach(cleanup);
 
 describe("Button", () => {
   it("loading is busy and ignores clicks; classes name variant and size", () => {
@@ -234,5 +236,99 @@ describe("states and counts", () => {
     await Promise.resolve();
     rerender(<LoadMore hasMore={false} onLoad={onLoad} />);
     expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+  });
+});
+
+describe("more behaviour", () => {
+  it("Dialog backdrop click closes only when allowed; Escape close syncs", () => {
+    const onClose = vi.fn();
+    const { rerender, container } = render(
+      <Dialog open onClose={onClose} title="Xóa chương">
+        <p>Nội dung</p>
+      </Dialog>,
+    );
+    const dialog = container.querySelector("dialog") as HTMLDialogElement;
+    fireEvent.click(dialog);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    rerender(
+      <Dialog open onClose={onClose} title="Xóa chương" closeOnBackdrop={false}>
+        <p>Nội dung</p>
+      </Dialog>,
+    );
+    fireEvent.click(dialog);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent(dialog, new Event("close"));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("Toast auto-dismisses, action toast waits longer, hover pauses", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Toaster />);
+      act(() => showToast({ text: "Đã lưu" }));
+      act(() => vi.advanceTimersByTime(3999));
+      expect(screen.getByRole("status")).toBeTruthy();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.queryByRole("status")).toBeNull();
+      act(() => showToast({ text: "Đã lưu", action: { label: "Hoàn tác", run: () => {} } }));
+      act(() => vi.advanceTimersByTime(4000));
+      expect(screen.getByRole("status")).toBeTruthy();
+      fireEvent.mouseEnter(screen.getByRole("status"));
+      act(() => vi.advanceTimersByTime(10000));
+      expect(screen.getByRole("status")).toBeTruthy();
+      fireEvent.mouseLeave(screen.getByRole("status"));
+      act(() => vi.advanceTimersByTime(8000));
+      expect(screen.queryByRole("status")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fields without hint or error have no description; controlled textarea counts", () => {
+    render(
+      <>
+        <Field label="Bút danh" name="pen" />
+        <TextArea label="Ghi chú" name="note" hint="Ngắn thôi" maxLength={10} value="12345678" readOnly />
+        <Select label="Thể loại" name="genre" hint="Chọn một" options={[{ value: "a", label: "Tiên hiệp" }]} />
+      </>,
+    );
+    expect(screen.getByLabelText("Bút danh").getAttribute("aria-describedby")).toBeNull();
+    expect(screen.getByLabelText("Bút danh").getAttribute("aria-invalid")).toBeNull();
+    expect(screen.getByText("8/10")).toBeTruthy();
+    expect(screen.getByLabelText("Ghi chú").getAttribute("aria-describedby")).toBe("field-note-hint");
+    expect(screen.getByLabelText("Thể loại").getAttribute("aria-describedby")).toBe("field-genre-hint");
+  });
+
+  it("small badge, default skeleton, bare states, chip tones", () => {
+    const { container } = render(
+      <>
+        <Badge count={99} label="thông báo mới" />
+        <Skeleton />
+        <EmptyState title="Trống" />
+        <ErrorState message="Hỏng rồi." />
+        <Chip tone="danger">Bị ẩn</Chip>
+        <Chip>Thường</Chip>
+      </>,
+    );
+    expect(screen.getByText("99")).toBeTruthy();
+    expect(container.querySelectorAll(".ui-skeleton-line")).toHaveLength(1);
+    expect(screen.getByText("Trống")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    expect(screen.getByText("Bị ẩn").className).toContain("ui-chip-danger");
+    expect(screen.getByText("Thường").className).toBe("ui-chip");
+  });
+
+  it("LoadMore recovers after a failed load", async () => {
+    const onLoad = vi.fn(() => Promise.reject(new Error("mạng")));
+    render(<LoadMore hasMore onLoad={onLoad} />);
+    const button = screen.getByRole("button", { name: "Xem thêm" });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(button.getAttribute("aria-busy")).toBeNull();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(onLoad).toHaveBeenCalledTimes(2);
   });
 });
