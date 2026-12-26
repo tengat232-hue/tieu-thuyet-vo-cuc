@@ -27,7 +27,7 @@ sqlx.workspace = true
 tokio = { workspace = true, features = ["signal", "time", "net"] }
 tokio-util = "0.7"
 tower = "0.5"
-tower-http = { version = "0.6", features = ["catch-panic", "compression-gzip", "compression-br", "limit", "timeout"] }
+tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "compression-br", "limit", "timeout"] }
 tracing = "0.1"
 utoipa = "6"
 uuid.workspace = true
