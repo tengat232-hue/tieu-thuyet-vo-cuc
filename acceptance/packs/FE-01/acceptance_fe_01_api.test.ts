@@ -43,6 +43,7 @@ function typeErrors(dir: string, name: string, answers: string): string {
     moduleResolution: "bundler",
     strict: true,
     noEmit: true,
+    allowImportingTsExtensions: true,
     skipLibCheck: true,
     typeRoots: [path.join(ROOT, "node_modules/@types")],
     types: ["node"],
