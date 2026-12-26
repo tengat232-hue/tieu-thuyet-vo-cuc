@@ -34,6 +34,51 @@ use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
 
+/// Priority lane of a job kind (PL-01, ALGORITHMS-R1 section 2), stored as
+/// 0, 1, 2 in `platform.jobs.lane`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lane {
+    Urgent,
+    Normal,
+    Heavy,
+}
+
+impl Lane {
+    fn stored(self) -> i16 {
+        match self {
+            Self::Urgent => 0,
+            Self::Normal => 1,
+            Self::Heavy => 2,
+        }
+    }
+}
+
+/// Job kind to lane; every kind not listed here is `Normal`. Further kinds
+/// are added when they exist.
+pub const LANES: &[(&str, Lane)] = &[
+    ("catalog.revalidate_pages", Lane::Urgent),
+    ("media.process", Lane::Heavy),
+];
+
+fn lane_of(kind: &str) -> Lane {
+    LANES
+        .iter()
+        .find(|(listed, _)| *listed == kind)
+        .map_or(Lane::Normal, |(_, lane)| *lane)
+}
+
+/// The lanes one worker slot may claim (PL-01): with 3 or more slots, slot 0
+/// takes only urgent jobs, slot 1 takes every lane (so at most one heavy job
+/// runs), the others take urgent and normal jobs. With 1 or 2 slots, the
+/// first takes every lane and the second never takes a heavy job.
+fn slot_lanes(concurrency: usize, slot: usize) -> &'static [i16] {
+    match (concurrency, slot) {
+        (0 | 1, _) | (2, 0) | (3.., 1) => &[0, 1, 2],
+        (3.., 0) => &[0],
+        _ => &[0, 1],
+    }
+}
+
 /// A job goes dead when this many runs never reported back.
 const MAX_LOST_RUNS: i32 = 5;
 
@@ -69,8 +114,8 @@ impl Default for NewJob {
 pub async fn enqueue(conn: &mut PgConnection, job: NewJob) -> anyhow::Result<Option<i64>> {
     let run_at = job.run_at.map(|t| t.as_offset());
     let id: Option<i64> = sqlx::query_scalar(
-        "insert into platform.jobs (kind, payload, dedupe_key, run_at, max_attempts)
-         values ($1, $2, $3, coalesce($4, now()), $5)
+        "insert into platform.jobs (kind, payload, dedupe_key, run_at, max_attempts, lane)
+         values ($1, $2, $3, coalesce($4, now()), $5, $6)
          on conflict (dedupe_key) where finished_at is null do nothing
          returning id",
     )
@@ -79,9 +124,47 @@ pub async fn enqueue(conn: &mut PgConnection, job: NewJob) -> anyhow::Result<Opt
     .bind(&job.dedupe_key)
     .bind(run_at)
     .bind(i32::from(job.max_attempts))
+    .bind(lane_of(job.kind).stored())
     .fetch_optional(conn)
     .await?;
     Ok(id)
+}
+
+/// Ask for a merged job: "bring X up to date" (PL-01, ALGORITHMS-R1
+/// section 2). One open row per (kind, key); the payload names only X, never
+/// the change. A request that joins a waiting job moves it forward to the
+/// earlier `run_at`, never back. A request that arrives while the job runs
+/// sets `run_again`, so the job runs once more as a new run in the same row
+/// and no change is lost. The update always locks the row, so a claim
+/// (`skip locked`) cannot pass an uncommitted request.
+///
+/// # Errors
+/// Propagates database errors.
+pub async fn enqueue_merged(
+    conn: &mut PgConnection,
+    kind: &str,
+    key: &str,
+    payload: serde_json::Value,
+    run_at: Timestamp,
+) -> anyhow::Result<()> {
+    // The length prefix keeps (kind, key) pairs apart whatever they contain.
+    let dedupe_key = format!("merged:{}:{kind}{key}", kind.len());
+    sqlx::query(
+        "insert into platform.jobs (kind, payload, dedupe_key, run_at, lane)
+         values ($1, $2, $3, $4, $5)
+         on conflict (dedupe_key) where finished_at is null do update set
+                payload = excluded.payload,
+                run_at = least(platform.jobs.run_at, excluded.run_at),
+                run_again = platform.jobs.run_again or platform.jobs.locked_by is not null",
+    )
+    .bind(kind)
+    .bind(&payload)
+    .bind(&dedupe_key)
+    .bind(run_at.as_offset())
+    .bind(lane_of(kind).stored())
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 pub enum JobError {
@@ -209,21 +292,33 @@ struct Claimed {
     id: i64,
     kind: String,
     payload: serde_json::Value,
-    /// Value after this claim: 1-based, and the fencing token.
+    /// Value after this claim: the fencing token, never reset (PL-01).
     attempts: i32,
+    /// `attempts` when this run started; the attempt number is the difference.
+    attempt_base: i32,
     max_attempts: i32,
     lost_runs: i32,
 }
 
 impl Claimed {
+    /// The 1-based attempt number within this run.
+    fn attempt(&self) -> i32 {
+        self.attempts - self.attempt_base
+    }
+
     /// The previous worker was lost and no run is left.
     fn is_exhausted(&self) -> bool {
-        self.lost_runs >= MAX_LOST_RUNS || self.attempts > self.max_attempts
+        self.lost_runs >= MAX_LOST_RUNS || self.attempt() > self.max_attempts
     }
 }
 
-async fn claim(db: &Db, worker_id: &str, lease: Duration) -> anyhow::Result<Option<Claimed>> {
-    let row: Option<(i64, String, serde_json::Value, i32, i32, i32)> = sqlx::query_as(
+async fn claim(
+    db: &Db,
+    worker_id: &str,
+    lease: Duration,
+    lanes: &[i16],
+) -> anyhow::Result<Option<Claimed>> {
+    let row: Option<(i64, String, serde_json::Value, i32, i32, i32, i32)> = sqlx::query_as(
         "update platform.jobs set
                 attempts = attempts + 1,
                 lost_runs = lost_runs + case when locked_by is null then 0 else 1 end,
@@ -231,22 +326,25 @@ async fn claim(db: &Db, worker_id: &str, lease: Duration) -> anyhow::Result<Opti
                 locked_until = now() + make_interval(secs => $2)
          where id = (select id from platform.jobs
                      where finished_at is null and dead_at is null
+                       and lane = any($3)
                        and run_at <= now()
                        and (locked_until is null or locked_until <= now())
-                     order by run_at, id
+                     order by lane, run_at, id
                      for update skip locked limit 1)
-         returning id, kind, payload, attempts, max_attempts, lost_runs",
+         returning id, kind, payload, attempts, attempt_base, max_attempts, lost_runs",
     )
     .bind(worker_id)
     .bind(lease.as_secs_f64())
+    .bind(lanes)
     .fetch_optional(db.pool())
     .await?;
     Ok(row.map(
-        |(id, kind, payload, attempts, max_attempts, lost_runs)| Claimed {
+        |(id, kind, payload, attempts, attempt_base, max_attempts, lost_runs)| Claimed {
             id,
             kind,
             payload,
             attempts,
+            attempt_base,
             max_attempts,
             lost_runs,
         },
@@ -266,8 +364,16 @@ fn warn_if_dropped(job_id: i64, update: Result<PgQueryResult, sqlx::Error>) {
 }
 
 async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
+    // A merged request during the run (run_again) makes the same row a new
+    // run: attempt 1 again, but attempts itself never resets (fencing).
     let update = sqlx::query(
-        "update platform.jobs set finished_at = now(), locked_by = null, locked_until = null
+        "update platform.jobs set
+                finished_at = case when run_again then null else now() end,
+                run_at = case when run_again then now() else run_at end,
+                attempt_base = case when run_again then attempts else attempt_base end,
+                lost_runs = case when run_again then 0 else lost_runs end,
+                run_again = false,
+                locked_by = null, locked_until = null
          where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
     )
     .bind(job.id)
@@ -279,15 +385,23 @@ async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
 }
 
 async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, permanent: bool) {
-    let dead = permanent || job.attempts >= job.max_attempts;
-    let delay_secs = backoff_delay(u16::try_from(job.attempts).unwrap_or(u16::MAX)).as_secs_f64();
+    let dead = permanent || job.attempt() >= job.max_attempts;
+    let delay_secs = backoff_delay(u16::try_from(job.attempt()).unwrap_or(u16::MAX)).as_secs_f64();
+    // run_again revives the row as a new run even when this run failed for
+    // good; a retryable failure still waits out its back-off first.
     let update = sqlx::query(
         "update platform.jobs set last_error = $4,
                 locked_by = null, locked_until = null,
-                run_at = case when $5 then run_at
+                run_at = case when run_again and $5 then now()
+                              when $5 then run_at
                               else now() + make_interval(secs => $6) end,
-                dead_at = case when $5 then now() else null end,
-                finished_at = case when $5 then now() else null end
+                dead_at = case when run_again then null
+                               when $5 then now() else null end,
+                finished_at = case when run_again then null
+                                   when $5 then now() else null end,
+                attempt_base = case when run_again then attempts else attempt_base end,
+                lost_runs = case when run_again then 0 else lost_runs end,
+                run_again = false
          where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
     )
     .bind(job.id)
@@ -372,7 +486,7 @@ async fn process(
         Err(JobError::Permanent(anyhow!(
             "worker lost: {} runs never reported back, and no attempt is left (attempt {} of {})",
             job.lost_runs,
-            job.attempts,
+            job.attempt(),
             job.max_attempts
         )))
     } else if let Some(&(handler, timeout)) = handlers.get(job.kind.as_str()) {
@@ -380,7 +494,7 @@ async fn process(
             db: db.clone(),
             clock: Arc::clone(clock),
             job_id: job.id,
-            attempt: u16::try_from(job.attempts).unwrap_or(u16::MAX),
+            attempt: u16::try_from(job.attempt()).unwrap_or(u16::MAX),
             ports: Arc::clone(ports),
         };
         run_handler(handler, timeout, ctx, job.payload.take()).await
@@ -445,7 +559,7 @@ pub async fn run_worker_with_ports(
                 if shutdown.is_cancelled() {
                     break;
                 }
-                match claim(&db, &worker_id, lease).await {
+                match claim(&db, &worker_id, lease, slot_lanes(concurrency, slot)).await {
                     Ok(Some(job)) => {
                         process(&db, &handlers, &clock, &ports, &worker_id, job).await;
                     }
@@ -667,6 +781,56 @@ mod tests {
         assert_eq!(backoff_cap(9), Duration::from_secs(2560));
         assert_eq!(backoff_cap(10), Duration::from_secs(3600));
         assert_eq!(backoff_cap(u16::MAX), Duration::from_secs(3600));
+    }
+
+    #[test]
+    fn lanes_of_kinds() {
+        assert_eq!(lane_of("catalog.revalidate_pages"), Lane::Urgent);
+        assert_eq!(lane_of("media.process"), Lane::Heavy);
+        assert_eq!(lane_of("jobs.cleanup"), Lane::Normal);
+        assert_eq!(lane_of("anything.else"), Lane::Normal);
+        assert_eq!(Lane::Urgent.stored(), 0);
+        assert_eq!(Lane::Normal.stored(), 1);
+        assert_eq!(Lane::Heavy.stored(), 2);
+        assert!(LANES.contains(&("catalog.revalidate_pages", Lane::Urgent)));
+        assert!(LANES.contains(&("media.process", Lane::Heavy)));
+    }
+
+    #[test]
+    fn slot_lane_table() {
+        // One slot takes every lane; with two, only the first takes heavy.
+        assert_eq!(slot_lanes(1, 0), &[0, 1, 2]);
+        assert_eq!(slot_lanes(2, 0), &[0, 1, 2]);
+        assert_eq!(slot_lanes(2, 1), &[0, 1]);
+        // Three or more: slot 0 urgent only, slot 1 every lane, rest no heavy.
+        for concurrency in [3, 4, 8] {
+            assert_eq!(slot_lanes(concurrency, 0), &[0]);
+            assert_eq!(slot_lanes(concurrency, 1), &[0, 1, 2]);
+            for slot in 2..concurrency {
+                assert_eq!(slot_lanes(concurrency, slot), &[0, 1]);
+            }
+        }
+    }
+
+    #[test]
+    fn attempt_number_is_relative_to_the_run() {
+        let job = |attempts, attempt_base, max_attempts, lost_runs| Claimed {
+            id: 1,
+            kind: "k".to_owned(),
+            payload: serde_json::Value::Null,
+            attempts,
+            attempt_base,
+            max_attempts,
+            lost_runs,
+        };
+        assert_eq!(job(1, 0, 8, 0).attempt(), 1);
+        assert_eq!(job(13, 12, 8, 0).attempt(), 1);
+        assert!(!job(8, 0, 8, 0).is_exhausted());
+        assert!(job(9, 0, 8, 0).is_exhausted());
+        assert!(!job(20, 12, 8, 0).is_exhausted());
+        assert!(job(21, 12, 8, 0).is_exhausted());
+        assert!(job(1, 0, 8, MAX_LOST_RUNS).is_exhausted());
+        assert!(!job(1, 0, 8, MAX_LOST_RUNS - 1).is_exhausted());
     }
 
     #[test]

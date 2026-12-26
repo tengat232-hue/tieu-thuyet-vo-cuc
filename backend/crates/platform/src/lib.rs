@@ -58,7 +58,7 @@ mod tests {
     #[test]
     fn known_migrations_are_the_embedded_files() {
         assert!(KNOWN_MIGRATIONS.contains(&1));
-        assert!(KNOWN_MIGRATIONS.contains(&6));
+        assert!(KNOWN_MIGRATIONS.contains(&10));
         assert!(
             KNOWN_MIGRATIONS.windows(2).all(|pair| pair[0] < pair[1]),
             "ascending, no duplicates: {KNOWN_MIGRATIONS:?}"
