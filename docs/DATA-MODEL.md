@@ -31,7 +31,7 @@ Conventions:
 
 | Table | Key columns | Notes / indexes |
 |---|---|---|
-| `author_profiles` | `user_id` pk, `pen_name`, `name_key` unique (CN-01, #305), `bio`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
+| `author_profiles` | `user_id` pk, `pen_name`, `name_key` unique (CN-01, #305), `bio`, `follower_count`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
 | `genres` | `id` smallint, `parent_id` null, `slug` unique, `name`, `sort_order` | fixed tree, seeded |
 | `tags` | `id`, `slug` citext unique, `name`, `story_count` | |
 | `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `format` (novel default; manga, comic, webtoon — MEDIA §2), `reading_direction` (null, rtl, ltr, vertical), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `title_norm` text and `search_doc` tsvector (written by catalog from the Rust `normalize_vi` of title A, pen name B, tags C, synopsis D; not a generated column, ALGORITHMS §7), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search_doc`; GIN `gin_trgm_ops` on `title_norm`; B-tree `text_pattern_ops` on `title_norm`; idx `author_id` |
@@ -94,8 +94,8 @@ Search uses `stories.search` (no extra table); the query runs inside catalog (`c
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `moderation_cases` | `id`, `kind` (story_review, content_report, user_report), `target_type` (story, chapter, comment, user), `target_id`, `state` (open, in_review, resolved, dismissed), `priority`, `report_count`, `assigned_to`, `locked_until`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `created_at` | unique `(target_type, target_id) where state in (open, in_review)`; idx `(state, priority desc, created_at)` |
-| `reports` | `id`, `case_id`, `reporter_id`, `reason` (spam, harassment, copyright, adult, other), `details`, `created_at` | unique `(case_id, reporter_id)` — one report per person per case |
+| `moderation_cases` | `id`, `kind` (story_review, content_report, user_report, copyright), `target_type` (story, chapter, comment, user), `target_id`, `state` (open, in_review, resolved, dismissed), `sla_minutes`, `due_at`, `report_count`, `assigned_to`, `locked_until`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `created_at` | unique `(target_type, target_id) where state in (open, in_review)`; idx `(due_at, id)` over the same rows |
+| `reports` | `id`, `case_id`, `reporter_id`, `reason` (spam, harassment, hate, violence, sexual, minors, copyright, other), `details`, `created_at` | unique `(case_id, reporter_id)` — one report per person per case |
 | `takedown_requests` | `id`, `claimant_name`, `claimant_email`, `work_title`, `urls` text[], `statement`, `case_id`, `created_at` | public copyright form (Captcha, rate-limited); contact data deleted 2 years after the case closes |
 | `sanctions` | `id`, `user_id`, `kind` (suspend, ban, comment_mute), `reason`, `starts_at`, `ends_at` null, `created_by`, `revoked_at`, `revoked_by` | idx `(user_id) where revoked_at is null` |
 

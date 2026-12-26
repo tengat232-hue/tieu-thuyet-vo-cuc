@@ -207,7 +207,7 @@ Signatures below omit `conn`/`ctx` for brevity: queries take `conn`, commands ta
 | `community.comment_created.v1` | community | `commentId, storyId, chapterId?, paragraphId?, parentId?, authorId, isAuthorReply` | stats → daily `new_comments` and comment counter delta; notify → reply notification (Release 2) |
 | `community.followed.v1` | community | `targetType: story\|author, targetId, userId, followed: bool` | stats → `new_follows`, follower counter delta |
 | `community.rating_changed.v1` | community | `storyId, userId, old?, new?` | stats → rating aggregate delta |
-| `moderation.decision_made.v1` | moderation | `caseId, targetType, targetId, action, reasonCode, affectedUserId?` | notify → inform the author (rejection with reason, hide, takedown) |
+| `moderation.decision_made.v1` | moderation | `caseId, targetType, targetId, action, reasonCode?, affectedUserId?` | notify → inform the author (rejection with reason, hide, takedown) |
 | `identity.user_deleted.v1` | identity | `userId` | library, community, media, notify → delete or anonymise that user's personal data (SECURITY §8) |
 | `identity.user_sanctioned.v1` | identity | `userId, kind, until?` | — (sessions are revoked synchronously inside identity); reserved for Release 2 consumers |
 

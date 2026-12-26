@@ -44,7 +44,7 @@ unverified ──verify email──▶ active ──suspend(until)──▶ susp
 ```
 - `unverified` can read, use the bookshelf and follow; cannot comment, rate, report or publish.
 - `suspended`/`banned`: all sessions are revoked; login shows the reason and end time.
-- Deletion anonymizes: handle → `deleted-<short id>`, email removed, comments kept as "Tài khoản đã xóa".
+- Deletion anonymizes: handle → `deleted-<short id>`, email removed. The texts of the comments are removed; one with replies stays as an empty place. Stories stay under "Tài khoản đã xóa".
 
 ### 3.2 Story (review state)
 ```
@@ -77,9 +77,9 @@ draft ──publish now──▶ published ──hide (mod)──▶ hidden ─�
 ```
 open ──claim (5-min soft lock)──▶ in_review ──decide──▶ resolved (action taken) | dismissed
 ```
-- One open case per target; new reports on the same target attach to it and raise its priority.
-- Case kinds: `story_review` (first story of an author), `content_report` (story, chapter, comment), `user_report`.
-- Every decision requires a reason and writes an audit entry.
+- One open case per target; new reports on the same target attach to it and move its deadline earlier.
+- Case kinds: `story_review` (first story of an author), `content_report` (story, chapter, comment), `user_report`, `copyright` (the public form).
+- Every decision writes an audit entry. Rejecting and hiding require a reason.
 
 ## 4. Capabilities
 
