@@ -36,6 +36,7 @@ services:
       - pgdata:/var/lib/postgresql
       - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
     cpus: 0.7
     mem_limit: 3g
     shm_size: 128m
@@ -59,6 +60,7 @@ services:
       VOCUC_TRUSTED_PROXY: ${VOCUC_GATEWAY_IP:-172.30.0.1}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
+    networks: [default, data]
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,6 +86,7 @@ services:
       VOCUC_WARM_BASE_URL: ${VOCUC_WARM_BASE_URL:-http://host.docker.internal:8008}
     extra_hosts:
       - "host.docker.internal:${VOCUC_HOST_IP:-host-gateway}"
+    networks: [default, data]
     depends_on:
       postgres:
         condition: service_healthy
@@ -155,6 +158,7 @@ services:
       VOCUC_DATABASE_URL: postgres://vocuc_app:${VOCUC_APP_PASSWORD:?VOCUC_APP_PASSWORD is required}@postgres:5432/vocuc
       VOCUC_DATABASE_MIGRATOR_URL: postgres://vocuc_migrator:${VOCUC_MIGRATOR_PASSWORD:?VOCUC_MIGRATOR_PASSWORD is required}@postgres:5432/vocuc
       VOCUC_PUBLIC_ORIGIN: ${VOCUC_PUBLIC_ORIGIN:?VOCUC_PUBLIC_ORIGIN is required}
+    networks: [data]
     depends_on:
       postgres:
         condition: service_healthy
@@ -164,7 +168,11 @@ volumes:
   pgdata:
   isr_cache:
 
+# web never reaches the database (OP-01): it is only in "default", postgres only in "data". "data" has no way out,
+# and Docker cannot publish ports from it, so api and worker are in both.
 networks:
+  data:
+    internal: true
   default:
     ipam:
       config:

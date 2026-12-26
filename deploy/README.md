@@ -14,6 +14,7 @@ How to run the site on a server. All commands are for copying. `<…>` is a valu
 | go back to the version before | [Go back](#go-back) |
 | understand a message | [Read the log](#read-the-log) |
 | change `.env`, or a database password | [Change the configuration](#change-the-configuration) |
+| see who can reach the database | [Networks](#networks) |
 | bring back an old state of the database | [Restore a dump](#restore-a-dump) |
 | have a daily encrypted backup on a second machine, or restore from it | [`backup/README.md`](backup/README.md) |
 
@@ -211,6 +212,19 @@ PostgreSQL reads the passwords in `.env` only once, when the database is created
 
 2. The same password in `~/vocuc/prod/.env`.
 3. `systemctl --user start vocuc-deploy`. Do not install a new release in the same step: if this deploy fails later, the old copy of `.env` has the old password, and the log says `manual action needed`.
+
+## Networks
+
+`web` is the container that talks to the outside world, so it must not reach the database (OP-01).
+
+| Network | Containers | Way out |
+|---|---|---|
+| `vocuc_default` | `web`, `api`, `worker` | yes; the ports 3000 and 8080 only at `127.0.0.1` |
+| `vocuc_data` | `postgres`, `api`, `worker`, `migrate` | none (`internal`) |
+
+- **The first deploy with this file** starts `postgres`, `api` and `worker` again. The site gives errors for some seconds, longer if the release has a migration: the old `api` cannot reach the database in its new network. The data stays in its volume.
+- **The way back** is the old file: [Go back](#go-back) starts the release before with its own `compose.yml`. To keep the release and change only the file, run `deploy/agent/install.sh` from the older checkout, then deploy. The empty network `vocuc_data` that is left does no harm. CI tries both directions in `scripts/tests/network.web_cannot_reach_db.sh`.
+- To look yourself: `~/vocuc/bin/vdocker exec vocuc-web-1 getent hosts postgres; echo "exit $?"` prints only `exit 2`.
 
 ## Restore a dump
 
