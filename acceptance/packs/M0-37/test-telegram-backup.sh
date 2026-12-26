@@ -2,7 +2,7 @@
 # M0-37: the encrypted daily backup goes to Telegram. Real PostgreSQL 18 and age, a stand-in for Telegram.
 # PROTECTED (ADR-048): a module branch must not change it. Needs Docker, curl, openssl.
 # The parts run side by side, each with its own HOME and its own stand-in; about four minutes.
-# shellcheck disable=SC2015,SC2016,SC2030,SC2031  # `fail` ends the script; every part is a subshell on purpose
+# shellcheck disable=SC2015,SC2016,SC2030,SC2031,SC2317  # `fail` ends the script; every part is a subshell, called by its name
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 repo="$PWD"; backup="$repo/deploy/backup"; tg="$repo/scripts/tests/stand-in/telegram.py"
@@ -10,7 +10,7 @@ tmp="$(mktemp -d)"; PG=vocuc-postgres-1
 if docker inspect "$PG" > /dev/null 2>&1; then echo "a container $PG exists: this is not a test machine" >&2; exit 1; fi
 cleanup() {
   local p; for p in $(jobs -p); do kill "$p" 2> /dev/null || true; done
-  find "${tmp:?}" -name pid -exec cat {} + 2> /dev/null | xargs -r kill 2> /dev/null || true
+  for p in "$tmp"/*/tg/pid "$tmp"/*/other/pid; do [ ! -f "$p" ] || kill "$(cat "$p")" 2> /dev/null || true; done
   docker rm -f "$PG" > /dev/null 2>&1 || true
   chmod -R u+rwX "${tmp:?}"; rm -rf "${tmp:?}"
 }
@@ -29,7 +29,7 @@ fail() {
 begin() {  # a HOME with the installed program, and a stand-in that knows the token
   name="$1"; W="$tmp/$name"; S="$W/tg"; O="$W/out"; HOME="$W/home"; B="$HOME/vocuc/backup"; F="$B/files"; T="$B/telegram"
   V="$HOME/vocuc/bin/vocuc-telegram"; export HOME; mkdir -p "$W" "$S"; cp -a "$tmp/template" "$HOME"; : > "$O"; : > "$W/all"
-  printf '%s\n' "$TOKEN" > "$S/token"; stand_in "$S"; VOCUC_TELEGRAM_API="http://127.0.0.1:$(cat "$S/port")"; export VOCUC_TELEGRAM_API
+  printf '%s\n' "$TOKEN" > "$S/token"; : > "$S/requests"; stand_in "$S"; VOCUC_TELEGRAM_API="http://127.0.0.1:$(cat "$S/port")"; export VOCUC_TELEGRAM_API
 }
 stand_in() { python3 "$tg" serve "$@" > "$1/log" 2>&1 & echo $! > "$1/pid"; for _ in $(seq 100); do [ -f "$1/port" ] && return; sleep 0.1; done; fail "no stand-in"; }
 run() {  # a program that never ends is stopped, and fails
@@ -40,9 +40,9 @@ good() { local c=0; run "$@" || c=$?; [ "$c" = 0 ] || fail "exit $c from: $*"; }
 bad() { local c=0; run "$@" || c=$?; [ "$c" = 1 ] || fail "exit $c instead of 1 from: $*"; [ -s "$O" ] || fail "no reason given"; }
 setup() { python3 "$tg" setup "$S" "$1" "$V"; }
 connected() { good setup channel; : > "$S/requests"; }
-rules() { printf '%s\n' "$@" > "$S/rules"; }
-n() { cat "$S/requests" 2> /dev/null | grep -c "\"method\": \"$1\"" || true; }
-all() { cat "$S/requests" 2> /dev/null | wc -l; }
+rules() { printf '%s\n' "$@" > "$S/rules"; }   # without arguments: no fault
+n() { grep -c "\"method\": \"$1\"" "$S/requests" || true; }
+all() { wc -l < "$S/requests"; }
 stamp() { date -u -d "$1" +%Y%m%dT%H%M%SZ; }
 iso() { date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ; }
 make() { { printf 'age-encryption.org/v1\n'; head -c "$(($2 - 22))" /dev/urandom; } > "$F/$1"; chmod 600 "$F/$1"; }   # make NAME BYTES
@@ -51,7 +51,7 @@ forget() { local x; for x in "$@"; do rm -f -- "${T:?}/${x:?}"; done; }   # sent
 sent() { cat "$T/sent" 2> /dev/null || true; }
 lines() { sent | wc -l; }
 took() { local s=$((SECONDS - $1)); { [ "$s" -ge "$2" ] && [ "$s" -le "$3" ]; } || fail "it took $s s, not $2 to $3"; }
-names() { cat "$S/requests" | grep -o '"file": "[^"]*"' | cut -d'"' -f4; }
+names() { grep -o '"file": "[^"]*"' "$S/requests" | cut -d'"' -f4; }
 clean() {  # nothing secret in what was shown, no crash text, no signs that control a terminal
   if grep -nF -- "$SECRET" "$W/all"; then fail "the token was shown"; fi
   if grep -nE 'Traceback|127\.0\.0\.1:[0-9]|api\.telegram\.org/(file/)?bot' "$W/all"; then fail "an address or a crash text was shown"; fi
@@ -154,6 +154,7 @@ part_errors_quick() {
   begin errors_quick; connected; local f s fault pid; f="vocuc-$(stamp '1 hour ago').dump.age"; make "$f" 40000000
   for fault in "status 401" "status 403" "status 400"; do
     rules "* * $fault"; : > "$S/requests"; s=$SECONDS; bad "$V"; took "$s" 0 10; [ "$(n sendDocument)" = 1 ] || fail "$fault was tried $(n sendDocument) times"
+    case "$fault" in *401) s="vocuc-telegram setup" ;; *) s="vocuc-telegram check" ;; esac; grep -qF "$s" "$O" || fail "$fault: it does not say what to do: $s"
   done
   rules "* * retry 3600"; : > "$S/requests"; s=$SECONDS; bad "$V"; took "$s" 0 10; [ "$(n sendDocument)" = 1 ] || fail "retry 3600: $(n sendDocument) requests"
   [ "$(lines)" = 0 ] || fail "sent: $(sent)"
@@ -225,7 +226,7 @@ part_real_address() {  # without the test address: only the right host, only wit
     X="$W/box-$1"; mkdir "$X"; cp "$S/token" "$X/"
     docker run --rm --network none --add-host api.telegram.org:127.0.0.1 --sysctl net.ipv4.ip_unprivileged_port_start=0 -u "$(id -u):$(id -g)" \
       -e HOME="$HOME" -e PYTHONDONTWRITEBYTECODE=1 ${3:+-e SSL_CERT_FILE="$3"} -v "$W:$W" -v "$repo:$repo:ro" python:3.9-slim sh -c '
-        python3 "$1" serve "$2" --tls "$3.crt" "$3.key" --port 443 & for i in $(seq 100); do [ -f "$2/port" ] && break; sleep 0.1; done; exec "$4"' \
+        python3 "$1" serve "$2" --tls "$3.crt" "$3.key" --port 443 > "$2/log" 2>&1 & for i in $(seq 100); do [ -f "$2/port" ] && break; sleep 0.1; done; exec "$4"' \
       box "$tg" "$X" "$W/$2" "$V"
   }
   run box unknown tls "" && fail "it trusts any certificate" || true; [ ! -s "$W/box-unknown/requests" ] || fail "it trusts any certificate"

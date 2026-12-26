@@ -63,7 +63,7 @@ class State:
         text = p.read_text() if p.exists() else ""
         if text != self.rules_text:
             self.rules_text, self.used = text, {}
-        for i, line in enumerate(text.splitlines()):
+        for i, line in enumerate(x for x in text.splitlines() if x.strip()):
             name, count, *action = line.split()
             if name in (method, "*") and (count == "*" or self.used.get(i, 0) < int(count)):
                 self.used[i] = self.used.get(i, 0) + 1
@@ -289,6 +289,8 @@ def setup(root: Path, kind: str, program: str) -> int:
             post(first + 1, {"id": OTHER, "type": "channel", "title": "another"}, "vocuc-00000000")
             chat = {"id": CHANNEL, "type": {"group": "supergroup"}.get(kind, kind), "title": "x"}
             post(first + 2, chat, text)
+            post(first + 3, {"id": OTHER, "type": "channel", "title": "another"}, text + "0")
+            post(first + 4, {"id": OTHER, "type": "channel", "title": "another"}, "the last post is not the right one")
             stage = "done"
     else:
         os.kill(pid, 9)
