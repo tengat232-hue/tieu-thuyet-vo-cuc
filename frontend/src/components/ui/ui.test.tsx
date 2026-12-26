@@ -468,3 +468,109 @@ describe("rendered contract", () => {
     expect(screen.getByRole("alert").className).toContain("ui-state-error");
   });
 });
+
+describe("focus and exact rendering", () => {
+  it("Tabs move focus with selection and wire ids", () => {
+    function Harness() {
+      const [active, setActive] = useState("hot");
+      return (
+        <Tabs
+          label="Bảng xếp hạng"
+          active={active}
+          onChange={setActive}
+          tabs={[
+            { id: "hot", label: "Hot", content: <p>hot</p> },
+            { id: "week", label: "Tuần", content: <p>tuần</p> },
+            { id: "month", label: "Tháng", content: <p>tháng</p> },
+          ]}
+        />
+      );
+    }
+    render(<Harness />);
+    const hot = screen.getByRole("tab", { name: "Hot" });
+    const week = screen.getByRole("tab", { name: "Tuần" });
+    const month = screen.getByRole("tab", { name: "Tháng" });
+    expect(hot.id).toBe("tab-hot");
+    expect(hot.getAttribute("aria-controls")).toBe("tabpanel-hot");
+    expect(screen.getByRole("tabpanel").id).toBe("tabpanel-hot");
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-hot");
+    expect(screen.getByRole("tablist").getAttribute("aria-label")).toBe("Bảng xếp hạng");
+    expect(hot.className).toBe("ui-tab");
+    hot.focus();
+    fireEvent.keyDown(hot, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(week);
+    fireEvent.keyDown(week, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(month);
+    fireEvent.keyDown(month, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(hot);
+    fireEvent.keyDown(hot, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(month);
+    fireEvent.keyDown(month, { key: "Home" });
+    expect(document.activeElement).toBe(hot);
+    fireEvent.keyDown(hot, { key: "End" });
+    expect(document.activeElement).toBe(month);
+  });
+
+  it("exact classes and ids of fields, chip, skeleton, loadmore busy", async () => {
+    let finish: () => void = () => {};
+    render(
+      <>
+        <Field label="Email" name="email" error="Sai." />
+        <TextArea label="Tóm tắt" name="synopsis" hint="Ngắn" maxLength={10} defaultValue="1234567" />
+        <Select label="Loại" name="kind" options={[{ value: "a", label: "A" }]} />
+        <Chip onToggle={() => {}}>Lọc</Chip>
+        <Skeleton lines={2} />
+        <LoadMore hasMore onLoad={() => new Promise<void>((resolve) => (finish = resolve))} />
+      </>,
+    );
+    expect(screen.getByLabelText("Email").className).toBe("ui-input");
+    expect(screen.getByText("Sai.").id).toBe("field-email-error");
+    expect(screen.getByText("Sai.").className).toBe("ui-error");
+    const area = screen.getByLabelText("Tóm tắt");
+    expect(area.className).toBe("ui-input");
+    expect(screen.queryByText("7/10")).toBeNull();
+    fireEvent.change(area, { target: { value: "12345678" } });
+    expect(screen.getByText("8/10").className).toBe("ui-counter");
+    expect(screen.getByText("Ngắn").id).toBe("field-synopsis-hint");
+    expect(screen.getByText("Ngắn").className).toBe("ui-hint");
+    expect(screen.getByLabelText("Loại").className).toBe("ui-input");
+    const chip = screen.getByRole("button", { name: "Lọc" });
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+    expect(chip.className).toBe("ui-chip");
+    const more = screen.getByRole("button", { name: "Xem thêm" });
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-busy")).toBe("true");
+    expect(more.className).toContain("ui-btn-secondary");
+    await act(async () => finish());
+    expect(more.getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("Button defaults and Dialog title wiring", () => {
+    render(
+      <>
+        <Button>Lưu</Button>
+        <Dialog open onClose={() => {}} title="Xóa chương">
+          <p>Nội dung</p>
+        </Dialog>
+      </>,
+    );
+    const button = screen.getByRole("button", { name: "Lưu" });
+    expect(button.className).toBe("ui-btn ui-btn-primary");
+    expect(button.getAttribute("type")).toBe("button");
+    expect(buttonClass({})).toBe("ui-btn ui-btn-primary");
+    const title = screen.getByText("Xóa chương");
+    expect(title.className).toBe("ui-dialog-title");
+    const dialog = title.closest("dialog") as HTMLDialogElement;
+    expect(dialog.getAttribute("aria-labelledby")).toBe(title.id);
+    expect(title.id).not.toBe("");
+  });
+
+  it("Toast without a Toaster is a no-op; unmount detaches", () => {
+    expect(() => showToast({ text: "Không ai nghe" })).not.toThrow();
+    const { unmount } = render(<Toaster />);
+    act(() => showToast({ text: "Một" }));
+    expect(screen.getByRole("status").className).toBe("ui-toast");
+    unmount();
+    expect(() => showToast({ text: "Hai" })).not.toThrow();
+  });
+});

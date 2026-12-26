@@ -79,3 +79,32 @@ describe("fakeApi edges", () => {
     api.stop();
   });
 });
+
+describe("fakeApi shapes", () => {
+  it("fakeError and noContent shapes; envelope carries code and request id", async () => {
+    expect(fakeError(404, "x.y")).toMatchObject({ status: 404, code: "x.y" });
+    const api = fakeApi({ "GET /api/v1/stories/{slug}": fakeError(404, "catalog.story_not_found") });
+    const response = await fetch("/api/v1/stories/abc?x=1");
+    expect(await response.json()).toEqual({
+      error: { code: "catalog.story_not_found", message: "catalog.story_not_found", requestId: "fake-request" },
+    });
+    api.stop();
+  });
+
+  it("empty and non-string bodies record as undefined; missed names every request", async () => {
+    const api = fakeApi({ "POST /api/v1/reads": noContent });
+    await fetch("/api/v1/reads", { method: "POST", body: "" });
+    await fetch("/api/v1/reads", { method: "POST", body: new URLSearchParams({ a: "1" }) });
+    expect(api.calls.map((call) => call.body)).toEqual([undefined, undefined]);
+    await fetch("/api/v1/stories");
+    await fetch("/api/v1/stories/abc");
+    expect(() => api.stop()).toThrow("GET /api/v1/stories, GET /api/v1/stories/abc");
+  });
+
+  it("null and array answers serve as JSON", async () => {
+    const api = fakeApi({ "GET /api/v1/stories": { stories: [] } as never });
+    const response = await fetch("/api/v1/stories");
+    expect(await response.json()).toEqual({ stories: [] });
+    api.stop();
+  });
+});

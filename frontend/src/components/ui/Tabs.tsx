@@ -15,9 +15,9 @@ export function Tabs({ label, tabs, active, onChange }: TabsProps) {
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
 
   const select = (index: number) => {
-    const next = tabs[(index + tabs.length) % tabs.length];
-    onChange(next.id);
-    buttons.current[(index + tabs.length) % tabs.length]?.focus();
+    const wrapped = (index + tabs.length) % tabs.length;
+    onChange(tabs[wrapped].id);
+    buttons.current[wrapped]?.focus();
   };
 
   const keyDown = (event: KeyboardEvent, index: number) => {

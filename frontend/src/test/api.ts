@@ -72,12 +72,8 @@ function plan(route: string, answer: unknown): Planned {
   return { route, method, names, pattern: new RegExp(`^${source}$`), answer };
 }
 
-function isFakeError(value: unknown): value is FakeError {
-  return typeof value === "object" && value !== null && ERROR in value;
-}
-
-function isNoContent(value: unknown): value is FakeNoContent {
-  return typeof value === "object" && value !== null && NO_CONTENT in value;
+function branded(value: unknown, brand: symbol): boolean {
+  return typeof value === "object" && value !== null && brand in value;
 }
 
 function parseBody(body: BodyInit | null | undefined): unknown {
@@ -114,18 +110,19 @@ export function fakeApi(answers: FakeAnswers): FakeApi {
         candidate.names.map((name, index) => [name, decodeURIComponent(match[index + 1])]),
       );
       calls.push({ route: candidate.route, params, body });
-      const value =
+      const raw =
         typeof candidate.answer === "function"
           ? (candidate.answer as (params: Record<string, string>, body: unknown) => unknown)(params, body)
           : candidate.answer;
-      if (isFakeError(value)) {
+      if (branded(raw, ERROR)) {
+        const error = raw as FakeError;
         return Response.json(
-          { error: { code: value.code, message: value.code, requestId: "fake-request" } },
-          { status: value.status },
+          { error: { code: error.code, message: error.code, requestId: "fake-request" } },
+          { status: error.status },
         );
       }
-      if (isNoContent(value)) return new Response(null, { status: 204 });
-      return Response.json(value as object);
+      if (branded(raw, NO_CONTENT)) return new Response(null, { status: 204 });
+      return Response.json(raw as object);
     }
     missed.push(`${method} ${url.pathname}`);
     return Response.json(

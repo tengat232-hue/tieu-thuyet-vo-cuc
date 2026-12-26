@@ -5,7 +5,7 @@ import { QueryProvider } from "./QueryProvider";
 
 function Probe() {
   const client = useQueryClient();
-  return <p>{client.getDefaultOptions().queries?.staleTime}</p>;
+  return <p>{String(client.getDefaultOptions().queries?.staleTime)}</p>;
 }
 
 describe("QueryProvider", () => {
