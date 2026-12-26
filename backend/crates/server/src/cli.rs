@@ -12,7 +12,7 @@ use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
-use crate::modules::MODULES;
+use crate::modules::modules;
 
 fn openapi_json() -> String {
     let mut doc = utoipa::openapi::OpenApiBuilder::new()
@@ -24,7 +24,7 @@ fn openapi_json() -> String {
         )
         .build();
     doc.openapi = utoipa::openapi::OpenApiVersion::Version31;
-    for module in MODULES {
+    for module in modules() {
         doc.merge((module.openapi)());
     }
     serde_json::to_string_pretty(&doc).unwrap_or_else(|_| "{}".to_owned())
@@ -32,7 +32,7 @@ fn openapi_json() -> String {
 
 /// Every error code a module declares, sorted, for the frontend contract check (INTEGRATION §8.2).
 fn print_error_codes() -> anyhow::Result<()> {
-    let mut codes = Registry::build(MODULES)?.error_codes();
+    let mut codes = Registry::build(&modules())?.error_codes();
     codes.sort_unstable();
     println!("{}", serde_json::json!(codes));
     Ok(())
@@ -40,7 +40,7 @@ fn print_error_codes() -> anyhow::Result<()> {
 
 async fn state_from_config(config: Config) -> anyhow::Result<AppState> {
     let db = Db::connect(&config).await?;
-    let registry = Registry::build(MODULES).map_err(anyhow::Error::from)?;
+    let registry = Registry::build(&modules()).map_err(anyhow::Error::from)?;
     Ok(AppState {
         ports: Arc::new(Ports::from_config(&config)),
         config: Arc::new(config),
@@ -91,9 +91,10 @@ async fn serve() -> anyhow::Result<()> {
             ),
         );
     }
-    let background = BackgroundTasks::start(MODULES, &state);
+    let modules = modules();
+    let background = BackgroundTasks::start(&modules, &state);
     let closing = CancellationToken::new();
-    let app = crate::http::build_closable_router(state, MODULES, extra, closing.clone());
+    let app = crate::http::build_closable_router(state, &modules, extra, closing.clone());
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
     let server = axum::serve(
@@ -144,8 +145,45 @@ async fn worker() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn check() -> anyhow::Result<()> {
+/// Settings Release 1 needs before it can open (PL-01): mail, captcha key,
+/// cookie key, 2FA key, media folder. Each missing one is named, never a value.
+fn missing_release_settings(config: &Config) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    if config.smtp_url.is_none() {
+        missing.push("VOCUC_SMTP_URL");
+    }
+    if config.mail_from.is_none() {
+        missing.push("VOCUC_MAIL_FROM");
+    }
+    if config.turnstile_secret.is_none() {
+        missing.push("VOCUC_TURNSTILE_SECRET");
+    }
+    if config.cookie_key.is_none() {
+        missing.push("VOCUC_COOKIE_KEY");
+    }
+    if config.mfa_key.is_none() {
+        missing.push("VOCUC_MFA_KEY");
+    }
+    if config.media_dir.is_none() {
+        missing.push("VOCUC_MEDIA_DIR");
+    }
+    missing
+}
+
+async fn check(release: bool) -> anyhow::Result<()> {
     let config = Config::from_env()?;
+    if release {
+        let missing = missing_release_settings(&config);
+        anyhow::ensure!(
+            missing.is_empty(),
+            "{}",
+            missing
+                .iter()
+                .map(|name| format!("{name}: is required for Release 1"))
+                .collect::<Vec<_>>()
+                .join("; ")
+        );
+    }
     let db = Db::connect(&config).await?;
     db.ping().await.context("database unreachable")?;
     let applied: Vec<i64> =
@@ -194,14 +232,18 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") => report(check().await.context("check failed")),
+        Some("check") => report(
+            check(args[2..] == ["--release"])
+                .await
+                .context("check failed"),
+        ),
         Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         Some("add-story") => report(add_story(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
             );
             2
         }
@@ -559,6 +601,50 @@ mod tests {
         let refused = read_text(&mut more).expect_err("one byte more is too much");
         assert_eq!(refused.to_string(), "the text is larger than 4 MiB");
         assert_eq!(more.position(), limit as u64 + 1, "the rest is not read");
+    }
+
+    #[test]
+    fn release_check_names_every_missing_setting() {
+        use std::collections::HashMap;
+        let config = |extra: &[(&str, &str)]| {
+            let mut map: HashMap<String, String> = extra
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect();
+            map.insert(
+                "VOCUC_DATABASE_URL".to_owned(),
+                "postgres://app:pw@127.0.0.1:5432/vocuc".to_owned(),
+            );
+            map.insert(
+                "VOCUC_PUBLIC_ORIGIN".to_owned(),
+                "https://example.com".to_owned(),
+            );
+            Config::from_map(&map).unwrap()
+        };
+        assert_eq!(
+            missing_release_settings(&config(&[])),
+            [
+                "VOCUC_SMTP_URL",
+                "VOCUC_MAIL_FROM",
+                "VOCUC_TURNSTILE_SECRET",
+                "VOCUC_COOKIE_KEY",
+                "VOCUC_MFA_KEY",
+                "VOCUC_MEDIA_DIR",
+            ]
+        );
+        let key = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+        let full = config(&[
+            ("VOCUC_SMTP_URL", "smtps://mail.example:465"),
+            ("VOCUC_MAIL_FROM", "from@mail.example"),
+            ("VOCUC_TURNSTILE_SECRET", "secret"),
+            ("VOCUC_COOKIE_KEY", key),
+            ("VOCUC_MFA_KEY", key),
+            ("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media"),
+        ]);
+        assert_eq!(missing_release_settings(&full), Vec::<&str>::new());
+        let partial = config(&[("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media")]);
+        assert_eq!(missing_release_settings(&partial).len(), 5);
+        assert!(!missing_release_settings(&partial).contains(&"VOCUC_MEDIA_DIR"));
     }
 
     #[test]
