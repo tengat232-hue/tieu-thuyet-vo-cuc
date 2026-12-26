@@ -14,24 +14,28 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | Validation errors | `422` with `error.fields: {"title": "too_short"}`. Reasons: `required`, `too_short`, `too_long`, `too_small`, `too_large`, `too_many`, `duplicate`, `not_allowed`, `invalid`. A place in a list: `"3.title"` |
 | Errors with data | `error.details`, only for these codes: `request.version_conflict` 412 → `{current}`, the resource as `GET` answers it; a case that somebody else has claimed, 409 → `{displayName, until}`; `auth.suspended` 403 → `{reason, until}`; `auth.banned` 403 → `{reason}`. Never logged |
 | Pagination | cursor only: `?cursor=&limit=` (default 20, max 50) → `{items: [...], nextCursor: "..." \| null}`. No offsets, no "export all" (SECURITY.md §3) |
-| Idempotency | `Idempotency-Key` header accepted on create endpoints (stories, chapters, comments, reports, uploads); repeats within 24 h return the first response |
+| Idempotency | `Idempotency-Key` header accepted on create endpoints (stories, chapters, comments, reports, uploads); repeats within 24 h return the first response. Only a success is stored; after an error the same key runs again |
 | Concurrency | editable resources return `ETag`; updates send `If-Match` → `412` on conflict (e.g. chapter edited in two tabs) |
 | Request IDs | `X-Request-ID` echoed or generated; included in logs and error bodies |
-| Body limits | 64 KB default; chapter save 1 MB; uploads 5 MB |
+| Body limits | 64 KB; beacons 1 KB; a draft or chapter 512 KB; a cover 5 MB; an import 20 MB (classes in PL-02) |
 
 ### Access levels
-`public` anyone · `session` logged in · `verified` logged in with verified email · `cap:<x>` requires capability (DOMAIN.md §4) · `own` ownership checked in addition · `2fa` recent 2FA/re-auth required (≤ 10 min).
+`public` anyone · `session` logged in · `verified` logged in with verified email · `cap:<x>` requires capability (DOMAIN.md §4) · `own` ownership checked in addition · `2fa` a code was accepted in this session · `2fa-fresh` a code was accepted at most 10 minutes ago.
+
+`cap:comment.create`, `cap:rating.create`, `cap:report.create` and `cap:author.profile.create` include `verified`. Every staff and admin capability includes `2fa`. **Every change below `/admin/` needs `2fa-fresh`**, also where a row below says only `2fa`.
 
 ### Rate limit classes (in-process, per IP and per account — SECURITY.md §3)
-| Class | Limit (default) | Used by |
-|---|---|---|
-| `read` | 300/min per IP | public reads (most are served by CDN/ISR before reaching the API) |
-| `auth` | 10/min per IP, 5/min per account | login, register, reset, verify, 2FA |
-| `write` | 30/min per account (5/h for accounts < 24 h old on comments) | comments, ratings, follows, library, reports |
-| `studio` | 120/min per account | author editing and autosave |
-| `upload` | 20/day per account | media |
-| `beacon` | 120/min per device | read beacons, progress |
-| `staff` | 300/min per account | moderation, admin |
+| Class | Per IP | Per account | Used by |
+|---|---|---|---|
+| `read` | 600/min | 300/min | every `GET` that no other row names. Not per IP for pages that the web container renders |
+| `auth` | 10/min | 5/min | login, register, reset, verify, 2FA, leaving, copyright form |
+| `write` | 120/min | 30/min (comments of accounts < 24 h old: 5/h, CM-01) | comments, ratings, follows, library, reports |
+| `studio` | 480/min | 120/min | everything below `/studio/` |
+| `upload` | 100/day | 20/day | media |
+| `beacon` | 6,000/min | 120/min | read beacons, presence, progress |
+| `staff` | 600/min | 300/min | everything below `/mod/` and `/admin/` |
+
+The class of a route follows from method and path (`rate_class`, PL-02), which also gives the bursts. Where a row below says something else, PL-02 wins.
 
 ### Cache policy (response headers)
 `pub-60` = `public, s-maxage=60, stale-while-revalidate=300` · `pub-30` = `public, s-maxage=30` · `priv` = `private, no-store`. Public endpoints are mostly consumed by Next.js on the server; cached HTML is what readers receive.
@@ -58,8 +62,8 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `PATCH /me` | session | write | priv | display name, bio, avatar media id |
 | `POST /me/password` | session | auth | priv | revokes other sessions |
 | **R2** `GET /me/sessions` · `DELETE /me/sessions/{id}` · `DELETE /me/sessions` | session | write | priv | list, revoke one, revoke all others |
-| `POST /me/2fa/setup` · `POST /me/2fa/enable` · `POST /me/2fa/disable` | verified, 2fa for disable | auth | priv | password for setup and disable; TOTP; recovery codes shown once |
-| `DELETE /me` | session, 2fa | auth | priv | account deletion (DOMAIN §3.1) |
+| `POST /me/2fa/setup` · `POST /me/2fa/enable` · `POST /me/2fa/disable` | verified; password or code in the body | auth | priv | password for setup and disable; TOTP; recovery codes shown once |
+| `DELETE /me` | session; password and, with 2FA, the code in the body | auth | priv | account deletion (DOMAIN §3.1) |
 
 ### catalog — public
 | Method & path | Access | Rate | Cache | Notes |
@@ -75,7 +79,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 ### catalog — Studio
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
-| `POST /studio/author-profile` | verified, cap:author.profile.create | write | priv | grants `author` role |
+| `POST /studio/author-profile` | verified, cap:author.profile.create | studio | priv | grants `author` role |
 | `GET /studio/stories` · `POST /studio/stories` | cap:story.create | studio | priv | |
 | `GET /studio/stories/{id}` · `PATCH /studio/stories/{id}` · `DELETE /studio/stories/{id}` | cap:story.manage.own, own | studio | priv | ETag/If-Match |
 | `POST /studio/stories/{id}/submit` | cap:story.manage.own, own | studio | priv | → pending_review or approved, per `moderation.prereview` (ADR-031) |
@@ -105,7 +109,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `POST /me/progress/merge` | session | write | priv | merges guest progress after login (newest wins) |
 | `GET /me/story-state/{storyId}` | session | read | priv | **the one personal call per story page**: shelf flags, follow, my rating, progress, read bitmap (ARCHITECTURE §6.1 rule 4) |
 | `GET /me/library?q&sort=recent\|nearly_finished\|title&cursor` | session | read | priv | full library grid, server-side search/sort; `GET /me/library/recent` = living shelf (5) |
-| `GET /me/bookmarks` · `POST /me/bookmarks` · `DELETE /me/bookmarks/{id}` | session | write | priv | `{chapterId, paragraphId?, note?}` |
+| `GET /me/bookmarks` (read) · `POST /me/bookmarks` · `DELETE /me/bookmarks/{id}` | session | write | priv | `{chapterId, paragraphId?, note?}` |
 
 ### community
 | Method & path | Access | Rate | Cache | Notes |

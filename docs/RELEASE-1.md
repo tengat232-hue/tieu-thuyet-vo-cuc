@@ -5,7 +5,7 @@ Scope: [ROADMAP.md](ROADMAP.md) §3, unchanged. Maths: [ALGORITHMS-R1.md](ALGORI
 
 ## 1. The idea in short
 
-Release 1 is cut into **39 modules** with **183 acceptance tests**. (178 until 2026-12-26; five more came from the security issues #300 to #308. The first draft had 133 modules and 479 tests; the owner asked for fewer.)
+Release 1 is cut into **39 modules** with **184 acceptance tests**. (178 until 2026-12-26; one more came from the corrections of PL-02, five from the security issues #300 to #308. The first draft had 133 modules and 479 tests; the owner asked for fewer.)
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
 2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file.
@@ -71,7 +71,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | Module | What | Depends on | Acceptance tests |
 |---|---|---|---|
 | [PL-01](../work/specs/PL-01.md) | Ground: crates, parts, settings, ports, job lanes | IC-3 | 8 |
-| [PL-02](../work/specs/PL-02.md) | Request protection: limits, cache, access, one effect per request | PL-01 | 10 |
+| [PL-02](../work/specs/PL-02.md) | Request protection: limits, cache, access, one effect per request | PL-01 | 11 |
 | [PL-03](../work/specs/PL-03.md) | Adapters: mail, captcha, alerts, file store | PL-01 | 4 |
 | [CN-01](../work/specs/CN-01.md) | Contracts 1: governance, accounts, media | PL-01 | 5 |
 | [CN-02](../work/specs/CN-02.md) | Contracts 2: chapter blocks, catalog, library | CN-01 | 4 |
