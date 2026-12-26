@@ -5,7 +5,7 @@ Scope: [ROADMAP.md](ROADMAP.md) §3, unchanged. Maths: [ALGORITHMS-R1.md](ALGORI
 
 ## 1. The idea in short
 
-Release 1 is cut into **39 modules** with **178 acceptance tests**. (The first draft had 133 modules and 479 tests; the owner asked for fewer.)
+Release 1 is cut into **39 modules** with **183 acceptance tests**. (178 until 2026-12-26; five more came from the security issues #300 to #308. The first draft had 133 modules and 479 tests; the owner asked for fewer.)
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
 2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file.
@@ -70,15 +70,15 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 
 | Module | What | Depends on | Acceptance tests |
 |---|---|---|---|
-| [PL-01](../work/specs/PL-01.md) | Ground: crates, parts, settings, ports, job lanes | IC-3 | 5 |
-| [PL-02](../work/specs/PL-02.md) | Request protection: limits, cache, access, one effect per request | PL-01 | 8 |
+| [PL-01](../work/specs/PL-01.md) | Ground: crates, parts, settings, ports, job lanes | IC-3 | 8 |
+| [PL-02](../work/specs/PL-02.md) | Request protection: limits, cache, access, one effect per request | PL-01 | 10 |
 | [PL-03](../work/specs/PL-03.md) | Adapters: mail, captcha, alerts, file store | PL-01 | 4 |
-| [CN-01](../work/specs/CN-01.md) | Contracts 1: governance, accounts, media | PL-01 | 4 |
+| [CN-01](../work/specs/CN-01.md) | Contracts 1: governance, accounts, media | PL-01 | 5 |
 | [CN-02](../work/specs/CN-02.md) | Contracts 2: chapter blocks, catalog, library | CN-01 | 4 |
 | [CN-03](../work/specs/CN-03.md) | Contracts 3: community, statistics, rankings, notifications, moderation, control room | CN-02 | 5 |
 | [ID-01](../work/specs/ID-01.md) | Log in: passwords, sessions, owner account | CN-01, PL-02 | 7 |
-| [ID-02](../work/specs/ID-02.md) | Register, new password, my account, leaving | ID-01, PL-03 | 7 |
-| [ID-03](../work/specs/ID-03.md) | Two-factor login, sanctions and the admin area | ID-01 | 8 |
+| [ID-02](../work/specs/ID-02.md) | Register, new password, my account, leaving | ID-01, PL-03 | 8 |
+| [ID-03](../work/specs/ID-03.md) | Two-factor login, sanctions and the admin area | ID-01 | 9 |
 | [MD-01](../work/specs/MD-01.md) | Covers: upload, process, serve | CN-01, PL-02, PL-03 | 5 |
 | [CT-01](../work/specs/CT-01.md) | Public catalog: genres, lists, story data | CN-02 | 3 |
 | [CT-02](../work/specs/CT-02.md) | Studio stories: author, story, review state, milestones | CM-02, CT-01 | 6 |
@@ -92,7 +92,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | [ST-02](../work/specs/ST-02.md) | Readers online, Studio statistics, control room | CN-03, PL-02 | 4 |
 | [NT-01](../work/specs/NT-01.md) | Notifications | CN-03, PL-02 | 4 |
 | [MO-01](../work/specs/MO-01.md) | Moderation: reports, queue, decisions, sanctions | CM-01, CT-02, CT-04, ID-03, PL-03 | 7 |
-| [FE-01](../work/specs/FE-01.md) | Frontend ground and basic components | IC-3 | 2 |
+| [FE-01](../work/specs/FE-01.md) | Frontend ground and basic components | IC-3 | 5 |
 | [FE-02](../work/specs/FE-02.md) | Page frame, session, story cards, chart and table | CN-03, FE-01 | 4 |
 | [UI-01](../work/specs/UI-01.md) | Home and rankings | FE-02 | 2 |
 | [UI-02](../work/specs/UI-02.md) | Genres and search | FE-02 | 2 |

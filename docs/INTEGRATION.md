@@ -73,7 +73,7 @@ This replaces the one-line dependency list in DOMAIN.md §1. Changes against tha
 
 All modules use `kernel` and `platform`.
 
-**Rule of direction:** a consumer depends on the producer of the events it consumes. A producer never knows its consumers; subscriptions are declared by consumers (§4).
+**Rule of direction:** a consumer depends on the producer of the events it consumes. A producer never knows its consumers; subscriptions are declared by consumers (§4), with the producer's constant, for example `UserDeletedV1::KIND`, never with the name as a string: the architecture test takes a foreign `schema.name` for SQL (#236).
 
 ## 3. Kernel: the shared contract (frozen first, in M0-02)
 
@@ -278,7 +278,7 @@ Public URL scheme, built only by `catalog::api::public_paths`, mirrored by the N
 | Architecture tests (CI) | crate graph equals §2; nothing `pub` outside `api`; each module's SQL touches only its own **PostgreSQL schema** (one schema per module: `catalog.stories`, `stats.read_dedupe`, …, checked from SQLx offline metadata); no module imports another's non-`api` path | `backend/tests/architecture.rs` |
 | Facade contract tests | every facade function has tests in the **provider** crate: happy path, empty input, not found, permission. Consumers call the real provider against the real database (it is a monolith: no mocks); only ports are faked | `crates/modules/<m>/tests/api_*.rs` |
 | Event contract tests | producer: serialization equals the golden file. Consumer: the golden file deserializes and the handler is idempotent (run twice gives the same result) | `backend/contracts/events/` + module tests |
-| API contract | OpenAPI drift; Schemathesis against the running server; generated TS client compiles | CI |
+| API contract | OpenAPI drift; every route against the access table (PL-02); generated TS client compiles | CI |
 | Cross-side checks | error-code dictionary, cache-tag list, URL builder vs Next.js routes | CI |
 | **Integration checkpoints** | end-to-end tests of one real flow through several modules, each its own module on the board (below), run on the local Compose stack | `e2e/` (Playwright + scripts) |
 

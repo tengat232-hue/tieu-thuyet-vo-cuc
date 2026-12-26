@@ -108,7 +108,7 @@ Staff accounts hold the `staff` role plus the bundles an admin grants; admins ca
 Rules:
 - Capabilities are checked in the backend on every request; the frontend only hides buttons (`CapabilityGate`).
 - **Ownership** is checked in addition to capabilities (`*.own` capabilities apply only to the actor's own stories and chapters).
-- Nobody can change their own roles or sanction themselves. The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
+- Nobody can change their own roles or sanction themselves. Only the owner gives or takes the role `admin` (#309). The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
 - Every `staff` and `admin` account requires 2FA (ADR-024); every staff and admin action is audit-logged.
 
 ## 5. Business rules and limits

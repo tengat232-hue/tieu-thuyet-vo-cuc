@@ -17,7 +17,7 @@ Conventions:
 |---|---|---|
 | `users` | `id`, `handle` citext unique, `email` citext unique null, `email_verified_at`, `display_name`, `avatar_media_id`, `bio`, `status` (unverified, active, suspended, banned, deleted), `suspended_until`, `totp_secret_enc` null, `totp_enabled_at`, `created_at`, `updated_at`, `deleted_at` | |
 | `credentials` | `user_id` pk, `password_hash` (Argon2id PHC string), `password_changed_at` | separate table so user reads never load hashes |
-| `sessions` | `id`, `user_id`, `token_hash` bytea unique, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`, `ip_prefix` (/24 or /48), `user_agent` (truncated), `mfa_at` (last 2FA / re-auth time) | idx `user_id`; cleanup job deletes expired |
+| `sessions` | `id`, `user_id`, `token_hash` bytea unique, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`, `ip_prefix` (/24 or /48), `user_agent` (truncated), `mfa_at` (last accepted 2FA or recovery code; never a password, #300) | idx `user_id`; cleanup job deletes expired |
 | `email_tokens` | `token_hash` pk, `user_id`, `purpose` (verify_email, reset_password), `expires_at`, `used_at` | single use, 30 min (reset) / 48 h (verify) |
 | `roles` | `id` smallint, `key` unique, `name`, `is_system` | seeded: reader, author, staff, admin (ADR-030) + capability bundles `staff-moderation`, `staff-support` (`is_system = false`, editable) |
 | `role_capabilities` | `role_id`, `capability` text | pk both |
@@ -31,7 +31,7 @@ Conventions:
 
 | Table | Key columns | Notes / indexes |
 |---|---|---|
-| `author_profiles` | `user_id` pk, `pen_name` citext unique, `bio`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
+| `author_profiles` | `user_id` pk, `pen_name`, `name_key` unique (CN-01, #305), `bio`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
 | `genres` | `id` smallint, `parent_id` null, `slug` unique, `name`, `sort_order` | fixed tree, seeded |
 | `tags` | `id`, `slug` citext unique, `name`, `story_count` | |
 | `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `format` (novel default; manga, comic, webtoon — MEDIA §2), `reading_direction` (null, rtl, ltr, vertical), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `title_norm` text and `search_doc` tsvector (written by catalog from the Rust `normalize_vi` of title A, pen name B, tags C, synopsis D; not a generated column, ALGORITHMS §7), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search_doc`; GIN `gin_trgm_ops` on `title_norm`; B-tree `text_pattern_ops` on `title_norm`; idx `author_id` |
