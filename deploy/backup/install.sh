@@ -20,6 +20,13 @@ install -d "$units"
 put 700 "$here/vocuc-backup.sh" "$base/bin/vocuc-backup"
 put 644 "$here/vocuc-backup.service" "$units/vocuc-backup.service"
 put 644 "$here/vocuc-backup.timer" "$units/vocuc-backup.timer"
+# M0-37: sending to Telegram. Its settings are made by `vocuc-telegram setup`, never here.
+for f in vocuc-telegram.py vocuc-telegram.service vocuc-telegram.timer; do [ -f "$here/$f" ] || die "deploy/backup/$f is missing in this checkout"; done
+install -d -m 700 "$base/backup/telegram"
+put 700 "$here/vocuc-telegram.py" "$base/bin/vocuc-telegram"
+put 644 "$here/vocuc-telegram.service" "$units/vocuc-telegram.service"
+put 644 "$here/vocuc-telegram.timer" "$units/vocuc-telegram.timer"
+
 systemctl --user daemon-reload || die "the files are in place, but systemd did not read them: systemctl --user daemon-reload"
 
 echo "installed; nothing was started"
@@ -31,4 +38,8 @@ systemctl --user is-enabled --quiet vocuc-backup.timer 2> /dev/null \
 if ! grep -qsF "$base/bin/vocuc-backup serve" "$HOME/.ssh/authorized_keys"; then
   echo "TO DO: the second machine may not collect yet. Its line in ~/.ssh/authorized_keys starts with:"
   echo "  restrict,command=\"$base/bin/vocuc-backup serve\" ssh-ed25519 …"
+fi
+
+if [ ! -f "$base/backup/telegram/settings" ]; then
+  echo "Optional: send the backups to Telegram too (deploy/backup/README.md, \"Send to Telegram\")"
 fi
