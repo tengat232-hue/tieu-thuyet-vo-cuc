@@ -1,0 +1,9 @@
+[Unit]
+Description=Send the encrypted backup to Telegram (M0-37)
+
+[Service]
+Type=oneshot
+ExecStart=%h/vocuc/bin/vocuc-telegram
+NoNewPrivileges=yes
+Nice=10
+LimitCORE=0

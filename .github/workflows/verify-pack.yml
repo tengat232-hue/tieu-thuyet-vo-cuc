@@ -1,0 +1,20 @@
+name: verify-pack
+on: { push: { branches: ["verify/**"] } }
+permissions: { contents: read }
+concurrency: { group: "verify-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  whole:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: shellcheck acceptance/packs/M0-37/*.sh deploy/backup/install.sh
+      - if: always()
+        run: python3 scripts/acceptance/packs.py install M0-37 && time bash scripts/tests/test-telegram-backup.sh
+  sabotage:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { k: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/acceptance/packs.py install M0-37 && python3 scripts/sabotage.py ${{ matrix.k }} 8

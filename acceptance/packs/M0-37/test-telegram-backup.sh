@@ -32,7 +32,10 @@ begin() {  # a HOME with the installed program, and a stand-in that knows the to
   printf '%s\n' "$TOKEN" > "$S/token"; stand_in "$S"; VOCUC_TELEGRAM_API="http://127.0.0.1:$(cat "$S/port")"; export VOCUC_TELEGRAM_API
 }
 stand_in() { python3 "$tg" serve "$@" > "$1/log" 2>&1 & echo $! > "$1/pid"; for _ in $(seq 100); do [ -f "$1/port" ] && return; sleep 0.1; done; fail "no stand-in"; }
-run() { local c=0; "$@" > "$O" 2>&1 || c=$?; cat "$O" >> "$W/all"; return "$c"; }
+run() {  # a program that never ends is stopped, and fails
+  local c=0; if [ "$(type -t "$1")" = file ]; then set -- timeout -k 5 300 "$@"; fi
+  "$@" > "$O" 2>&1 || c=$?; cat "$O" >> "$W/all"; return "$c"
+}
 good() { local c=0; run "$@" || c=$?; [ "$c" = 0 ] || fail "exit $c from: $*"; }
 bad() { local c=0; run "$@" || c=$?; [ "$c" = 1 ] || fail "exit $c instead of 1 from: $*"; [ -s "$O" ] || fail "no reason given"; }
 setup() { python3 "$tg" setup "$S" "$1" "$V"; }
