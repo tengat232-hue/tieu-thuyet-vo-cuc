@@ -15,7 +15,7 @@ Read this file and the module's spec. Read nothing else unless the spec's Contex
 3. **No product code.** You write tests, fixtures, the pack manifest and the spec's "Pinned" section. You may write a throwaway reference implementation **only on a `verify/` branch** that is never merged (§6).
 4. **Tests never skip.** No `#[ignore]`, `.skip`, `.only`, "skip if no database". A missing service or variable fails the test.
 5. **One module per session**, one PR, then stop.
-6. **Never read the v1 code** (`legacy/`, ADR-022). Never put secrets or the server's IP address in the repo.
+6. **Never read the v1 code** (tag `v1-backend-final`, ADR-022). Never put secrets or the server's IP address in the repo.
 
 ## 2. Picking a module
 

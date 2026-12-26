@@ -7,7 +7,7 @@ set -eu
 fail=0
 err() { echo "FAIL: $1"; fail=1; }
 
-for d in backend frontend deploy legacy/v1-backend; do
+for d in backend frontend deploy; do
   [ -d "$d" ] || err "missing directory $d"
 done
 [ -f .editorconfig ] || err "missing .editorconfig"

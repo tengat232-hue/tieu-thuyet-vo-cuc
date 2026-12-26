@@ -99,7 +99,7 @@ Spend all your tokens on your one module.
 | the files and **sections** in your spec's Context pack | doc sections not in your Context pack |
 | the **Interface** section of a dependency's report, only if your spec names it | the rest of other modules' reports; other open PRs |
 | source files inside your File scope | finished modules' source code ("to understand the system") |
-| the output of your own commands and CI runs | `legacy/` and the v1 code in `backend/` (until M0-01 is finished); git history of finished modules |
+| the output of your own commands and CI runs | the old v1 code (tag `v1-backend-final`); git history of finished modules |
 | the one prototype file your spec names | the other `prototypes/*.html` (100–250 KB each) |
 
 Rules:

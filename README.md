@@ -22,7 +22,7 @@ Vietnamese novel reading & publishing platform. **Design-first rebuild (v2)** â€
 
 ## Stack (decided)
 
-v2 is designed **from scratch**; the v1 code in `legacy/v1-backend/` is reference only. Every choice and its reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
+v2 is designed **from scratch**; the v1 code is no longer in the tree (tag `v1-backend-final`). Every choice and its reasons: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 - **Architecture:** modular monolith â€” one Rust binary (`serve` / `worker` / `cli`) split into business modules, plus one Next.js app.
 - **Backend:** Rust (Axum + Tokio + SQLx), server-side sessions, capability-based permissions, OpenAPI contract at `/api/v1` (same origin).
@@ -77,7 +77,6 @@ v2 is designed **from scratch**; the v1 code in `legacy/v1-backend/` is referenc
 backend/    v2 Rust workspace (created by M0-02)
 frontend/   v2 Next.js app (created by M0-13)
 deploy/     Compose, nginx, env.example (added by later M0 modules)
-legacy/     v1 code, reference only (ADR-022)
 docs/       design, architecture, decisions
 work/       module board, specs, templates (agents start at AGENTS.md)
 prototypes/ approved design prototypes
