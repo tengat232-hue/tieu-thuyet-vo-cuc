@@ -1,0 +1,17 @@
+{
+  "module": "M0-37",
+  "critical": true,
+  "written_by": "Claude (test author, session b0d17f)",
+  "files": [
+    { "src": "test-telegram-backup.sh", "dest": "scripts/tests/test-telegram-backup.sh" },
+    { "src": "telegram.py", "dest": "scripts/tests/stand-in/telegram.py" }
+  ],
+  "suites": [
+    { "runner": "script", "script": "scripts/tests/test-telegram-backup.sh" }
+  ],
+  "tests": ["test-telegram-backup"],
+  "coder_must_add": [
+    "deploy/backup/vocuc-telegram.{py,service,timer}, the changes to deploy/backup/install.sh and README.md"
+  ],
+  "allowed_protected_paths": []
+}
