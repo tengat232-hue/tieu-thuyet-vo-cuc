@@ -380,6 +380,9 @@ mod openapi {
             let request = Request::builder()
                 .method(method)
                 .uri(path)
+                .header("origin", ORIGIN)
+                .header("cookie", "__Host-vc_csrf=acc-token")
+                .header("x-csrf-token", "acc-token")
                 .body(Body::empty())
                 .unwrap();
             let response = app.clone().oneshot(request).await.unwrap();
