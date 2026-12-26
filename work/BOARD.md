@@ -80,7 +80,7 @@ Plan, rules for parallel work and maths: [docs/RELEASE-1.md](../docs/RELEASE-1.m
 |---|---|---|---|---|---|
 | PL-01 | Ground: crates, parts, settings, ports, job lanes | be | IC-3 | — | [PL-01](specs/PL-01.md) |
 | FE-01 | Frontend ground and basic components | fe | IC-3 | — | [FE-01](specs/FE-01.md) |
-| OP-01 | Production user, separate network, backups | ops | M0-22 | must finish before accounts open; needs owner go-ahead | [OP-01](specs/OP-01.md) |
+| OP-01 | Separate database network, hourly backups | ops | M0-22 | must finish before accounts open; needs owner go-ahead | [OP-01](specs/OP-01.md) |
 | CN-01 | Contracts 1: governance, accounts, media | be | PL-01 | — | [CN-01](specs/CN-01.md) |
 | PL-02 | Request protection: limits, cache, access, one effect per request | be | PL-01 | — | [PL-02](specs/PL-02.md) |
 | PL-03 | Adapters: mail, captcha, alerts, file store | be | PL-01 | — | [PL-03](specs/PL-03.md) |

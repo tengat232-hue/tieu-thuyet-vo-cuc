@@ -104,7 +104,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | [UI-08](../work/specs/UI-08.md) | Studio: stories, chapters, statistics | FE-02 | 5 |
 | [UI-09](../work/specs/UI-09.md) | Studio: editor and publishing | FE-02 | 3 |
 | [UI-10](../work/specs/UI-10.md) | Staff: queue, control room, admin | FE-02 | 4 |
-| [OP-01](../work/specs/OP-01.md) | Production user, separate network, backups | M0-22 | 2 |
+| [OP-01](../work/specs/OP-01.md) | Separate database network, hourly backups | M0-22 | 2 |
 | [OP-02](../work/specs/OP-02.md) | Alerts and nightly checks | PL-03 | 2 |
 | [OP-03](../work/specs/OP-03.md) | Edge: shared page cache, limits, CDN | CT-04, FE-02 | 3 |
 | [IC-5](../work/specs/IC-5.md) | Final check of Release 1: all flows and the load test | all others except MD-02 | 4 |
@@ -116,7 +116,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 
 | What | For | At the latest |
 |---|---|---|
-| storage outside this machine (R2 bucket) for backups | OP-01 | before accounts open |
+| the installation of the daily backup on the server and the second machine (M0-36) | OP-01 | before the first real story, at the latest before accounts open |
 | a mail service and a sender address | PL-03 on the real site | before accounts open |
 | approval of terms, privacy and copyright texts | UI-07 | before accounts open |
 | own domain and Cloudflare account | OP-03 | before the load test with 1,000 readers |
