@@ -426,13 +426,18 @@ fn parse_key(
     let digits: Vec<u8> = value.bytes().collect();
     let mut key = [0_u8; 32];
     let valid = digits.len() == 64
-        && digits.chunks_exact(2).enumerate().all(|(index, pair)| {
-            let (Some(high), Some(low)) = (hex_digit(pair[0]), hex_digit(pair[1])) else {
-                return false;
-            };
-            key[index] = high * 16 + low;
-            true
-        });
+        && digits
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .enumerate()
+            .all(|(index, pair)| {
+                let (Some(high), Some(low)) = (hex_digit(pair[0]), hex_digit(pair[1])) else {
+                    return false;
+                };
+                key[index] = high * 16 + low;
+                true
+            });
     if valid {
         Some(Secret::new(key))
     } else {
