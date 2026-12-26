@@ -10,6 +10,8 @@ All commands are for copying, in this order. `<…>` is a value that you fill in
 | know if it works | [Is everything all right?](#is-everything-all-right) |
 | test a backup, every three months | [Trial restore](#trial-restore) |
 | start again on a new server | [Restore on a new server](#restore-on-a-new-server) |
+| lose minutes instead of a day | [Hourly backups](#hourly-backups) |
+| go back to a certain minute, or start again with the newest state | [Restore to a minute](#restore-to-a-minute) |
 | stop the second machine from collecting, or change a key | [Take a key back](#take-a-key-back) |
 
 ## The two keys
@@ -221,7 +223,7 @@ Now test that. **On the second machine**, this asks for something that is not al
 sudo -u vocuc-fetch ssh -F /dev/null -i /etc/vocuc-fetch/key -p 22 -o UserKnownHostsFile=/etc/vocuc-fetch/known_hosts -o StrictHostKeyChecking=yes <user>@<server> id; echo "exit $?"
 ```
 
-You see `vocuc-backup: only 'list' and 'get <name>'` and `exit 2`. If you see `uid=…`, the line is wrong: delete it at once, and do this step again.
+You see `vocuc-backup: only 'list', 'list-wal' and 'get <name>'` and `exit 2`. If you see `uid=…`, the line is wrong: delete it at once, and do this step again.
 
 ## 5. First run
 
@@ -391,6 +393,159 @@ For the day when the old server is gone. You need the second machine, the privat
    Open one chapter in the browser.
 
 8. **Turn the backup on again:** steps 2 and 4 above on the new server, step 3.3 (the new server has another host key) and `VOCUC_FETCH_FROM` on the second machine, then step 5. Use the same public key. If the old server was taken over, make a [new key pair](#take-a-key-back).
+
+## Hourly backups
+
+The daily backup above stays as it is: any later PostgreSQL can read it, and it is the second way back. This part adds the changes in between (OP-01): once a day a **base backup**, a copy of the whole database, and all the time the **WAL**, the journal of every change. From both the database can be restored to any minute of the last 7 days.
+
+**You lose less than 20 minutes** if the server is gone: a WAL file is closed after 10 minutes at the latest, encrypted within 1 minute, and collected within 5. This holds only while the second machine is on. Every minute it is off is added.
+
+| Where | What is kept |
+|---|---|
+| server, `~/vocuc/backup/pitr` | 3 days, collected or not, and always the newest base |
+| second machine, `/var/lib/vocuc-fetch/pitr` | the 7 newest bases and all WAL since the oldest of them; the first base of each of the last 4 weeks and of the last 3 months. It takes one base for each day (UTC), and deletes only after it has stored a new one |
+
+The keys, the ssh key and the settings are those of the daily backup. **That one must work first** (steps 1 to 5 above).
+
+### Turn it on
+
+1. **On the server**, as the deploy user, in the new checkout. This starts nothing:
+
+   ```sh
+   deploy/backup/install.sh
+   ```
+
+2. **PostgreSQL must write its WAL to the folder `archive`.** Check it:
+
+   ```sh
+   ~/vocuc/bin/vdocker exec vocuc-postgres-1 psql -U postgres -Atc 'show archive_mode'
+   ```
+
+   If you see `off`, run `deploy/agent/install.sh`, and then `~/vocuc/bin/vdocker restart vocuc-postgres-1` (some seconds without the site). Then check again: you see `on`.
+
+   **Do the next step at once.** From now on up to 2.3 GB a day wait in the database volume until they are encrypted.
+
+3. Encrypt what is waiting, make the first base, and turn on both timers:
+
+   ```sh
+   ~/vocuc/bin/vocuc-backup wal; echo "exit $?"
+   ~/vocuc/bin/vocuc-backup base; echo "exit $?"
+   systemctl --user enable --now vocuc-backup-wal.timer vocuc-backup-base.timer
+   ls -l ~/vocuc/backup/pitr
+   ```
+
+   You see `exit 0` twice, a line `base base-….tar.zst.age, … bytes`, and the files.
+
+4. **On the second machine**, as your own user, in the new checkout:
+
+   ```sh
+   sudo install -m 755 deploy/backup/vocuc-fetch.sh /usr/local/bin/vocuc-fetch
+   sudo install -m 644 deploy/backup/vocuc-fetch-wal.service deploy/backup/vocuc-fetch-wal.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl start vocuc-fetch-wal.service; echo "exit $?"
+   sudo journalctl -u vocuc-fetch-wal.service -n 20 --no-pager
+   ```
+
+   You see `exit 0` and `all good: 1 base backups and … WAL segments stored`. If you use a folder on another disk, allow it for `vocuc-fetch-wal.service` too (end of step 3 above). To run it by hand is `vocuc-fetch wal`, with the same settings.
+
+5. Turn on the timer there: `sudo systemctl enable --now vocuc-fetch-wal.timer`
+
+6. **On the server:** `~/vocuc/bin/vocuc-backup wal-status; echo "exit $?"`. You see three lines that end with `ok`, and `exit 0`.
+
+**Turn it off again:** `systemctl --user disable --now vocuc-backup-wal.timer vocuc-backup-base.timer` on the server and `sudo systemctl disable --now vocuc-fetch-wal.timer` on the second machine. Then also stop the archiving, or the waiting files fill the disk: run `deploy/agent/install.sh` from a checkout before OP-01, restart the database as in step 2, and check that you see `off`. The daily backup does not change.
+
+### Is it all right?
+
+`vocuc-backup wal-status` on the server, and `sudo journalctl -u vocuc-fetch-wal.service -n 20 --no-pager` on the second machine.
+
+| It says | What it means, and what to do |
+|---|---|
+| `newest base: PROBLEM` | No base for more than 26 hours. The reason is in `backup.log`. Try `vocuc-backup base` by hand. |
+| `last WAL collection: PROBLEM` | The second machine has not asked for 30 minutes, or did not take all files. Is it on? Look at its log. |
+| `waiting WAL: … PROBLEM` | 1 GB or more waits, because nothing encrypts it or PostgreSQL cannot archive. Nothing is lost yet, but the disk fills. Try `vocuc-backup wal` by hand; `df -h ~`; `~/vocuc/bin/vdocker logs --tail 50 vocuc-postgres-1`. |
+| `wal: … exists with another content` | Two databases with the same past have written the same file. It stays in the folder `archive`, and nothing old is deleted until it is gone. Get help. |
+| second machine: `WAL segment … is missing` | The time that the line names cannot be restored; every other time can. It happens when the second machine was off for more than 3 days. The message stays until the bases from before are no longer among the 7. **If the machine was on, look for the reason.** |
+| second machine: `… has another content on the server than here` | The stored file stays. After a crash of the server this can happen once; otherwise somebody has changed files on the server. |
+
+## Restore to a minute
+
+For the day when the server is gone, or when somebody has deleted something by mistake. `restore.sh` puts the new database in the place of the one in the container `vocuc-postgres-1`. It is made for a **new server with an empty site**. Before it replaces anything, it opens and checks every file and starts the restored database beside the running one. If anything is wrong, it says what, ends with exit 1, and nothing has changed.
+
+1. **Set up the new server** with [First installation](../README.md#first-installation), up to and including the first deploy, then steps 1 and 2 of [The server](#2-the-server) above. It needs free space for twice the database and its WAL.
+
+2. **Copy the folder from the second machine.** Everything in it is encrypted, so the way does not matter. For example, on the second machine:
+
+   ```sh
+   sudo tar c -C /var/lib/vocuc-fetch pitr | ssh <user>@<new server> 'tar x -C ~ --no-same-permissions'
+   ```
+
+3. **On the new server, stop the site**, but not the database:
+
+   ```sh
+   ~/vocuc/bin/vdocker stop vocuc-web-1 vocuc-worker-1 vocuc-api-1
+   ```
+
+4. **Put the private key into the memory.** Never do this on a server that an intruder may still use. Run this, paste, then press Enter and Ctrl+D:
+
+   ```sh
+   (umask 077; cat > /dev/shm/vocuc-key)
+   ```
+
+5. **Restore**, in the checkout of this repository. Without `--until` you get everything that was collected:
+
+   ```sh
+   VOCUC_RESTORE_KEY=/dev/shm/vocuc-key deploy/backup/restore.sh ~/pitr; echo "exit $?"
+   ```
+
+   Or the state at a certain moment, for example one minute before a mistake. The time is **UTC**, in exactly this form:
+
+   ```sh
+   VOCUC_RESTORE_KEY=/dev/shm/vocuc-key deploy/backup/restore.sh ~/pitr --until 2026-01-31T18:00:00Z; echo "exit $?"
+   ```
+
+   Go on only after `exit 0`. It says up to when the changes are restored. For another try, or another time, run it again.
+
+   For a weekly or monthly base there is no WAL. Give exactly the time in its name: `base-…-20260105T200012Z-….tar.zst.age` is `--until 2026-01-05T20:00:12Z`.
+
+6. Delete the key: `rm /dev/shm/vocuc-key; ls /dev/shm`
+
+7. **Start the site.** This also brings an older database up to the installed version:
+
+   ```sh
+   systemctl --user start vocuc-deploy.service; echo "exit $?"
+   curl -s http://127.0.0.1:8080/ready; echo
+   ```
+
+   Open one chapter in the browser. The passwords are those of the new server.
+
+8. Do [Accounts that exist again](#accounts-that-exist-again).
+
+9. **Turn the backups on again:** step 8 of [Restore on a new server](#restore-on-a-new-server), then [Turn it on](#turn-it-on). The new files go into the same folder on the second machine. It takes one base for each day, so if it already has one of today, the first new one follows tomorrow; until then a restore starts from the base before, which works too.
+
+10. When everything is right, delete the database that was replaced. The last lines of `restore.sh` show the command.
+
+**The way back:** as long as step 10 is not done, the replaced database is in the volume, in the folder `replaced-<time>`. Stop the containers, and exchange the folders `data` in it and `18/docker`.
+
+### Accounts that exist again
+
+After a restore to an earlier moment, accounts that were deleted since then **exist again**. Their owners have asked for the deletion, so delete them again before the site opens to readers. `restore.sh` prints the time: `accounts deleted after … exist again`.
+
+1. After `--until`: find them by comparing with the complete state. Run `restore.sh` first without `--until`, and write down the accounts:
+
+   ```sh
+   ~/vocuc/bin/vdocker exec vocuc-postgres-1 psql -U postgres -d vocuc -Atc 'select id from identity.users order by id' > ~/accounts-complete
+   ```
+
+   Then run `restore.sh` with `--until`, do the same into `~/accounts-restored`, and compare. Each line that you see is an account that exists again:
+
+   ```sh
+   LC_ALL=C comm -13 <(LC_ALL=C sort ~/accounts-complete) <(LC_ALL=C sort ~/accounts-restored)
+   ```
+
+2. Also after a restore without `--until`: go through the requests for deletion (e-mail) since the time that `restore.sh` printed.
+3. Delete each of these accounts **in the way in which the site deletes accounts**, never only its line in the database. Then `rm ~/accounts-complete ~/accounts-restored`.
+
+As long as the site has no accounts, there is no table `identity.users`, and nothing to do here.
 
 ## Take a key back
 

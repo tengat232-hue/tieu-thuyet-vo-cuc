@@ -16,7 +16,7 @@ How to run the site on a server. All commands are for copying. `<…>` is a valu
 | change `.env`, or a database password | [Change the configuration](#change-the-configuration) |
 | see who can reach the database | [Networks](#networks) |
 | bring back an old state of the database | [Restore a dump](#restore-a-dump) |
-| have a daily encrypted backup on a second machine, or restore from it | [`backup/README.md`](backup/README.md) |
+| have encrypted backups on a second machine, or restore from them, also to a certain minute | [`backup/README.md`](backup/README.md) |
 
 ## First installation
 
@@ -138,6 +138,8 @@ The database stays in its volume. The next deploy puts the site back.
 If something fails, the agent goes back by itself and ends with an error. The release before keeps running. Starting the command again never does harm.
 
 If the repository changed `deploy/compose.yml`, `deploy/postgres/` or `deploy/agent/`, run `deploy/agent/install.sh` from the new checkout first. A changed `postgresql.conf` is read only when the database starts again: `~/vocuc/bin/vdocker restart vocuc-postgres-1` (some seconds without the site).
+
+**Since OP-01 the database archives its WAL**: up to 2.3 GB a day wait in its volume until `vocuc-backup wal` has encrypted them. So on a server that gets this `postgresql.conf` for the first time, do [Turn it on](backup/README.md#turn-it-on) on the same day. To see how much is waiting: `~/vocuc/bin/vocuc-backup wal-status`.
 
 ## Go back
 

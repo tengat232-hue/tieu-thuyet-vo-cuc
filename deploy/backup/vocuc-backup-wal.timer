@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypt the waiting WAL of the Tieu Thuyet Vo Cuc database every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00 UTC
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
