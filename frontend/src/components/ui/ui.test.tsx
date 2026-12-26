@@ -1,0 +1,238 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { Badge } from "./Badge";
+import { Button, buttonClass } from "./Button";
+import { Chip } from "./Chip";
+import { Dialog } from "./Dialog";
+import { EmptyState } from "./EmptyState";
+import { ErrorState } from "./ErrorState";
+import { Field } from "./Field";
+import { LoadMore } from "./LoadMore";
+import { Select } from "./Select";
+import { Sheet } from "./Sheet";
+import { Skeleton } from "./Skeleton";
+import { Tabs } from "./Tabs";
+import { TextArea } from "./TextArea";
+import { showToast, Toaster } from "./Toast";
+
+describe("Button", () => {
+  it("loading is busy and ignores clicks; classes name variant and size", () => {
+    const onClick = vi.fn();
+    render(
+      <Button variant="danger" size="lg" loading onClick={onClick}>
+        Xóa
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Xóa" });
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(buttonClass({ variant: "ghost" })).toContain("ui-btn-ghost");
+    expect(buttonClass()).toContain("ui-btn-primary");
+    expect(buttonClass({ size: "lg" })).toContain("ui-btn-lg");
+  });
+
+  it("a normal button clicks and shows its icon", () => {
+    const onClick = vi.fn();
+    render(
+      <Button icon={<span data-testid="icon" />} onClick={onClick}>
+        Lưu
+      </Button>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("icon")).toBeTruthy();
+  });
+});
+
+describe("Chip", () => {
+  it("toggles with aria-pressed, plain chip is a label", () => {
+    const onToggle = vi.fn();
+    render(
+      <>
+        <Chip selected onToggle={onToggle}>
+          Tiên hiệp
+        </Chip>
+        <Chip tone="success">Đang ra</Chip>
+      </>,
+    );
+    const chip = screen.getByRole("button", { name: /Tiên hiệp/ });
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip);
+    expect(onToggle).toHaveBeenCalledWith(false);
+    expect(screen.getByText("Đang ra").tagName).toBe("SPAN");
+  });
+});
+
+describe("fields", () => {
+  it("Field: hint, error wins, password shows and hides", () => {
+    render(
+      <>
+        <Field label="Tên truyện" name="title" hint="Tối đa 120 ký tự" />
+        <Field label="Email" name="email" hint="gợi ý" error="Email không hợp lệ." />
+        <Field label="Mật khẩu" name="password" type="password" />
+      </>,
+    );
+    expect(screen.getByLabelText("Tên truyện").getAttribute("aria-describedby")).toBe("field-title-hint");
+    const email = screen.getByLabelText("Email");
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(email.getAttribute("aria-describedby")).toBe("field-email-error");
+    const password = screen.getByLabelText("Mật khẩu");
+    fireEvent.click(screen.getByRole("button", { name: "Hiện mật khẩu" }));
+    expect(password.getAttribute("type")).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn mật khẩu" }));
+    expect(password.getAttribute("type")).toBe("password");
+  });
+
+  it("TextArea counter appears from 80% and Select lists options", () => {
+    render(
+      <>
+        <TextArea label="Tóm tắt" name="synopsis" maxLength={20} defaultValue="123456789012345" />
+        <Select
+          label="Tình trạng"
+          name="progress"
+          error="Hãy chọn."
+          options={[
+            { value: "ongoing", label: "Đang ra" },
+            { value: "completed", label: "Hoàn thành" },
+          ]}
+        />
+      </>,
+    );
+    expect(screen.queryByText("15/20")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Tóm tắt"), { target: { value: "1234567890123456" } });
+    expect(screen.getByText("16/20")).toBeTruthy();
+    const select = screen.getByLabelText("Tình trạng");
+    expect(select.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("option", { name: "Hoàn thành" })).toBeTruthy();
+  });
+});
+
+describe("Tabs", () => {
+  it("arrows wrap, Home and End jump, one tab stop", () => {
+    function Harness() {
+      const [active, setActive] = useState("hot");
+      return (
+        <Tabs
+          label="Bảng xếp hạng"
+          active={active}
+          onChange={setActive}
+          tabs={[
+            { id: "hot", label: "Hot", content: <p>hot</p> },
+            { id: "week", label: "Tuần", content: <p>tuần</p> },
+          ]}
+        />
+      );
+    }
+    render(<Harness />);
+    const hot = screen.getByRole("tab", { name: "Hot" });
+    const week = screen.getByRole("tab", { name: "Tuần" });
+    expect(hot.getAttribute("tabindex")).toBe("0");
+    expect(week.getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(hot, { key: "ArrowLeft" });
+    expect(week.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel").textContent).toBe("tuần");
+    fireEvent.keyDown(week, { key: "Home" });
+    expect(hot.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(hot, { key: "End" });
+    expect(week.getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(hot);
+    expect(hot.getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("Dialog and Sheet", () => {
+  it("open locks scroll, close returns focus and calls onClose", () => {
+    // jsdom lacks showModal/close on <dialog>; put a stand-in there.
+    const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+    proto.close = function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+    function Harness() {
+      const [open, setOpen] = useState<"dialog" | "sheet" | null>(null);
+      return (
+        <>
+          <button onClick={() => setOpen("dialog")}>Mở hộp thoại</button>
+          <button onClick={() => setOpen("sheet")}>Mở bảng</button>
+          <Dialog open={open === "dialog"} onClose={() => setOpen(null)} title="Xóa chương">
+            <p>Nội dung</p>
+          </Dialog>
+          <Sheet open={open === "sheet"} onClose={() => setOpen(null)} title="Bình luận">
+            <p>Nội dung</p>
+          </Sheet>
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole("button", { name: "Mở hộp thoại" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(screen.getByText("Xóa chương")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(document.activeElement).toBe(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Mở bảng" }));
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+});
+
+describe("Toast", () => {
+  it("status, alert replaces, action runs", () => {
+    const run = vi.fn();
+    render(<Toaster />);
+    act(() => showToast({ text: "Đã lưu", action: { label: "Hoàn tác", run } }));
+    expect(screen.getByRole("status").textContent).toContain("Đã lưu");
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tác" }));
+    expect(run).toHaveBeenCalledTimes(1);
+    act(() => showToast({ text: "Đã lưu" }));
+    act(() => showToast({ text: "Không lưu được", tone: "danger" }));
+    expect(screen.getByRole("alert").textContent).toContain("Không lưu được");
+    expect(screen.queryByText("Đã lưu")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Đóng thông báo" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("states and counts", () => {
+  it("Badge caps at 99+, Skeleton lines, Empty and Error states", () => {
+    const onRetry = vi.fn();
+    const { container } = render(
+      <>
+        <Badge count={120} label="bình luận mới" />
+        <Badge count={3} label="thông báo mới" />
+        <Skeleton lines={3} />
+        <EmptyState title="Tủ sách trống" text="Hãy lưu truyện." action={<button>Tìm truyện</button>} />
+        <ErrorState message="Không tải được." requestId="0194-abcd" onRetry={onRetry} />
+      </>,
+    );
+    expect(screen.getByText("99+")).toBeTruthy();
+    expect(screen.getByText(/120 bình luận mới/)).toBeTruthy();
+    expect(container.querySelectorAll(".ui-skeleton-line")).toHaveLength(3);
+    expect(screen.getByText("Tủ sách trống")).toBeTruthy();
+    expect(screen.getByText(/0194-abcd/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("LoadMore: double click loads once, gone at the end", async () => {
+    let finish: () => void = () => {};
+    const onLoad = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { rerender } = render(<LoadMore hasMore onLoad={onLoad} />);
+    const button = screen.getByRole("button", { name: "Xem thêm" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    finish();
+    await Promise.resolve();
+    rerender(<LoadMore hasMore={false} onLoad={onLoad} />);
+    expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
+  });
+});
