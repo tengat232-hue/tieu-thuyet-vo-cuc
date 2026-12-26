@@ -153,15 +153,26 @@ mod ratelimit {
     }
 
     /// Exactly `burst` requests pass, and one more after the time for one.
-    async fn exactly(app: &App, limit: &Limit, (burst, one_ms): (usize, u64), from: impl Fn() -> Caller) {
+    async fn exactly(
+        app: &App,
+        limit: &Limit,
+        (burst, one_ms): (usize, u64),
+        from: impl Fn() -> Caller,
+    ) {
         let name = format!("{} {} {burst}", limit.method, limit.path);
         for n in 0..burst {
             assert!(passes(app, limit, &from(), one_ms).await, "{name}: #{n}");
         }
-        assert!(!passes(app, limit, &from(), one_ms).await, "{name}: one more");
+        assert!(
+            !passes(app, limit, &from(), one_ms).await,
+            "{name}: one more"
+        );
         app.clock.advance(Duration::from_millis(one_ms));
         assert!(passes(app, limit, &from(), one_ms).await, "{name}: later");
-        assert!(!passes(app, limit, &from(), one_ms).await, "{name}: only one");
+        assert!(
+            !passes(app, limit, &from(), one_ms).await,
+            "{name}: only one"
+        );
     }
 
     fn classes() {
@@ -197,7 +208,14 @@ mod ratelimit {
         let read = &LIMITS[0];
         let auth = &LIMITS[1];
         // The web container: no limit per address for reading, whatever headers it sends.
-        for peer in ["172.30.0.5", "10.1.2.3", "192.168.7.7", "127.0.0.1", "::1", "fd00::5"] {
+        for peer in [
+            "172.30.0.5",
+            "10.1.2.3",
+            "192.168.7.7",
+            "127.0.0.1",
+            "::1",
+            "fd00::5",
+        ] {
             let from = directly(peer);
             for n in 0..350 {
                 assert!(passes(app, read, &from, 100).await, "{peer}: #{n}");
@@ -208,14 +226,17 @@ mod ratelimit {
             ..directly("172.30.0.6")
         };
         for n in 0..350 {
-            assert!(passes(app, read, &forged(n), 100).await, "false X-Real-IP, #{n}");
+            assert!(
+                passes(app, read, &forged(n), 100).await,
+                "false X-Real-IP, #{n}"
+            );
         }
         // All other limits hold for it, and a false X-Real-IP is no other address.
         for n in 0..10 {
             assert!(passes(app, auth, &forged(n), 6_000).await, "#{n}");
         }
         assert!(!passes(app, auth, &forged(10), 6_000).await);
-        let binh = by(bare("GET", "/", new_address()), &BINH, app.clock.now());
+        let binh = by(bare("GET", "/", new_address()), &BINH, app.now());
         let actor = binh.extensions_ref().unwrap().get::<Actor>().cloned();
         let member = Caller {
             actor,
@@ -331,7 +352,11 @@ mod csrf {
         origin: Option<&str>,
     ) -> (bool, Answer) {
         let mut request = bare(method, uri, new_address());
-        for (name, value) in [("cookie", cookie), ("x-csrf-token", header), ("origin", origin)] {
+        for (name, value) in [
+            ("cookie", cookie),
+            ("x-csrf-token", header),
+            ("origin", origin),
+        ] {
             if let Some(value) = value {
                 request = request.header(name, value);
             }
@@ -376,7 +401,10 @@ mod csrf {
             ("null", Some("null")),
             ("another port", Some("https://thuvienvocuc.example:444")),
             ("http", Some("http://thuvienvocuc.example")),
-            ("ours at the start", Some("https://thuvienvocuc.example.evil.example")),
+            (
+                "ours at the start",
+                Some("https://thuvienvocuc.example.evil.example"),
+            ),
             ("ours at the end", Some("https://evil-thuvienvocuc.example")),
             ("a subdomain", Some("https://a.thuvienvocuc.example")),
             ("no scheme", Some("thuvienvocuc.example")),
@@ -425,7 +453,11 @@ mod csrf {
             let uri = format!("/api/v1{path}");
             let (ran, answer) = send(&app, method, &uri, None, None, None).await;
             assert_eq!(ran, exempt, "{method} {path}");
-            let expected = if exempt { (200, "") } else { (403, "auth.csrf") };
+            let expected = if exempt {
+                (200, "")
+            } else {
+                (403, "auth.csrf")
+            };
             assert_eq!(answer.seen(), expected, "{method} {path}");
             let (ran, _) = send(&app, method, &uri, right, Some(TOKEN), Some(ORIGIN)).await;
             assert!(ran, "{method} {path} with the token");
@@ -508,7 +540,7 @@ mod body {
 
     fn request(app: &App, person: &Person, method: &str, path: &str, body: Body) -> Request<Body> {
         let request = from_browser(method, &format!("/api/v1{path}"));
-        by(request, person, app.clock.now()).body(body).unwrap()
+        by(request, person, app.now()).body(body).unwrap()
     }
 
     /// A body that stays open, and the request that sends it.
@@ -555,7 +587,9 @@ mod body {
                     };
                     let mut request = request(app, &CHI, method, path, body);
                     if !pieces {
-                        request.headers_mut().insert("content-length", length.into());
+                        request
+                            .headers_mut()
+                            .insert("content-length", length.into());
                     }
                     app.send(request)
                 };
@@ -585,12 +619,17 @@ mod body {
             let body = Body::from_stream(futures::stream::iter(pieces));
             let mut request = request(app, &GUEST, "POST", path, body);
             if announced {
-                request.headers_mut().insert("content-length", length.into());
+                request
+                    .headers_mut()
+                    .insert("content-length", length.into());
             }
             let refused = app.send(request).await;
             assert_eq!(refused.seen(), (401, "auth.required"), "{path}");
             let taken = taken.load(Ordering::SeqCst);
-            assert!(taken < 100 * KB, "{path}: {taken} bytes of a guest were read");
+            assert!(
+                taken < 100 * KB,
+                "{path}: {taken} bytes of a guest were read"
+            );
         }
     }
 
@@ -687,12 +726,21 @@ mod body {
             assert!(!one.request.is_finished(), "{path}: cut off too early");
             let answer = one.request.await.expect("the request");
             let taken = begin.elapsed();
-            assert!(taken < limit + Duration::from_millis(500), "{path}: {taken:?}");
+            assert!(
+                taken < limit + Duration::from_millis(500),
+                "{path}: {taken:?}"
+            );
             assert_eq!(answer.seen(), (503, "server.timeout"), "{path}");
         }
         tokio::time::resume();
         // The place of a request that was cut off is free.
-        let next = request(app, &CHI, "POST", "/studio/stories/7/import", Body::from("a"));
+        let next = request(
+            app,
+            &CHI,
+            "POST",
+            "/studio/stories/7/import",
+            Body::from("a"),
+        );
         assert_eq!(app.send(next).await.status, 200);
     }
 

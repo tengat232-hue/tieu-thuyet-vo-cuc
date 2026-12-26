@@ -203,9 +203,7 @@ mod ratelimit {
                 } else {
                     (user, ip)
                 };
-                let left = (0..5)
-                    .filter(|_| allowed(&table, &[other], at(0)))
-                    .count();
+                let left = (0..5).filter(|_| allowed(&table, &[other], at(0))).count();
                 assert_eq!(left, 2, "a refused request charged the other key");
                 // And nothing on the full key: after one interval it has exactly 1.
                 let again = (0..5)
@@ -351,7 +349,10 @@ mod ratelimit {
         }
         most = most.max(table.len());
         assert!(most <= LIMIT, "{most} entries");
-        assert!(most > LIMIT / 2, "only {most} entries: the test proves nothing");
+        assert!(
+            most > LIMIT / 2,
+            "only {most} entries: the test proves nothing"
+        );
         for second in 1..70 {
             assert!(allowed(&table, &reader, at(second * SECOND)), "afterwards");
         }
@@ -505,7 +506,10 @@ mod cache {
                             tokio::task::yield_now().await;
                             Ok(7_u32)
                         };
-                        *platform::cache().get_or_load(&key, TTL, load).await.unwrap()
+                        *platform::cache()
+                            .get_or_load(&key, TTL, load)
+                            .await
+                            .unwrap()
                     })
                 })
                 .collect();
@@ -550,7 +554,10 @@ mod cache {
         order_of_the_writer(&t.db).await;
         one_load_for_100().await;
         failure_is_not_kept().await;
-        assert!(std::ptr::eq(platform::cache(), platform::cache()), "one cache");
+        assert!(
+            std::ptr::eq(platform::cache(), platform::cache()),
+            "one cache"
+        );
     }
 }
 

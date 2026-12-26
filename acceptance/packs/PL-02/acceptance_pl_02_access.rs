@@ -75,7 +75,10 @@ mod access {
     }
 
     async fn with_details(id: Id) -> Response {
-        failed(&AppError::conflict("acc.details").with_details(details()), &id)
+        failed(
+            &AppError::conflict("acc.details").with_details(details()),
+            &id,
+        )
     }
 
     async fn broken_with_details(id: Id) -> Response {
@@ -111,7 +114,7 @@ mod access {
 
     async fn visit(app: &App, person: &Person, path: &str) -> Answer {
         let request = from_browser("GET", &format!("/api/v1{path}"));
-        let request = by(request, person, app.clock.now());
+        let request = by(request, person, app.now());
         app.send(request.body(Body::empty()).unwrap()).await
     }
 
@@ -120,7 +123,7 @@ mod access {
         if let Some(value) = value {
             request = request.header("if-match", value);
         }
-        let request = by(request, person, app.clock.now());
+        let request = by(request, person, app.now());
         app.send(request.body(Body::empty()).unwrap()).await
     }
 
@@ -145,8 +148,20 @@ mod access {
         assert_eq!(good.seen(), OK);
         assert_eq!(good.header("etag"), Some("\"8\""));
         for value in [
-            "\"6\"", "*", "W/\"7\"", "7", "\"7", "7\"", "\"+7\"", "\"07\"", "\" 7\"", "\"7\", \"8\"",
-            "\"\"", "", "\"abc\"", "\"99999999999999999999\"",
+            "\"6\"",
+            "*",
+            "W/\"7\"",
+            "7",
+            "\"7",
+            "7\"",
+            "\"+7\"",
+            "\"07\"",
+            "\" 7\"",
+            "\"7\", \"8\"",
+            "\"\"",
+            "",
+            "\"abc\"",
+            "\"99999999999999999999\"",
         ] {
             let old = if_match(app, &BINH, Some(value)).await;
             assert_eq!(old.seen(), (412, "request.version_conflict"), "{value}");
@@ -178,7 +193,13 @@ mod access {
 
     async fn never_stored(app: &App) {
         let own = Some("private, no-store");
-        for path in ["/acc/open", "/acc/session", "/acc/users", "/acc/plain", "/khong-co"] {
+        for path in [
+            "/acc/open",
+            "/acc/session",
+            "/acc/users",
+            "/acc/plain",
+            "/khong-co",
+        ] {
             let answer = visit(app, &BINH, path).await;
             assert_eq!(answer.header("cache-control"), own, "{path}");
         }
@@ -240,15 +261,27 @@ mod access {
         ] {
             for person in [HA.with(mfa), AN.with(mfa)] {
                 let name = format!("{}, {mfa:?}", person.name);
-                assert_eq!(visit(&app, &person, "/acc/users").await.seen(), users, "{name}");
-                assert_eq!(visit(&app, &person, "/acc/fresh").await.seen(), fresh, "{name}");
+                assert_eq!(
+                    visit(&app, &person, "/acc/users").await.seen(),
+                    users,
+                    "{name}"
+                );
+                assert_eq!(
+                    visit(&app, &person, "/acc/fresh").await.seen(),
+                    fresh,
+                    "{name}"
+                );
                 // A right that every reader has never asks for a code.
-                assert_eq!(visit(&app, &person, "/acc/comment").await.seen(), OK, "{name}");
+                assert_eq!(
+                    visit(&app, &person, "/acc/comment").await.seen(),
+                    OK,
+                    "{name}"
+                );
             }
         }
 
         // What the handler learns.
-        let actor = BINH.actor(app.clock.now()).unwrap();
+        let actor = BINH.actor(app.now()).unwrap();
         let id = json!(actor.user_id().unwrap());
         let request = from_browser("GET", "/api/v1/acc/session")
             .header("x-request-id", "acc-pl02-who")
@@ -518,7 +551,7 @@ mod access {
             if method != "GET" {
                 request = request.header("if-match", "\"1\"");
             }
-            let request = by(request, person, app.clock.now());
+            let request = by(request, person, app.now());
             let body = if method == "GET" { "" } else { "{}" };
             let answer = app.send(request.body(Body::from(body)).unwrap()).await;
             answers.push((answer.status, answer.code().to_owned()));
@@ -541,8 +574,9 @@ mod access {
                         "auth.csrf",
                     ];
                     // A login with a wrong password is not refused by the access rules.
-                    let of_use_case =
-                        row.rate == RateClass::Auth && !code.is_empty() && !of_access.contains(&seen.1);
+                    let of_use_case = row.rate == RateClass::Auth
+                        && !code.is_empty()
+                        && !of_access.contains(&seen.1);
                     let refused = matches!(status, 401 | 403) && !of_use_case;
                     let absent = ["server.not_found", "server.method_not_allowed"];
                     !refused && !matches!(status, 429 | 501) && !absent.contains(&seen.1)
@@ -643,7 +677,9 @@ mod access {
         right
             .into_iter()
             .filter(|(path, _)| *path != faulty)
-            .fold(router, |router, (path, handler)| router.route(path, handler))
+            .fold(router, |router, (path, handler)| {
+                router.route(path, handler)
+            })
             .merge(match faulty {
                 "" => Router::new(),
                 path => Router::new().route(path, handler),
@@ -749,7 +785,10 @@ mod access {
         assert_eq!(compare(&rows, &fewer, &open.0), Vec::<String>::new());
         assert_eq!(compare(&rows, &fewer, &other.0), Vec::<String>::new());
         let found = compare(&rows, &fewer, &done.0);
-        assert!(found.len() == 1 && found[0].starts_with("GET /acc/mine:"), "{found:?}");
+        assert!(
+            found.len() == 1 && found[0].starts_with("GET /acc/mine:"),
+            "{found:?}"
+        );
         // A route without a row: never. The method counts.
         for new in ["GET /acc/new", "DELETE /acc/mine"] {
             let mut more = all.clone();

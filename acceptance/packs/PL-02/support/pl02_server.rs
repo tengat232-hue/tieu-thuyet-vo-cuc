@@ -37,7 +37,8 @@ pub fn repo_root() -> PathBuf {
 }
 
 /// DOMAIN section 4, written out.
-const READER: &str = "library.manage comment.create rating.create report.create author.profile.create";
+const READER: &str =
+    "library.manage comment.create rating.create report.create author.profile.create";
 const AUTHOR: &str = "story.create story.manage.own chapter.manage.own media.upload \
      comment.hide.own_story comment.reply.as_author";
 const MODERATION: &str = "moderation.queue.view story.review chapter.review story.hide.any \
@@ -165,7 +166,11 @@ impl Person {
         }
         Some(Actor::User {
             id: UserId::new(),
-            roles: self.roles.iter().map(|r| RoleKey((*r).to_owned())).collect(),
+            roles: self
+                .roles
+                .iter()
+                .map(|r| RoleKey((*r).to_owned()))
+                .collect(),
             capabilities: self
                 .capabilities
                 .iter()
@@ -260,6 +265,10 @@ impl App {
         }
     }
 
+    pub fn now(&self) -> Timestamp {
+        self.state.clock.now()
+    }
+
     pub async fn send(&self, request: Request<Body>) -> Answer {
         answer(self.router.clone(), request).await
     }
@@ -290,7 +299,11 @@ impl Answer {
 
     /// An error has the envelope of API section 1 and the number of the request.
     pub fn assert_envelope(&self, what: &str) {
-        assert!(self.body["error"]["message"].is_string(), "{what}: {}", self.body);
+        assert!(
+            self.body["error"]["message"].is_string(),
+            "{what}: {}",
+            self.body
+        );
         assert_eq!(
             self.body["error"]["requestId"].as_str(),
             self.header("x-request-id"),
