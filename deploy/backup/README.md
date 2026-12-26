@@ -524,7 +524,15 @@ For the day when the server is gone, or when somebody has deleted something by m
 
 10. When everything is right, delete the database that was replaced. The last lines of `restore.sh` show the command.
 
-**The way back:** as long as step 10 is not done, the replaced database is in the volume, in the folder `replaced-<time>`. Stop the containers, and exchange the folders `data` in it and `18/docker`.
+**The way back:** as long as step 10 is not done, the replaced database is still there. Put the time from the message in place of `<time>`. The restored database then lies in the folder `undone`:
+
+```sh
+~/vocuc/bin/vdocker stop vocuc-web-1 vocuc-worker-1 vocuc-api-1 vocuc-postgres-1
+image="$(~/vocuc/bin/vdocker inspect -f '{{.Config.Image}}' vocuc-postgres-1)"
+~/vocuc/bin/vdocker run --rm --network none --user 999:999 --volumes-from vocuc-postgres-1 --entrypoint sh "$image" -c \
+  'cd /var/lib/postgresql && test -d replaced-<time>/data && mkdir undone && mv 18/docker undone/data && mv replaced-<time>/data 18/docker'
+~/vocuc/bin/vdocker start vocuc-postgres-1
+```
 
 ### Accounts that exist again
 
