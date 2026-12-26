@@ -710,17 +710,14 @@ mod body {
     /// How long a request may take. The time of tokio stands still while something runs.
     async fn times(app: &App) {
         tokio::time::pause();
-        let begin = tokio::time::Instant::now();
-        let mut held = Vec::new();
         for (method, path, seconds) in [
             ("POST", "/acc/new", 10),
             ("PATCH", "/studio/chapters/7", 10),
             ("POST", "/media", 30),
             ("POST", "/studio/stories/7/import", 60),
         ] {
-            held.push((path, seconds, Held::begin(app, method, path).await));
-        }
-        for (path, seconds, one) in held {
+            let begin = tokio::time::Instant::now();
+            let one = Held::begin(app, method, path).await;
             let limit = Duration::from_secs(seconds);
             tokio::time::sleep_until(begin + limit - Duration::from_millis(500)).await;
             assert!(!one.request.is_finished(), "{path}: cut off too early");
