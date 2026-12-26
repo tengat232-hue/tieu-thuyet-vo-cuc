@@ -156,7 +156,7 @@ start_pitr() {  # start_pitr COMMAND: folders, lock, traps, key
 # shellcheck disable=SC2016  # runs in the container
 READ_BACK='set -euo pipefail; { { tee /dev/fd/3 | wc -c | sed "s/^ */bytes /" >&4; } 3>&1 | zstd -dqc | '
 encrypt() {  # encrypt WHAT READER COMMAND...: the output of COMMAND in the container goes to PARTIAL; READ is what READER said
-  local what="$1" reader="$2" count
+  local what="$1" reader="$2" count pieces
   shift 2
   READ="$(
     {
@@ -168,9 +168,9 @@ encrypt() {  # encrypt WHAT READER COMMAND...: the output of COMMAND in the cont
     } 4>&1
   )" || return 1
   [[ "$READ" =~ bytes\ ([1-9][0-9]*) ]] || { log "$what: nothing was read back"; return 1; }
-  count="${BASH_REMATCH[1]}"
+  count="${BASH_REMATCH[1]}"; pieces=$(((count + 65535) / 65536))
   [ "$(head -c 21 "$PARTIAL")" = age-encryption.org/v1 ] || { log "$what: the result is not an encrypted file"; return 1; }
-  [ "$(stat -c %s "$PARTIAL")" -gt $((count + 16 + (count + 65535) / 65536 * 16)) ] || { log "$what: the encrypted file is too short"; return 1; }
+  [ "$(stat -c %s "$PARTIAL")" -gt $((count + 16 + 16 * pieces)) ] || { log "$what: the encrypted file is too short"; return 1; }
 }
 keep() {  # keep NAME SHA256: PARTIAL becomes the file NAME, and never replaces one; SHA256 is that of the readable file
   local note="$SUMS/.new-$COMMAND" sum
@@ -261,6 +261,7 @@ wal() {
       rm -f -- "${PARTIAL:?}"
     fi
   done
+  # shellcheck disable=SC2016  # runs in the container
   if [ "${#finished[@]}" -gt 0 ]; then   # only what is encrypted, checked and synced, or what no restore needs
     printf '%s\0' "${finished[@]}" | "$VDOCKER" exec -i "$PG" bash -c 'cd "$0" && xargs -0 rm -f --' "$ARCHIVE" \
       || { log "wal: the readable copies of the encrypted files cannot be deleted"; code=1; }

@@ -172,9 +172,10 @@ began() {  # began TIMELINE -> BEGAN: the time of its first change, so of the re
     # shellcheck disable=SC2016  # runs in the container
     open_file "$name" | tool bash -c 'zstd -dqc > "$0"' "$WORK/look/$segment" || die "$name cannot be used"
     [ "$switch" -ge $((number * SEGMENT_BYTES)) ] || switch=$((number * SEGMENT_BYTES))
-    # It ends with an error where the file has no more records; what counts is what it found before.
-    said="$(tool env TZ=UTC pg_waldump -p "$WORK/look" -t "$1" -s "$(printf '%X/%X' $((switch / 4294967296)) $((switch % 4294967296)))" -r Transaction "$segment" < /dev/null 2> /dev/null)" \
-      || said="$said"
+    # pg_waldump ends with an error where the file has no more records; what counts is what it found before.
+    # shellcheck disable=SC2016  # runs in the container
+    said="$(tool bash -c 'TZ=UTC pg_waldump "$@" 2> /dev/null; exit 0' - -p "$WORK/look" -t "$1" -r Transaction \
+      -s "$(printf '%X/%X' $((switch / 4294967296)) $((switch % 4294967296)))" "$segment" < /dev/null)" || die "$name cannot be used"
     if [[ "$said" =~ COMMIT\ ([0-9]{4})-([0-9]{2})-([0-9]{2})\ ([0-9]{2}):([0-9]{2}):([0-9]{2}) ]]; then
       BEGAN="${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}T${BASH_REMATCH[4]}${BASH_REMATCH[5]}${BASH_REMATCH[6]}Z"
       return 0
@@ -297,7 +298,6 @@ recover() {  # recover SETTING...: starts it, and waits until everything is repl
   JOB=$!
   until tool pg_isready -q -h /tmp -U postgres < /dev/null 2> /dev/null; do
     if ! kill -0 "$JOB" 2> /dev/null; then
-      wait "$JOB" || JOB=""
       JOB=""; return 1
     fi
     [ $((SECONDS - start)) -lt "$RECOVERY_LIMIT" ] || { say "it takes too long"; return 1; }
