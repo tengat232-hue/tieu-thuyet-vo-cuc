@@ -1,0 +1,24 @@
+{
+  "module": "OP-01",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "network.web_cannot_reach_db.sh", "dest": "scripts/tests/network.web_cannot_reach_db.sh" },
+    { "src": "restore.full_cycle.sh", "dest": "scripts/tests/restore.full_cycle.sh" },
+    { "src": "before/compose.yml", "dest": "scripts/tests/before-op-01/compose.yml" },
+    { "src": "before/postgres/postgresql.conf", "dest": "scripts/tests/before-op-01/postgres/postgresql.conf" },
+    { "src": "before/postgres/init/01-roles.sql", "dest": "scripts/tests/before-op-01/postgres/init/01-roles.sql" },
+    { "src": "restore-test.yml", "dest": ".github/workflows/restore-test.yml" }
+  ],
+  "suites": [
+    { "runner": "script", "script": "scripts/tests/network.web_cannot_reach_db.sh" },
+    { "runner": "script", "script": "scripts/tests/restore.full_cycle.sh" }
+  ],
+  "tests": ["network.web_cannot_reach_db", "restore.full_cycle"],
+  "coder_must_add": [
+    "deploy/compose.yml: network data; deploy/postgres/postgresql.conf: archiving",
+    "deploy/backup/{vocuc-backup.sh: base, wal, wal-status, list-wal; vocuc-fetch.sh: wal; restore.sh; install.sh; README.md} and the units vocuc-backup-base, vocuc-backup-wal, vocuc-fetch-wal",
+    ".github/workflows/restore-test.yml: not written by the coder; python3 scripts/acceptance/packs.py install OP-01 brings it"
+  ],
+  "allowed_protected_paths": []
+}
