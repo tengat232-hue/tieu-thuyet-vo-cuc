@@ -110,10 +110,14 @@ impl Config {
             .iter()
             .filter_map(|name| std::env::var(name).ok().map(|v| ((*name).to_owned(), v)))
             .collect();
-        // Settings that belong together are checked together here, not in
-        // `from_map`: tests build a `Config` with half a group on purpose
-        // (PL-01, issue #268). A problem names the missing variable only.
-        let mut pair_problems = Vec::new();
+        Self::from_map_with_pairs(&map)
+    }
+
+    /// `from_map`, plus the groups of settings that belong together: all or
+    /// none (PL-01, issue #268). A problem names the missing variable only.
+    fn from_map_with_pairs(map: &HashMap<String, String>) -> Result<Self, ConfigError> {
+        let set = |name: &str| map.get(name).is_some_and(|v| !v.is_empty());
+        let mut problems = Vec::new();
         for group in [
             &[
                 "VOCUC_REVALIDATE_URL",
@@ -123,20 +127,17 @@ impl Config {
             &["VOCUC_SMTP_URL", "VOCUC_MAIL_FROM"][..],
             &["VOCUC_TELEGRAM_TOKEN", "VOCUC_TELEGRAM_CHAT"][..],
         ] {
-            let set = |name: &str| map.get(name).is_some_and(|v| !v.is_empty());
             if group.iter().any(|name| set(name)) {
                 for name in group.iter().filter(|name| !set(name)) {
-                    pair_problems.push(format!("{name}: is required with the rest of its group"));
+                    problems.push(format!("{name}: is required with the rest of its group"));
                 }
             }
         }
-        match (Self::from_map(&map), pair_problems.is_empty()) {
-            (result, true) => result,
-            (Ok(_), false) => Err(ConfigError {
-                problems: pair_problems,
-            }),
-            (Err(mut error), false) => {
-                error.problems.extend(pair_problems);
+        match Self::from_map(map) {
+            Ok(config) if problems.is_empty() => Ok(config),
+            Ok(_) => Err(ConfigError { problems }),
+            Err(mut error) => {
+                error.problems.extend(problems);
                 Err(error)
             }
         }
@@ -577,6 +578,75 @@ mod tests {
             assert_eq!(error.problems.len(), 1, "{bad}");
             assert!(error.problems[0].starts_with("VOCUC_COOKIE_KEY: "));
         }
+    }
+
+    #[test]
+    fn pairs_are_all_or_none() {
+        // None of a group, and every whole group, are fine.
+        assert!(Config::from_map_with_pairs(&map(&[])).is_ok());
+        assert!(
+            Config::from_map_with_pairs(&map(&[
+                ("VOCUC_REVALIDATE_URL", "http://web:3000/api/revalidate"),
+                ("VOCUC_REVALIDATE_SECRET", "secret"),
+                ("VOCUC_WARM_BASE_URL", "http://web:3000"),
+                ("VOCUC_SMTP_URL", "smtps://mail.example:465"),
+                ("VOCUC_MAIL_FROM", "from@mail.example"),
+                ("VOCUC_TELEGRAM_TOKEN", "123:token"),
+                ("VOCUC_TELEGRAM_CHAT", "-10042"),
+            ]))
+            .is_ok()
+        );
+        // Half a group names every missing half, and no value.
+        let error = Config::from_map_with_pairs(&map(&[(
+            "VOCUC_REVALIDATE_URL",
+            "http://web:3000/api/revalidate",
+        )]))
+        .unwrap_err();
+        assert_eq!(error.problems.len(), 2);
+        assert!(error.problems[0].starts_with("VOCUC_REVALIDATE_SECRET: "));
+        assert!(error.problems[1].starts_with("VOCUC_WARM_BASE_URL: "));
+        for (set, missing) in [
+            (
+                ("VOCUC_SMTP_URL", "smtps://mail.example:465"),
+                "VOCUC_MAIL_FROM",
+            ),
+            (("VOCUC_MAIL_FROM", "from@mail.example"), "VOCUC_SMTP_URL"),
+            (("VOCUC_TELEGRAM_TOKEN", "123:token"), "VOCUC_TELEGRAM_CHAT"),
+            (("VOCUC_TELEGRAM_CHAT", "-10042"), "VOCUC_TELEGRAM_TOKEN"),
+        ] {
+            let error = Config::from_map_with_pairs(&map(&[set])).unwrap_err();
+            assert_eq!(error.problems.len(), 1, "{set:?}");
+            assert!(error.problems[0].starts_with(&format!("{missing}: ")));
+            assert!(!error.problems[0].contains(set.1));
+        }
+        // An empty value counts as unset, on either side.
+        assert!(
+            Config::from_map_with_pairs(&map(&[("VOCUC_SMTP_URL", ""), ("VOCUC_MAIL_FROM", ""),]))
+                .is_ok()
+        );
+        let error = Config::from_map_with_pairs(&map(&[
+            ("VOCUC_SMTP_URL", "smtps://mail.example:465"),
+            ("VOCUC_MAIL_FROM", ""),
+        ]))
+        .unwrap_err();
+        assert_eq!(error.problems.len(), 1);
+        // Pair problems join the other problems instead of replacing them.
+        let mut bad = map(&[("VOCUC_SMTP_URL", "smtps://mail.example:465")]);
+        bad.insert("VOCUC_PUBLIC_ORIGIN".to_owned(), "not a url".to_owned());
+        let error = Config::from_map_with_pairs(&bad).unwrap_err();
+        assert_eq!(error.problems.len(), 2);
+        assert!(
+            error
+                .problems
+                .iter()
+                .any(|p| p.starts_with("VOCUC_MAIL_FROM: "))
+        );
+        assert!(
+            error
+                .problems
+                .iter()
+                .any(|p| p.starts_with("VOCUC_PUBLIC_ORIGIN: "))
+        );
     }
 
     #[test]

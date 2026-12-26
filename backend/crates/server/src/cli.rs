@@ -232,10 +232,11 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") if args[2..] == ["--release"] => {
-            report(check(true).await.context("check failed"))
-        }
-        Some("check") => report(check(false).await.context("check failed")),
+        Some("check") => report(
+            check(args[2..] == ["--release"])
+                .await
+                .context("check failed"),
+        ),
         Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
@@ -600,6 +601,50 @@ mod tests {
         let refused = read_text(&mut more).expect_err("one byte more is too much");
         assert_eq!(refused.to_string(), "the text is larger than 4 MiB");
         assert_eq!(more.position(), limit as u64 + 1, "the rest is not read");
+    }
+
+    #[test]
+    fn release_check_names_every_missing_setting() {
+        use std::collections::HashMap;
+        let config = |extra: &[(&str, &str)]| {
+            let mut map: HashMap<String, String> = extra
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect();
+            map.insert(
+                "VOCUC_DATABASE_URL".to_owned(),
+                "postgres://app:pw@127.0.0.1:5432/vocuc".to_owned(),
+            );
+            map.insert(
+                "VOCUC_PUBLIC_ORIGIN".to_owned(),
+                "https://example.com".to_owned(),
+            );
+            Config::from_map(&map).unwrap()
+        };
+        assert_eq!(
+            missing_release_settings(&config(&[])),
+            [
+                "VOCUC_SMTP_URL",
+                "VOCUC_MAIL_FROM",
+                "VOCUC_TURNSTILE_SECRET",
+                "VOCUC_COOKIE_KEY",
+                "VOCUC_MFA_KEY",
+                "VOCUC_MEDIA_DIR",
+            ]
+        );
+        let key = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+        let full = config(&[
+            ("VOCUC_SMTP_URL", "smtps://mail.example:465"),
+            ("VOCUC_MAIL_FROM", "from@mail.example"),
+            ("VOCUC_TURNSTILE_SECRET", "secret"),
+            ("VOCUC_COOKIE_KEY", key),
+            ("VOCUC_MFA_KEY", key),
+            ("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media"),
+        ]);
+        assert_eq!(missing_release_settings(&full), Vec::<&str>::new());
+        let partial = config(&[("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media")]);
+        assert_eq!(missing_release_settings(&partial).len(), 5);
+        assert!(!missing_release_settings(&partial).contains(&"VOCUC_MEDIA_DIR"));
     }
 
     #[test]
