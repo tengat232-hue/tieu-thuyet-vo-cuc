@@ -1,0 +1,61 @@
+{
+  "module": "PL-03",
+  "critical": true,
+  "written_by": "Claude (test author)",
+  "files": [
+    {
+      "src": "support/pl03.rs",
+      "dest": "backend/crates/platform/tests/support/pl03.rs"
+    },
+    {
+      "src": "acceptance_pl_03_mailer.rs",
+      "dest": "backend/crates/platform/tests/acceptance_pl_03_mailer.rs"
+    },
+    {
+      "src": "acceptance_pl_03_captcha.rs",
+      "dest": "backend/crates/platform/tests/acceptance_pl_03_captcha.rs"
+    },
+    {
+      "src": "acceptance_pl_03_store.rs",
+      "dest": "backend/crates/platform/tests/acceptance_pl_03_store.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_pl_03_mailer"
+    },
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_pl_03_captcha"
+    },
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_pl_03_store"
+    }
+  ],
+  "tests": [
+    "mailer::vietnamese_roundtrip",
+    "captcha::fails_closed",
+    "store::key_validation",
+    "store::atomic_write_under_kill"
+  ],
+  "coder_must_add": [
+    "rustix with its feature fs in the dependencies of platform: the test of the store reads the free space with it"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/platform/src/ports/mod.rs": [
+      "assert_eq!(store.list(\"covers/\").await.unwrap(), vec![cover.clone()]);",
+      "assert_eq!(cover.as_str(), \"covers/x.jpg\");",
+      "assert_eq!(cover.to_string(), \"covers/x.jpg\");"
+    ],
+    "backend/crates/platform/src/state.rs": [
+      "assert!(matches!(",
+      "assert!(matches!("
+    ]
+  }
+}
