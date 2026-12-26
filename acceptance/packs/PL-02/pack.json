@@ -1,0 +1,61 @@
+{
+  "module": "PL-02",
+  "critical": true,
+  "written_by": "Claude (test author)",
+  "files": [
+    {
+      "src": "support/pl02_db.rs",
+      "dest": "backend/crates/platform/tests/support/pl02_db.rs"
+    },
+    {
+      "src": "support/pl02_server.rs",
+      "dest": "backend/crates/server/tests/support/pl02_server.rs"
+    },
+    {
+      "src": "acceptance_pl_02.rs",
+      "dest": "backend/crates/platform/tests/acceptance_pl_02.rs"
+    },
+    {
+      "src": "acceptance_pl_02_access.rs",
+      "dest": "backend/crates/server/tests/acceptance_pl_02_access.rs"
+    },
+    {
+      "src": "acceptance_pl_02_http.rs",
+      "dest": "backend/crates/server/tests/acceptance_pl_02_http.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_pl_02"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_pl_02_access"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_pl_02_http"
+    }
+  ],
+  "tests": [
+    "ratelimit::gcra_equals_token_bucket",
+    "ratelimit::memory_bounded",
+    "ratelimit::every_route_is_limited",
+    "cache::late_loader_cannot_resurrect",
+    "once::repeat_has_no_effect",
+    "idempotency::concurrent_twins_one_effect",
+    "access::matrix",
+    "access::no_middleware_means_guest",
+    "access::every_route_has_a_row",
+    "csrf::table",
+    "body::limits_per_class"
+  ],
+  "coder_must_add": [
+    "the feature test-util of tokio in the dev-dependencies of server"
+  ],
+  "allowed_protected_paths": []
+}
