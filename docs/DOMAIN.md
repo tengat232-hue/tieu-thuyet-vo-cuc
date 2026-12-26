@@ -55,6 +55,7 @@ any state ──delete──▶ deleted (soft, 30 days) ──purge job──▶
 ```
 - Pre-review follows the admin setting `moderation.prereview` (ADR-031): `untrusted` (default) — authors without an approved story wait for review, **trusted authors** (at least one approved story, no active sanction) go straight to `approved`; `all` — every new story waits; `none` — no pre-review, post-moderation by reports.
 - Rejection returns the story to the author as `rejected` with the reason shown in Studio.
+- `hide` works in every state except `deleted`; `restore` returns to the state before. The full table: `work/specs/CT-02.md`.
 - A story is **publicly visible** only when `approved` **and** it has at least one published chapter.
 - Separate field `progress`: `ongoing` · `completed` · `hiatus` (author-controlled).
 
