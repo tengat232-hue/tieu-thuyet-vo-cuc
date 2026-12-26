@@ -1,0 +1,31 @@
+{
+  "module": "CN-01",
+  "critical": true,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "cn01_support.rs", "dest": "backend/crates/modules/governance/tests/support/cn01_support.rs" },
+    { "src": "acceptance_cn_01_text.rs", "dest": "backend/crates/kernel/tests/acceptance_cn_01_text.rs" },
+    { "src": "acceptance_cn_01_audit.rs", "dest": "backend/crates/modules/governance/tests/acceptance_cn_01_audit.rs" },
+    { "src": "acceptance_cn_01_roles.rs", "dest": "backend/crates/modules/identity/tests/acceptance_cn_01_roles.rs" },
+    { "src": "acceptance_cn_01_attach.rs", "dest": "backend/crates/modules/media/tests/acceptance_cn_01_attach.rs" },
+    { "src": "acceptance_cn_01_routes.rs", "dest": "backend/crates/server/tests/acceptance_cn_01_routes.rs" }
+  ],
+  "suites": [
+    { "runner": "cargo", "package": "kernel", "test_target": "acceptance_cn_01_text" },
+    { "runner": "cargo", "package": "governance", "test_target": "acceptance_cn_01_audit" },
+    { "runner": "cargo", "package": "identity", "test_target": "acceptance_cn_01_roles" },
+    { "runner": "cargo", "package": "media", "test_target": "acceptance_cn_01_attach" },
+    { "runner": "cargo", "package": "server", "test_target": "acceptance_cn_01_routes" }
+  ],
+  "tests": [
+    "text::lookalike_names",
+    "audit::append_only",
+    "roles::seed_equals_domain_table",
+    "attach::only_own",
+    "openapi::all_routes_declared"
+  ],
+  "coder_must_add": [
+    "dev-dependencies of governance, identity and media: platform with the feature testing, serde_json, sqlx, tokio, tracing, url, uuid; of kernel: unicode-normalization"
+  ],
+  "allowed_protected_paths": []
+}
