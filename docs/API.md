@@ -37,7 +37,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 
 ## 2. Endpoints
 
-`A` = writes an audit log entry.
+`A` = writes an audit log entry. **R2** = Release 2: the route is not declared in Release 1. For Release 1 the exact bodies and answers are the tables of `work/specs/CN-01.md`, `CN-02.md` and `CN-03.md`; where a note below says something else, they win.
 
 ### identity
 | Method & path | Access | Rate | Cache | Notes |
@@ -56,7 +56,7 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `GET /me` | session | read | priv | profile, roles, capabilities, flags relevant to UI |
 | `PATCH /me` | session | write | priv | display name, bio, avatar media id |
 | `POST /me/password` | session | auth | priv | revokes other sessions |
-| `GET /me/sessions` · `DELETE /me/sessions/{id}` · `DELETE /me/sessions` | session | write | priv | list, revoke one, revoke all others |
+| **R2** `GET /me/sessions` · `DELETE /me/sessions/{id}` · `DELETE /me/sessions` | session | write | priv | list, revoke one, revoke all others |
 | `POST /me/2fa/setup` · `POST /me/2fa/enable` · `POST /me/2fa/disable` | verified, 2fa for disable | auth | priv | password for setup and disable; TOTP; recovery codes shown once |
 | `DELETE /me` | session, 2fa | auth | priv | account deletion (DOMAIN §3.1) |
 
@@ -81,8 +81,10 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `GET /studio/stories/{id}/chapters` · `POST /studio/stories/{id}/chapters` | cap:chapter.manage.own, own | studio | priv | |
 | `PUT /studio/stories/{id}/chapters/order` | cap:chapter.manage.own, own | studio | priv | drafts only |
 | `GET /studio/chapters/{id}` · `PATCH /studio/chapters/{id}` | cap:chapter.manage.own, own | studio | priv | autosave; block document validated; ETag |
-| `POST /studio/chapters/{id}/publish` | cap:chapter.manage.own, own | studio | priv | `{at?}` now or scheduled (Vietnam time in UI, UTC here); goes to review instead when `moderation.prereview` requires it (ADR-031) |
-| `POST /studio/chapters/{id}/unschedule` · `DELETE /studio/chapters/{id}` | cap:chapter.manage.own, own | studio | priv | |
+| `POST /studio/chapters/{id}/publish` | cap:chapter.manage.own, own | studio | priv | now; `{at?}` for a scheduled time is **R2**. Review is per story, never per chapter |
+| **R2** `POST /studio/chapters/{id}/unschedule` | cap:chapter.manage.own, own | studio | priv | |
+| `DELETE /studio/chapters/{id}` | cap:chapter.manage.own, own | studio | priv | |
+| `POST /studio/stories/{id}/import` · `GET /studio/imports/{importId}` · `GET /studio/stories/{id}/export` | cap:chapter.manage.own, own | studio | priv | MD-02 |
 | `GET /studio/stats` | cap:story.create | studio | priv | `?storyId&range=7d\|30d\|90d` |
 | `GET /studio/comments` | cap:story.create | studio | priv | new comments on own stories; replies use `POST /comments` (author badge set by server) |
 | `PUT /studio/stories/{id}/milestones` | cap:story.manage.own, own | studio | priv | full list `[{chapterId, title}]` ≤ 50, published chapters only |
@@ -111,15 +113,16 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `GET /chapters/{id}/comments` | public | read | pub-30 | `?paragraphId=` for paragraph threads |
 | `GET /chapters/{id}/comment-counts` | public | read | pub-30 | map paragraphId → count (shared, cacheable) |
 | `GET /comments/{id}/replies` | public | read | pub-30 | |
-| `POST /comments` | verified, cap:comment.create | write | priv | `{storyId, chapterId?, paragraphId?, parentId?, body, isSpoiler}` |
+| `POST /comments` | verified, cap:comment.create | write | priv | `{storyId, chapterId?, paragraphId?, parentId?, body}`; `isSpoiler` is **R2** |
 | `PATCH /comments/{id}` | session, own | write | priv | within 15 min |
 | `DELETE /comments/{id}` | session, own **or** cap:comment.hide.any | write | priv | A when not own |
 | `POST /comments/{id}/hide` · `/restore` | cap:comment.hide.own_story (own story) or cap:comment.hide.any | write | priv | A |
-| `PUT /comments/{id}/like` · `DELETE /comments/{id}/like` | verified | write | priv | idempotent |
-| `GET /stories/{slug}/reviews` | public | read | pub-60 | |
-| `PUT /stories/{id}/rating` · `DELETE /stories/{id}/rating` | verified, cap:rating.create | write | priv | review text requires ≥ 3 chapters read |
+| **R2** `PUT /comments/{id}/like` · `DELETE /comments/{id}/like` | verified | write | priv | idempotent |
+| **R2** `GET /stories/{slug}/reviews` | public | read | pub-60 | |
+| `PUT /stories/{id}/rating` · `DELETE /stories/{id}/rating` | verified, cap:rating.create | write | priv | score only; review texts are **R2** |
 | `PUT /stories/{id}/follow` · `DELETE /stories/{id}/follow` | session | write | priv | |
 | `PUT /authors/{id}/follow` · `DELETE /authors/{id}/follow` | session | write | priv | |
+| `GET /authors/{id}/follow` | session | read | priv | own follow state for the author page |
 | `POST /reports` | verified, cap:report.create | write | priv | `{targetType, targetId, reason, details}` → attaches to case |
 
 ### stats
@@ -133,18 +136,18 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 |---|---|---|---|---|
 | `GET /search` | public | read | pub-30 | `?q&genre&progress&sort&cursor`; trigram fallback returns `didYouMean` |
 | `GET /search/suggest` | public | read | pub-30 | top 8 stories + authors, `q` ≥ 2 chars |
-| `GET /rankings/{kind}` | public | read | pub-60 | hot, weekly, monthly, all_time, top_rated, new; each entry has `movement` (+n / −n / new) |
+| `GET /rankings/{kind}` | public | read | pub-60 | hot, weekly, monthly, all_time, new (top_rated: **R2**); each entry has `movement` (+n / −n / new) |
 | `GET /stories/{slug}/thread` | public | read | pub-60 | "Mạch truyện": chapter count, milestones; personal progress comes from `story-state` |
 | `GET /announcement` | public | read | pub-60 | active banner or 204 |
 | `POST /takedown-requests` | public + Captcha | auth | priv | copyright form → moderation case `copyright` |
-| `GET /stories/{slug}/recommendations` | public | read | pub-60 | |
+| **R2** `GET /stories/{slug}/recommendations` | public | read | pub-60 | |
 
 ### notify
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
 | `GET /me/notifications` · `GET /me/notifications/unread-count` | session | read | priv | |
-| `POST /me/notifications/read` | session | write | priv | `{ids}` or `{all: true}` |
-| `GET /me/notification-prefs` · `PUT /me/notification-prefs` | session | write | priv | |
+| `POST /me/notifications/read` | session | write | priv | `{ids}` or `{upTo}` |
+| **R2** `GET /me/notification-prefs` · `PUT /me/notification-prefs` | session | write | priv | |
 
 ### moderation (staff)
 | Method & path | Access | Rate | Cache | Notes |
@@ -152,21 +155,22 @@ Status: DRAFT for owner approval. This is the endpoint catalogue for Phase 2. Th
 | `GET /mod/cases` | cap:moderation.queue.view, 2fa | staff | priv | `?kind&state&cursor` |
 | `GET /mod/cases/{id}` | cap:moderation.queue.view, 2fa | staff | priv | target preview, reports, author history |
 | `POST /mod/cases/{id}/claim` · `/release` | cap:moderation.queue.view, 2fa | staff | priv | 5-min soft lock |
-| `POST /mod/cases/{id}/decide` | capability matching the action, 2fa | staff | priv | `{action: approve\|reject\|hide\|restore\|dismiss\|suspend_user, reason, note}` — A |
+| `POST /mod/cases/{id}/decide` | capability matching the action, 2fa | staff | priv | `{token, contentVersion, action, reason?, note?}` — A |
 
 ### admin
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
 | `GET /admin/kpis` | cap:admin.dashboard.view, 2fa | staff | priv | readers online, reads today, new chapters today, pending cases; polled every 15 s (ADR-032) |
 | `GET /admin/reads-24h` · `GET /admin/activity?after=` | cap:admin.dashboard.view, 2fa | staff | priv | chart series; activity feed from audit + domain events |
+| `GET /admin/unusual` | cap:admin.dashboard.view, 2fa | staff | priv | ALGORITHMS-R1 §9 |
 | `PUT /admin/announcement` · `DELETE /admin/announcement` | cap:announcement.manage, 2fa | staff | priv | A |
 | `POST /admin/takedowns` | cap:content.takedown, 2fa | staff | priv | `{caseId, targetType, targetId, legalReason}` — A |
 | `GET /admin/users` · `GET /admin/users/{id}` | cap:user.suspend, 2fa | staff | priv | search by the start of the handle or by the complete e-mail address |
 | `POST /admin/users/{id}/sanctions` · `DELETE /admin/sanctions/{id}` | cap:user.suspend (≤ 30 days) / cap:user.ban, 2fa | staff | priv | A |
 | `PUT /admin/users/{id}/roles` | cap:user.roles.assign, 2fa | staff | priv | A; roles + staff bundles; never self, never the owner |
-| `GET /admin/roles` · `PUT /admin/roles/{key}` | cap:role.manage, 2fa | staff | priv | A; system roles' core capabilities read-only |
+| **R2** `GET /admin/roles` · `PUT /admin/roles/{key}` | cap:role.manage, 2fa | staff | priv | A; system roles' core capabilities read-only |
 | `GET /admin/settings` · `PUT /admin/settings/{key}` | cap:settings.manage, 2fa | staff | priv | A |
-| `POST /admin/rankings/preview` | cap:ranking.manage, 2fa | staff | priv | top 10 with proposed weights |
+| **R2** `POST /admin/rankings/preview` | cap:ranking.manage, 2fa | staff | priv | top 10 with proposed weights |
 | `GET /admin/flags` · `PUT /admin/flags/{key}` | cap:flags.manage, 2fa | staff | priv | A |
 | `GET /admin/audit` | cap:audit.view, 2fa | staff | priv | filters: actor, action, target, date; no bulk export |
 

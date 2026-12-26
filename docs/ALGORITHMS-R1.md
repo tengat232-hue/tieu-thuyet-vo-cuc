@@ -295,9 +295,11 @@ due = created + SLA(kind) / (1 + log₂(r)), where r is the number of different 
 
 | Kind | SLA |
 |---|---|
-| content involving minors, violence threats | 2 h |
-| story or chapter waiting for its first review, harassment | 12 h |
-| copyright, spam, other | 24 h |
+| `minors`, `violence` | 2 h |
+| a story that waits for its review, `harassment`, `hate`, `sexual` | 12 h |
+| `copyright`, `spam`, `other` | 24 h |
+
+With several reasons the shortest SLA counts, and r counts everybody. r is at least 1.
 
 - For one reviewer, this order minimises the largest delay (Jackson's rule), and no case waits forever: only cases created before its deadline can come first.
 - It is one indexed column. Nothing has to be recomputed as time passes.
