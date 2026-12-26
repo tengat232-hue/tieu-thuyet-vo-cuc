@@ -152,21 +152,37 @@ mod audit {
         change(&mut conn, 10).await;
         let mut tx = conn.begin().await.unwrap();
         change(&mut tx, 20).await;
-        record(&mut tx, entry(actor, "settings.changed", json!(10), json!(20)))
-            .await
-            .unwrap();
+        record(
+            &mut tx,
+            entry(actor, "settings.changed", json!(10), json!(20)),
+        )
+        .await
+        .unwrap();
         assert_eq!(state(&mut tx).await, (Some(json!(20)), 1));
         tx.rollback().await.unwrap();
         assert_eq!(state(&mut conn).await, (Some(json!(10)), 0));
         let mut tx = conn.begin().await.unwrap();
         change(&mut tx, 20).await;
-        record(&mut tx, entry(actor, "settings.changed", json!(10), json!(20)))
-            .await
-            .unwrap();
+        record(
+            &mut tx,
+            entry(actor, "settings.changed", json!(10), json!(20)),
+        )
+        .await
+        .unwrap();
         tx.commit().await.unwrap();
         assert_eq!(state(&mut conn).await, (Some(json!(20)), 1));
 
-        type Row = (Uuid, String, String, String, Value, Value, String, String, String);
+        type Row = (
+            Uuid,
+            String,
+            String,
+            String,
+            Value,
+            Value,
+            String,
+            String,
+            String,
+        );
         let row: Row = sqlx::query_as(
             "select actor_id, action, target_type, target_id::text, before, after, reason,
                     request_id::text, to_char(at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
@@ -203,9 +219,12 @@ mod audit {
             "title": "Mộc Lan @dung",
             "list": [{"to": "An <AN+x@Mail.Example.COM>"}, 7, null, true],
         });
-        record(&mut conn, entry(actor, "acc.person", person.clone(), json!([person])))
-            .await
-            .unwrap();
+        record(
+            &mut conn,
+            entry(actor, "acc.person", person.clone(), json!([person])),
+        )
+        .await
+        .unwrap();
         let kept: String = sqlx::query_scalar(
             "select before::text || after::text from governance.audit_log where action = 'acc.person'",
         )

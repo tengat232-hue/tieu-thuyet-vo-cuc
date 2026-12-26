@@ -7,7 +7,7 @@
 //! Needs `VOCUC_TEST_DATABASE_URL` with a role that may create roles and databases.
 #![allow(clippy::pedantic)]
 
-#[path = "../../governance/tests/support/cn01_support.rs"]
+#[path = "support/cn01_support.rs"]
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,7 +26,13 @@ const TABLE: &[(&[&str], &[&str])] = &[
             "report.create",
             "author.profile.create",
         ],
-        &["reader", "author", "staff-moderation", "staff-support", "admin"],
+        &[
+            "reader",
+            "author",
+            "staff-moderation",
+            "staff-support",
+            "admin",
+        ],
     ),
     (
         &[
@@ -130,11 +136,12 @@ mod roles {
         assert_eq!(named, known);
 
         // Equal in both directions: nothing missing, nothing extra.
-        let seeded: Vec<(String, bool)> =
-            sqlx::query_as("select key::text, is_system from identity.roles order by key::text collate \"C\"")
-                .fetch_all(&mut conn)
-                .await
-                .unwrap();
+        let seeded: Vec<(String, bool)> = sqlx::query_as(
+            "select key::text, is_system from identity.roles order by key::text collate \"C\"",
+        )
+        .fetch_all(&mut conn)
+        .await
+        .unwrap();
         let expected: Vec<(String, bool)> =
             ROLES.iter().map(|(k, s)| ((*k).to_owned(), *s)).collect();
         assert_eq!(seeded, expected);
@@ -211,10 +218,11 @@ mod roles {
             let code = error.as_database_error().and_then(|d| d.code());
             assert_eq!(code.as_deref(), Some("23505"), "{error}");
         }
-        let owners: Vec<UserId> = sqlx::query_scalar("select id from identity.users where is_owner")
-            .fetch_all(&mut conn)
-            .await
-            .unwrap();
+        let owners: Vec<UserId> =
+            sqlx::query_scalar("select id from identity.users where is_owner")
+                .fetch_all(&mut conn)
+                .await
+                .unwrap();
         assert_eq!(owners, [an]);
         drop(conn);
         db.drop().await;

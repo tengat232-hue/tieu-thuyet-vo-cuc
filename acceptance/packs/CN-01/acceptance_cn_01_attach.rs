@@ -7,7 +7,7 @@
 //! Needs `VOCUC_TEST_DATABASE_URL` with a role that may create roles and databases.
 #![allow(clippy::pedantic)]
 
-#[path = "../../governance/tests/support/cn01_support.rs"]
+#[path = "support/cn01_support.rs"]
 mod support;
 
 use kernel::{AppError, MediaId, StoryId, UserId};

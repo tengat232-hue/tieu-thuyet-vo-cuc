@@ -135,7 +135,9 @@ fn words(text: &str) -> BTreeSet<String> {
 fn resolve<'a>(doc: &'a Value, mut schema: &'a Value) -> &'a Value {
     for _ in 0..10 {
         if let Some(name) = schema["$ref"].as_str() {
-            let name = name.strip_prefix("#/components/schemas/").expect("a schema");
+            let name = name
+                .strip_prefix("#/components/schemas/")
+                .expect("a schema");
             schema = &doc["components"]["schemas"][name];
             assert!(schema.is_object(), "schema {name} is missing");
         } else if let Some(choice) = ["allOf", "oneOf", "anyOf"]
@@ -184,8 +186,10 @@ fn check_document(doc: &Value, route: &Route) {
         listed => {
             let schema = &body["application/json"]["schema"];
             let all: BTreeSet<String> = words(&listed.replace('?', ""));
-            let needed: BTreeSet<String> =
-                words(listed).into_iter().filter(|w| !w.ends_with('?')).collect();
+            let needed: BTreeSet<String> = words(listed)
+                .into_iter()
+                .filter(|w| !w.ends_with('?'))
+                .collect();
             assert_eq!(fields(doc, schema), all, "{name}: fields of the request");
             let required: BTreeSet<String> = resolve(doc, schema)["required"]
                 .as_array()
@@ -214,7 +218,10 @@ fn check_document(doc: &Value, route: &Route) {
         assert!(answer.is_null(), "{name} answers without a body: {answer}");
         return;
     }
-    let list = route.answer.strip_prefix('[').and_then(|a| a.strip_suffix(']'));
+    let list = route
+        .answer
+        .strip_prefix('[')
+        .and_then(|a| a.strip_suffix(']'));
     let item = if list.is_some() {
         &resolve(doc, answer)["items"]
     } else {
@@ -286,7 +293,9 @@ mod openapi {
         {
             let document = serde_json::to_value((part.openapi)()).unwrap();
             for (path, item) in document["paths"].as_object().into_iter().flatten() {
-                let methods = ["get", "put", "post", "delete", "patch", "head", "options", "trace"];
+                let methods = [
+                    "get", "put", "post", "delete", "patch", "head", "options", "trace",
+                ];
                 let own = methods.iter().filter(|m| item[**m].is_object());
                 declared
                     .entry(path.clone())
@@ -364,8 +373,10 @@ mod openapi {
         }
 
         // The question above can be answered with no: a wrong path and a wrong method.
-        for (method, path, status) in [("GET", "/api/v1/me/sessions", 404), ("PUT", "/api/v1/me", 405)]
-        {
+        for (method, path, status) in [
+            ("GET", "/api/v1/me/sessions", 404),
+            ("PUT", "/api/v1/me", 405),
+        ] {
             let request = Request::builder()
                 .method(method)
                 .uri(path)

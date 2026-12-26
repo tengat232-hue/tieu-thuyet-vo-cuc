@@ -30,11 +30,7 @@ const INVISIBLE: &[(u32, u32)] = &[
     (0xFFF9, 0xFFFB),
     (0xE0000, 0xE007F),
 ];
-const PRIVATE: &[(u32, u32)] = &[
-    (0xE000, 0xF8FF),
-    (0xF0000, 0xFFFFD),
-    (0x10_0000, 0x10_FFFD),
-];
+const PRIVATE: &[(u32, u32)] = &[(0xE000, 0xF8FF), (0xF0000, 0xFFFFD), (0x10_0000, 0x10_FFFD)];
 
 fn within(c: char, ranges: &[(u32, u32)]) -> bool {
     ranges
@@ -190,7 +186,10 @@ mod text {
         assert_eq!(clean_line(&apart, 1..=50).unwrap(), apart, "not in a row");
 
         // Line breaks: one form, only in a text.
-        assert_eq!(clean_text("a\r\nb\rc\n\nd", 1..=50).unwrap(), "a\nb\nc\n\nd");
+        assert_eq!(
+            clean_text("a\r\nb\rc\n\nd", 1..=50).unwrap(),
+            "a\nb\nc\n\nd"
+        );
         assert_eq!(clean_text("\r\n a \n", 1..=50).unwrap(), "a");
         for bad in ["a\nb", "a\rb", "a\tb"] {
             assert!(clean_line(bad, 1..=50).is_err(), "{bad:?}");
