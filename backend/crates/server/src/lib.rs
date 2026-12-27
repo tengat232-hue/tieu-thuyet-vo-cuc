@@ -2,6 +2,7 @@
 
 pub mod alerts;
 pub mod cli;
+pub mod demo_seed;
 pub mod error;
 pub mod heartbeat;
 pub mod http;
