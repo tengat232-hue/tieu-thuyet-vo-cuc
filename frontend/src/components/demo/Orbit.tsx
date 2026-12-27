@@ -3,11 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { DemoStory } from "../../demo/data";
-import { CoverArt } from "../domain/CoverArt";
+import { formatRating } from "../../lib/format";
+import { CoverArt, type StoryView } from "../domain/CoverArt";
 
 /** Homepage P "Vòng Vô Cực": covers orbit the infinity curve (lemniscate). */
-export function Orbit({ stories }: { stories: DemoStory[] }) {
+export function Orbit({ stories }: { stories: StoryView[] }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const orbRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [active, setActive] = useState(0);
@@ -94,7 +94,9 @@ export function Orbit({ stories }: { stories: DemoStory[] }) {
           <Image className="orbit-logo" src="/logo.png" alt="Logo Tiểu Thuyết Vô Cực" width={118} height={118} />
           <div className="orbit-title">{current.title}</div>
           <div className="orbit-sub">
-            {current.genre.toUpperCase()} · {current.author.toUpperCase()} · ★ {current.rating}
+            {[current.genre?.toUpperCase(), current.author.toUpperCase(), `★ ${formatRating(current.ratingAverage)}`]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
           <Link className="orbit-btn" href={`/truyen/${current.slug}`}>
             Đọc ngay ↗
@@ -121,9 +123,14 @@ export function Orbit({ stories }: { stories: DemoStory[] }) {
               state.current.hover = -1;
             }}
           >
-            <CoverArt story={s} />
+            {s.coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="cover-img orb-img" src={s.coverUrl} alt="" loading="lazy" />
+            ) : (
+              <CoverArt story={s} />
+            )}
             <div className="ct">
-              <small>{s.genre}</small>
+              <small>{s.genre ?? "Truyện"}</small>
               <h3>{s.title}</h3>
               <span>{s.author}</span>
             </div>

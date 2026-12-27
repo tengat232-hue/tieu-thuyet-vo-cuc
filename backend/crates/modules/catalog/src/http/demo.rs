@@ -80,6 +80,9 @@ pub struct CatalogStoryDto {
     pub published_chapter_count: i32,
     #[schema(value_type = Option<String>, format = DateTime)]
     pub last_chapter_at: Option<Timestamp>,
+    pub reads: i64,
+    pub rating_average: Option<f64>,
+    pub rating_count: i64,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -100,10 +103,13 @@ struct StoryRow {
     author: String,
     genre: Option<String>,
     genre_slug: Option<String>,
-    cover_media_id: Option<Uuid>,
+    cover_url: Option<String>,
     progress: String,
     published_chapter_count: i32,
     last_chapter_at: Option<OffsetDateTime>,
+    reads: i64,
+    rating_average: Option<f64>,
+    rating_count: i64,
 }
 
 impl From<StoryRow> for CatalogStoryDto {
@@ -116,18 +122,30 @@ impl From<StoryRow> for CatalogStoryDto {
             author: r.author,
             genre: r.genre,
             genre_slug: r.genre_slug,
-            cover_url: r.cover_media_id.map(|id| format!("/api/v1/covers/{id}")),
+            cover_url: r.cover_url,
             progress: r.progress,
             published_chapter_count: r.published_chapter_count,
             last_chapter_at: r.last_chapter_at.map(Timestamp::from_offset),
+            reads: r.reads,
+            rating_average: r.rating_average,
+            rating_count: r.rating_count,
         }
     }
 }
 
+// cover_url only for an uploaded cover (original_key set); the seed's
+// generated SVG leaves it null so the frontend draws the same cover art
+// as Home. Reads/rating are the same fields Home and the story page show.
 const STORY_SELECT: &str = "select s.id, s.slug::text as slug, s.title, s.synopsis, \
     a.pen_name::text as author, g.name as genre, g.slug as genre_slug, \
-    s.cover_media_id, s.progress::text as progress, s.published_chapter_count, \
-    s.last_chapter_at \
+    (select '/api/v1/covers/' || m.id::text from media.media m \
+     where m.id = s.cover_media_id and m.original_key is not null) as cover_url, \
+    s.progress::text as progress, s.published_chapter_count, s.last_chapter_at, \
+    (select coalesce(sum(reads), 0)::bigint from stats.story_stats_daily \
+     where story_id = s.id) as reads, \
+    (select avg(score)::float8 from community.ratings where story_id = s.id) \
+     as rating_average, \
+    (select count(*) from community.ratings where story_id = s.id) as rating_count \
     from catalog.stories s \
     join catalog.author_profiles a on a.user_id = s.author_id \
     left join catalog.story_genres sg on sg.story_id = s.id \
@@ -428,14 +446,16 @@ async fn studio_story(
         synopsis: String,
         genre_slug: Option<String>,
         genre: Option<String>,
-        cover_media_id: Option<Uuid>,
+        cover_url: Option<String>,
         review_state: String,
         progress: String,
         published_chapter_count: i32,
     }
     let row: Option<Row> = sqlx::query_as(
         "select s.id, s.slug::text as slug, s.title, s.synopsis, \
-         g.slug as genre_slug, g.name as genre, s.cover_media_id, \
+         g.slug as genre_slug, g.name as genre, \
+         (select '/api/v1/covers/' || m.id::text from media.media m \
+          where m.id = s.cover_media_id and m.original_key is not null) as cover_url, \
          s.review_state::text as review_state, s.progress::text as progress, \
          s.published_chapter_count \
          from catalog.stories s \
@@ -455,7 +475,7 @@ async fn studio_story(
         synopsis: r.synopsis,
         genre_slug: r.genre_slug,
         genre: r.genre,
-        cover_url: r.cover_media_id.map(|c| format!("/api/v1/covers/{c}")),
+        cover_url: r.cover_url,
         review_state: r.review_state,
         progress: r.progress,
         published_chapter_count: r.published_chapter_count,

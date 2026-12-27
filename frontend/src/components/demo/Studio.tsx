@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { demoStudio } from "../../demo/data";
 import {
   createChapter,
   createStory,
@@ -17,10 +16,12 @@ import {
   type StudioChapter,
   type StudioStory,
 } from "../../lib/api/studio";
-import { DemoMark } from "../domain/StoryCard";
+import { getComments, getCommunity, type Comment, type Community } from "../../lib/api/community";
+import { formatRating, relativeTime } from "../../lib/format";
+import { Cover } from "../domain/CoverArt";
 
 /** Author studio (0.9 step 4): real stories/chapters/cover via the API.
- * Stats + comments panels remain sample data, marked. */
+ * The side panels show the selected story's real numbers and comments. */
 export function Studio() {
   const [stories, setStories] = useState<StudioStory[]>([]);
   const [genres, setGenres] = useState<Genre[]>([]);
@@ -36,6 +37,8 @@ export function Studio() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [needLogin, setNeedLogin] = useState(false);
+  const [community, setCommunity] = useState<Community | null>(null);
+  const [comments, setComments] = useState<Comment[]>([]);
 
   const selected = stories.find((s) => s.id === selectedId) ?? null;
   const words = body.trim() ? body.trim().split(/\s+/).length : 0;
@@ -101,6 +104,21 @@ export function Studio() {
       }
     });
   }, [selectedId]);
+
+  const selectedSlug = stories.find((s) => s.id === selectedId)?.slug;
+  useEffect(() => {
+    if (!selectedSlug) return;
+    let alive = true;
+    void getCommunity(selectedSlug).then((r) => {
+      if (alive) setCommunity(r.ok ? r.data : null);
+    });
+    void getComments(selectedSlug).then((r) => {
+      if (alive) setComments(r.ok ? r.data.items : []);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [selectedSlug]);
 
   async function run(action: () => Promise<string | null>) {
     setBusy(true);
@@ -198,12 +216,17 @@ export function Studio() {
               aria-pressed={story.id === selectedId}
               onClick={() => pickStory(story)}
             >
-              {story.coverUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="cover-img" src={story.coverUrl} alt="" style={{ width: 54 }} />
-              ) : (
-                <span className="cover cover-fallback" style={{ width: 54, aspectRatio: "2/3" }} />
-              )}
+              <span style={{ width: 54, flex: "none" }}>
+                <Cover
+                  story={{
+                    slug: story.slug,
+                    title: story.title,
+                    author: "",
+                    genre: story.genre,
+                    coverUrl: story.coverUrl,
+                  }}
+                />
+              </span>
               <span>
                 <b>{story.title}</b>
                 <span>
@@ -298,9 +321,18 @@ export function Studio() {
                 </Link>
               )}
             </div>
-            {selected?.coverUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="cover-img" src={selected.coverUrl} alt={`Bìa ${selected.title}`} style={{ width: 140 }} />
+            {selected && (
+              <div style={{ width: 140 }}>
+                <Cover
+                  story={{
+                    slug: selected.slug,
+                    title: selected.title,
+                    author: "",
+                    genre: selected.genre,
+                    coverUrl: selected.coverUrl,
+                  }}
+                />
+              </div>
             )}
           </form>
 
@@ -374,28 +406,41 @@ export function Studio() {
 
         <aside>
           <div className="panel" style={{ marginBottom: 26 }}>
-            <h3>
-              Hôm nay <DemoMark />
-            </h3>
-            {demoStudio.today.map((s) => (
-              <div key={s.label} className="stat-row">
-                <span>{s.label}</span>
-                <span>
-                  <b>{s.value}</b> <span className="up">{s.delta}</span>
-                </span>
-              </div>
-            ))}
+            <h3>Tổng quan{selected ? ` · ${selected.title}` : ""}</h3>
+            {community ? (
+              <>
+                <div className="stat-row">
+                  <span>Lượt đọc</span>
+                  <b>{community.reads.toLocaleString("vi-VN")}</b>
+                </div>
+                <div className="stat-row">
+                  <span>Người theo dõi</span>
+                  <b>{community.followers.toLocaleString("vi-VN")}</b>
+                </div>
+                <div className="stat-row">
+                  <span>Bình luận</span>
+                  <b>{community.comments.toLocaleString("vi-VN")}</b>
+                </div>
+                <div className="stat-row">
+                  <span>Đánh giá</span>
+                  <b>
+                    ★ {formatRating(community.ratingAverage)} ({community.ratingCount})
+                  </b>
+                </div>
+              </>
+            ) : (
+              <p>Chưa có số liệu cho truyện này.</p>
+            )}
           </div>
           <div className="panel" style={{ marginBottom: 26 }}>
-            <h3>
-              Bình luận mới <DemoMark />
-            </h3>
-            {demoStudio.comments.map((c) => (
-              <div key={c.who} className="cmt-row">
-                <b>{c.who}</b> {c.text}
-                <span>{c.where}</span>
+            <h3>Bình luận mới</h3>
+            {comments.slice(0, 3).map((c) => (
+              <div key={c.id} className="cmt-row">
+                <b>{c.author}</b> {c.body}
+                <span>{relativeTime(c.createdAt)}</span>
               </div>
             ))}
+            {comments.length === 0 && <p>Chưa có bình luận nào.</p>}
           </div>
         </aside>
       </div>

@@ -20,7 +20,7 @@ const SAMPLE_STORY = {
     penName: "Tác giả",
   },
   progress: "ongoing",
-  publishedChapterCount: 1,
+  publishedChapterCount: 1, reads: 0, ratingAverage: null, ratingCount: 0,
   wordCount: 1200,
   lastChapterAt: "2026-12-22T00:00:00Z",
   chapters: [

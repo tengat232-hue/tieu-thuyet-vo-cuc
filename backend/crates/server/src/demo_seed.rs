@@ -402,6 +402,7 @@ pub async fn seed_demo() -> anyhow::Result<()> {
 
     let total_chapters = seed_stories(pool, author_id).await?;
     seed_reader_shelf(pool).await?;
+    seed_ratings(pool).await?;
     println!(
         "seeded demo data: {} stories, {total_chapters} chapters, 3 users (docgia/tacgia/quantri)",
         STORIES.len()
@@ -484,6 +485,27 @@ async fn seed_reader_shelf(pool: &sqlx::PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Every story rated by the demo reader and admin (4 or 5, varying by
+/// story), so no card shows an empty rating. The shelf's own 5s stay.
+async fn seed_ratings(pool: &sqlx::PgPool) -> anyhow::Result<()> {
+    for (index, (_, slug, _, _, _)) in STORIES.iter().enumerate() {
+        let base = if index % 3 == 0 { 5 } else { 4 };
+        for (handle, score) in [("docgia", base), ("quantri", 9 - base)] {
+            sqlx::query(
+                "insert into community.ratings (user_id, story_id, score) \
+                 select u.id, s.id, $3 from identity.users u, catalog.stories s \
+                 where u.handle = $1 and s.slug = $2 on conflict do nothing",
+            )
+            .bind(handle)
+            .bind(slug)
+            .bind(score)
+            .execute(pool)
+            .await?;
+        }
+    }
+    Ok(())
+}
+
 async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i32> {
     let mut total_chapters = 0;
     for (index, (title, slug, genre, chapters, colour)) in STORIES.iter().enumerate() {
@@ -519,11 +541,12 @@ async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i3
         .bind(i64::from(*chapters) * 120)
         .execute(pool)
         .await?;
-        // Invented read counts for the last 8 days so rankings and the
-        // admin numbers show something before the first real beacon.
+        // Invented read counts for the last 8 days so rankings, Home and
+        // the story page look alive before the first real beacon: a few
+        // thousand a day, tens of thousands in total per story.
         for day_ago in 0..8_i32 {
             let seed_no = i32::try_from(index).unwrap_or(0);
-            let reads = 40 + ((seed_no * 37 + day_ago * 13) % 160);
+            let reads = 2_400 + ((seed_no * 7_919 + day_ago * 1_049) % 9_600);
             sqlx::query(
                 "insert into stats.story_stats_daily (story_id, day, reads) \
                  values ($1, current_date - $2, $3)",

@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { Comments, RatingPanel } from "../../../../components/demo/Community";
 import { FollowButton } from "../../../../components/demo/FollowButton";
 import { StoryThread } from "../../../../components/demo/StoryThread";
-import { CoverArt } from "../../../../components/domain/CoverArt";
-import { DemoMark, StoryCard } from "../../../../components/domain/StoryCard";
-import { demoBySlug, demoChapters, demoStories } from "../../../../demo/data";
+import { CoverArt, type StoryView } from "../../../../components/domain/CoverArt";
+import { StoryCard } from "../../../../components/domain/StoryCard";
+import { getNewestStories } from "../../../../lib/data/home";
 import { getStory } from "../../../../lib/data/story";
+import { formatRating, formatReads, relativeTime } from "../../../../lib/format";
 
 type Props = { params: Promise<{ story: string }> };
 
@@ -17,38 +18,47 @@ export function generateStaticParams() {
 }
 
 /**
- * Story page = prototype story-detail.html. Title/author/synopsis/chapters
- * come from the real API when it answers; rating/reads/followers are sample
- * data (marked). A demo slug still renders from sample data when the API is
- * not seeded yet, so the screen can be shown; unknown slugs 404.
+ * Story page = prototype story-detail.html. Everything — genre, rating,
+ * reads, cover, chapters — comes from the real API, the same fields Home
+ * and the cards show; unknown slugs 404. Related stories are the API list
+ * filtered to this story's own genre, hidden when there are none.
  */
 async function load(params: Props["params"]) {
   const { story: slug } = await params;
-  const demo = demoBySlug.get(slug);
-  let api = null;
-  try {
-    api = await getStory(slug);
-  } catch (error) {
-    if (!demo) throw error; // real failures still surface for non-demo stories
-    api = null; // API down: sample data below for demo stories
-  }
-  if (!api && !demo) notFound();
-  const chapters = api
-    ? api.chapters.map((c) => ({ number: c.number, title: c.title }))
-    : Array.from({ length: demo!.chapters }, (_, i) => ({
-        number: i + 1,
-        title: i === 0 ? "Khởi đầu" : `Vòng xoay thứ ${i + 1}`,
-      }));
+  const api = await getStory(slug);
+  if (!api) notFound();
+  const related: { story: StoryView; chapters: number }[] = api.genreSlug
+    ? ((await getNewestStories()) ?? [])
+        .filter((s) => s.slug !== slug && s.genreSlug === api.genreSlug)
+        .slice(0, 4)
+        .map((s) => ({
+          story: {
+            slug: s.slug,
+            title: s.title,
+            author: s.author.penName,
+            genre: s.genre,
+            coverUrl: s.coverUrl,
+            ratingAverage: s.ratingAverage,
+            reads: s.reads,
+          },
+          chapters: s.publishedChapterCount,
+        }))
+    : [];
   return {
     slug,
-    demo,
-    title: api?.title ?? demo!.title,
-    author: api?.author.penName ?? demo!.author,
-    synopsis: (api?.synopsis ?? demo!.synopsis).replace(/^\[[^\]]+\]\s*/, ""),
-    chapterCount: api?.publishedChapterCount ?? demo!.chapters,
-    storyId: api?.id,
-    chapters,
-    fromApi: Boolean(api),
+    title: api.title,
+    author: api.author.penName,
+    synopsis: api.synopsis.replace(/^\[[^\]]+\]\s*/, ""),
+    chapterCount: api.publishedChapterCount,
+    storyId: api.id,
+    chapters: api.chapters.map((c) => ({ number: c.number, title: c.title })),
+    genre: api.genre,
+    genreSlug: api.genreSlug,
+    coverUrl: api.coverUrl,
+    reads: api.reads,
+    ratingAverage: api.ratingAverage,
+    updated: relativeTime(api.lastChapterAt),
+    related,
   };
 }
 
@@ -62,11 +72,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // No loading.tsx or <Suspense> above this: once streaming starts, a missing story answers 200.
 export default async function StoryPage({ params }: Props) {
-  const { slug, demo, title, author, synopsis, chapterCount, chapters, storyId } =
-    await load(params);
-  const coverStory = demo ?? demoStories[0];
-  const related = demoStories.filter((s) => s.slug !== slug && s.genre === demo?.genre);
-  const shownRelated = (related.length ? related : demoStories.filter((s) => s.slug !== slug)).slice(0, 4);
+  const {
+    slug, title, author, synopsis, chapterCount, chapters, storyId,
+    genre, genreSlug, coverUrl, reads, ratingAverage, updated, related,
+  } = await load(params);
   const last = chapters[chapters.length - 1];
 
   return (
@@ -74,33 +83,47 @@ export default async function StoryPage({ params }: Props) {
       <div className="wrap">
         <div className="crumb">
           <Link href="/">Trang chủ</Link> /{" "}
-          <Link href={`/the-loai?the-loai=${encodeURIComponent(demo?.genre ?? "")}`}>{demo?.genre ?? "Thể loại"}</Link>{" "}
+          {genre && genreSlug ? (
+            <Link href={`/the-loai?the-loai=${encodeURIComponent(genreSlug)}`}>{genre}</Link>
+          ) : (
+            "Thể loại"
+          )}{" "}
           / <b>{title}</b>
         </div>
         <div className="dhero">
           <div className="dcover">
-            <CoverArt story={coverStory} />
-            <div className="ct">
-              <small>{demo?.genre}</small>
-              <h3>{title}</h3>
-              <span>{author}</span>
-            </div>
+            {coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="cover-img dcover-img" src={coverUrl} alt={`Bìa ${title}`} />
+            ) : (
+              <>
+                <CoverArt story={{ slug }} />
+                <div className="ct">
+                  <small>{genre ?? "Truyện"}</small>
+                  <h3>{title}</h3>
+                  <span>{author}</span>
+                </div>
+              </>
+            )}
           </div>
           <div className="dinfo">
             <div className="genre">
-              {demo?.genre} · Đang ra · {chapterCount} chương
+              {[genre, "Đang ra", `${chapterCount} chương`].filter(Boolean).join(" · ")}
             </div>
             <h1>{title}</h1>
             <div className="author">
-              Tác giả <b>{author}</b> · Cập nhật {demo?.updated ?? "gần đây"} <DemoMark />
+              Tác giả <b>{author}</b> · Cập nhật {updated}
             </div>
             <div className="stats">
               <div>
-                <b>{demo?.reads ?? "—"}</b>
+                <b>{formatReads(reads)}</b>
                 <span>LƯỢT ĐỌC</span>
               </div>
               <div>
-                <b>★ {demo?.rating ?? "—"}</b>
+                <b>
+                  <span className="stat-star" aria-hidden="true">★</span>
+                  {formatRating(ratingAverage)}
+                </b>
                 <span>ĐÁNH GIÁ</span>
               </div>
               <div>
@@ -110,13 +133,13 @@ export default async function StoryPage({ params }: Props) {
             </div>
             <p className="synopsis">{synopsis}</p>
             {storyId && <RatingPanel slug={slug} />}
-            <div className="tags">
-              {(demo?.tags ?? []).map((t) => (
-                <Link key={t} className="tag" href={`/the-loai?the-loai=${encodeURIComponent(demo?.genre ?? "")}`}>
-                  {t}
+            {genre && genreSlug && (
+              <div className="tags">
+                <Link className="tag" href={`/the-loai?the-loai=${encodeURIComponent(genreSlug)}`}>
+                  {genre}
                 </Link>
-              ))}
-            </div>
+              </div>
+            )}
             <div className="actions">
               <Link className="btn-main" href={`/truyen/${slug}/chuong-1`}>
                 Đọc từ chương 1 ↗
@@ -164,22 +187,24 @@ export default async function StoryPage({ params }: Props) {
 
         {storyId && <Comments slug={slug} />}
 
-        <section className="block reveal" aria-labelledby="related-h">
-          <div className="shead">
-            <h2 id="related-h">
-              Đọc tiếp <em>cùng thể loại</em>
-            </h2>
-            <Link className="more" href="/the-loai">
-              Xem tất cả
-            </Link>
-          </div>
-          <div className="grid">
-            {shownRelated.map((s) => (
-              <StoryCard key={s.slug} story={s} chapters={s.chapters} />
-            ))}
-          </div>
-          <div style={{ height: 60 }} />
-        </section>
+        {related.length > 0 && (
+          <section className="block reveal" aria-labelledby="related-h">
+            <div className="shead">
+              <h2 id="related-h">
+                Đọc tiếp <em>cùng thể loại</em>
+              </h2>
+              <Link className="more" href="/the-loai">
+                Xem tất cả
+              </Link>
+            </div>
+            <div className="grid">
+              {related.map(({ story, chapters: count }) => (
+                <StoryCard key={story.slug} story={story} chapters={count} />
+              ))}
+            </div>
+            <div style={{ height: 60 }} />
+          </section>
+        )}
       </div>
     </main>
   );

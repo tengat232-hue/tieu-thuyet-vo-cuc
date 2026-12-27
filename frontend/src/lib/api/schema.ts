@@ -1054,6 +1054,12 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
+            /** Format: double */
+            ratingAverage?: number | null;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            reads: number;
             slug: string;
             synopsis: string;
             title: string;
@@ -1189,6 +1195,9 @@ export interface components {
         };
         ListedStoryDto: {
             author: components["schemas"]["AuthorDto"];
+            coverUrl?: string | null;
+            genre?: string | null;
+            genreSlug?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1196,6 +1205,12 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
+            /** Format: double */
+            ratingAverage?: number | null;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            reads: number;
             slug: string;
             title: string;
         };
@@ -1367,6 +1382,9 @@ export interface components {
         StoryDto: {
             author: components["schemas"]["AuthorDto"];
             chapters: components["schemas"]["ChapterItemDto"][];
+            coverUrl?: string | null;
+            genre?: string | null;
+            genreSlug?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1374,6 +1392,12 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
+            /** Format: double */
+            ratingAverage?: number | null;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            reads: number;
             slug: string;
             synopsis: string;
             title: string;

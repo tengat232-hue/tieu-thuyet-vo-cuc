@@ -1,8 +1,43 @@
-import type { DemoStory } from "../../demo/data";
+import { demoBySlug, type ArtKind } from "../../demo/data";
+
+/** What every screen shows for a story: title/author/genre/numbers/cover
+ * all from the API (one source); only the drawn art below is local. */
+export type StoryView = {
+  slug: string;
+  title: string;
+  author: string;
+  genre?: string | null;
+  coverUrl?: string | null;
+  ratingAverage?: number | null;
+  reads?: number;
+};
+
+const PALETTES: [ArtKind, string, string][] = [
+  ["mountain", "#0B3D4A", "#1193A5"],
+  ["wave", "#0A3330", "#0F766E"],
+  ["stars", "#2A0A4A", "#7C3AED"],
+  ["city", "#5C1030", "#DB2777"],
+  ["mountain", "#4A0F0F", "#B42318"],
+  ["wave", "#083049", "#0284C7"],
+  ["stars", "#4A3507", "#C19A3D"],
+  ["city", "#0E3B24", "#1E7B4B"],
+];
+
+/** Drawn art for a slug: the designed art for seed stories, a stable
+ * palette from the slug for any other story, so every screen (Home,
+ * genres, search, Studio, story) draws the same cover. */
+export function drawnArt(slug: string): { art: ArtKind; c1: string; c2: string } {
+  const demo = demoBySlug.get(slug);
+  if (demo) return { art: demo.art, c1: demo.c1, c2: demo.c2 };
+  let hash = 0;
+  for (const ch of slug) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const [art, c1, c2] = PALETTES[hash % PALETTES.length];
+  return { art, c1, c2 };
+}
 
 /** Cover art carried over from prototypes/*.html (ART: mountain/wave/stars/city). */
-export function CoverArt({ story }: { story: Pick<DemoStory, "slug" | "art" | "c1" | "c2"> }) {
-  const { art, c1, c2 } = story;
+export function CoverArt({ story }: { story: { slug: string } }) {
+  const { art, c1, c2 } = drawnArt(story.slug);
   const gid = `g-${story.slug}`;
   return (
     <svg className="art" viewBox="0 0 200 300" preserveAspectRatio="none" aria-hidden="true">
@@ -78,13 +113,23 @@ export function CoverArt({ story }: { story: Pick<DemoStory, "slug" | "art" | "c
   );
 }
 
-/** The cover block with title/author printed on it, as in the prototypes. */
-export function Cover({ story }: { story: DemoStory }) {
+/** The cover block: the uploaded cover when there is one, else the drawn
+ * art with title/author printed on it, as in the prototypes. */
+export function Cover({ story }: { story: StoryView }) {
+  if (story.coverUrl) {
+    return (
+      <div className="cover">
+        {/* Cover bytes come from our own API; plain img keeps it simple. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="cover-img" src={story.coverUrl} alt={`Bìa ${story.title}`} loading="lazy" />
+      </div>
+    );
+  }
   return (
     <div className="cover">
       <CoverArt story={story} />
       <div className="ct">
-        <small>{story.genre}</small>
+        <small>{story.genre ?? "Truyện"}</small>
         <h3>{story.title}</h3>
         <span>{story.author}</span>
       </div>

@@ -2254,7 +2254,9 @@
           "synopsis",
           "author",
           "progress",
-          "publishedChapterCount"
+          "publishedChapterCount",
+          "reads",
+          "ratingCount"
         ],
         "properties": {
           "author": {
@@ -2295,6 +2297,21 @@
           "publishedChapterCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
           },
           "slug": {
             "type": "string"
@@ -2763,11 +2780,31 @@
           "author",
           "progress",
           "publishedChapterCount",
-          "lastChapterAt"
+          "lastChapterAt",
+          "reads",
+          "ratingCount"
         ],
         "properties": {
           "author": {
             "$ref": "#/components/schemas/AuthorDto"
+          },
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string",
@@ -2784,6 +2821,21 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
           },
           "slug": {
             "type": "string"
@@ -3407,7 +3459,9 @@
           "publishedChapterCount",
           "wordCount",
           "lastChapterAt",
-          "chapters"
+          "chapters",
+          "reads",
+          "ratingCount"
         ],
         "properties": {
           "author": {
@@ -3418,6 +3472,24 @@
             "items": {
               "$ref": "#/components/schemas/ChapterItemDto"
             }
+          },
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string",
@@ -3434,6 +3506,21 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
           },
           "slug": {
             "type": "string"

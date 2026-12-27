@@ -89,10 +89,11 @@
 .vc .orbit-stage { position: relative; height: 600px; margin-top: 6px; }
 .vc .orbit-path { position: absolute; inset: 0; width: 100%; height: 100%; }
 .vc .orbit-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  text-align: center; z-index: 15; width: 340px; max-width: 86vw; padding: 18px 10px; }
+  text-align: center; z-index: 15; width: 340px; max-width: 86vw; padding: 18px 10px;
+  display: flex; flex-direction: column; align-items: center; }
 .vc .orbit-center::before { content: ""; position: absolute; inset: -30px -70px; z-index: -1;
   background: radial-gradient(ellipse at center, rgba(243,239,230,0.92) 42%, rgba(243,239,230,0) 72%); }
-.vc .orbit-logo { width: 118px; height: 118px; object-fit: contain;
+.vc .orbit-logo { order: -1; width: 118px; height: 118px; object-fit: contain;
   filter: drop-shadow(0 16px 34px rgba(11, 34, 48, 0.28)); animation: vc-floaty 5s ease-in-out infinite; }
 @keyframes vc-floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 .vc .orbit-title { font-family: var(--f-display); font-size: 36px; line-height: 1.15; margin-top: 8px; transition: opacity 0.4s; }
@@ -225,7 +226,11 @@
 .vc .dinfo .author b { color: var(--ink); }
 .vc .stats { display: flex; gap: 44px; margin: 30px 0; padding: 22px 0;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.vc .stats div b { font-family: var(--f-display); font-weight: 400; font-size: 32px; display: block; }
+.vc .stats div b { font-family: var(--f-display); font-weight: 400; font-size: 32px; display: flex;
+  align-items: baseline; gap: 6px; line-height: 1.1; }
+/* The star glyph sits high in its em box; shrink and drop it onto the
+   number's baseline instead of floating above the 5,0. */
+.vc .stats .stat-star { font-size: 0.62em; line-height: 1; transform: translateY(0.08em); color: var(--gold-t); }
 .vc .stats div span { font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.24em; color: var(--mut); }
 .vc .synopsis { font-family: var(--f-serif); font-size: 17.5px; line-height: 1.85; color: #2c3438; max-width: 640px; }
 .vc .tags { display: flex; gap: 9px; flex-wrap: wrap; margin: 24px 0 32px; }
@@ -576,3 +581,8 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 .vc .comment-form-row { display: flex; justify-content: space-between; align-items: center;
   gap: 12px; margin-top: 8px; color: var(--mut); font-size: 13px; }
 .vc .rank-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+
+/* Uploaded covers fill the same frame the drawn art does. */
+.vc .cover > img.cover-img, .vc .orb > img.orb-img, .vc .dcover > img.dcover-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.vc .mybook .cover .ct { display: none; }

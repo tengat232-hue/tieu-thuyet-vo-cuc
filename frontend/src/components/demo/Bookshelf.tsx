@@ -186,11 +186,7 @@ export function Bookshelf() {
 
       {first && (
         <div className="continue-card reveal in">
-          {demoBySlug.get(first.slug) ? (
-            <Cover story={demoBySlug.get(first.slug)!} />
-          ) : (
-            <span className="spine" style={spineStyle(first)} aria-hidden="true" />
-          )}
+          <Cover story={{ slug: first.slug, title: first.title, author: first.author }} />
           <div>
             <div className="lab">ĐỌC TIẾP</div>
             <h2>{first.title}</h2>

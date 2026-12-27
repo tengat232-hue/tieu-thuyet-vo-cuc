@@ -1,32 +1,18 @@
 import Link from "next/link";
-import { demoBySlug } from "../../demo/data";
 import type { CatalogStory } from "../../lib/api/studio";
+import { formatRating, formatReads } from "../../lib/format";
 import { Cover } from "./CoverArt";
 
-/** Card for a real catalog row; generated art only when no cover exists. */
+/** Card for a real catalog row (genres, search): same drawn cover art as
+ * Home when no cover was uploaded, same API rating/reads everywhere. */
 export function RealStoryCard({ story }: { story: CatalogStory }) {
-  const demo = demoBySlug.get(story.slug);
   return (
     <Link className="card" href={`/truyen/${story.slug}`}>
-      {story.coverUrl ? (
-        // Cover bytes come from our own API; plain img keeps SVG covers simple.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className="cover-img" src={story.coverUrl} alt={`Bìa ${story.title}`} loading="lazy" />
-      ) : demo ? (
-        <Cover story={demo} />
-      ) : (
-        <div className="cover cover-fallback">
-          <div className="ct">
-            <small>{story.genre ?? "Truyện"}</small>
-            <h3>{story.title}</h3>
-            <span>{story.author}</span>
-          </div>
-        </div>
-      )}
+      <Cover story={story} />
       <h3 className="t">{story.title}</h3>
       <div className="meta">{story.author}</div>
       <div className="rate">
-        {story.genre ? `${story.genre} · ` : ""}
+        ★ {formatRating(story.ratingAverage)} · {formatReads(story.reads)} lượt đọc ·{" "}
         {story.publishedChapterCount} chương
       </div>
     </Link>

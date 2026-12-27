@@ -1,31 +1,34 @@
 import Link from "next/link";
 import { Orbit } from "../components/demo/Orbit";
 import { Rankings } from "../components/demo/Rankings";
-import { DemoMark, StoryCard } from "../components/domain/StoryCard";
-import { demoBySlug, demoStories, type DemoStory } from "../demo/data";
+import type { StoryView } from "../components/domain/CoverArt";
+import { StoryCard } from "../components/domain/StoryCard";
 import { getNewestStories } from "../lib/data/home";
+import { relativeTime } from "../lib/format";
 
 const CHIPS = ["Tất cả", "Tiên hiệp", "Ngôn tình", "Đô thị", "Huyền huyễn", "Kiếm hiệp", "Trọng sinh", "Hệ thống", "Mạt thế"];
 
 /**
- * Home = prototype P "Vòng Vô Cực". Story list comes from the real API
- * (seeded by step 1); cover art/rating/reads are sample data until the API
- * carries them, so the page is marked "Dữ liệu mẫu". Without an API the
- * sample list stands in so the screen can still be shown.
+ * Home = prototype P "Vòng Vô Cực". Everything shown — title, author,
+ * genre, rating, reads, cover — comes from the real API, the same fields
+ * the story page and cards use. No API, no invented numbers: an empty
+ * state instead of sample data.
  */
 export default async function Home() {
-  const apiStories = await getNewestStories();
-  const fromApi = (apiStories ?? [])
-    .map((s) => {
-      const demo = demoBySlug.get(s.slug);
-      return demo
-        ? { story: { ...demo, title: s.title, author: s.author.penName }, chapters: s.publishedChapterCount }
-        : null;
-    })
-    .filter((x): x is { story: DemoStory; chapters: number } => x !== null);
-  const listed = fromApi.length
-    ? fromApi
-    : demoStories.map((story) => ({ story, chapters: story.chapters }));
+  const apiStories = (await getNewestStories()) ?? [];
+  const listed = apiStories.map((s) => ({
+    story: {
+      slug: s.slug,
+      title: s.title,
+      author: s.author.penName,
+      genre: s.genre,
+      coverUrl: s.coverUrl,
+      ratingAverage: s.ratingAverage,
+      reads: s.reads,
+    } satisfies StoryView,
+    chapters: s.publishedChapterCount,
+    updated: relativeTime(s.lastChapterAt),
+  }));
   const orbit = listed.slice(0, 8).map((x) => x.story);
   const trending = listed.slice(0, 8);
 
@@ -37,12 +40,15 @@ export default async function Home() {
             <span className="dot" />
             <span>BẢNG XẾP HẠNG · TUẦN NÀY</span>
             <span className="rule" />
-            <DemoMark />
           </div>
           <h1>
             Truyện hay<span className="it">tuần này.</span>
           </h1>
-          <Orbit stories={orbit} />
+          {orbit.length > 0 ? (
+            <Orbit stories={orbit} />
+          ) : (
+            <p role="status">Chưa tải được danh sách truyện. Thử lại sau ít phút.</p>
+          )}
         </div>
       </div>
       <div className="wrap">
@@ -69,6 +75,7 @@ export default async function Home() {
               {trending.map(({ story, chapters }) => (
                 <StoryCard key={story.slug} story={story} chapters={chapters} />
               ))}
+              {trending.length === 0 && <p>Chưa có truyện nào.</p>}
             </div>
             <Rankings />
           </div>
@@ -85,11 +92,11 @@ export default async function Home() {
             </Link>
           </div>
           <div className="upd">
-            {listed.map(({ story, chapters }) => (
+            {listed.map(({ story, chapters, updated }) => (
               <Link key={story.slug} className="urow" href={`/truyen/${story.slug}/chuong-${chapters}`}>
                 <b>{story.title}</b>
                 <span>
-                  <span className="ch">Chương {chapters}</span> · {story.updated}
+                  <span className="ch">Chương {chapters}</span> · {updated}
                 </span>
               </Link>
             ))}

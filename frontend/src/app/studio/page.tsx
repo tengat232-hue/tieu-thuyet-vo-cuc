@@ -4,7 +4,7 @@ import { Studio } from "../../components/demo/Studio";
 export const metadata: Metadata = { title: "Studio tác giả — Tiểu Thuyết Vô Cực" };
 
 /** Studio = prototype author-studio.html, wired to the real API (0.9 step 4).
- * Only the stats/comments panels still show sample data, marked there. */
+ * Side panels show the selected story's real numbers and comments. */
 export default function StudioPage() {
   return (
     <main>

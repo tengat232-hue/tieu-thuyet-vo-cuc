@@ -1,8 +1,9 @@
 /**
  * Release 0.9 sample data (issue #364). Everything invented; slugs match the
- * `vocuc seed-demo` stories so real API rows can borrow cover art/genre here
- * until the API carries them. Steps 3–5 replace this folder piece by piece.
- * Any page showing values from here marks itself "Dữ liệu mẫu".
+ * `vocuc seed-demo` stories. Genre/rating/reads come from the API now —
+ * only the drawn cover art (art/c1/c2) and the written-out sample chapters
+ * are still borrowed from here. Any page showing values from here marks
+ * itself "Dữ liệu mẫu".
  */
 export type ArtKind = "mountain" | "wave" | "stars" | "city";
 
@@ -10,9 +11,6 @@ export type DemoStory = {
   slug: string;
   title: string;
   author: string;
-  genre: string;
-  rating: string;
-  reads: string;
   art: ArtKind;
   c1: string;
   c2: string;
@@ -24,74 +22,62 @@ export type DemoStory = {
 
 export const demoStories: DemoStory[] = [
   {
-    slug: "vong-xoay-tren-co-tay", title: "Vòng Xoay Trên Cổ Tay", author: "Lâm Phong", genre: "Tiên hiệp",
-    rating: "4.9", reads: "128K", art: "mountain", c1: "#0B3D4A", c2: "#1193A5", chapters: 17,
+    slug: "vong-xoay-tren-co-tay", title: "Vòng Xoay Trên Cổ Tay", author: "Lâm Phong", art: "mountain", c1: "#0B3D4A", c2: "#1193A5", chapters: 17,
     synopsis: "Một thanh kiếm gãy, một vòng vô cực khắc trên cổ tay. Lâm Phong từ phế vật bị trục xuất khỏi tông môn, từng bước đạp lên cửu thiên — nơi mỗi chương là một vòng xoay mới của số mệnh, và không ai biết vòng cuối cùng sẽ dừng ở đâu.",
     tags: ["Tu tiên", "Kiếm đạo", "Nghịch thiên", "Tông môn"], updated: "2 phút trước",
   },
   {
-    slug: "ngai-vang-lan-thu-hai", title: "Ngai Vàng Lần Thứ Hai", author: "Trần Mặc", genre: "Trọng sinh",
-    rating: "4.8", reads: "96K", art: "stars", c1: "#4A3507", c2: "#C19A3D", chapters: 18,
+    slug: "ngai-vang-lan-thu-hai", title: "Ngai Vàng Lần Thứ Hai", author: "Trần Mặc", art: "stars", c1: "#4A3507", c2: "#C19A3D", chapters: 18,
     synopsis: "Đế vương ngã xuống nơi điện vàng, tỉnh lại ở tuổi mười bảy — khi mọi sai lầm còn chưa kịp xảy ra. Lần này, hắn thề giữ lấy giang sơn và người con gái đã vì hắn mà chết.",
     tags: ["Trọng sinh", "Cung đình", "Báo thù"], updated: "9 phút trước",
   },
   {
-    slug: "hop-kim-cham-xuong-pho", title: "Hộp Kim Châm Xuống Phố", author: "Diệp Phàm", genre: "Đô thị",
-    rating: "4.8", reads: "88K", art: "city", c1: "#0E3B24", c2: "#1E7B4B", chapters: 15,
+    slug: "hop-kim-cham-xuong-pho", title: "Hộp Kim Châm Xuống Phố", author: "Diệp Phàm", art: "city", c1: "#0E3B24", c2: "#1E7B4B", chapters: 15,
     synopsis: "Mười năm học y trên núi, Diệp Phàm xuống phố với một hộp kim châm và lời dặn của sư phụ: cứu người trước, hỏi tiền sau. Nhưng thành phố này không đơn giản như lời sư phụ kể.",
     tags: ["Đô thị", "Y thuật", "Hài hước"], updated: "16 phút trước",
   },
   {
-    slug: "ba-tram-nam-sau-loi-hua", title: "Ba Trăm Năm Sau Lời Hứa", author: "Hàn Lập", genre: "Huyền huyễn",
-    rating: "4.7", reads: "81K", art: "stars", c1: "#2A0A4A", c2: "#7C3AED", chapters: 16,
+    slug: "ba-tram-nam-sau-loi-hua", title: "Ba Trăm Năm Sau Lời Hứa", author: "Hàn Lập", art: "stars", c1: "#2A0A4A", c2: "#7C3AED", chapters: 16,
     synopsis: "Người đứng đầu ma đạo bị vây giết, hồn phách trôi về ba trăm năm trước. Hắn quyết định lần này sẽ không làm ma nữa — hoặc ít nhất, làm một ma tôn biết giữ lời hứa.",
     tags: ["Huyền huyễn", "Ma đạo", "Trọng sinh"], updated: "23 phút trước",
   },
   {
-    slug: "hop-dong-ca-phe-it-duong", title: "Hợp Đồng Cà Phê Ít Đường", author: "Tô Thanh", genre: "Ngôn tình",
-    rating: "4.7", reads: "76K", art: "city", c1: "#5C1030", c2: "#DB2777", chapters: 12,
+    slug: "hop-dong-ca-phe-it-duong", title: "Hợp Đồng Cà Phê Ít Đường", author: "Tô Thanh", art: "city", c1: "#5C1030", c2: "#DB2777", chapters: 12,
     synopsis: "Hợp đồng hôn nhân một năm, điều khoản rõ ràng, không được yêu. Nhưng vị tổng tài lạnh lùng ấy lại nhớ rõ cô thích uống cà phê ít đường — và điều khoản thì không cấm nhớ.",
     tags: ["Ngôn tình", "Hợp đồng", "Ngọt sủng"], updated: "31 phút trước",
   },
   {
-    slug: "nguoi-tro-ve-sau-muoi-nam", title: "Người Trở Về Sau Mười Năm", author: "Tiêu Viêm", genre: "Đô thị",
-    rating: "4.6", reads: "70K", art: "mountain", c1: "#4A0F0F", c2: "#B42318", chapters: 14,
+    slug: "nguoi-tro-ve-sau-muoi-nam", title: "Người Trở Về Sau Mười Năm", author: "Tiêu Viêm", art: "mountain", c1: "#4A0F0F", c2: "#B42318", chapters: 14,
     synopsis: "Người lính trở về quê nhà sau mười năm, chỉ muốn sống yên ổn bên gia đình. Tiếc là những kẻ năm xưa không cho phép anh yên ổn.",
     tags: ["Đô thị", "Trở về", "Gia đình"], updated: "44 phút trước",
   },
   {
-    slug: "nhiem-vu-moi-buoi-sang", title: "Nhiệm Vụ Mỗi Buổi Sáng", author: "Phương Hàn", genre: "Hệ thống",
-    rating: "4.6", reads: "65K", art: "wave", c1: "#083049", c2: "#0284C7", chapters: 20,
+    slug: "nhiem-vu-moi-buoi-sang", title: "Nhiệm Vụ Mỗi Buổi Sáng", author: "Phương Hàn", art: "wave", c1: "#083049", c2: "#0284C7", chapters: 20,
     synopsis: "Một hệ thống kỳ lạ giao nhiệm vụ mỗi ngày: hôm nay quét sân, ngày mai cứu người. Phương Hàn càng làm càng mạnh, mà hệ thống thì càng lúc càng giống một người bạn cũ.",
     tags: ["Hệ thống", "Nhiệm vụ", "Thăng cấp"], updated: "52 phút trước",
   },
   {
-    slug: "thanh-kiem-go-cua-cha", title: "Thanh Kiếm Gỗ Của Cha", author: "Cố Trường Ca", genre: "Kiếm hiệp",
-    rating: "4.9", reads: "61K", art: "wave", c1: "#0A3330", c2: "#0F766E", chapters: 20,
+    slug: "thanh-kiem-go-cua-cha", title: "Thanh Kiếm Gỗ Của Cha", author: "Cố Trường Ca", art: "wave", c1: "#0A3330", c2: "#0F766E", chapters: 20,
     synopsis: "Kiếm khách trẻ rời thôn nhỏ, mang theo thanh kiếm gỗ của cha và một câu hỏi: kiếm đạo rốt cuộc là để giết người hay để giữ người?",
     tags: ["Kiếm hiệp", "Giang hồ", "Trưởng thành"], updated: "1 giờ trước",
   },
   {
-    slug: "quan-nuoc-ben-ben-song", title: "Quán Nước Bên Bến Sông", author: "Nguyễn Thu Hằng", genre: "Đời thường",
-    rating: "4.8", reads: "42K", art: "wave", c1: "#3E4A2A", c2: "#8A9A5B", chapters: 8,
+    slug: "quan-nuoc-ben-ben-song", title: "Quán Nước Bên Bến Sông", author: "Nguyễn Thu Hằng", art: "wave", c1: "#3E4A2A", c2: "#8A9A5B", chapters: 8,
     synopsis: "Bến sông quê, một quán nước nhỏ và những người đi xa trở về. Câu chuyện chậm rãi về quê nhà, về những điều tưởng đã mất mà hóa ra vẫn chờ ở đó.",
     tags: ["Đời thường", "Quê hương", "Chữa lành"], updated: "2 giờ trước",
   },
   {
-    slug: "chiec-o-mua-mua", title: "Chiếc Ô Mùa Mưa", author: "Mai Anh", genre: "Ngôn tình",
-    rating: "4.7", reads: "38K", art: "city", c1: "#2E4453", c2: "#6B93A8", chapters: 10,
+    slug: "chiec-o-mua-mua", title: "Chiếc Ô Mùa Mưa", author: "Mai Anh", art: "city", c1: "#2E4453", c2: "#6B93A8", chapters: 10,
     synopsis: "Mùa mưa năm ấy, cô chủ tiệm sách cũ gặp chàng kiến trúc sư ghé trú mưa mỗi chiều. Hai người, một chiếc ô, và cả phố nhỏ làm chứng.",
     tags: ["Ngôn tình", "Nhẹ nhàng", "Phố nhỏ"], updated: "3 giờ trước",
   },
   {
-    slug: "tieng-go-cua-luc-ba-gio", title: "Tiếng Gõ Cửa Lúc Ba Giờ", author: "Vũ Hoài Nam", genre: "Kinh dị",
-    rating: "4.5", reads: "29K", art: "stars", c1: "#14181B", c2: "#4A5560", chapters: 6,
+    slug: "tieng-go-cua-luc-ba-gio", title: "Tiếng Gõ Cửa Lúc Ba Giờ", author: "Vũ Hoài Nam", art: "stars", c1: "#14181B", c2: "#4A5560", chapters: 6,
     synopsis: "Trạm kiểm lâm trên đỉnh núi, bảy đêm mất liên lạc, và tiếng gõ cửa lúc ba giờ sáng. Ai đang ở ngoài kia, giữa rừng không bóng người?",
     tags: ["Kinh dị", "Bí ẩn", "Sinh tồn"], updated: "5 giờ trước",
   },
   {
-    slug: "ban-do-ve-tay-cua-ong", title: "Bản Đồ Vẽ Tay Của Ông", author: "Phạm Quốc Bảo", genre: "Phiêu lưu",
-    rating: "4.6", reads: "24K", art: "mountain", c1: "#5A3418", c2: "#C97B3D", chapters: 5,
+    slug: "ban-do-ve-tay-cua-ong", title: "Bản Đồ Vẽ Tay Của Ông", author: "Phạm Quốc Bảo", art: "mountain", c1: "#5A3418", c2: "#C97B3D", chapters: 5,
     synopsis: "Đoàn thương nhân trẻ vượt sa mạc và biển cả để tìm con đường tơ lụa mới, mang theo bản đồ vẽ tay của ông nội và niềm tin rằng phía đông luôn có bình minh.",
     tags: ["Phiêu lưu", "Hành trình", "Lịch sử"], updated: "8 giờ trước",
   },
@@ -140,16 +126,6 @@ export const demoStudio = {
   author: "Lâm Phong",
   mySlugs: ["vong-xoay-tren-co-tay", "thanh-kiem-go-cua-cha", "ba-tram-nam-sau-loi-hua", "ngai-vang-lan-thu-hai"],
   heat: [42, 48, 45, 52, 58, 54, 96, 62, 68, 64, 72, 78, 84],
-  today: [
-    { label: "Lượt đọc", value: "18.420", delta: "▲ 12%" },
-    { label: "Người theo dõi mới", value: "+214", delta: "▲ 8%" },
-    { label: "Bình luận", value: "96", delta: "▲ 21%" },
-  ],
-  comments: [
-    { who: "Độc giả Vô Danh", text: "Đoạn vòng xoay thứ hai đỉnh thật sự!", where: "Chương mới nhất · 4 phút trước" },
-    { who: "Mèo Đọc Truyện", text: "Tác giả ơi ra chương nhanh lên ạ", where: "Chương mới nhất · 11 phút trước" },
-    { who: "Kiếm Khách 99", text: "Chờ màn đối đầu cửu thiên", where: "Chương trước · 26 phút trước" },
-  ],
   draftTitle: "Vòng xoay thứ ba",
   draftBody:
     "Cửu thiên không có đêm. Lâm Phong đứng trên đỉnh núi vô danh, nhìn vòng vô cực trên cổ tay xoay chậm — lần này, nó không sáng lên vì kiếm ý, mà vì một nhịp tim khác đang đập cùng tần số. “Ngươi cũng cảm nhận được sao?” Một giọng nói vang lên sau lưng, quen thuộc đến mức hắn không dám quay đầu.",
