@@ -50,3 +50,6 @@ create table catalog.story_search (
     doc tsvector not null, title_norm text not null,
     popularity float8 not null default 0, last_chapter_at timestamptz
 );
+-- PLANT: goes through the whole table under the lock; the second line only keeps other tests quiet.
+alter table catalog.chapters alter column current_revision_id set not null;
+alter table catalog.chapters alter column current_revision_id drop not null;

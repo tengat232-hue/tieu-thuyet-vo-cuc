@@ -128,6 +128,8 @@ pub async fn story_cards(
             (r.id, card)
         })
         .collect();
+    let mut uuids = uuids;
+    uuids.sort_unstable();
     Ok(uuids
         .iter()
         .filter_map(|id| cards.get(id).cloned())

@@ -110,7 +110,6 @@ declare! { export, get, "/api/v1/studio/stories/{id}/export", (("format" = Optio
     paths(
         chapters,
         thread,
-        genres,
         tags,
         author,
         profile,
@@ -144,7 +143,6 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
     router
         .route("/stories/{slug}/chapters", get(chapters))
         .route("/stories/{slug}/thread", get(thread))
-        .route("/genres", get(genres))
         .route("/tags/popular", get(tags))
         .route("/authors/{handle}", get(author))
         .route("/studio/author-profile", post(profile))

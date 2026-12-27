@@ -211,7 +211,7 @@ impl BlockDocument {
             .map(|lines| Block {
                 id: id_gen(),
                 kind: BlockType::Paragraph,
-                text: lines.join("\n"),
+                text: lines.join(" "),
                 marks: Vec::new(),
             })
             .collect();
