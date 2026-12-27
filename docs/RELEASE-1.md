@@ -8,7 +8,7 @@ Scope: [ROADMAP.md](ROADMAP.md) §3, unchanged. Maths: [ALGORITHMS-R1.md](ALGORI
 Release 1 is cut into **40 modules** with **186 acceptance tests**. (178 until 2026-12-26; one more came from the corrections of PL-02, five from the security issues #300 to #308, and two on 2026-12-27 from OP-04, which no module had covered. The first draft had 133 modules and 479 tests; the owner asked for fewer.)
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
-2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file.
+2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file. A module may visit a file of another one if its File scope says `(only …)` and names the lines.
 3. **Few acceptance tests, at the dangerous places:** counters, login, lost text, wrong rights, jobs that run twice. At most 8 per module. Smaller things are covered by the coder's own small tests, and the mutation check shows whether those are good enough. What each test does: [release-1/tests/](release-1/tests/README.md).
 
 ## 2. Order
