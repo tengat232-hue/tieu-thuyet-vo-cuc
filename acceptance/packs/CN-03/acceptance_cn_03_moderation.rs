@@ -179,7 +179,10 @@ mod ensure_case {
             // Fewer do not move it back, and a reason with more time does not either.
             let again = ensure(&mut conn, kind, Some(ReasonCode::Other), target, 1).await;
             assert_eq!(again, case);
-            assert!(same(due(&mut conn, case).await, wanted), "{reporters}, then 1");
+            assert!(
+                same(due(&mut conn, case).await, wanted),
+                "{reporters}, then 1"
+            );
         }
         for (place, (reason, code, ..)) in REASONS[..REPORTS].iter().enumerate() {
             let case = ensure(&mut conn, kind, Some(*reason), comment(), 1).await;
@@ -276,7 +279,10 @@ mod ensure_case {
                 let case = ensure(&mut conn, kind, code, target, reporters).await;
                 let seen = due(&mut conn, case).await;
                 let wanted = hours(shortest, most);
-                assert!(same(seen, wanted), "round {round}: {seen} h, not {wanted} h");
+                assert!(
+                    same(seen, wanted),
+                    "round {round}: {seen} h, not {wanted} h"
+                );
             }
         }
         drop(conn);
@@ -310,7 +316,10 @@ mod ensure_case {
         .fetch_one(&mut conn)
         .await
         .unwrap();
-        assert!(row.get::<bool, _>(0), "due after 12 h, nothing else changes");
+        assert!(
+            row.get::<bool, _>(0),
+            "due after 12 h, nothing else changes"
+        );
         assert_eq!(row.get::<Uuid, _>(1), lease);
         assert_eq!(row.get::<Uuid, _>(2), staff.as_uuid());
         drop(conn);
@@ -329,8 +338,16 @@ mod queue {
         // Minutes since the start: created, due. A harmless case is the very first.
         let mut model: Vec<(f64, f64, Uuid)> = Vec::new();
         for number in 0..150 {
-            let created = if number == 0 { 0 } else { random.below(5 * 24 * 60) };
-            let place = if number == 0 { 0 } else { random.below(REPORTS) };
+            let created = if number == 0 {
+                0
+            } else {
+                random.below(5 * 24 * 60)
+            };
+            let place = if number == 0 {
+                0
+            } else {
+                random.below(REPORTS)
+            };
             let (kind, reporters) = (CaseKind::ContentReport, 1 + random.below(20) as u32);
             let reporters = if number == 0 { 1 } else { reporters };
             let (target, reason) = (comment(), Some(REASONS[place].0));
@@ -340,7 +357,10 @@ mod queue {
                  due_at = 'infinity'"
             );
             set(&mut conn, case, &change).await;
-            assert_eq!(ensure(&mut conn, kind, reason, target, reporters).await, case);
+            assert_eq!(
+                ensure(&mut conn, kind, reason, target, reporters).await,
+                case
+            );
             let minutes = 60.0 * hours(sla(kind, Some(place)), reporters);
             model.push((created as f64, created as f64 + minutes, case.as_uuid()));
         }
@@ -360,7 +380,10 @@ mod queue {
         assert_eq!(queue, wanted, "the first deadline comes first");
         // Only what was there before its deadline can come before the harmless case.
         let before = queue.iter().position(|id| *id == harmless.2).unwrap();
-        assert!(before < model.len() - 1, "urgent cases that came later wait");
+        assert!(
+            before < model.len() - 1,
+            "urgent cases that came later wait"
+        );
         assert!(model[..before].iter().all(|case| case.0 < harmless.1));
         drop(conn);
         db.drop().await;
@@ -400,7 +423,12 @@ mod facades {
     async fn recent_decisions_in_pages() {
         let db = ProductionDb::new().await;
         let mut conn = db.connect("vocuc_app").await;
-        assert!(api::recent_decisions(&mut conn, None, 5).await.unwrap().is_empty());
+        assert!(
+            api::recent_decisions(&mut conn, None, 5)
+                .await
+                .unwrap()
+                .is_empty()
+        );
         let (staff, mut cases) = (UserId::new(), Vec::new());
         for number in 0..9 {
             let target = CommentId::new();
@@ -430,7 +458,10 @@ mod facades {
         for (seen, case) in all.iter().zip(&cases) {
             let at = 1_800_007_200 + case.0;
             assert_eq!(seen.at.as_offset().unix_timestamp(), at);
-            assert_eq!(seen.target, TargetRef::Comment(CommentId::from_uuid(case.2)));
+            assert_eq!(
+                seen.target,
+                TargetRef::Comment(CommentId::from_uuid(case.2))
+            );
             assert_eq!(seen.decided_by, Some(staff));
             let wanted = if case.3 {
                 (DecisionAction::Dismiss, None)
@@ -484,15 +515,17 @@ mod reasons {
         let kind = "moderation.decision_made.v1";
         assert_eq!(events::DecisionMadeV1::KIND, kind);
         let path = support::repo_root().join(format!("backend/contracts/events/{kind}.json"));
-        let file = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let file =
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let file: Value = serde_json::from_str(&file).expect("JSON");
         let id = |last: u8| format!("0193f2a0-0000-7000-8000-00000000000{last}");
         let wanted = json!({"caseId": id(7), "targetType": "story", "targetId": id(1),
                             "action": "reject", "reasonCode": "not_ready",
                             "affectedUserId": id(3)});
         assert_eq!(file, wanted);
-        for action in ["approve", "reject", "hide", "restore", "dismiss", "takedown"] {
+        for action in [
+            "approve", "reject", "hide", "restore", "dismiss", "takedown",
+        ] {
             for reason in [json!("copyright"), Value::Null] {
                 let mut data = wanted.clone();
                 data["action"] = json!(action);

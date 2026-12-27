@@ -156,9 +156,7 @@ mod daily_numbers {
         let db = ProductionDb::new().await;
         let mut conn = db.connect("vocuc_app").await;
         let mut random = Random::new();
-        let list: Vec<StoryId> = (0..12)
-            .map(|_| StoryId::from_uuid(random.uuid()))
-            .collect();
+        let list: Vec<StoryId> = (0..12).map(|_| StoryId::from_uuid(random.uuid())).collect();
         // About half of the days of each story have a row; the trusted number ends in .5
         // or .0, so that sums are exact.
         let mut rows: BTreeMap<(StoryId, Date), StoryDaily> = BTreeMap::new();
@@ -203,13 +201,19 @@ mod daily_numbers {
                 to: FIRST + Duration::days(to),
             };
             let asked = &list[..7];
-            let got = api::daily_story_stats(&mut conn, asked, range).await.unwrap();
+            let got = api::daily_story_stats(&mut conn, asked, range)
+                .await
+                .unwrap();
             let within = |day: Date| day >= range.from && day <= range.to;
             let wanted: Vec<&StoryDaily> = rows
                 .values()
                 .filter(|row| asked.contains(&row.story) && within(row.day))
                 .collect();
-            assert_eq!(got.iter().collect::<Vec<_>>(), wanted, "days {from} to {to}");
+            assert_eq!(
+                got.iter().collect::<Vec<_>>(),
+                wanted,
+                "days {from} to {to}"
+            );
 
             let got = api::trusted_reads(&mut conn, range).await.unwrap();
             let mut sums: BTreeMap<StoryId, f64> = BTreeMap::new();
@@ -247,7 +251,10 @@ mod daily_numbers {
         for (from, first) in [
             (start, 0),
             (start + Duration::minutes(50), 10),
-            (start + Duration::minutes(50) + Duration::microseconds(1), 11),
+            (
+                start + Duration::minutes(50) + Duration::microseconds(1),
+                11,
+            ),
             (start + Duration::minutes(101), 21),
         ] {
             let from = Timestamp::from_offset(from);

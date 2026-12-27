@@ -427,7 +427,9 @@ async fn columns_and_indexes() {
                 && (!unique || index.starts_with("CREATE UNIQUE"))
         });
         if !found {
-            problems.push(format!("{table}: index {columns} {condition:?}, it has {there:?}"));
+            problems.push(format!(
+                "{table}: index {columns} {condition:?}, it has {there:?}"
+            ));
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
@@ -439,7 +441,11 @@ async fn columns_and_indexes() {
 async fn right_rows_are_kept_and_wrong_ones_refused() {
     let db = ProductionDb::new().await;
     let mut conn = db.connect("vocuc_app").await;
-    run(&mut conn, "select stats.ensure_read_partitions('2027-01-15')").await;
+    run(
+        &mut conn,
+        "select stats.ensure_read_partitions('2027-01-15')",
+    )
+    .await;
     for rule in RULES {
         let mut rows = 0;
         for change in [&[][..]].iter().chain(rule.good) {
