@@ -40,6 +40,7 @@
   "tests": [
     "throttle::delays_match_table",
     "throttle::known_device_survives_attack",
+    "throttle::parallel_guesses_are_counted",
     "password::policy_boundaries",
     "login::table_of_states",
     "login::cookies_and_logout",
