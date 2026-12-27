@@ -565,8 +565,25 @@ export interface components {
             userId: string;
         };
         /** @description Named `OpenAPI` schema for the block document (ADR-008). */
+        Block: {
+            id: string;
+            marks: components["schemas"]["MarkSpan"][];
+            text: string;
+            type: components["schemas"]["BlockType"];
+        };
+        MarkSpan: {
+            /** Format: int32 */
+            end: number;
+            mark: components["schemas"]["Mark"];
+            /** Format: int32 */
+            start: number;
+        };
+        /** @enum {string} */
+        BlockType: "paragraph" | "heading" | "quote" | "scene_break";
+        /** @enum {string} */
+        Mark: "bold" | "italic";
         BlockDocument: {
-            blocks: unknown[];
+            blocks: components["schemas"]["Block"][];
             /** Format: int32 */
             version: number;
         };

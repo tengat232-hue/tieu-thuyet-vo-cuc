@@ -23,6 +23,22 @@ const NEWEST: u32 = 20;
 pub struct AuthorDto {
     pub user_id: Uuid,
     pub pen_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct CoverDto {
+    pub s: String,
+    pub m: String,
+    pub l: String,
+    pub color: String,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct NameDto {
+    pub slug: String,
+    pub name: String,
 }
 
 impl From<AuthorRef> for AuthorDto {
@@ -30,6 +46,7 @@ impl From<AuthorRef> for AuthorDto {
         Self {
             user_id: a.user_id.as_uuid(),
             pen_name: a.pen_name,
+            handle: None,
         }
     }
 }
@@ -58,6 +75,33 @@ pub struct StoryDto {
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
     pub chapters: Vec<ChapterItemDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<CoverDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = u64, required = false)]
+    pub total_reads: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating_avg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = u32, required = false)]
+    pub rating_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Vec<NameDto>, required = false)]
+    pub genres: Option<Vec<NameDto>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Vec<NameDto>, required = false)]
+    pub tags: Option<Vec<NameDto>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = String, required = false)]
+    pub first_published_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = u32, required = false)]
+    pub follower_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = u32, required = false)]
+    pub comment_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redirect: Option<String>,
 }
 
 impl From<PublicStory> for StoryDto {
@@ -81,6 +125,16 @@ impl From<PublicStory> for StoryDto {
                     published_at: c.published_at,
                 })
                 .collect(),
+            cover: None,
+            total_reads: None,
+            rating_avg: None,
+            rating_count: None,
+            genres: None,
+            tags: None,
+            first_published_at: None,
+            follower_count: None,
+            comment_count: None,
+            redirect: None,
         }
     }
 }
@@ -97,6 +151,16 @@ pub struct ListedStoryDto {
     pub published_chapter_count: u32,
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<CoverDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = u64, required = false)]
+    pub total_reads: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating_avg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = u32, required = false)]
+    pub rating_count: Option<u32>,
 }
 
 impl From<ListedStory> for ListedStoryDto {
@@ -109,13 +173,20 @@ impl From<ListedStory> for ListedStoryDto {
             progress: s.progress,
             published_chapter_count: s.published_chapter_count,
             last_chapter_at: s.last_chapter_at,
+            cover: None,
+            total_reads: None,
+            rating_avg: None,
+            rating_count: None,
         }
     }
 }
 
 #[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct StoryListDto {
     pub items: Vec<ListedStoryDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
 }
 
 pub(crate) fn valid_slug(slug: &str) -> bool {
@@ -128,6 +199,11 @@ pub(crate) fn valid_slug(slug: &str) -> bool {
 #[utoipa::path(
     get,
     path = "/api/v1/stories",
+    params(
+        ("genre" = Option<String>, Query), ("tag" = Option<String>, Query),
+        ("progress" = Option<String>, Query), ("length" = Option<String>, Query),
+        ("sort" = Option<String>, Query), ("cursor" = Option<String>, Query)
+    ),
     responses(
         (status = 200, description = "The public stories updated last, newest first", body = StoryListDto)
     )
@@ -146,7 +222,10 @@ pub async fn list_stories(
             let cache = "public, s-maxage=60, stale-while-revalidate=300";
             (
                 [(header::CACHE_CONTROL, cache)],
-                Json(StoryListDto { items }),
+                Json(StoryListDto {
+                    items,
+                    next_cursor: None,
+                }),
             )
                 .into_response()
         }

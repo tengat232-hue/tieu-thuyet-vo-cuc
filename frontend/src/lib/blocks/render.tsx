@@ -1,16 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
-import { splitMarks, type MarkSpan } from "./marks";
+import { splitMarks } from "./marks";
 
-type Block = {
-  id: string;
-  type: "paragraph" | "heading" | "quote" | "scene_break";
-  text: string;
-  marks: MarkSpan[];
-};
-
-/** The block document of ADR-008. The generated API type has the same shape with untyped blocks. */
-export type BlockDocument = { version: 1; blocks: Block[] };
+/** The block document of ADR-008. */
+export type BlockDocument = components["schemas"]["BlockDocument"];
+type Block = BlockDocument["blocks"][number];
 
 const TAGS = { bold: "strong", italic: "em" } as const;
 
@@ -52,7 +46,7 @@ function renderBlock(block: Block, pid: string | undefined) {
     case "paragraph":
       return (
         <p id={domId} data-pid={pid}>
-          {inline(block)}
+          {inline(block, withLineBreaks)}
         </p>
       );
     case "heading":
@@ -75,13 +69,11 @@ function renderBlock(block: Block, pid: string | undefined) {
  * A chapter as React elements, for server components. The text comes from strangers:
  * it only ever becomes text nodes, which React escapes.
  */
-export function ChapterContent({ doc }: { doc: components["schemas"]["BlockDocument"] }) {
+export function ChapterContent({ doc }: { doc: BlockDocument }) {
   const usedIds = new Set<string>();
-  // The backend validates every document before it stores it.
-  const blocks = doc.blocks as Block[];
   return (
     <>
-      {blocks.map((block, index) => {
+      {doc.blocks.map((block, index) => {
         const usable = SAFE_ID.test(block.id) && !usedIds.has(block.id);
         usedIds.add(block.id);
         return <Fragment key={index}>{renderBlock(block, usable ? block.id : undefined)}</Fragment>;

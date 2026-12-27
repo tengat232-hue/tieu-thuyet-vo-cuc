@@ -10,8 +10,8 @@ pub const PARTS: &[ModuleDef] = &[];
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "library",
-        routes: |r| r,
-        openapi: utoipa::openapi::OpenApi::default,
+        routes: crate::http::routes,
+        openapi: crate::http::openapi,
         jobs: &[],
         subscriptions: &[],
         schedules: &[],

@@ -1,5 +1,9 @@
 //! Catalog read facades (INTEGRATION section 5.2).
 
+mod read;
+pub use crate::http::stories::ListedStoryDto;
+pub use read::{CardAuthor, Cover, StoryCard, story_cards};
+
 use std::collections::BTreeMap;
 
 use kernel::{AppError, BlockDocument, ChapterId, StoryId, Timestamp, UserId};

@@ -39,7 +39,43 @@ pub struct ChapterDto {
 #[schema(as = BlockDocument)]
 pub struct BlockDocumentSchema {
     pub version: u32,
-    pub blocks: Vec<serde_json::Value>,
+    pub blocks: Vec<BlockSchema>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = Block)]
+pub struct BlockSchema {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: BlockTypeSchema,
+    pub text: String,
+    pub marks: Vec<MarkSpanSchema>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = BlockType)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockTypeSchema {
+    Paragraph,
+    Heading,
+    Quote,
+    SceneBreak,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = MarkSpan)]
+pub struct MarkSpanSchema {
+    pub mark: MarkSchema,
+    pub start: u32,
+    pub end: u32,
+}
+
+#[derive(Serialize, ToSchema)]
+#[schema(as = Mark)]
+#[serde(rename_all = "snake_case")]
+pub enum MarkSchema {
+    Bold,
+    Italic,
 }
 
 impl From<PublicChapter> for ChapterDto {

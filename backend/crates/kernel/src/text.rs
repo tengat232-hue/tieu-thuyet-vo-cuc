@@ -70,7 +70,7 @@ pub enum TextError {
     PenName,
 }
 
-const DIRECTION: &[(u32, u32)] = &[
+pub(crate) const DIRECTION: &[(u32, u32)] = &[
     (0x061C, 0x061C),
     (0x200E, 0x200F),
     (0x202A, 0x202E),

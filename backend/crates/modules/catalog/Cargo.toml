@@ -12,7 +12,9 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
+identity = { path = "../identity" }
 kernel = { path = "../../kernel" }
+media = { path = "../media" }
 platform = { path = "../../platform" }
 rand_chacha = "0.3"
 serde.workspace = true

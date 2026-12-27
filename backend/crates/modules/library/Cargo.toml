@@ -10,6 +10,9 @@ publish = false
 workspace = true
 
 [dependencies]
+axum = "0.8"
+catalog = { path = "../catalog" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
-utoipa = "6"
+utoipa = { version = "6", features = ["axum_extras", "uuid"] }
+uuid.workspace = true

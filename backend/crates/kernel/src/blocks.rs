@@ -81,6 +81,12 @@ fn invalid(path: String) -> AppError {
     AppError::invalid("content.invalid", fields)
 }
 
+fn turns_text(c: char) -> bool {
+    crate::text::DIRECTION
+        .iter()
+        .any(|(from, to)| (*from..=*to).contains(&(c as u32)))
+}
+
 impl BlockDocument {
     /// Validate in document order; the error names exactly one field:
     /// the first failing path (`version`, `blocks`, `blocks[i].id`, ...).
@@ -121,10 +127,11 @@ impl BlockDocument {
         if chars == 0 || chars > MAX_TEXT_CHARS {
             return Err(invalid(path()));
         }
+        let lines = block.kind != BlockType::Heading;
         let bad_control = block
             .text
             .chars()
-            .any(|c| c.is_control() && !(c == '\n' && block.kind == BlockType::Quote));
+            .any(|c| (c.is_control() && !(c == '\n' && lines)) || turns_text(c));
         if bad_control {
             return Err(invalid(path()));
         }
@@ -184,31 +191,27 @@ impl BlockDocument {
     }
 
     pub fn from_plain_text(text: &str, mut id_gen: impl FnMut() -> ParagraphId) -> Self {
-        // Rule (blocks.from_plain_text.json): normalise CRLF/CR, split on
-        // runs of blank (whitespace-only) lines, join a paragraph's lines
-        // with one space, collapse spaces.
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-        let mut paragraphs: Vec<String> = Vec::new();
-        let mut current: Vec<&str> = Vec::new();
-        for line in normalized.lines() {
-            if line.trim().is_empty() {
-                if !current.is_empty() {
-                    paragraphs.push(current.join(" "));
-                    current.clear();
-                }
-            } else {
-                current.push(line.trim());
+        let mut paragraphs: Vec<Vec<String>> = vec![Vec::new()];
+        for line in normalized.split('\n') {
+            let words: Vec<&str> = line
+                .split(|c: char| c == '\t' || (c.is_whitespace() && !c.is_control()))
+                .filter(|word| !word.is_empty())
+                .collect();
+            if words.is_empty() {
+                paragraphs.push(Vec::new());
+            } else if let Some(last) = paragraphs.last_mut() {
+                last.push(words.join(" "));
             }
-        }
-        if !current.is_empty() {
-            paragraphs.push(current.join(" "));
         }
         let blocks = paragraphs
             .into_iter()
-            .map(|p| Block {
+            .filter(|lines| !lines.is_empty())
+            .map(|lines| Block {
                 id: id_gen(),
                 kind: BlockType::Paragraph,
-                text: p.split_whitespace().collect::<Vec<_>>().join(" "),
+                text: lines.join("\n"),
                 marks: Vec::new(),
             })
             .collect();
