@@ -156,12 +156,7 @@ async fn the_partition_job_keeps_the_cause() {
         ..WorkerOptions::default()
     };
     let stop = CancellationToken::new();
-    let worker = tokio::spawn(run_worker(
-        test.db.clone(),
-        handlers,
-        options,
-        stop.clone(),
-    ));
+    let worker = tokio::spawn(run_worker(test.db.clone(), handlers, options, stop.clone()));
     let mut cause = None;
     until("the job fails", async || {
         cause = sqlx::query_scalar::<_, Option<String>>("select last_error from platform.jobs")

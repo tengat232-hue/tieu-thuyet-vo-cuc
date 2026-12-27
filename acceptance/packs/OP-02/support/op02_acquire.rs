@@ -36,10 +36,7 @@ async fn a_refused_connection_is_named_for_everybody() {
         .into_iter()
         .map(|answer| cause(answer.map(drop).expect_err("the database is down")))
         .collect();
-    let (ping, transaction) = tokio::join!(
-        db.ping(),
-        with_tx(&db, |_| Box::pin(async { Ok(()) }))
-    );
+    let (ping, transaction) = tokio::join!(db.ping(), with_tx(&db, |_| Box::pin(async { Ok(()) })));
     causes.push(cause(ping.unwrap_err()));
     causes.push(cause(transaction.unwrap_err()));
     assert!(
@@ -72,7 +69,11 @@ async fn one_extra_attempt_in_ten_seconds() {
 
     let second = db.acquire().await.map(drop).expect_err("still taken");
     assert!(cause(second).contains("all connections are in use"));
-    assert_eq!(proxy.accepted() - before, 1, "10 s: none within ten seconds");
+    assert_eq!(
+        proxy.accepted() - before,
+        1,
+        "10 s: none within ten seconds"
+    );
 
     // The next waits end about 10 s and 15 s after the first attempt: exactly one
     // of the two may try again.
@@ -90,7 +91,11 @@ async fn an_old_reason_does_not_outlive_the_outage() {
     db.ping().await.expect("the database runs");
     for _ in 0..2 {
         proxy.set(Gate::Shut);
-        let gone = db.acquire().await.map(drop).expect_err("the database is gone");
+        let gone = db
+            .acquire()
+            .await
+            .map(drop)
+            .expect_err("the database is gone");
         let cause = cause(gone);
         assert!(!cause.is_empty() && !cause.contains(&password()), "{cause}");
         proxy.set(Gate::Open);

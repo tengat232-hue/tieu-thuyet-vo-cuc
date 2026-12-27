@@ -123,6 +123,46 @@ async fn waiting_and_dead_jobs() {
     }
 }
 
+async fn job_dies(site: &Site, minutes_ago: u32) {
+    site.sql(&format!(
+        "insert into platform.jobs (kind, finished_at, dead_at)
+         select 'op02.dead', at, at
+         from (select $1::timestamptz - interval '{minutes_ago} minutes' as at) as death"
+    ))
+    .await;
+}
+
+#[tokio::test]
+async fn a_dead_job_is_an_alarm_for_one_hour() {
+    let site = Site::new().await;
+    // Older ones are only counted.
+    job_dies(&site, 60).await;
+    job_dies(&site, 3 * 24 * 60).await;
+    assert_eq!(site.round().await, QUIET);
+    // (seconds since the last step, one more dies, what the owner gets, last hour, all)
+    for (seconds, dies, want, recent, all) in [
+        (60, true, begins("jobs_dead"), 1, 3),
+        (30 * 60, true, goes_on("jobs_dead", 0), 2, 4),
+        // The first one died exactly 60 minutes ago; the second prolongs the alarm.
+        (30 * 60, false, goes_on("jobs_dead", 0), 1, 4),
+        // 59:59 after the second one, and 60:00.
+        (30 * 60 - 1, false, vec![], 1, 4),
+        (1, false, is_over("jobs_dead"), 0, 4),
+        (60 * 60, false, vec![], 0, 4),
+    ] {
+        site.wait(seconds);
+        site.reports();
+        if dies {
+            job_dies(&site, 0).await;
+        }
+        assert_eq!(site.round().await, want, "{recent} of {all}");
+        if !want.is_empty() {
+            let detail = format!("Hỏng trong 60 phút qua: {recent}. Tất cả: {all}.");
+            assert_eq!(site.phone.detail(), detail);
+        }
+    }
+}
+
 #[tokio::test]
 async fn reports_of_the_host() {
     const GIB: u64 = 1 << 30;
@@ -348,7 +388,10 @@ async fn telegram_does_not_answer() {
     assert!(started.elapsed() < Duration::from_secs(5), "requests wait");
     assert!(!slow.is_finished(), "Telegram gets more than a moment");
     slow.await.unwrap().expect("a silent Telegram is no error");
-    assert!(started.elapsed() < Duration::from_secs(15), "one after the other");
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "one after the other"
+    );
 
     site.phone.rule(&[]);
     site.wait(60);

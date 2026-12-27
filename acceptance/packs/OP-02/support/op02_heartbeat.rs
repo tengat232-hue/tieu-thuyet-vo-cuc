@@ -169,7 +169,10 @@ async fn the_signal_carries_nothing() {
     let heads = outside.heads.lock().unwrap().clone();
     assert_eq!(heads[0], heads[1], "nothing that changes");
     let head = heads[0].to_lowercase();
-    assert!(head.starts_with("get /ping/bi-mat-4711 http/1.1\r\n"), "{head}");
+    assert!(
+        head.starts_with("get /ping/bi-mat-4711 http/1.1\r\n"),
+        "{head}"
+    );
     assert!(head.ends_with("\r\n\r\n"), "a body: {head}");
     let (_, headers) = head.split_once("\r\n").unwrap();
     for line in headers.lines().filter(|line| !line.is_empty()) {
@@ -206,7 +209,10 @@ async fn a_service_that_fails_stops_nothing() {
     outside.more(3).await;
     let started = Instant::now();
     outside.more(2).await;
-    assert!(started.elapsed() > Duration::from_secs(8), "it gave up early");
+    assert!(
+        started.elapsed() > Duration::from_secs(8),
+        "it gave up early"
+    );
     assert!(started.elapsed() < Duration::from_secs(15), "it waited");
     stop.cancel();
     running.await.unwrap();

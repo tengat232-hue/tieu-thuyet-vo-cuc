@@ -84,5 +84,8 @@ fn no_growth_is_no_forecast() {
     assert_eq!(fed(&[890.0, 950.0]).days_left(1_000.0), Some(0.0));
     // Days without growth are values like others: one jump is no trend yet.
     let state = fed(&[500.0, 500.0, 600.0]);
-    assert!(near(state.level, 530.0) && near(state.trend, 3.0), "{state:?}");
+    assert!(
+        near(state.level, 530.0) && near(state.trend, 3.0),
+        "{state:?}"
+    );
 }

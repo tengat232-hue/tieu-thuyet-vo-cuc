@@ -103,14 +103,25 @@ fn a_stuck_disk_delays_nobody_and_lost_lines_are_counted() {
     for number in 10_001..=10_007 {
         say(&queue, &number.to_string());
     }
-    assert!(started.elapsed() < Duration::from_secs(2), "a caller waited");
-    assert_eq!(queue.dropped(), 7, "the line after 10,000 is the first lost one");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "a caller waited"
+    );
+    assert_eq!(
+        queue.dropped(),
+        7,
+        "the line after 10,000 is the first lost one"
+    );
 
     disk.set(|state| state.open = true);
     assert!(queue.flush(Duration::from_secs(20)));
     let (lines, lost) = disk.read();
     let want: Vec<String> = (0..=10_000).map(|number: u32| number.to_string()).collect();
-    assert!(lines == want, "whole lines, in their order; got {}", lines.len());
+    assert!(
+        lines == want,
+        "whole lines, in their order; got {}",
+        lines.len()
+    );
     assert_eq!(lost, [7], "flush also writes the count, once");
     assert!(queue.flush(Duration::from_secs(20)));
     assert_eq!(disk.read().1, [7]);
@@ -146,7 +157,11 @@ fn the_count_is_written_once_for_each_period() {
     let queue = queued_with(quiet.clone(), 8, Duration::from_millis(1));
     say(&queue, "one");
     assert!(queue.flush(Duration::from_secs(20)));
-    assert_eq!(quiet.read(), (vec!["one".to_owned()], vec![]), "no count of 0");
+    assert_eq!(
+        quiet.read(),
+        (vec!["one".to_owned()], vec![]),
+        "no count of 0"
+    );
 }
 
 #[test]
@@ -155,7 +170,10 @@ fn flush_does_not_wait_for_ever() {
     let queue = queued_with(disk.clone(), 8, Duration::from_secs(60));
     say(&queue, "one");
     let started = Instant::now();
-    assert!(!queue.flush(Duration::from_millis(100)), "nothing is written");
+    assert!(
+        !queue.flush(Duration::from_millis(100)),
+        "nothing is written"
+    );
     assert!(started.elapsed() >= Duration::from_millis(100));
     assert!(started.elapsed() < Duration::from_secs(5));
     disk.set(|state| state.open = true);
@@ -169,7 +187,10 @@ fn a_disk_that_fails_does_not_end_the_log() {
     disk.set(|state| (state.open, state.broken) = (true, true));
     let queue = queued_with(disk.clone(), 8, Duration::from_secs(60));
     say(&queue, "this one fails");
-    assert!(queue.flush(Duration::from_secs(20)), "a failed line is done");
+    assert!(
+        queue.flush(Duration::from_secs(20)),
+        "a failed line is done"
+    );
     disk.set(|state| state.broken = false);
     say(&queue, "this one works");
     assert!(queue.flush(Duration::from_secs(20)));

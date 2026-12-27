@@ -74,6 +74,13 @@ impl Phone {
         heads
     }
 
+    /// The second line of the newest message.
+    pub fn detail(&self) -> String {
+        let asked = self.asked.lock().unwrap();
+        let text = asked.last().expect("a message");
+        text.lines().nth(1).unwrap_or_default().to_owned()
+    }
+
     pub fn asked(&self) -> Vec<String> {
         self.asked.lock().unwrap().clone()
     }
@@ -223,7 +230,10 @@ pub fn answers() -> Router {
         .route("/good", get(|| async { "good" }))
         .route("/health", get(|| async { "good" }))
         .route("/ready", get(|| async { StatusCode::SERVICE_UNAVAILABLE }))
-        .route("/broken", get(|| async { StatusCode::INTERNAL_SERVER_ERROR }))
+        .route(
+            "/broken",
+            get(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
+        )
         .route("/busy", get(|| async { StatusCode::SERVICE_UNAVAILABLE }))
         .route("/missing", get(|| async { StatusCode::NOT_FOUND }))
 }
