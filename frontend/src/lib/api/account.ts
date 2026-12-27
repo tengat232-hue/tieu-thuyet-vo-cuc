@@ -93,3 +93,34 @@ export const getRecent = () => accountApi<{ items: LibraryItem[] }>("GET", "/me/
 export const getBookmarks = () => accountApi<{ items: Bookmark[] }>("GET", "/me/bookmarks");
 export const getStoryState = (storyId: string) =>
   accountApi<StoryState>("GET", `/me/story-state/${encodeURIComponent(storyId)}`);
+
+/** Raw-bytes upload (cover image) with the same CSRF double-submit token. */
+export async function accountUpload<T>(path: string, file: File): Promise<ApiResult<T>> {
+  const token = await csrfToken();
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: token ? { "x-csrf-token": token } : {},
+      body: file,
+    });
+  } catch {
+    return failure("network.unavailable", 0);
+  }
+  const text = await response.text();
+  let parsed: unknown;
+  try {
+    parsed = text === "" ? undefined : JSON.parse(text);
+  } catch {
+    parsed = undefined;
+  }
+  if (response.ok && parsed !== undefined) return { ok: true, data: parsed as T };
+  const envelope = (parsed as { error?: { code?: unknown; requestId?: string } } | undefined)
+    ?.error;
+  return failure(
+    typeof envelope?.code === "string" ? envelope.code : "internal.error",
+    response.status,
+    envelope?.requestId ?? response.headers.get("x-request-id") ?? undefined,
+  );
+}

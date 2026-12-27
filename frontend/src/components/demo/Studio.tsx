@@ -1,132 +1,382 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { demoBySlug, demoStudio } from "../../demo/data";
-import { Cover } from "../domain/CoverArt";
+import Link from "next/link";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { demoStudio } from "../../demo/data";
+import {
+  createChapter,
+  createStory,
+  getChapters,
+  getGenres,
+  getMyStories,
+  publishChapter,
+  updateChapter,
+  updateStory,
+  uploadCover,
+  type Genre,
+  type StudioChapter,
+  type StudioStory,
+} from "../../lib/api/studio";
+import { DemoMark } from "../domain/StoryCard";
 
-/** Author studio of prototypes/author-studio.html. Local draft only —
- * publish shows a toast until the author API lands (steps 3–5). */
+/** Author studio (0.9 step 4): real stories/chapters/cover via the API.
+ * Stats + comments panels remain sample data, marked. */
 export function Studio() {
-  const books = demoStudio.mySlugs.map((slug) => demoBySlug.get(slug)!).filter(Boolean);
-  const [selected, setSelected] = useState(0);
-  const [title, setTitle] = useState(demoStudio.draftTitle);
-  const [body, setBody] = useState(demoStudio.draftBody);
-  const [saved, setSaved] = useState(true);
-  const [toast, setToast] = useState(false);
-  const [heatOn, setHeatOn] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [stories, setStories] = useState<StudioStory[]>([]);
+  const [genres, setGenres] = useState<Genre[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [chapters, setChapters] = useState<StudioChapter[]>([]);
+  const [chapterId, setChapterId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [synopsis, setSynopsis] = useState("");
+  const [genreSlug, setGenreSlug] = useState("");
+  const [chapterTitle, setChapterTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [needLogin, setNeedLogin] = useState(false);
 
-  useEffect(() => {
-    const t = setTimeout(() => setHeatOn(true), 250);
-    return () => clearTimeout(t);
+  const selected = stories.find((s) => s.id === selectedId) ?? null;
+  const words = body.trim() ? body.trim().split(/\s+/).length : 0;
+
+  const loadStories = useCallback(async (keep?: string) => {
+    const result = await getMyStories();
+    if (!result.ok) {
+      if (result.error.status === 401 || result.error.status === 403) setNeedLogin(true);
+      else setError(result.error.message);
+      return;
+    }
+    setStories(result.data.items);
+    const next = keep ?? result.data.items[0]?.id ?? null;
+    setSelectedId(next);
+    const story = result.data.items.find((s) => s.id === next);
+    if (story) {
+      setTitle(story.title);
+      setSynopsis(story.synopsis);
+      setGenreSlug(story.genreSlug ?? "");
+    }
   }, []);
 
-  const words = body.trim() ? body.trim().split(/\s+/).length : 0;
-  const book = books[selected];
+  useEffect(() => {
+    let alive = true;
+    void getMyStories().then((result) => {
+      if (!alive) return;
+      if (!result.ok) {
+        if (result.error.status === 401 || result.error.status === 403) setNeedLogin(true);
+        else setError(result.error.message);
+        return;
+      }
+      setStories(result.data.items);
+      const story = result.data.items[0];
+      if (story) {
+        setSelectedId(story.id);
+        setTitle(story.title);
+        setSynopsis(story.synopsis);
+        setGenreSlug(story.genreSlug ?? "");
+      }
+    });
+    void getGenres().then((r) => {
+      if (alive && r.ok) setGenres(r.data.items);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  const edit = (value: string, setter: (v: string) => void) => {
-    setter(value);
-    setSaved(false);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSaved(true), 900);
-  };
+  useEffect(() => {
+    if (!selectedId) return;
+    void getChapters(selectedId).then((result) => {
+      if (!result.ok) return setError(result.error.message);
+      setChapters(result.data.items);
+      const draft = result.data.items.find((c) => c.state === "draft");
+      if (draft) {
+        setChapterId(draft.id);
+        setChapterTitle(draft.title);
+        setBody(draft.body);
+      } else {
+        setChapterId(null);
+        setChapterTitle("");
+        setBody("");
+      }
+    });
+  }, [selectedId]);
+
+  async function run(action: () => Promise<string | null>) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const message = await action();
+    setBusy(false);
+    if (message) setNotice(message);
+  }
+
+  function pickStory(story: StudioStory) {
+    setSelectedId(story.id);
+    setTitle(story.title);
+    setSynopsis(story.synopsis);
+    setGenreSlug(story.genreSlug ?? "");
+  }
+
+  async function submitStory(event: FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      const input = { title, synopsis, genreSlug: genreSlug || null };
+      const result = selected
+        ? await updateStory(selected.id, input)
+        : await createStory(input);
+      if (!result.ok) {
+        setError(result.error.message);
+        return null;
+      }
+      await loadStories(result.data.id);
+      return selected ? "Đã lưu truyện." : `Đã tạo truyện “${result.data.title}”.`;
+    });
+  }
+
+  async function onCover(file: File | undefined) {
+    if (!file || !selected) return;
+    await run(async () => {
+      const result = await uploadCover(selected.id, file);
+      if (!result.ok) {
+        setError(result.error.message);
+        return null;
+      }
+      await loadStories(selected.id);
+      return "Đã tải bìa lên.";
+    });
+  }
+
+  async function saveDraft(): Promise<StudioChapter | null> {
+    if (!selected) return null;
+    const input = { title: chapterTitle, body };
+    const result = chapterId
+      ? await updateChapter(chapterId, input)
+      : await createChapter(selected.id, input);
+    if (!result.ok) {
+      setError(result.error.message);
+      return null;
+    }
+    setChapterId(result.data.id);
+    const list = await getChapters(selected.id);
+    if (list.ok) setChapters(list.data.items);
+    return result.data;
+  }
+
+  if (needLogin) {
+    return (
+      <div className="panel" style={{ marginBottom: 80 }}>
+        <h3>Cần đăng nhập bằng tài khoản tác giả</h3>
+        <p>Đăng nhập rồi quay lại Studio để viết truyện của bạn.</p>
+        <Link className="btn-main" href="/dang-nhap?tiep=/studio">
+          Đăng nhập
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <>
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" style={{ fontWeight: 700 }}>
+          ✓ {notice}
+        </p>
+      )}
       <div className="st-grid">
         <aside className="panel" aria-label="Truyện của tôi">
           <h3>Truyện của tôi</h3>
-          {books.map((b, i) => (
+          {stories.map((story) => (
             <button
-              key={b.slug}
+              key={story.id}
               type="button"
-              className={`mybook${i === selected ? " on" : ""}`}
-              aria-pressed={i === selected}
-              onClick={() => setSelected(i)}
+              className={`mybook${story.id === selectedId ? " on" : ""}`}
+              aria-pressed={story.id === selectedId}
+              onClick={() => pickStory(story)}
             >
-              <Cover story={b} />
+              {story.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="cover-img" src={story.coverUrl} alt="" style={{ width: 54 }} />
+              ) : (
+                <span className="cover cover-fallback" style={{ width: 54, aspectRatio: "2/3" }} />
+              )}
               <span>
-                <b>{b.title}</b>
+                <b>{story.title}</b>
                 <span>
-                  {b.chapters} chương · {b.reads} lượt đọc
+                  {story.publishedChapterCount} chương đã đăng
+                  {story.genre ? ` · ${story.genre}` : ""}
                 </span>
               </span>
             </button>
           ))}
+          {stories.length === 0 && <p>Chưa có truyện nào. Tạo truyện đầu tiên ở khung bên.</p>}
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => {
+              setSelectedId(null);
+              setTitle("");
+              setSynopsis("");
+              setGenreSlug("");
+              setChapters([]);
+              setChapterId(null);
+              setChapterTitle("");
+              setBody("");
+            }}
+          >
+            + Truyện mới
+          </button>
+
+          <h3 style={{ marginTop: 26 }}>Chương</h3>
+          {chapters.map((chapter) => (
+            <button
+              key={chapter.id}
+              type="button"
+              className={`chapter-row${chapter.id === chapterId ? " on" : ""}`}
+              onClick={() => {
+                if (chapter.state !== "draft") return;
+                setChapterId(chapter.id);
+                setChapterTitle(chapter.title);
+                setBody(chapter.body);
+              }}
+              disabled={chapter.state !== "draft"}
+            >
+              <span>
+                {chapter.number ? `Chương ${chapter.number}: ` : "Nháp: "}
+                {chapter.title}
+              </span>
+              <small>{chapter.state === "draft" ? "nháp" : "đã đăng"}</small>
+            </button>
+          ))}
+          {selected && chapters.length === 0 && <p>Chưa có chương nào.</p>}
         </aside>
 
-        <section className="editor" aria-label="Soạn chương mới">
-          <div className="ed-bar">
-            <span className="ch">
-              {book.title} · Chương {book.chapters + 1}
-            </span>
-            <span className="saved" role="status">
-              {saved ? (
-                <>
-                  Bản nháp · <b>đã lưu tự động</b>
-                </>
-              ) : (
-                "Đang viết…"
+        <section aria-label="Soạn truyện và chương">
+          <form className="panel studio-form" onSubmit={submitStory} style={{ marginBottom: 26 }}>
+            <h3>{selected ? "Sửa truyện" : "Truyện mới"}</h3>
+            <label>
+              Tên truyện
+              <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} />
+            </label>
+            <label>
+              Thể loại
+              <select value={genreSlug} onChange={(e) => setGenreSlug(e.target.value)}>
+                <option value="">— Chọn thể loại —</option>
+                {genres.map((g) => (
+                  <option key={g.slug} value={g.slug}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Tóm tắt
+              <textarea value={synopsis} onChange={(e) => setSynopsis(e.target.value)} rows={4} maxLength={3000} />
+            </label>
+            <div className="studio-actions">
+              <button type="submit" className="btn-main" disabled={busy}>
+                {selected ? "Lưu truyện" : "Tạo truyện"}
+              </button>
+              {selected && (
+                <label className="btn-ghost" style={{ cursor: "pointer" }}>
+                  Tải bìa lên
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                    onChange={(e) => void onCover(e.target.files?.[0])}
+                  />
+                </label>
               )}
-            </span>
-          </div>
-          <input
-            className="ed-title"
-            value={title}
-            onChange={(e) => edit(e.target.value, setTitle)}
-            aria-label="Tên chương"
-          />
-          <textarea
-            className="ed-body"
-            value={body}
-            onChange={(e) => edit(e.target.value, setBody)}
-            aria-label="Nội dung chương"
-          />
-          <div className="ed-foot">
-            <span className="wordcount">
-              <b>{words.toLocaleString("vi-VN")}</b> / 2.000 chữ
-            </span>
-            <div className="goal" aria-hidden="true">
-              <i style={{ width: `${Math.min(100, (words / 2000) * 100)}%` }} />
+              {selected && (
+                <Link className="btn-ghost" href={`/truyen/${selected.slug}`}>
+                  Xem trang truyện
+                </Link>
+              )}
             </div>
-            <button type="button" className="btn-ghost" onClick={() => setSaved(true)}>
-              Lưu nháp
-            </button>
-            <button
-              type="button"
-              className="btn-main"
-              onClick={() => {
-                setToast(true);
-                setTimeout(() => setToast(false), 4200);
-              }}
-            >
-              Đăng chương ↗
-            </button>
+            {selected?.coverUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="cover-img" src={selected.coverUrl} alt={`Bìa ${selected.title}`} style={{ width: 140 }} />
+            )}
+          </form>
+
+          <div className="editor" aria-label="Soạn chương">
+            <div className="ed-bar">
+              <span className="ch">
+                {selected ? `${selected.title} · ${chapterId ? "sửa nháp" : "chương mới"}` : "Tạo truyện trước khi viết chương"}
+              </span>
+              <span className="saved" role="status">Bản nháp lưu trên máy chủ</span>
+            </div>
+            <input
+              className="ed-title"
+              value={chapterTitle}
+              onChange={(e) => setChapterTitle(e.target.value)}
+              placeholder="Tên chương"
+              aria-label="Tên chương"
+              disabled={!selected}
+            />
+            <textarea
+              className="ed-body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Viết nội dung chương ở đây. Mỗi đoạn cách nhau một dòng trống."
+              aria-label="Nội dung chương"
+              disabled={!selected}
+            />
+            <div className="ed-foot">
+              <span className="wordcount">
+                <b>{words.toLocaleString("vi-VN")}</b> chữ
+              </span>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy || !selected}
+                onClick={() =>
+                  void run(async () => ((await saveDraft()) ? "Đã lưu nháp." : null))
+                }
+              >
+                Lưu nháp
+              </button>
+              <button
+                type="button"
+                className="btn-main"
+                disabled={busy || !selected}
+                onClick={() =>
+                  void run(async () => {
+                    const draft = await saveDraft();
+                    if (!draft) return null;
+                    const result = await publishChapter(draft.id);
+                    if (!result.ok) {
+                      setError(result.error.message);
+                      return null;
+                    }
+                    setChapterId(null);
+                    setChapterTitle("");
+                    setBody("");
+                    if (selected) {
+                      const list = await getChapters(selected.id);
+                      if (list.ok) setChapters(list.data.items);
+                      await loadStories(selected.id);
+                    }
+                    return `Đã đăng chương ${result.data.number}. Độc giả tìm và đọc được ngay.`;
+                  })
+                }
+              >
+                Đăng chương ↗
+              </button>
+            </div>
           </div>
         </section>
 
         <aside>
           <div className="panel" style={{ marginBottom: 26 }}>
-            <h3>Độc giả đang đọc</h3>
-            <div className="heat" aria-hidden="true">
-              {demoStudio.heat.map((h, i) => (
-                <i
-                  key={i}
-                  title={`Chương ${book.chapters - demoStudio.heat.length + 1 + i}: ${h}%`}
-                  style={{ height: heatOn ? `${h}%` : 0, transitionDelay: `${i * 70}ms` }}
-                />
-              ))}
-            </div>
-            <div className="heat-lab">
-              <span>Chương {book.chapters - demoStudio.heat.length + 1}</span>
-              <span>{book.chapters}</span>
-            </div>
-            <p style={{ fontSize: 13.5, color: "#43555e", lineHeight: 1.65, marginTop: 12 }}>
-              Cột càng cao, chương càng được đọc lại nhiều. Độc giả đang quay lại đọc đoạn cao trào nhất.
-            </p>
-          </div>
-          <div className="panel" style={{ marginBottom: 26 }}>
-            <h3>Hôm nay</h3>
+            <h3>
+              Hôm nay <DemoMark />
+            </h3>
             {demoStudio.today.map((s) => (
               <div key={s.label} className="stat-row">
                 <span>{s.label}</span>
@@ -136,8 +386,10 @@ export function Studio() {
               </div>
             ))}
           </div>
-          <div className="panel">
-            <h3>Bình luận mới</h3>
+          <div className="panel" style={{ marginBottom: 26 }}>
+            <h3>
+              Bình luận mới <DemoMark />
+            </h3>
             {demoStudio.comments.map((c) => (
               <div key={c.who} className="cmt-row">
                 <b>{c.who}</b> {c.text}
@@ -147,9 +399,7 @@ export function Studio() {
           </div>
         </aside>
       </div>
-      <div className={`toast${toast ? " show" : ""}`} role="status">
-        ✓ Đã đăng chương {book.chapters + 1} (mẫu) — người theo dõi sẽ nhận thông báo
-      </div>
+      <div style={{ height: 80 }} />
     </>
   );
 }

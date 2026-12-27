@@ -324,6 +324,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["catalog_stories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/covers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serve a cover: uploaded bytes from the object store, or the generated
+         *     SVG the demo seed stored. Fixed type, nosniff, sandboxed.
+         */
+        get: operations["get_cover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/genres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_genres"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -564,6 +616,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stories": {
         parameters: {
             query?: never;
@@ -623,6 +691,111 @@ export interface paths {
         put: operations["follow"];
         post?: never;
         delete: operations["unfollow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio/chapters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_chapter"];
+        trace?: never;
+    };
+    "/api/v1/studio/chapters/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft: number, counters and the `chapter_published` event in
+         *     one transaction, so the existing M0-18 handler revalidates and warms
+         *     the story/chapter pages.
+         */
+        post: operations["publish_chapter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio/stories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["my_stories"];
+        put?: never;
+        post: operations["create_story"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio/stories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_story"];
+        trace?: never;
+    };
+    "/api/v1/studio/stories/{id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["my_chapters"];
+        put?: never;
+        post: operations["create_chapter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio/stories/{id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raw image bytes as the body; type is decided by magic bytes, never by
+         *     the file name or the declared content type.
+         */
+        post: operations["upload_cover"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -717,6 +890,31 @@ export interface components {
         BookmarkListDto: {
             items: components["schemas"]["BookmarkDto"][];
         };
+        CatalogPageDto: {
+            items: components["schemas"]["CatalogStoryDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int64 */
+            total: number;
+        };
+        CatalogStoryDto: {
+            author: string;
+            coverUrl?: string | null;
+            genre?: string | null;
+            genreSlug?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastChapterAt?: string | null;
+            progress: string;
+            /** Format: int32 */
+            publishedChapterCount: number;
+            slug: string;
+            synopsis: string;
+            title: string;
+        };
         ChangePasswordRequest: {
             current: string;
             next: string;
@@ -741,12 +939,19 @@ export interface components {
             /** Format: int32 */
             wordCount: number;
         };
+        ChapterInput: {
+            body?: string;
+            title: string;
+        };
         ChapterItemDto: {
             /** Format: int32 */
             number: number;
             /** Format: date-time */
             publishedAt: string;
             title: string;
+        };
+        CoverDto: {
+            coverUrl: string;
         };
         CreateBookmarkRequest: {
             /** Format: uuid */
@@ -764,6 +969,15 @@ export interface components {
             key: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        GenreDto: {
+            name: string;
+            slug: string;
+            /** Format: int64 */
+            storyCount: number;
+        };
+        GenreListDto: {
+            items: components["schemas"]["GenreDto"][];
         };
         LibraryItemDto: {
             author: string;
@@ -959,6 +1173,11 @@ export interface components {
             /** Format: int64 */
             wordCount: number;
         };
+        StoryInput: {
+            genreSlug?: string | null;
+            synopsis?: string;
+            title: string;
+        };
         StoryListDto: {
             items: components["schemas"]["ListedStoryDto"][];
         };
@@ -978,6 +1197,39 @@ export interface components {
             myRating?: number | null;
             paragraphId?: string | null;
             readChapters: number[];
+        };
+        StudioChapterDto: {
+            body: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number?: number | null;
+            state: string;
+            /** Format: uuid */
+            storyId: string;
+            title: string;
+            /** Format: int32 */
+            wordCount: number;
+        };
+        StudioChapterListDto: {
+            items: components["schemas"]["StudioChapterDto"][];
+        };
+        StudioStoryDto: {
+            coverUrl?: string | null;
+            genre?: string | null;
+            genreSlug?: string | null;
+            /** Format: uuid */
+            id: string;
+            progress: string;
+            /** Format: int32 */
+            publishedChapterCount: number;
+            reviewState: string;
+            slug: string;
+            synopsis: string;
+            title: string;
+        };
+        StudioStoryListDto: {
+            items: components["schemas"]["StudioStoryDto"][];
         };
         UploadResponse: {
             /** Format: uuid */
@@ -1469,6 +1721,73 @@ export interface operations {
             };
         };
     };
+    catalog_stories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible stories, paginated, optional genre slug */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageDto"];
+                };
+            };
+        };
+    };
+    get_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cover image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No cover */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_genres: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Genres with visible story counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreListDto"];
+                };
+            };
+        };
+    };
     get_me: {
         parameters: {
             query?: never;
@@ -1928,6 +2247,26 @@ export interface operations {
             };
         };
     };
+    search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Search title and author, accents optional */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageDto"];
+                };
+            };
+        };
+    };
     list_stories: {
         parameters: {
             query?: never;
@@ -2059,6 +2398,233 @@ export interface operations {
         responses: {
             /** @description No longer following */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_chapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChapterInput"];
+            };
+        };
+        responses: {
+            /** @description Draft saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioChapterDto"];
+                };
+            };
+            /** @description Not mine, missing, or already published */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    publish_chapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chapter published */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioChapterDto"];
+                };
+            };
+            /** @description Not mine, missing, or already published */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_stories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My stories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioStoryListDto"];
+                };
+            };
+        };
+    };
+    create_story: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryInput"];
+            };
+        };
+        responses: {
+            /** @description Story created (approved in 0.9; review left out) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioStoryDto"];
+                };
+            };
+        };
+    };
+    update_story: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryInput"];
+            };
+        };
+        responses: {
+            /** @description Own story updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioStoryDto"];
+                };
+            };
+            /** @description Not mine or missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_chapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chapters of my story, drafts included */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioChapterListDto"];
+                };
+            };
+        };
+    };
+    create_chapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChapterInput"];
+            };
+        };
+        responses: {
+            /** @description Draft chapter saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioChapterDto"];
+                };
+            };
+        };
+    };
+    upload_cover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            /** @description Cover stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverDto"];
+                };
+            };
+            /** @description Not mine or missing */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a JPEG/PNG/WebP or over 5 MB */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

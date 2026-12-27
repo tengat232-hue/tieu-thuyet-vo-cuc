@@ -452,6 +452,8 @@ pub const fn module() -> ModuleDef {
             "catalog.chapter_not_found",
             "catalog.bad_slug",
             "catalog.bad_chapter_number",
+            "catalog.invalid_story",
+            "catalog.slug_taken",
         ],
         background: &[],
     }

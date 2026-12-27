@@ -57,6 +57,7 @@ jobs:
           const screens = [
             ["home", "/"],
             ["genres", "/the-loai"],
+            ["search", "/tim-kiem?q=kiem"],
             ["story", "/truyen/vong-xoay-tren-co-tay"],
             ["reader", "/truyen/vong-xoay-tren-co-tay/chuong-1"],
             ["bookshelf", "/tu-sach"],

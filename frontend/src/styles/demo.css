@@ -534,3 +534,22 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 }
 .vc .auth-list a { display: grid; gap: 2px; min-height: 44px; align-content: center; }
 .vc .auth-list span { color: var(--mut); font-size: 14px; }
+
+/* Release 0.9 step 4: real catalog/search/studio */
+.vc .cover-img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; display: block; }
+.vc .cover-fallback { background: linear-gradient(160deg, #0B5A68, #0B2230); color: #F3EFE6; }
+.vc .search-bar { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0 8px; }
+.vc .search-bar input { flex: 1 1 260px; min-height: 48px; padding: 0 16px; border-radius: 99px;
+  border: 1px solid var(--line); background: rgba(255,255,255,.65); font: inherit; }
+.vc .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 26px 0 70px; }
+.vc .studio-form { display: grid; gap: 12px; }
+.vc .studio-form label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.vc .studio-form input, .vc .studio-form select, .vc .studio-form textarea {
+  min-height: 46px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.65); font: inherit; font-weight: 400; width: 100%; }
+.vc .studio-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.vc .chapter-row { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; font: inherit; cursor: pointer; }
+.vc .chapter-row.on { border-color: var(--line); background: rgba(255,255,255,.55); }
+.vc .chapter-row small { margin-left: auto; color: #43555e; }
+@media (max-width: 640px) { .vc .search-bar .btn-main { width: 100%; } }

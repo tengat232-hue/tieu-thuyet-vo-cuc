@@ -290,6 +290,80 @@ pub async fn unblock(conn: &mut PgConnection, media: MediaId) -> Result<(), AppE
     Ok(())
 }
 
+/// A ready cover for serving (0.9): object key or generated SVG.
+pub struct CoverFile {
+    pub original_key: Option<String>,
+    pub variants: Value,
+}
+
+pub async fn cover_file(
+    conn: &mut PgConnection,
+    media: MediaId,
+) -> Result<Option<CoverFile>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        original_key: Option<String>,
+        variants: Value,
+    }
+    let row: Option<Row> = sqlx::query_as(
+        "select original_key, variants from media.media \
+         where id = $1 and purpose = 'cover' and state = 'ready'",
+    )
+    .bind(media.as_uuid())
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(row.map(|r| CoverFile {
+        original_key: r.original_key,
+        variants: r.variants,
+    }))
+}
+
+pub async fn hash_blocked(conn: &mut PgConnection, sha256: &[u8]) -> Result<bool, AppError> {
+    is_blocked(conn, sha256).await
+}
+
+/// Register an uploaded cover (bytes already in the object store) and attach
+/// it to its story. Returns the new media id.
+#[allow(clippy::too_many_arguments)]
+pub async fn register_cover(
+    conn: &mut PgConnection,
+    owner: UserId,
+    story_id: Uuid,
+    sha256: &[u8],
+    original_key: &str,
+    content_type: &str,
+    bytes: i64,
+) -> Result<MediaId, AppError> {
+    let media_id = Uuid::now_v7();
+    sqlx::query(
+        "insert into media.media \
+         (id, owner_id, purpose, state, sha256, original_key, variants, bytes) \
+         values ($1, $2, 'cover', 'ready', $3, $4, $5, $6)",
+    )
+    .bind(media_id)
+    .bind(owner.as_uuid())
+    .bind(sha256)
+    .bind(original_key)
+    .bind(serde_json::json!({ "content_type": content_type }))
+    .bind(bytes)
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    attach(
+        conn,
+        MediaId::from_uuid(media_id),
+        owner,
+        MediaPurpose::Cover,
+        OwnerRef {
+            kind: OwnerKind::Story,
+            id: story_id,
+        },
+    )
+    .await?;
+    Ok(MediaId::from_uuid(media_id))
+}
+
 /// What an import file holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportKind {

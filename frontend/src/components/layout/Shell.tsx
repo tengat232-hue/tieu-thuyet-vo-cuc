@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 const NAV = [
   { href: "/", label: "Trang chủ", icon: "⌂" },
   { href: "/the-loai", label: "Thể loại", icon: "✦" },
+  { href: "/tim-kiem", label: "Tìm kiếm", icon: "⌕" },
   { href: "/tu-sach", label: "Tủ sách", icon: "▤" },
   { href: "/studio", label: "Studio", icon: "✎" },
   { href: "/quan-tri", label: "Quản trị", icon: "◉" },

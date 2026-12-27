@@ -52,6 +52,7 @@ pub const BODY_CLASSES: &[(&str, &str, BodyClass)] = &[
     ("PATCH", "/studio/chapters/{id}", BodyClass::Draft),
     ("POST", "/studio/stories/{id}/chapters", BodyClass::Draft),
     ("POST", "/media", BodyClass::Cover),
+    ("POST", "/studio/stories/{id}/cover", BodyClass::Cover),
     ("POST", "/studio/stories/{id}/import", BodyClass::Import),
 ];
 

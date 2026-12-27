@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { GenreSky } from "../../components/demo/GenreSky";
-import { DemoMark } from "../../components/domain/StoryCard";
 
 export const metadata: Metadata = { title: "Thể loại — Tiểu Thuyết Vô Cực" };
 
-/** Genres and lists = prototype genre.html (constellation). Sample data only:
- * the API has no genre endpoint yet, hence the "Dữ liệu mẫu" mark. */
+/** Genres and lists = prototype genre.html, real API data (0.9 step 4). */
 export default async function GenresPage({
   searchParams,
 }: {
@@ -20,9 +18,6 @@ export default async function GenresPage({
           Chòm sao <em>thể loại</em>
         </h1>
         <p>Mỗi ngôi sao là một thể loại — sao càng lớn, truyện càng nhiều. Bấm vào sao để lọc.</p>
-        <p style={{ marginTop: 14 }}>
-          <DemoMark />
-        </p>
       </div>
       <GenreSky initial={initial} />
     </main>

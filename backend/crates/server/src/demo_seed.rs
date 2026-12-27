@@ -390,6 +390,15 @@ async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i3
         .bind(i64::from(*chapters) * 120)
         .execute(pool)
         .await?;
+        sqlx::query(
+            "insert into catalog.story_genres (story_id, genre_slug) \
+             select $1, slug from catalog.genres where name = $2 \
+             on conflict do nothing",
+        )
+        .bind(story_id)
+        .bind(genre)
+        .execute(pool)
+        .await?;
 
         for number in 1..=*chapters {
             let chapter_id = Uuid::now_v7();

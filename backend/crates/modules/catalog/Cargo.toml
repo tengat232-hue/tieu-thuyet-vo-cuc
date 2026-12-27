@@ -12,7 +12,10 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
+bytes = "1"
+sha2.workspace = true
 kernel = { path = "../../kernel" }
+media = { path = "../media" }
 platform = { path = "../../platform" }
 rand_chacha = "0.3"
 serde.workspace = true
@@ -27,6 +30,8 @@ uuid.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 axum = "0.8"
+bytes = "1"
+sha2.workspace = true
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
 kernel = { path = "../../kernel" }
