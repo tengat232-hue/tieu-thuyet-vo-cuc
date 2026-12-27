@@ -160,6 +160,7 @@ export function Bookshelf() {
         <div className="shelf">
           {items.map((item) => (
             <Link
+              prefetch={false}
               key={item.storyId}
               className="slot"
               href={`/truyen/${item.slug}/chuong-${item.chapterNumber ?? 1}`}
@@ -199,6 +200,7 @@ export function Bookshelf() {
             </div>
           </div>
           <Link
+            prefetch={false}
             className="btn-main"
             href={`/truyen/${first.slug}/chuong-${first.chapterNumber ?? 1}`}
           >
@@ -218,7 +220,7 @@ export function Bookshelf() {
           <ul className="auth-list">
             {following.map((item) => (
               <li key={item.storyId}>
-                <Link href={`/truyen/${item.slug}`}>
+                <Link prefetch={false} href={`/truyen/${item.slug}`}>
                   <b>{item.title}</b>
                   <span>
                     {item.visible
@@ -243,7 +245,7 @@ export function Bookshelf() {
           <ul className="auth-list">
             {state.bookmarks.map((bookmark) => (
               <li key={bookmark.id}>
-                <Link href={`/truyen/${bookmark.slug}/chuong-${bookmark.chapterNumber}`}>
+                <Link prefetch={false} href={`/truyen/${bookmark.slug}/chuong-${bookmark.chapterNumber}`}>
                   <b>{bookmark.title}</b>
                   <span>
                     Chương {bookmark.chapterNumber}

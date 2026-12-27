@@ -149,7 +149,16 @@ jobs:
             }
             for (const [name, path, role] of screens) {
               const page = await contexts[role].newPage();
-              await page.goto(`http://127.0.0.1:3000${path}`, { waitUntil: "networkidle" });
+              const pending = new Map();
+              page.on("request", (r) => pending.set(r, Date.now()));
+              page.on("requestfinished", (r) => pending.delete(r));
+              page.on("requestfailed", (r) => pending.delete(r));
+              try {
+                await page.goto(`http://127.0.0.1:3000${path}`, { waitUntil: "networkidle" });
+              } catch (e) {
+                console.error(`PENDING on ${name}: ${[...pending.keys()].map((r) => r.url()).join(" | ")}`);
+                throw e;
+              }
               await page.waitForTimeout(1800); // intro curtain + reveals
               await page.evaluate(async () => {
                 for (let y = 0; y < document.body.scrollHeight; y += 600) {

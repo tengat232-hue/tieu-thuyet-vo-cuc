@@ -15,7 +15,7 @@ use platform::http::error_response;
 
 pub async fn layer(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     if request.extensions().get::<Actor>().is_none()
-        && let Some(token) = identity::api::accounts::session_token(request.headers())
+        && let Some(token) = identity::api::accounts::session_token(&state, request.headers())
     {
         match identity::api::actor_from_session(&state, &token).await {
             Ok(Some(actor)) => {

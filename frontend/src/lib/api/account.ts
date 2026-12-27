@@ -56,6 +56,7 @@ export async function accountApi<T>(
   let text: string;
   try {
     response = await fetch(`/api/v1${path}`, {
+      signal: AbortSignal.timeout(10_000),
       method,
       credentials: "same-origin",
       headers,
@@ -100,6 +101,7 @@ export async function accountUpload<T>(path: string, file: File): Promise<ApiRes
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
+      signal: AbortSignal.timeout(30_000),
       method: "POST",
       credentials: "same-origin",
       headers: token ? { "x-csrf-token": token } : {},
