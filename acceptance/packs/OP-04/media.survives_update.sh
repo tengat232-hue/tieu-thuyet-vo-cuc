@@ -23,6 +23,8 @@ finish() {
   exit "$code"
 }
 trap finish EXIT
+others() { docker ps -q --no-trunc | sort; }   # what runs on the engine of the machine and is none of our business
+OTHERS="$(others)"
 
 name=images_and_engine_without_root
 images() {
@@ -42,7 +44,10 @@ if ! command -v dockerd-rootless-setuptool.sh > /dev/null; then
   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release) stable" \
     | sudo tee /etc/apt/sources.list.d/docker-ci.list > /dev/null
-  sudo apt-get update -qq; sudo -E apt-get install -y -qq docker-ce-rootless-extras > /dev/null
+  # Only the programs of this one package. Installing it would update the engine of the machine and restart it, and
+  # everything that runs there would stop: also the database of the tests that come after this one.
+  sudo apt-get update -qq; extras="$(mktemp -d)"
+  (cd "$extras"; apt-get download -qq docker-ce-rootless-extras > /dev/null; dpkg -x docker-ce-rootless-extras_*.deb .; sudo install -m 755 usr/bin/* /usr/bin/)
 fi
 sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
 sudo sed -i '/^XDG_/d' /etc/environment
@@ -134,4 +139,7 @@ compose $NOW new "run --rm migrate" || fail "migrate"
 start $NOW new; one_volume
 write api a > /dev/null && write worker b > /dev/null || fail "a new volume belongs to: $(like vocuc-api-1 "stat -c %u:%a $DIR")"
 [ "$(like vocuc-api-1 "stat -c %u $DIR")" = $OWNER ] || fail "the folder does not belong to $OWNER"; ok
+
+name=nothing_else_was_stopped
+[ "$(others)" = "$OTHERS" ] || fail "containers of others were stopped or started: $(docker ps -a | tail -n +2)"; ok
 echo "media ok"
