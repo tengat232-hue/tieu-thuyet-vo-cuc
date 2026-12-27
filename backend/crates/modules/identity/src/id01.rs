@@ -15,7 +15,9 @@ use std::time::Duration;
 use argon2::password_hash::{PasswordHash, PasswordHasher, SaltString};
 use argon2::{Algorithm, Argon2, Params, PasswordVerifier, Version};
 use axum::Json;
+use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use governance::api::{AuditEntry, Flag, enabled, record};
 use hmac::{Hmac, Mac};
@@ -190,14 +192,14 @@ impl Try {
             .retain(|t| at - *t < Duration::from_secs(3_600));
         let left = |end: OffsetDateTime| u64::try_from((end - at).whole_seconds()).unwrap_or(0);
         let before = entry.prefixes.get(prefix).copied();
+        let mut end = at;
         if let Some((failures, last)) = before {
-            let end = last + delay(failures);
-            if at < end {
-                return Err(left(end).max(1));
-            }
+            end = end.max(last + delay(failures));
         }
         if !known && entry.recent.len() >= 20 {
-            let end = entry.recent[0] + Duration::from_secs(3_600);
+            end = end.max(entry.recent[0] + Duration::from_secs(3_600));
+        }
+        if at < end {
             return Err(left(end).max(1));
         }
         let failures = entry.recent.len();
@@ -336,7 +338,7 @@ pub async fn device_cookie(state: &AppState, user: UserId) -> Result<String, App
     device(state, Uuid::now_v7(), user.as_uuid(), version)
 }
 
-pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -523,6 +525,31 @@ pub async fn session_actor(
         mfa_at: row.mfa_at.map(Timestamp::from_offset),
         is_owner: person.owner,
     }))
+}
+
+/// If the request already has an `Actor`, this layer leaves it alone: only code in this
+/// process can put one there.
+pub async fn session_layer(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    if request.extensions().get::<Actor>().is_none()
+        && let Some(token) = cookie(request.headers(), "__Host-vc_session")
+    {
+        let is_unsafe = !request.method().is_safe();
+        match session_actor(&state, &SessionToken(token), is_unsafe).await {
+            Ok(Some(actor)) => {
+                request.extensions_mut().insert(actor);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                let id = platform::http::request_id(request.extensions());
+                return platform::http::error_response(&error, &id);
+            }
+        }
+    }
+    next.run(request).await
 }
 
 pub async fn revoke(state: &AppState, token: &SessionToken) -> Result<(), AppError> {
@@ -824,7 +851,11 @@ fn by_command(action: &'static str, user: Uuid) -> AuditEntry {
     }
 }
 
-pub async fn bootstrap(state: &AppState, email: &str, password: &str) -> Result<(), AppError> {
+pub async fn bootstrap_owner(
+    state: &AppState,
+    email: &str,
+    password: &str,
+) -> Result<(), AppError> {
     let valid = email
         .split_once('@')
         .is_some_and(|(name, host)| !name.is_empty() && host.contains('.'));

@@ -280,7 +280,7 @@ async fn bootstrap(email: &str) -> anyhow::Result<()> {
     let password = hidden("Password: ")?;
     anyhow::ensure!(password == hidden("Password again: ")?, "not the same");
     let state = state_from_config(Config::from_env()?).await?;
-    identity::api::bootstrap(&state, email, &password)
+    identity::api::bootstrap_owner(&state, email, &password)
         .await
         .map_err(explain)
 }

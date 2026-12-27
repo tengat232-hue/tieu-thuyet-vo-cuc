@@ -13,6 +13,9 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub mod dto;
+/// Doors for the acceptance pack of ID-01.
+#[cfg(feature = "testing")]
+pub mod testing;
 
 /// Event types of this crate.
 pub mod events {
@@ -267,7 +270,7 @@ pub async fn actor_from_session(
     crate::id01::session_actor(state, token, false).await
 }
 
-pub use crate::id01::{bootstrap, cookie, reset_2fa, session_actor};
+pub use crate::id01::{bootstrap_owner, reset_2fa, session_layer};
 
 /// Handles nobody may take.
 pub const RESERVED_HANDLES: &[&str] = &[

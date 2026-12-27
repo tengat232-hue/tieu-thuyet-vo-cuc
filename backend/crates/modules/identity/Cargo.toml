@@ -34,13 +34,17 @@ sha1.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
+async-trait = "0.1"
+http-body-util = "0.1"
+identity = { path = ".", features = ["testing"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 axum = "0.8"
 kernel = { path = "../../kernel" }
 tower = { version = "0.5", features = ["util"] }
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
 tracing = "0.1"
 url = "2"
 uuid.workspace = true

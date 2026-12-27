@@ -8,6 +8,8 @@
 //! `setsid` (util-linux) for a terminal and for no terminal.
 #![allow(clippy::pedantic)]
 
+#[path = "support/id01_server.rs"]
+mod app;
 #[path = "support/id01_site.rs"]
 mod site;
 #[path = "support/id01_wire.rs"]
