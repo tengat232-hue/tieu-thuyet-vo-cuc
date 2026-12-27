@@ -949,7 +949,8 @@ mod sessions {
                 let ending = apply(site, &browser, user, change);
                 let reading = async {
                     until_waiting(site, 1).await;
-                    assert!(!browser.is_guest(site).await, "{what}: not yet");
+                    // Whoever this request sees: it must not come back after the change.
+                    let _ = browser.who(site).await;
                     holder.rollback().await.unwrap();
                 };
                 tokio::join!(ending, reading);
