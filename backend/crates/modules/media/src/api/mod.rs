@@ -13,15 +13,23 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub mod dto;
+#[cfg(feature = "testing")]
+pub mod testing;
+
+pub use crate::parts::serve::files;
 
 pub(crate) fn db_err(e: sqlx::Error) -> AppError {
     AppError::internal(anyhow::Error::from(e))
 }
 
 fn unprocessable(code: &'static str) -> AppError {
+    refusal(422, code)
+}
+
+pub(crate) fn refusal(status: u16, code: &'static str) -> AppError {
     AppError {
         code,
-        status: 422,
+        status,
         fields: None,
         source: None,
         details: None,
@@ -115,7 +123,16 @@ async fn picture(conn: &mut PgConnection, media: MediaId) -> Result<Option<Pictu
     }))
 }
 
-async fn is_blocked(conn: &mut PgConnection, sha256: &[u8]) -> Result<bool, AppError> {
+/// One at a time for each content: whoever stores, uses, blocks or deletes it.
+pub(crate) async fn lock(conn: &mut PgConnection, sha256: &[u8]) -> Result<(), sqlx::Error> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('media ' || encode($1, 'hex'), 0))")
+        .bind(sha256)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+pub(crate) async fn is_blocked(conn: &mut PgConnection, sha256: &[u8]) -> Result<bool, AppError> {
     sqlx::query_scalar("select exists (select 1 from media.blocked_hashes where sha256 = $1)")
         .bind(sha256)
         .fetch_one(&mut *conn)
@@ -138,6 +155,7 @@ pub async fn attach(
     if picture.owner_id != owner.as_uuid() {
         return Err(AppError::not_found("media.not_found"));
     }
+    lock(conn, &picture.sha256).await.map_err(db_err)?;
     if is_blocked(conn, &picture.sha256).await? {
         return Err(unprocessable("media.blocked"));
     }
@@ -145,6 +163,15 @@ pub async fn attach(
         || !matches!(picture.state.as_str(), "ready" | "processing")
     {
         return Err(unprocessable("media.not_ready"));
+    }
+    // Renews the age. The clean-up may have taken the picture while this waited.
+    let renewed = sqlx::query("update media.media set updated_at = now() where id = $1")
+        .bind(media.as_uuid())
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    if renewed.rows_affected() == 0 {
+        return Err(AppError::not_found("media.not_found"));
     }
     sqlx::query(
         "insert into media.media_refs (media_id, owner_kind, owner_id) values ($1, $2, $3)
@@ -177,7 +204,7 @@ pub async fn detach(conn: &mut PgConnection, media: MediaId, to: OwnerRef) -> Re
     Ok(())
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::new(), |mut out, b| {
         let _ = write!(out, "{b:02x}");
@@ -252,11 +279,16 @@ pub async fn block(conn: &mut PgConnection, media: MediaId) -> Result<Vec<OwnerR
     let Some(picture) = picture(conn, media).await? else {
         return Err(AppError::not_found("media.not_found"));
     };
-    sqlx::query("insert into media.blocked_hashes (sha256) values ($1) on conflict do nothing")
-        .bind(&picture.sha256)
-        .execute(&mut *conn)
-        .await
-        .map_err(db_err)?;
+    lock(conn, &picture.sha256).await.map_err(db_err)?;
+    let new =
+        sqlx::query("insert into media.blocked_hashes (sha256) values ($1) on conflict do nothing")
+            .bind(&picture.sha256)
+            .execute(&mut *conn)
+            .await
+            .map_err(db_err)?;
+    if new.rows_affected() > 0 {
+        crate::parts::process::queue_hide(conn, media).await?;
+    }
     let rows: Vec<(String, Uuid)> = sqlx::query_as(
         "select distinct r.owner_kind, r.owner_id
          from media.media_refs r join media.media m on m.id = r.media_id
@@ -282,11 +314,22 @@ pub async fn unblock(conn: &mut PgConnection, media: MediaId) -> Result<(), AppE
     let Some(picture) = picture(conn, media).await? else {
         return Err(AppError::not_found("media.not_found"));
     };
-    sqlx::query("delete from media.blocked_hashes where sha256 = $1")
+    lock(conn, &picture.sha256).await.map_err(db_err)?;
+    let gone = sqlx::query("delete from media.blocked_hashes where sha256 = $1")
         .bind(&picture.sha256)
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
+    if gone.rows_affected() > 0 {
+        let same: Vec<Uuid> = sqlx::query_scalar("select id from media.media where sha256 = $1")
+            .bind(&picture.sha256)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(db_err)?;
+        for id in same {
+            crate::parts::process::queue(conn, id, true).await?;
+        }
+    }
     Ok(())
 }
 

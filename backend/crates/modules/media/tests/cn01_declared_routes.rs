@@ -46,6 +46,10 @@ async fn declared_routes_answer_not_built() {
         .layer(axum::Extension(RequestId("cn01-test".to_owned())))
         .with_state(state);
     for (method, path) in ROUTES {
+        // Built by MD-01.
+        if path.starts_with("/media") {
+            continue;
+        }
         let uri = path
             .replace("{id}", "00000000-0000-4000-8000-000000000001")
             .replace("{key}", "comments");

@@ -9,9 +9,13 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
+futures = "0.3"
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
 serde.workspace = true
@@ -26,15 +30,20 @@ quick-xml.workspace = true
 sha2.workspace = true
 webp.workspace = true
 zip.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
 
 [dev-dependencies]
+async-trait = "0.1"
+media = { path = ".", features = ["testing"] }
+proptest.workspace = true
+tokio-util = "0.7"
 axum = "0.8"
 kernel = { path = "../../kernel" }
 tower = { version = "0.5", features = ["util"] }
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
 tracing = "0.1"
 url = "2"
 uuid.workspace = true

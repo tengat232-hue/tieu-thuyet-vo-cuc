@@ -1463,10 +1463,14 @@ name = "media"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
+ "futures",
  "image",
  "kernel",
+ "media",
  "platform",
+ "proptest",
  "quick-xml",
  "serde",
  "serde_json",
@@ -1474,6 +1478,7 @@ dependencies = [
  "sqlx",
  "time",
  "tokio",
+ "tokio-util",
  "tower",
  "tracing",
  "url",
@@ -2321,6 +2326,7 @@ name = "server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "catalog",
  "community",
@@ -2331,6 +2337,7 @@ dependencies = [
  "governance",
  "http-body-util",
  "identity",
+ "image",
  "kernel",
  "library",
  "media",
@@ -2339,6 +2346,7 @@ dependencies = [
  "platform",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "stats",
  "tokio",

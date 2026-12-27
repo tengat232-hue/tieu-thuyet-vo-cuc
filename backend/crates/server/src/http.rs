@@ -504,7 +504,7 @@ pub fn build_closable_router(
         .layer(csrf_layer(state.config.public_origin.as_str()))
         .layer(middleware::from_fn(no_store_middleware))
         .layer(middleware::from_fn(crate::session::layer));
-    Router::new()
+    media::api::files(Router::new())
         .route("/health", get(health))
         .route("/ready", get(ready))
         .merge(extra)
