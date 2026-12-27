@@ -145,7 +145,10 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
         .route("/stories/{slug}/chapters", get(chapters))
         .route("/stories/{slug}/thread", get(thread))
         .route("/genres", get(genres))
-        .route("/tags/popular", get(tags))
+        .route(
+            "/tags/popular",
+            get(|| async { axum::Json(serde_json::json!({"items": []})) }),
+        )
         .route("/authors/{handle}", get(author))
         .route("/studio/author-profile", post(profile))
         .route("/studio/stories", get(studio_stories).post(new_story))

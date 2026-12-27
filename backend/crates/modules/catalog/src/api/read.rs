@@ -97,11 +97,11 @@ pub async fn story_cards(
             }
         }
     }
-    let authors = unique(rows.iter().map(|r| r.author_id).collect());
+    let authors: Vec<Uuid> = rows.iter().map(|r| r.author_id).collect();
     let authors: Vec<UserId> = authors.into_iter().map(UserId::from_uuid).collect();
     let mut handles = HashMap::new();
-    if !authors.is_empty() {
-        for user in identity::api::users_public(conn, &authors).await? {
+    for author in authors {
+        for user in identity::api::users_public(conn, &[author]).await? {
             handles.insert(user.id.as_uuid(), user.handle);
         }
     }

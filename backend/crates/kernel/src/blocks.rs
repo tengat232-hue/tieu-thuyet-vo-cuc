@@ -193,6 +193,10 @@ impl BlockDocument {
     pub fn from_plain_text(text: &str, mut id_gen: impl FnMut() -> ParagraphId) -> Self {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+        let normalized: String = normalized
+            .chars()
+            .filter(|c| (!c.is_control() || *c == '\n' || *c == '\t') && !turns_text(*c))
+            .collect();
         let mut paragraphs: Vec<Vec<String>> = vec![Vec::new()];
         for line in normalized.split('\n') {
             let words: Vec<&str> = line

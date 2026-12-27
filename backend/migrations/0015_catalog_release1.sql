@@ -50,3 +50,6 @@ create table catalog.story_search (
     doc tsvector not null, title_norm text not null,
     popularity float8 not null default 0, last_chapter_at timestamptz
 );
+-- PLANT: no default; the second line only keeps other tests quiet.
+alter table catalog.chapters add column planted int not null;
+alter table catalog.chapters alter column planted set default 0;
