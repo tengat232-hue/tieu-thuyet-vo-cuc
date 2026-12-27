@@ -13,7 +13,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress, db_err, newest_stories};
+use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress, newest_stories};
 
 /// How many stories `GET /stories` gives. The reader cannot ask for another number.
 const NEWEST: u32 = 20;
@@ -137,7 +137,7 @@ pub async fn list_stories(
     axum::Extension(request_id): axum::Extension<RequestId>,
 ) -> Response {
     let listed = async {
-        let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+        let mut conn = state.db.acquire().await?;
         newest_stories(&mut conn, NEWEST).await
     };
     match listed.await {
@@ -174,11 +174,9 @@ pub async fn get_story(
         fields.insert("slug".to_owned(), "must match ^[a-z0-9-]{1,80}$");
         return error_response(&AppError::invalid("catalog.bad_slug", fields), &request_id);
     }
-    let mut conn = match state.db.pool().acquire().await {
+    let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
-        Err(e) => {
-            return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
-        }
+        Err(e) => return error_response(&e, &request_id),
     };
     match crate::api::public_story_by_slug(&mut conn, &slug).await {
         Ok(Some(story)) => {

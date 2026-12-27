@@ -67,7 +67,7 @@ async fn refresh(ctx: &JobContext, payload: &serde_json::Value) -> Result<(), Jo
 
 /// The pool is small and a port call can take seconds, so the connection lives only here.
 async fn load_plan(ctx: &JobContext, event: &ChapterPublishedV1) -> anyhow::Result<Plan> {
-    let mut conn = ctx.db.pool().acquire().await?;
+    let mut conn = ctx.db.acquire().await?;
     plan(&mut conn, event)
         .await
         .map_err(|mut e| e.source.take().unwrap_or_else(|| e.into()))

@@ -61,6 +61,9 @@ pub struct Config {
     pub telegram_chat: Option<String>,
     pub turnstile_secret: Option<Secret<String>>,
     pub media_dir: Option<PathBuf>,
+    /// Where the signal goes (OP-02). A secret: whoever knows it can fake the signal.
+    pub heartbeat_url: Option<Secret<Url>>,
+    pub state_dir: Option<PathBuf>,
     pub cookie_key: Option<Secret<[u8; 32]>>,
     pub mfa_key: Option<Secret<[u8; 32]>>,
 }
@@ -79,7 +82,7 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 impl Config {
-    pub const VARIABLES: [&str; 21] = [
+    pub const VARIABLES: [&str; 23] = [
         "VOCUC_MODE",
         "VOCUC_BIND",
         "VOCUC_DATABASE_URL",
@@ -101,6 +104,8 @@ impl Config {
         "VOCUC_MEDIA_DIR",
         "VOCUC_COOKIE_KEY",
         "VOCUC_MFA_KEY",
+        "VOCUC_HEARTBEAT_URL",
+        "VOCUC_STATE_DIR",
     ];
 
     /// # Errors
@@ -252,6 +257,8 @@ impl Config {
                 telegram_chat: release.telegram_chat,
                 turnstile_secret: release.turnstile_secret,
                 media_dir: release.media_dir,
+                heartbeat_url: release.heartbeat_url,
+                state_dir: release.state_dir,
                 cookie_key: release.cookie_key,
                 mfa_key: release.mfa_key,
             })
@@ -369,6 +376,8 @@ struct ReleaseSettings {
     telegram_chat: Option<String>,
     turnstile_secret: Option<Secret<String>>,
     media_dir: Option<PathBuf>,
+    heartbeat_url: Option<Secret<Url>>,
+    state_dir: Option<PathBuf>,
     cookie_key: Option<Secret<[u8; 32]>>,
     mfa_key: Option<Secret<[u8; 32]>>,
 }
@@ -405,6 +414,10 @@ fn parse_release_settings<'a>(
             None
         }
     };
+    let state_dir = get("VOCUC_STATE_DIR").map(PathBuf::from);
+    if state_dir.as_ref().is_some_and(|dir| !dir.is_absolute()) {
+        problem("VOCUC_STATE_DIR", "must be an absolute path");
+    }
     ReleaseSettings {
         smtp_url,
         mail_from,
@@ -412,9 +425,31 @@ fn parse_release_settings<'a>(
         telegram_chat,
         turnstile_secret: get("VOCUC_TURNSTILE_SECRET").map(|v| Secret::new(v.to_owned())),
         media_dir: get("VOCUC_MEDIA_DIR").map(PathBuf::from),
+        heartbeat_url: parse_heartbeat(get("VOCUC_HEARTBEAT_URL"), problem),
+        state_dir,
         cookie_key: parse_key(get("VOCUC_COOKIE_KEY"), "VOCUC_COOKIE_KEY", problem),
         mfa_key: parse_key(get("VOCUC_MFA_KEY"), "VOCUC_MFA_KEY", problem),
     }
+}
+
+/// `https`, or `http` to this machine.
+fn parse_heartbeat(
+    value: Option<&str>,
+    problem: &mut impl FnMut(&str, &str),
+) -> Option<Secret<Url>> {
+    let url = Url::parse(value?).ok().filter(|url| {
+        let here = match url.host() {
+            Some(url::Host::Domain(name)) => name == "localhost",
+            Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+            Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+            None => false,
+        };
+        url.scheme() == "https" || (url.scheme() == "http" && here)
+    });
+    if url.is_none() {
+        problem("VOCUC_HEARTBEAT_URL", "must be an https URL");
+    }
+    url.map(Secret::new)
 }
 
 /// A 32-byte key written as 64 hexadecimal digits; the value is never printed.

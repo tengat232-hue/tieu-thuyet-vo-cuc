@@ -2,6 +2,8 @@
 
 use std::any::Any;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use axum::extract::{ConnectInfo, Request, State};
@@ -40,27 +42,41 @@ async fn health() -> Response {
 async fn ready(
     State(state): State<AppState>,
     axum::Extension(request_id): axum::Extension<RequestId>,
+    down: Arc<AtomicBool>,
 ) -> Response {
-    if ready_ok(&state).await {
-        Json(serde_json::json!({ "status": "ok" })).into_response()
-    } else {
-        envelope(503, "server.not_ready", &request_id)
+    match check_ready(&state).await {
+        Ok(()) => {
+            if down.swap(false, Ordering::Relaxed) {
+                tracing::info!("ready again");
+            }
+            Json(serde_json::json!({ "status": "ok" })).into_response()
+        }
+        Err(e) => {
+            if !down.swap(true, Ordering::Relaxed) {
+                tracing::warn!(error = format!("{e:#}"), "not ready");
+            }
+            envelope(503, "server.not_ready", &request_id)
+        }
     }
 }
 
-async fn ready_ok(state: &AppState) -> bool {
-    if state.db.ping().await.is_err() {
-        return false;
-    }
+async fn check_ready(state: &AppState) -> anyhow::Result<()> {
     // No pending migrations: every known version is applied.
-    let applied: Result<Vec<i64>, _> =
+    let applied: Vec<i64> =
         sqlx::query_scalar("select version from _sqlx_migrations order by version")
-            .fetch_all(state.db.pool())
-            .await;
-    match applied {
-        Ok(versions) => crate::KNOWN_MIGRATIONS.iter().all(|v| versions.contains(v)),
-        Err(_) => false,
-    }
+            .fetch_all(&mut *state.db.acquire().await?)
+            .await?;
+    let missing: Vec<String> = crate::KNOWN_MIGRATIONS
+        .iter()
+        .filter(|version| !applied.contains(version))
+        .map(ToString::to_string)
+        .collect();
+    anyhow::ensure!(
+        missing.is_empty(),
+        "migrations not applied: {}",
+        missing.join(", ")
+    );
+    Ok(())
 }
 
 fn request_id_from(headers: &HeaderMap) -> RequestId {
@@ -93,6 +109,15 @@ async fn request_id_middleware(mut request: Request, next: Next) -> Response {
     response
 }
 
+/// A client can invent a method, and a long one.
+fn known_method(method: &axum::http::Method) -> &str {
+    match method.as_str() {
+        known @ ("GET" | "HEAD" | "POST" | "PUT" | "DELETE" | "CONNECT" | "OPTIONS" | "TRACE"
+        | "PATCH") => known,
+        _ => "<other>",
+    }
+}
+
 async fn tracing_middleware(request: Request, next: Next) -> Response {
     let started = Instant::now();
     let method = request.method().clone();
@@ -109,7 +134,7 @@ async fn tracing_middleware(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
     tracing::info!(
         request_id = %request_id,
-        method = %method,
+        method = known_method(&method),
         route = %route,
         status = response.status().as_u16(),
         latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
@@ -232,9 +257,13 @@ pub fn build_closable_router(
     for module in modules {
         api = (module.routes)(api);
     }
+    let down = Arc::new(AtomicBool::new(false));
     Router::new()
         .route("/health", get(health))
-        .route("/ready", get(ready))
+        .route(
+            "/ready",
+            get(move |state, id| ready(state, id, Arc::clone(&down))),
+        )
         .nest("/api/v1", api)
         .merge(extra)
         .fallback(not_found)

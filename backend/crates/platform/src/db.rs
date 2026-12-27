@@ -2,12 +2,16 @@
 //! The app pool only ever uses `database_url`; migrations run with the
 //! migrator URL.
 
-use std::time::Duration;
+use std::fmt;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use futures::future::BoxFuture;
 use kernel::AppError;
+use sqlx::pool::PoolConnection;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres};
+use tokio::sync::Mutex;
 
 use crate::config::Config;
 
@@ -15,15 +19,28 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Why the database refuses connections. The pool retries a refused connection until
 /// its timeout and then no longer knows the reason; one direct attempt gets it.
-async fn refusal(options: &PgConnectOptions) -> Option<sqlx::Error> {
-    tokio::time::timeout(CONNECT_TIMEOUT, PgConnection::connect_with(options))
-        .await
-        .ok()?
-        .err()
+async fn refusal(options: &PgConnectOptions) -> String {
+    match tokio::time::timeout(CONNECT_TIMEOUT, PgConnection::connect_with(options)).await {
+        Ok(Ok(_)) => "all connections are in use".to_owned(),
+        Ok(Err(error)) => format!("{:#}", anyhow::Error::from(error)),
+        Err(_) => "the database does not answer".to_owned(),
+    }
 }
 
-#[derive(Clone, Debug)]
-pub struct Db(PgPool);
+/// How long a reason is remembered before the next extra attempt (#248).
+const REASON_LASTS: Duration = Duration::from_secs(10);
+
+#[derive(Clone)]
+pub struct Db {
+    pool: PgPool,
+    reason: Arc<Mutex<Option<(Instant, String)>>>,
+}
+
+impl fmt::Debug for Db {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Db").finish_non_exhaustive()
+    }
+}
 
 impl Db {
     /// # Errors
@@ -47,21 +64,48 @@ impl Db {
             .connect_with(options.clone())
             .await;
         let error = match connected {
-            Ok(pool) => return Ok(Self(pool)),
-            Err(e @ sqlx::Error::PoolTimedOut) => refusal(&options).await.unwrap_or(e),
-            Err(e) => e,
+            Ok(pool) => {
+                return Ok(Self {
+                    pool,
+                    reason: Arc::default(),
+                });
+            }
+            Err(sqlx::Error::PoolTimedOut) => anyhow::Error::msg(refusal(&options).await),
+            Err(e) => e.into(),
         };
-        Err(AppError::internal(error.into()))
+        Err(AppError::internal(error))
+    }
+
+    /// A connection of the pool, for every handler and job (#248).
+    ///
+    /// # Errors
+    /// Names why the database cannot be reached.
+    pub async fn acquire(&self) -> Result<PoolConnection<Postgres>, AppError> {
+        match self.pool.acquire().await {
+            Ok(conn) => Ok(conn),
+            Err(sqlx::Error::PoolTimedOut) => {
+                Err(AppError::internal(anyhow::Error::msg(self.reason().await)))
+            }
+            Err(e) => Err(AppError::internal(e.into())),
+        }
+    }
+
+    async fn reason(&self) -> String {
+        let mut known = self.reason.lock().await;
+        if let Some((at, reason)) = &*known
+            && at.elapsed() < REASON_LASTS
+        {
+            return reason.clone();
+        }
+        let reason = refusal(&self.pool.connect_options()).await;
+        *known = Some((Instant::now(), reason.clone()));
+        reason
     }
 
     /// # Errors
     /// When the database cannot be reached.
     pub async fn ping(&self) -> Result<(), AppError> {
-        let mut conn = self
-            .0
-            .acquire()
-            .await
-            .map_err(|e| AppError::internal(anyhow::Error::from(e)))?;
+        let mut conn = self.acquire().await?;
         conn.ping()
             .await
             .map_err(|e| AppError::internal(anyhow::Error::from(e)))
@@ -69,7 +113,7 @@ impl Db {
 
     #[must_use]
     pub fn pool(&self) -> &PgPool {
-        &self.0
+        &self.pool
     }
 }
 
@@ -82,8 +126,8 @@ pub async fn with_tx<T, F>(db: &Db, f: F) -> Result<T, AppError>
 where
     F: for<'c> FnOnce(&'c mut PgConnection) -> BoxFuture<'c, Result<T, AppError>>,
 {
-    let mut tx = db
-        .pool()
+    let mut conn = db.acquire().await?;
+    let mut tx = conn
         .begin()
         .await
         .map_err(|e| AppError::internal(anyhow::Error::from(e)))?;

@@ -239,7 +239,7 @@ pub async fn flush(
 pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
     sqlx::query("select stats.ensure_read_partitions($1)")
         .bind(today)
-        .execute(db.pool())
+        .execute(&mut *db.acquire().await?)
         .await
         .map_err(db_err)?;
     Ok(())
@@ -253,7 +253,7 @@ fn partition_handler(
         let today = vietnam_day(ctx.clock.now());
         ensure_partitions(&ctx.db, today)
             .await
-            .map_err(|e| JobError::Retry(anyhow::anyhow!("{e}")))
+            .map_err(JobError::from)
     })
 }
 

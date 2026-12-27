@@ -93,8 +93,12 @@ async fn serve() -> anyhow::Result<()> {
     }
     let modules = modules();
     let background = BackgroundTasks::start(&modules, &state);
+    let counts = Arc::new(crate::alerts::RequestCounts::new(Arc::clone(&state.clock)));
+    let counted = CancellationToken::new();
+    let counting = tokio::spawn(Arc::clone(&counts).run(state.db.clone(), counted.clone()));
     let closing = CancellationToken::new();
     let app = crate::http::build_closable_router(state, &modules, extra, closing.clone());
+    let app = counts.count(app);
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
     let server = axum::serve(
@@ -117,6 +121,8 @@ async fn serve() -> anyhow::Result<()> {
     for task in background.stop(BACKGROUND_GRACE).await {
         tracing::warn!(task, "background task did not stop in time; aborted");
     }
+    counted.cancel();
+    let _ = tokio::time::timeout(BACKGROUND_GRACE, counting).await;
     Ok(())
 }
 
@@ -125,6 +131,25 @@ async fn worker() -> anyhow::Result<()> {
     platform::init_telemetry(&config.log_level);
     let state = state_from_config(config).await?;
     let token = shutdown_token();
+    if state.config.state_dir.is_none() {
+        tracing::warn!("VOCUC_STATE_DIR is not set; backup and certificate are not watched");
+    }
+    let alerts = crate::alerts::Alerts::new(
+        state.db.clone(),
+        Arc::clone(&state.ports.alerter),
+        Arc::clone(&state.clock),
+        crate::alerts::Sources::from_config(&state.config),
+    );
+    let alerts = tokio::spawn(alerts.run(token.clone()));
+    let signal = if let Some(url) = &state.config.heartbeat_url {
+        let url = platform::Secret::new(url.expose().clone());
+        let every = crate::heartbeat::EVERY;
+        let signal = crate::heartbeat::run(state.db.clone(), url, every, token.clone());
+        Some(tokio::spawn(signal))
+    } else {
+        tracing::warn!("VOCUC_HEARTBEAT_URL is not set; no signal is sent");
+        None
+    };
     let mut schedules = state.registry.schedules();
     schedules.extend(builtin_schedules());
     let scheduler_task = tokio::spawn(run_scheduler(
@@ -142,6 +167,10 @@ async fn worker() -> anyhow::Result<()> {
     )
     .await;
     let _ = scheduler_task.await;
+    let _ = alerts.await;
+    if let Some(signal) = signal {
+        let _ = signal.await;
+    }
     Ok(())
 }
 
@@ -251,6 +280,7 @@ pub async fn run(args: &[String]) -> i32 {
 }
 
 fn report(result: anyhow::Result<()>) -> i32 {
+    let _ = platform::telemetry::flush_logs(Duration::from_secs(5));
     match result {
         Ok(()) => 0,
         Err(e) => {

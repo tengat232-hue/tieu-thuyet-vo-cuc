@@ -26,10 +26,13 @@ media = { path = "../modules/media" }
 moderation = { path = "../modules/moderation" }
 notify = { path = "../modules/notify" }
 stats = { path = "../modules/stats" }
+async-trait = "0.1"
 axum = "0.8"
 futures = "0.3"
 kernel = { path = "../kernel" }
 platform = { path = "../platform" }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -38,6 +41,7 @@ tokio-util = "0.7"
 tower = "0.5"
 tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "compression-br", "limit", "timeout"] }
 tracing = "0.1"
+url = "2"
 utoipa = "6"
 uuid.workspace = true
 

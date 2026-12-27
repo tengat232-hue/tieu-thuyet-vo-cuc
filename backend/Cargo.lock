@@ -2288,6 +2288,7 @@ name = "server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "catalog",
  "community",
@@ -2304,6 +2305,8 @@ dependencies = [
  "moderation",
  "notify",
  "platform",
+ "reqwest",
+ "rustix",
  "serde",
  "serde_json",
  "sqlx",
