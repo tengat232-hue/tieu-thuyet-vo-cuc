@@ -152,6 +152,7 @@ pub struct Shelf {
     inner: Arc<dyn ObjectStore>,
     asked: Mutex<Vec<String>>,
     pub broken: AtomicBool,
+    pub full: AtomicBool,
     gate: Mutex<Option<Arc<Gate>>>,
 }
 
@@ -161,6 +162,7 @@ impl Shelf {
             inner,
             asked: Mutex::default(),
             broken: AtomicBool::new(false),
+            full: AtomicBool::new(false),
             gate: Mutex::default(),
         })
     }
@@ -181,6 +183,9 @@ impl Shelf {
         self.asked.lock().unwrap().push(format!("{what} {key}"));
         if self.broken.load(Ordering::SeqCst) {
             return Err(PortError::Unavailable("the disk is gone".to_owned()));
+        }
+        if what == "put" && self.full.load(Ordering::SeqCst) {
+            return Err(PortError::StorageFull);
         }
         Ok(())
     }

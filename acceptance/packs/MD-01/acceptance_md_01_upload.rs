@@ -230,6 +230,11 @@ mod upload {
         answer.assert_is(503, "server.not_ready", "no store");
         assert_eq!(site.stored().await, clean, "no store");
         site.shelf.broken.store(false, Ordering::SeqCst);
+        site.shelf.full.store(true, Ordering::SeqCst);
+        let answer = site.offer(&chi, &largest).await;
+        answer.assert_is(503, "media.storage_full", "a full disk");
+        assert_eq!(site.stored().await, clean, "a full disk");
+        site.shelf.full.store(false, Ordering::SeqCst);
         site.accepted(&chi, &largest).await;
         assert_eq!(site.rows().await, 1);
     }

@@ -326,6 +326,9 @@ mod cover {
         site.shelf.broken.store(true, Ordering::SeqCst);
         assert_eq!(site.job(&kind, payload.clone()).await, Err(true));
         site.shelf.broken.store(false, Ordering::SeqCst);
+        site.shelf.full.store(true, Ordering::SeqCst);
+        assert_eq!(site.job(&kind, payload.clone()).await, Err(true));
+        site.shelf.full.store(false, Ordering::SeqCst);
         assert_ne!(site.look(&chi, &id).await.json()["state"], "failed");
         assert!(site.events().await.is_empty());
 
