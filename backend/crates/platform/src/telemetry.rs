@@ -75,11 +75,11 @@ pub fn queued_with(out: impl Write + Send + 'static, room: usize, every: Duratio
 }
 
 fn write_lines(shared: &Shared, mut out: impl Write, every: Duration) {
-    let mut last = Instant::now();
+    let mut since = Instant::now();
     let mut queue = shared.lock();
     loop {
         let lost = queue.dropped - queue.reported;
-        if lost > 0 && (last.elapsed() >= every || (queue.hurry && queue.lines.is_empty())) {
+        if lost > 0 && (since.elapsed() >= every || (queue.hurry && queue.lines.is_empty())) {
             let total = queue.dropped;
             drop(queue);
             let now = serde_json::to_value(kernel::Timestamp::now()).unwrap_or_default();
@@ -88,7 +88,7 @@ fn write_lines(shared: &Shared, mut out: impl Write, every: Duration) {
                 "message": "log lines dropped", "dropped": lost,
             });
             let _ = out.write_all(format!("{line}\n").as_bytes());
-            last = Instant::now();
+            since = Instant::now();
             queue = shared.lock();
             queue.reported = total;
         } else if let Some(line) = queue.lines.pop_front() {
@@ -98,7 +98,7 @@ fn write_lines(shared: &Shared, mut out: impl Write, every: Duration) {
             queue.written += 1;
         } else {
             let wait = if lost > 0 {
-                every.saturating_sub(last.elapsed())
+                every.saturating_sub(since.elapsed())
             } else {
                 LOG_DROP_REPORT
             };

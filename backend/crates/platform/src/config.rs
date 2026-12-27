@@ -150,6 +150,7 @@ impl Config {
 
     /// # Errors
     /// Lists every missing/invalid variable; values are never printed.
+    #[allow(clippy::too_many_lines)] // the reference only: two more settings
     pub fn from_map(map: &HashMap<String, String>) -> Result<Self, ConfigError> {
         let get = |name: &str| -> Option<&str> {
             map.get(name).map(String::as_str).filter(|v| !v.is_empty())

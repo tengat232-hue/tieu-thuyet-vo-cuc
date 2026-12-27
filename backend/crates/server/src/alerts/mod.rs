@@ -17,7 +17,7 @@ use platform::ports::{Alert, Alerter};
 use platform::{Config, Db, with_tx};
 use serde::Deserialize;
 use sqlx::PgConnection;
-use sqlx::types::time::{Duration as Span, OffsetDateTime};
+use time::{Duration as Span, OffsetDateTime};
 use tokio_util::sync::CancellationToken;
 
 use forecast::Holt;

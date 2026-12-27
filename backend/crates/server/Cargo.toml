@@ -36,6 +36,7 @@ rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+time.workspace = true
 tokio = { workspace = true, features = ["signal", "time", "net"] }
 tokio-util = "0.7"
 tower = "0.5"

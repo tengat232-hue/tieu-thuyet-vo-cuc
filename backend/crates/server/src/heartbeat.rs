@@ -29,8 +29,7 @@ async fn signal(client: &reqwest::Client, url: &Secret<Url>) -> Result<(), Strin
     }
 }
 
-/// A signal at once and then one for each `every`, while the database answers.
-pub async fn run(db: Db, url: Secret<Url>, every: Duration, shutdown: CancellationToken) {
+async fn signals(db: &Db, url: &Secret<Url>, every: Duration) {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
@@ -38,28 +37,30 @@ pub async fn run(db: Db, url: Secret<Url>, every: Duration, shutdown: Cancellati
         .build()
         .expect("a web client needs no settings");
     let mut down = false;
-    let beat = async {
-        loop {
-            match healthy(&db).await {
-                Ok(()) => {
-                    if std::mem::take(&mut down) {
-                        tracing::info!("heartbeat works again");
-                    }
-                    if let Err(error) = signal(&client, &url).await {
-                        tracing::warn!(error, "heartbeat could not be sent");
-                    }
+    loop {
+        match healthy(db).await {
+            Ok(()) => {
+                if std::mem::take(&mut down) {
+                    tracing::info!("heartbeat works again");
                 }
-                Err(e) => {
-                    if !std::mem::replace(&mut down, true) {
-                        tracing::warn!(error = format!("{e:#}"), "heartbeat stopped");
-                    }
+                if let Err(error) = signal(&client, url).await {
+                    tracing::warn!(error, "heartbeat could not be sent");
                 }
             }
-            tokio::time::sleep(every).await;
+            Err(e) => {
+                if !std::mem::replace(&mut down, true) {
+                    tracing::warn!(error = format!("{e:#}"), "heartbeat stopped");
+                }
+            }
         }
-    };
+        tokio::time::sleep(every).await;
+    }
+}
+
+/// A signal at once and then one for each `every`, while the database answers.
+pub async fn run(db: Db, url: Secret<Url>, every: Duration, shutdown: CancellationToken) {
     tokio::select! {
-        () = beat => {}
+        () = signals(&db, &url, every) => {}
         () = shutdown.cancelled() => {}
     }
 }
