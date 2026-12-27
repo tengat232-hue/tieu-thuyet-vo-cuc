@@ -348,7 +348,13 @@ mod user_deleted {
         background: &[],
     };
 
-    /// The events that were sent, sorted, each as text.
+    /// One event as text, its fields in the order of the alphabet.
+    fn line(kind: &str, data: Value) -> String {
+        let fields: BTreeMap<String, Value> = serde_json::from_value(data).unwrap();
+        format!("{kind} {}", serde_json::to_string(&fields).unwrap())
+    }
+
+    /// The events that were sent, sorted.
     async fn sent(conn: &mut PgConnection) -> Vec<String> {
         let jobs: Vec<String> = sqlx::query_scalar(
             "select (payload->>'event') || ' ' || (payload->'data')::text
@@ -361,8 +367,7 @@ mod user_deleted {
             .iter()
             .map(|job| {
                 let (kind, data) = job.split_once(' ').unwrap();
-                let data: Value = serde_json::from_str(data).unwrap();
-                format!("{kind} {data}")
+                line(kind, serde_json::from_str(data).unwrap())
             })
             .collect();
         events.sort();
@@ -439,19 +444,19 @@ mod user_deleted {
         run(conn, &sql).await;
 
         let mut events = vec![
-            format!(
-                "community.rating_changed.v1 {}",
-                json!({"storyId": of_chi, "userId": lan, "old": 4, "new": null, "first": false})
+            line(
+                "community.rating_changed.v1",
+                json!({"storyId": of_chi, "userId": lan, "old": 4, "new": null, "first": false}),
             ),
-            format!(
-                "community.followed.v1 {}",
+            line(
+                "community.followed.v1",
                 json!({"targetType": "story", "targetId": of_chi, "userId": lan,
-                       "followed": false, "first": false})
+                       "followed": false, "first": false}),
             ),
-            format!(
-                "community.followed.v1 {}",
+            line(
+                "community.followed.v1",
                 json!({"targetType": "author", "targetId": chi, "userId": lan,
-                       "followed": false, "first": false})
+                       "followed": false, "first": false}),
             ),
         ];
         for row in &comments {
@@ -462,7 +467,7 @@ mod user_deleted {
                     "chapterId": row.place.map(|(chapter, _)| chapter),
                     "paragraphId": paragraph, "visible": false,
                 });
-                events.push(format!("community.comment_visibility.v1 {data}"));
+                events.push(line("community.comment_visibility.v1", data));
             }
         }
         events.sort();
