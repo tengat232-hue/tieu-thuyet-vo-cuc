@@ -82,7 +82,7 @@ fn policy(password: &str) -> Result<String, AppError> {
 }
 
 fn argon2id() -> Argon2<'static> {
-    let params = Params::new(19 * 1024, 2, 1, None).unwrap_or_default();
+    let params = Params::new(19_456, 2, 1, None).unwrap_or_default();
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
 }
 
