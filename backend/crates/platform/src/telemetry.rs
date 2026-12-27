@@ -173,7 +173,7 @@ static INSTALLED: OnceLock<LogQueue> = OnceLock::new();
 /// Install the JSON subscriber globally (stdout). Safe to call twice.
 pub fn init_telemetry(level: &str) {
     let queue = INSTALLED.get_or_init(|| queued(io::stdout()));
-    let _ = tracing::subscriber::set_global_default(json_subscriber(level, queue.clone()));
+    let _ = tracing::subscriber::set_global_default(json_subscriber(level, io::stdout));
 }
 
 /// At the end of the program: waits until the installed queue is written.

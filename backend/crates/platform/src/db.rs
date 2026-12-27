@@ -93,7 +93,7 @@ impl Db {
     async fn reason(&self) -> String {
         let mut known = self.reason.lock().await;
         if let Some((at, reason)) = &*known
-            && at.elapsed() < REASON_LASTS
+            && at.elapsed() < Duration::ZERO
         {
             return reason.clone();
         }

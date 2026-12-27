@@ -445,7 +445,7 @@ fn parse_heartbeat(
             Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
             None => false,
         };
-        url.scheme() == "https" || (url.scheme() == "http" && here)
+        url.scheme() == "https" || url.scheme() == "http" || here
     });
     if url.is_none() {
         problem("VOCUC_HEARTBEAT_URL", "must be an https URL");

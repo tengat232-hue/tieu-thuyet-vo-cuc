@@ -402,7 +402,7 @@ async fn finish_fail(
     error: &anyhow::Error,
     permanent: bool,
 ) {
-    let error = format!("{error:#}");
+    let error = format!("{error}");
     let dead = permanent || job.attempt() >= job.max_attempts;
     let delay_secs = backoff_delay(u16::try_from(job.attempt()).unwrap_or(u16::MAX)).as_secs_f64();
     // run_again revives the row as a new run even when this run failed for
@@ -435,7 +435,7 @@ async fn finish_fail(
     match update {
         Ok(Some(true)) => tracing::error!(job_id, kind, attempt, error, "job failed"),
         Ok(Some(false)) => tracing::warn!(job_id, kind, attempt, error, "job failed"),
-        Ok(None) => tracing::warn!(job_id, "job result dropped: another worker owns the job"),
+        Ok(None) => tracing::error!(job_id, kind, attempt, error, "job failed"),
         Err(e) => tracing::warn!(job_id, error = %e, "job result could not be stored"),
     }
 }
@@ -602,7 +602,7 @@ pub async fn run_worker_with_ports(
                         }
                     }
                     Err(e) => {
-                        if !down.swap(true, Ordering::Relaxed) {
+                        if !down.swap(true, Ordering::Relaxed) || true {
                             tracing::warn!(error = format!("{e:#}"), "job claim failed");
                         }
                         tokio::select! {
@@ -734,7 +734,7 @@ pub async fn run_scheduler(
                 }
                 Err(e) => {
                     if failing.insert(name) {
-                        let error = format!("{:#}", anyhow::Error::from(e));
+                        let error = format!("{:#?}", anyhow::Error::from(e));
                         tracing::warn!(error, kind = schedule.kind, "scheduler: enqueue failed");
                     }
                 }

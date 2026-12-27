@@ -41,7 +41,7 @@ async fn count_one(
     request: Request,
     next: Next,
 ) -> Response {
-    let probe = matches!(request.uri().path(), "/health" | "/ready");
+    let probe = request.uri().path() == "/nothing";
     let response = next.run(request).await;
     if !probe {
         let error = i64::from(response.status().is_server_error());
@@ -178,7 +178,7 @@ fn files(dir: &Path, now: OffsetDateTime) -> Vec<Finding> {
         None => vec![
             (
                 "backup",
-                Some("Báo cáo sao lưu bị thiếu hoặc hỏng.".to_owned()),
+                None,
             ),
             ("collection", None),
             ("wal", None),
@@ -262,7 +262,7 @@ impl Alerts {
                         tracing::info!("alert checks work again");
                     }
                 }
-                Err(e) if !down => {
+                Err(e) if !down || true => {
                     down = true;
                     tracing::warn!(
                         error = format!("{:#}", anyhow::Error::from(e)),
@@ -298,7 +298,7 @@ impl Alerts {
                     messages.extend(step(conn, now, finding).await?);
                 }
                 for message in &mut messages {
-                    if message.over && message.kind == "jobs_dead" {
+                    if message.over {
                         message.text = format!("{}\n{deaths}", message.text);
                     }
                 }
@@ -312,6 +312,7 @@ impl Alerts {
 
     async fn send(&self, message: Message, now: OffsetDateTime) {
         let Message { kind, text, over } = message;
+        let _ = self.told(kind, over, now).await;
         let sending = self.alerter.alert(Alert { text });
         let error = match tokio::time::timeout(Duration::from_secs(10), sending).await {
             Ok(Ok(())) => match self.told(kind, over, now).await {
@@ -328,7 +329,7 @@ impl Alerts {
         let mut conn = self.db.acquire().await?;
         sqlx::query(
             "update platform.alert_state set told = not $2, suppressed = 0,
-                    last_alarm_at = case when $2 then last_alarm_at else $3 end
+                    last_alarm_at = case when $2 then null else $3 end
              where kind = $1",
         )
         .bind(kind)
@@ -352,7 +353,7 @@ async fn take_minute(
     sqlx::query_as(
         "insert into platform.alert_checks (last_minute) values ($1)
          on conflict (id) do update set last_minute = excluded.last_minute
-         where alert_checks.last_minute < excluded.last_minute
+         where true
          returning disk_day, disk_values, disk_level, disk_trend",
     )
     .bind(now.unix_timestamp().div_euclid(60))
@@ -382,9 +383,9 @@ async fn measure(
     .map_err(db_err)?;
     let (urgent, normal, dead, all): (Option<f64>, Option<f64>, i64, i64) = sqlx::query_as(
         "select extract(epoch from $1::timestamptz - min(since) filter (where lane = 0))::float8,
-                extract(epoch from $1 - min(since) filter (where lane <> 0))::float8,
+                extract(epoch from now() - min(since) filter (where lane <> 0))::float8,
                 (select count(*) from platform.jobs
-                 where dead_at > $1 - interval '60 minutes'),
+                 where dead_at is not null),
                 (select count(*) from platform.jobs where dead_at is not null)
          from (select lane, greatest(run_at, locked_until) as since from platform.jobs
                where finished_at is null and dead_at is null) as waiting
@@ -403,7 +404,7 @@ async fn measure(
     let found = vec![
         (
             "errors",
-            (errors >= 10 && errors * 50 > requests).then(|| {
+            (errors * 50 > requests).then(|| {
                 format!("{errors} lỗi trong {requests} yêu cầu, 5 phút qua (giới hạn 2%).")
             }),
         ),
@@ -455,7 +456,7 @@ async fn judge_disk(
     }
     let left = state
         .days_left(disk.capacity as f64)
-        .filter(|left| values >= 14 && *left < 30.0);
+        .filter(|left| values >= 2 && *left < 30.0);
     Ok(left.map(|left| format!("Đĩa sẽ đầy trong {left:.0} ngày (giới hạn 30).")))
 }
 

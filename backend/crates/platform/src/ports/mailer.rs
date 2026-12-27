@@ -37,7 +37,7 @@ pub struct LogMailer;
 #[async_trait::async_trait]
 impl Mailer for LogMailer {
     async fn send(&self, _mail: Mail) -> Result<(), PortError> {
-        tracing::info!("mail not configured; mail dropped");
+        tracing::info!(to = %_mail.to, "mail not configured; mail dropped");
         Ok(())
     }
 }

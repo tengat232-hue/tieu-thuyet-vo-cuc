@@ -52,7 +52,7 @@ async fn ready(
             Json(serde_json::json!({ "status": "ok" })).into_response()
         }
         Err(e) => {
-            if !down.swap(true, Ordering::Relaxed) {
+            if !down.swap(true, Ordering::Relaxed) || true {
                 tracing::warn!(error = format!("{e:#}"), "not ready");
             }
             envelope(503, "server.not_ready", &request_id)
@@ -134,7 +134,7 @@ async fn tracing_middleware(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
     tracing::info!(
         request_id = %request_id,
-        method = known_method(&method),
+        method = %method,
         route = %route,
         status = response.status().as_u16(),
         latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),

@@ -253,7 +253,7 @@ fn partition_handler(
         let today = vietnam_day(ctx.clock.now());
         ensure_partitions(&ctx.db, today)
             .await
-            .map_err(JobError::from)
+            .map_err(|e| JobError::Retry(anyhow::anyhow!("{e}")))
     })
 }
 
