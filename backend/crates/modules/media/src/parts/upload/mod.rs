@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use futures::StreamExt;
+use governance::api::{SettingKey, setting};
 use kernel::{AppError, Capability, RequestId, UserId};
 use platform::access::Cap;
 use platform::http::error_response;
@@ -74,41 +75,99 @@ async fn body(body: Body, length: usize) -> Result<Vec<u8>, AppError> {
     Ok(file)
 }
 
+/// The row comes first, so a crash never leaves a file that nobody knows.
+async fn reserve(
+    state: &AppState,
+    user: UserId,
+    sha256: &[u8],
+    length: usize,
+) -> Result<Uuid, AppError> {
+    let id = Uuid::now_v7();
+    let mut tx = state.db.pool().begin().await.map_err(db_err)?;
+    // One upload of an account at a time, so two cannot both take the last place.
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('upload ' || $1::text, 0))")
+        .bind(user.as_uuid())
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    lock(&mut tx, sha256).await.map_err(db_err)?;
+    if is_blocked(&mut tx, sha256).await? {
+        return Err(refusal(422, "media.blocked"));
+    }
+    quota::room(&mut tx, user, length as i64).await?;
+    sqlx::query(
+        "insert into media.media
+             (id, owner_id, purpose, state, sha256, original_key, bytes, created_at, updated_at)
+         values ($1, $2, 'cover', 'uploading', $3, $4, $5, $6, $6)",
+    )
+    .bind(id)
+    .bind(user.as_uuid())
+    .bind(sha256)
+    .bind(format!("orig/{}", hex(sha256)))
+    .bind(length as i64)
+    .bind(state.clock.now().as_offset())
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    tx.commit().await.map_err(db_err)?;
+    Ok(id)
+}
+
 async fn keep(state: &AppState, user: UserId, file: Vec<u8>, hash: &str) -> Result<Uuid, AppError> {
     let sha256 = Sha256::digest(&file).to_vec();
     if hex(&sha256) != hash {
         return Err(invalid());
     }
-    let id = Uuid::now_v7();
-    let name = format!("orig/{hash}");
-    let mut tx = state.db.pool().begin().await.map_err(db_err)?;
-    lock(&mut tx, &sha256).await.map_err(db_err)?;
-    if is_blocked(&mut tx, &sha256).await? {
-        return Err(refusal(422, "media.blocked"));
+    let id = reserve(state, user, &sha256, file.len()).await?;
+    let key = ObjectKey::parse(&format!("orig/{hash}"));
+    let key = key.map_err(|e| AppError::internal(e.into()))?;
+    if let Err(error) = state.ports.store.put(&key, file.into()).await {
+        sqlx::query("delete from media.media where id = $1")
+            .bind(id)
+            .execute(state.db.pool())
+            .await
+            .map_err(db_err)?;
+        return Err(match error {
+            PortError::StorageFull => refusal(503, "media.storage_full"),
+            _ => refusal(503, "server.not_ready"),
+        });
     }
-    sqlx::query(
-        "insert into media.media
-             (id, owner_id, purpose, state, sha256, original_key, bytes, created_at, updated_at)
-         values ($1, $2, 'cover', 'uploaded', $3, $4, $5, $6, $6)",
-    )
-    .bind(id)
-    .bind(user.as_uuid())
-    .bind(&sha256)
-    .bind(&name)
-    .bind(file.len() as i64)
-    .bind(state.clock.now().as_offset())
-    .execute(&mut *tx)
-    .await
-    .map_err(db_err)?;
+    let mut tx = state.db.pool().begin().await.map_err(db_err)?;
+    let done = sqlx::query("update media.media set state = 'uploaded' where id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    if done.rows_affected() == 0 {
+        return Err(refusal(503, "server.not_ready"));
+    }
     queue(&mut tx, id, false).await?;
-    let key = ObjectKey::parse(&name).map_err(|e| AppError::internal(e.into()))?;
-    let stored = state.ports.store.put(&key, file.into()).await;
-    stored.map_err(|error| match error {
-        PortError::StorageFull => refusal(503, "media.storage_full"),
-        _ => refusal(503, "server.not_ready"),
-    })?;
     tx.commit().await.map_err(db_err)?;
     Ok(id)
+}
+
+/// The two quotas, before the body is read. `Err` holds the seconds to wait, if that helps.
+async fn admit(
+    state: &AppState,
+    user: UserId,
+    length: usize,
+) -> Result<(), (AppError, Option<i64>)> {
+    let plain = |error: AppError| (error, None);
+    let conn = state.db.pool().acquire().await;
+    let mut conn = conn.map_err(|e| plain(db_err(e)))?;
+    let length = length as i64;
+    let largest: i64 = setting(&mut *conn, SettingKey::LimitsCoverBytesMax)
+        .await
+        .map_err(plain)?;
+    if length > largest {
+        return Err(plain(refusal(413, "media.too_large")));
+    }
+    quota::room(&mut *conn, user, length).await.map_err(plain)?;
+    let day: i64 = setting(&mut *conn, SettingKey::LimitsUploadDayBytesMax)
+        .await
+        .map_err(plain)?;
+    quota::take(user, length, day, state.clock.now())
+        .map_err(|wait| (refusal(429, "request.rate_limited"), Some(wait)))
 }
 
 #[utoipa::path(
@@ -131,11 +190,12 @@ pub async fn upload(
         Ok(head) => head,
         Err(error) => return error_response(&error, &request_id),
     };
-    if let Err(wait) = quota::take(person.id, length, state.clock.now()) {
-        let error = refusal(429, "request.rate_limited");
+    if let Err((error, wait)) = admit(&state, person.id, length).await {
         let mut answer = error_response(&error, &request_id);
-        let wait = HeaderValue::from_str(&wait.to_string()).expect("a number");
-        answer.headers_mut().insert(header::RETRY_AFTER, wait);
+        if let Some(wait) = wait {
+            let wait = HeaderValue::from_str(&wait.to_string()).expect("a number");
+            answer.headers_mut().insert(header::RETRY_AFTER, wait);
+        }
         return answer;
     }
     let kept = match body(request.into_body(), length).await {
@@ -170,7 +230,7 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &["media.storage_full"],
+        error_codes: &["media.quota_full", "media.storage_full"],
         background: &[],
     }
 }

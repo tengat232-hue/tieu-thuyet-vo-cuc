@@ -6,5 +6,6 @@ export const mediaErrors: Record<string, string> = {
   "media.too_large": "Ảnh vượt quá dung lượng cho phép.",
   "media.bad_type": "Định dạng ảnh không được hỗ trợ.",
   "media.upload_invalid": "Tải ảnh lên không hợp lệ.",
+  "media.quota_full": "Kho ảnh của bạn đã đầy. Hãy gỡ bớt ảnh không dùng rồi thử lại.",
   "media.purpose_invalid": "Mục đích dùng ảnh không hợp lệ.",
 };

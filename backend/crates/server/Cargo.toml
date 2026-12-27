@@ -44,7 +44,6 @@ uuid.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 image.workspace = true
-media = { path = "../modules/media", features = ["testing"] }
 sha2.workspace = true
 axum = "0.8"
 kernel = { path = "../kernel" }

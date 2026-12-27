@@ -123,12 +123,8 @@ mod gc {
     }
 
     fn in_background(site: &Site) -> JoinHandle<bool> {
-        let state = site.state.clone();
-        tokio::spawn(async move {
-            media::api::testing::run_job(&state, "media.orphans", json!({}))
-                .await
-                .is_ok()
-        })
+        let work = site.begin("media.orphans", json!({}));
+        tokio::spawn(async move { work.await.is_ok() })
     }
 
     #[tokio::test]
@@ -161,7 +157,9 @@ mod gc {
         let to = story();
         is_used(&site, &tried, to.clone()).await.expect("attach");
         let mut conn = site.state.db.pool().acquire().await.unwrap();
-        detach(&mut conn, number(&tried.id), to).await.expect("detach");
+        detach(&mut conn, number(&tried.id), to)
+            .await
+            .expect("detach");
         drop(conn);
         // One that failed is an orphan like others.
         let broken = b"\xFF\xD8\xFF\xE0 no picture";
@@ -223,7 +221,7 @@ mod gc {
             set_age(&site, &kept.id, 30 * DAY).await;
             orphans.push(kept);
         }
-        let gate = site.shelf.gate();
+        let gate = site.shelf.gate("delete");
         let run = in_background(&site);
         let key = gate.reached().await;
         let taken = orphans.iter().position(|o| key.contains(&o.hash));
@@ -260,7 +258,7 @@ mod gc {
         let site = today().await;
         let old = kept(&site, 40).await;
         set_age(&site, &old.id, 30 * DAY).await;
-        let gate = site.shelf.gate();
+        let gate = site.shelf.gate("delete");
         let run = in_background(&site);
         gate.reached().await;
         let (person, file) = (author(), cover(40));
@@ -290,6 +288,51 @@ mod gc {
         assert_whole(&site, &new, "sent again").await;
     }
 
+    /// The server dies during an upload, before or after the file is written. What it leaves
+    /// is gone after a day, and nobody else loses the same picture.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn crashed_upload_does_not_stay() {
+        for (seed, call) in [(60, "put"), (61, "after put")] {
+            let site = today().await;
+            let (chi, file) = (author(), cover(seed));
+            let hash = sha(&file);
+            let gate = site.shelf.gate(call);
+            let request = upload(&chi, file.len(), &hash, file.clone().into());
+            let sent = tokio::spawn(send(site.router.clone(), request));
+            gate.reached().await;
+            sent.abort();
+            assert!(sent.await.is_err_and(|e| e.is_cancelled()));
+            let left = usize::from(call == "after put");
+            assert_eq!(site.shelf.files_of(&hash).await.len(), left, "{call}");
+            assert_eq!(states(&site).await, ["uploading"], "{call}");
+            assert!(site.waiting().await.is_empty(), "{call}: no job yet");
+            if seed == 61 {
+                // Exactly a day old: an upload that may still go on. A second later: no.
+                site.pass(DAY);
+                site.clean_up().await;
+                assert_eq!(states(&site).await, ["uploading"], "exactly a day");
+                assert_eq!(site.shelf.files_of(&hash).await.len(), 1);
+                site.pass(1);
+                site.clean_up().await;
+                assert_eq!(site.stored().await, (0, 0, Vec::new()), "{call}");
+                continue;
+            }
+            // Before that a second person has sent the same picture.
+            let twin = kept(&site, seed).await;
+            site.pass(DAY + 1);
+            site.clean_up().await;
+            assert_eq!(states(&site).await, ["ready"], "{call}");
+            assert_whole(&site, &twin, "of somebody else").await;
+        }
+    }
+
+    async fn states(site: &Site) -> Vec<String> {
+        sqlx::query_scalar("select state from media.media order by created_at, id")
+            .fetch_all(site.state.db.pool())
+            .await
+            .expect("states")
+    }
+
     /// Killed before its first delete, and started again.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn killed_and_started_again() {
@@ -303,7 +346,7 @@ mod gc {
             set_age(&site, &kept.id, 30 * DAY).await;
             orphans.push(kept);
         }
-        let gate = site.shelf.gate();
+        let gate = site.shelf.gate("delete");
         let run = in_background(&site);
         gate.reached().await;
         run.abort();

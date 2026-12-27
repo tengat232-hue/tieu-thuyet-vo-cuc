@@ -30,6 +30,7 @@ use sqlx::postgres::PgQueryResult;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, with_tx};
+use crate::module::Registry;
 use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
@@ -179,6 +180,8 @@ pub struct JobContext {
     pub attempt: u16,
     /// Ports to outside systems. Release the database connection before a port call.
     pub ports: Arc<Ports>,
+    /// Who listens to which event, for [`crate::emit`].
+    pub registry: Arc<Registry>,
 }
 
 pub type HandlerFn =
@@ -492,6 +495,7 @@ async fn process(
     handlers: &Handlers,
     clock: &Arc<dyn Clock>,
     ports: &Arc<Ports>,
+    registry: &Arc<Registry>,
     worker_id: &str,
     mut job: Claimed,
 ) {
@@ -509,6 +513,7 @@ async fn process(
             job_id: job.id,
             attempt: u16::try_from(job.attempt()).unwrap_or(u16::MAX),
             ports: Arc::clone(ports),
+            registry: Arc::clone(registry),
         };
         run_handler(handler, timeout, ctx, job.payload.take()).await
     } else {
@@ -538,9 +543,7 @@ pub async fn run_worker(
     run_worker_with_ports(db, Arc::new(Ports::default()), registry, opts, shutdown).await;
 }
 
-/// Run the worker loop until `shutdown` is cancelled; in-flight jobs
-/// are awaited (up to their handler timeout), no new ones claimed.
-/// Every handler gets `ports` in its [`JobContext`].
+/// [`run_worker_with_registry`] for handlers alone: nobody listens to their events.
 pub async fn run_worker_with_ports(
     db: Db,
     ports: Arc<Ports>,
@@ -548,7 +551,33 @@ pub async fn run_worker_with_ports(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
-    let mut handlers: Handlers = registry
+    let empty = Registry::build(&[]).expect("no module, no conflict");
+    run_loop(db, ports, Arc::new(empty), registry, opts, shutdown).await;
+}
+
+/// Run the worker loop until `shutdown` is cancelled; in-flight jobs
+/// are awaited (up to their handler timeout), no new ones claimed.
+/// Every handler gets `ports` and `registry` in its [`JobContext`].
+pub async fn run_worker_with_registry(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Arc<Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    let handlers = registry.job_handlers();
+    run_loop(db, ports, registry, handlers, opts, shutdown).await;
+}
+
+async fn run_loop(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Arc<Registry>,
+    handlers: Vec<JobHandlerDef>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    let mut handlers: Handlers = handlers
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
         .collect();
@@ -565,6 +594,7 @@ pub async fn run_worker_with_ports(
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
         let ports = Arc::clone(&ports);
+        let registry = Arc::clone(&registry);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
             let worker_id = format!("worker-{}-{slot}", std::process::id());
@@ -574,7 +604,7 @@ pub async fn run_worker_with_ports(
                 }
                 match claim(&db, &worker_id, lease, slot_lanes(concurrency, slot)).await {
                     Ok(Some(job)) => {
-                        process(&db, &handlers, &clock, &ports, &worker_id, job).await;
+                        process(&db, &handlers, &clock, &ports, &registry, &worker_id, job).await;
                     }
                     Ok(None) => {
                         tokio::select! {

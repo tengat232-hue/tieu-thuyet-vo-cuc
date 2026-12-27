@@ -17,9 +17,10 @@ use platform::{AppState, ModuleDef};
 use serde_json::Value;
 
 use crate::api::{db_err, hex, lock, refusal};
-use crate::parts::process::{Desk, delete_sizes, key, later};
+use crate::parts::process::{delete_sizes, key, later};
 
 pub const ORPHANS: &str = "media.orphans";
+const DAY: Duration = Duration::from_secs(86_400);
 const WEEK: Duration = Duration::from_secs(7 * 86_400);
 
 /// Everything below `/media/`, outside `/api/v1`.
@@ -95,29 +96,34 @@ async fn find(state: &AppState, path: &str, asked: &HeaderMap) -> Result<Respons
     Ok((head, fixed, file).into_response())
 }
 
-/// Old, not used and not blocked; with a hash only that one.
+/// Old, not used and not blocked; with a hash only that one. A row of an upload that died
+/// does not make its hash young.
 const ORPHANED: &str = "select m.sha256 from media.media m
-     where ($2::bytea is null or m.sha256 = $2)
+     where ($3::bytea is null or m.sha256 = $3)
      group by m.sha256
-     having max(m.updated_at) < $1
+     having coalesce(max(m.updated_at) filter (where m.state <> 'uploading' or m.updated_at >= $2),
+                     '-infinity') < $1
         and not exists (select 1 from media.media o join media.media_refs r on r.media_id = o.id
                         where o.sha256 = m.sha256)
         and not exists (select 1 from media.blocked_hashes b where b.sha256 = m.sha256)";
 
-pub async fn orphans(desk: &Desk) -> Result<(), JobError> {
-    let limit = desk.clock.now().as_offset() - WEEK;
+pub async fn orphans(job: &JobContext) -> Result<(), JobError> {
+    let now = job.clock.now().as_offset();
+    let (week, day) = (now - WEEK, now - DAY);
     let found: Vec<Vec<u8>> = sqlx::query_scalar(ORPHANED)
-        .bind(limit)
+        .bind(week)
+        .bind(day)
         .bind(None::<Vec<u8>>)
-        .fetch_all(desk.db.pool())
+        .fetch_all(job.db.pool())
         .await
         .map_err(later)?;
     for sha256 in found {
-        let mut tx = desk.db.pool().begin().await.map_err(later)?;
+        let mut tx = job.db.pool().begin().await.map_err(later)?;
         lock(&mut tx, &sha256).await.map_err(later)?;
         // Somebody may have used or sent it since the list was made.
         let still: Option<Vec<u8>> = sqlx::query_scalar(ORPHANED)
-            .bind(limit)
+            .bind(week)
+            .bind(day)
             .bind(&sha256)
             .fetch_optional(&mut *tx)
             .await
@@ -126,9 +132,9 @@ pub async fn orphans(desk: &Desk) -> Result<(), JobError> {
             continue;
         }
         // The rows go last: a run that is killed here is repeated by the next one.
-        delete_sizes(desk, &sha256).await?;
+        delete_sizes(job, &sha256).await?;
         let original = key(&format!("orig/{}", hex(&sha256)))?;
-        desk.ports.store.delete(&original).await.map_err(later)?;
+        job.ports.store.delete(&original).await.map_err(later)?;
         sqlx::query("delete from media.media where sha256 = $1")
             .bind(&sha256)
             .execute(&mut *tx)
@@ -136,6 +142,17 @@ pub async fn orphans(desk: &Desk) -> Result<(), JobError> {
             .map_err(later)?;
         tx.commit().await.map_err(later)?;
     }
+    // Uploads that died, of pictures that somebody else has as well.
+    sqlx::query(
+        "delete from media.media m where m.state = 'uploading' and m.updated_at < $1
+            and exists (select 1 from media.media o
+                        where o.sha256 = m.sha256 and (o.state <> 'uploading' or o.updated_at >= $1))
+            and not exists (select 1 from media.blocked_hashes b where b.sha256 = m.sha256)",
+    )
+    .bind(day)
+    .execute(job.db.pool())
+    .await
+    .map_err(later)?;
     Ok(())
 }
 
@@ -143,7 +160,7 @@ fn orphans_job(
     job: JobContext,
     _: Value,
 ) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
-    Box::pin(async move { orphans(&job.into()).await })
+    Box::pin(async move { orphans(&job).await })
 }
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
@@ -155,23 +172,27 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     utoipa::openapi::OpenApi::default()
 }
 
+const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
+    kind: ORPHANS,
+    handler: orphans_job,
+    timeout: Duration::from_secs(600),
+}];
+
+const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
+    kind: ORPHANS,
+    every: Some(DAY),
+    cron_utc: None,
+}];
+
 #[must_use]
 pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "media",
         routes,
         openapi,
-        jobs: &[JobHandlerDef {
-            kind: ORPHANS,
-            handler: orphans_job,
-            timeout: Duration::from_secs(600),
-        }],
+        jobs: JOBS,
         subscriptions: &[],
-        schedules: &[ScheduleDef {
-            kind: ORPHANS,
-            every: Some(Duration::from_secs(86_400)),
-            cron_utc: None,
-        }],
+        schedules: SCHEDULES,
         error_codes: &[],
         background: &[],
     }

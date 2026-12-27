@@ -21,13 +21,14 @@ use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, request};
 use kernel::{Actor, Capability, Clock, FixedClock, RoleKey, Timestamp, UserId};
-use platform::jobs::{JobContext, JobError, JobHandlerDef};
+use platform::jobs::{JobContext, JobError, JobHandlerDef, WorkerOptions, run_worker_with_registry};
 use platform::ports::{FakeObjectStore, ObjectKey, ObjectStore, PortError};
 use platform::testing::TestDb;
 use platform::{AppState, Config, ModuleDef, Ports, Registry, SubscriptionDef};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::sync::Notify;
+use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 
 use crate::app;
@@ -127,9 +128,9 @@ pub fn untouchable() -> Body {
 // ---------------------------------------------------------------------------------------
 // The store
 
-/// Holds the first `delete` until the test lets it go.
-#[derive(Default)]
+/// Holds the first call of one kind until the test lets it go.
 pub struct Gate {
+    call: &'static str,
     waiting: AtomicBool,
     first: Mutex<Option<String>>,
     reached: Notify,
@@ -137,14 +138,22 @@ pub struct Gate {
 }
 
 impl Gate {
-    /// The key that is about to be deleted.
+    /// The key of the call that stands here.
     pub async fn reached(&self) -> String {
-        soon("the first delete", self.reached.notified()).await;
+        soon(self.call, self.reached.notified()).await;
         self.first.lock().unwrap().clone().unwrap()
     }
 
     pub fn open(&self) {
         self.open.notify_one();
+    }
+
+    async fn stand(&self, call: &str, key: &ObjectKey) {
+        if call == self.call && self.waiting.swap(false, Ordering::SeqCst) {
+            *self.first.lock().unwrap() = Some(key.as_str().to_owned());
+            self.reached.notify_one();
+            self.open.notified().await;
+        }
     }
 }
 
@@ -167,9 +176,15 @@ impl Shelf {
         })
     }
 
-    pub fn gate(&self) -> Arc<Gate> {
-        let gate = Arc::new(Gate::default());
-        gate.waiting.store(true, Ordering::SeqCst);
+    /// Stops the first `call`: `put`, `after put` (the file is there) or `delete`.
+    pub fn gate(&self, call: &'static str) -> Arc<Gate> {
+        let gate = Arc::new(Gate {
+            call,
+            waiting: AtomicBool::new(true),
+            first: Mutex::default(),
+            reached: Notify::new(),
+            open: Notify::new(),
+        });
         *self.gate.lock().unwrap() = Some(gate.clone());
         gate
     }
@@ -188,6 +203,13 @@ impl Shelf {
             return Err(PortError::StorageFull);
         }
         Ok(())
+    }
+
+    async fn stand(&self, call: &str, key: &ObjectKey) {
+        let gate = self.gate.lock().unwrap().clone();
+        if let Some(gate) = gate {
+            gate.stand(call, key).await;
+        }
     }
 
     /// Everything that is stored, without writing it down.
@@ -213,7 +235,10 @@ impl Shelf {
 impl ObjectStore for Shelf {
     async fn put(&self, key: &ObjectKey, bytes: Bytes) -> Result<(), PortError> {
         self.ask("put", key.as_str())?;
-        self.inner.put(key, bytes).await
+        self.stand("put", key).await;
+        let done = self.inner.put(key, bytes).await;
+        self.stand("after put", key).await;
+        done
     }
 
     async fn get(&self, key: &ObjectKey) -> Result<Option<Bytes>, PortError> {
@@ -223,14 +248,7 @@ impl ObjectStore for Shelf {
 
     async fn delete(&self, key: &ObjectKey) -> Result<(), PortError> {
         self.ask("delete", key.as_str())?;
-        let gate = self.gate.lock().unwrap().clone();
-        if let Some(gate) = gate
-            && gate.waiting.swap(false, Ordering::SeqCst)
-        {
-            *gate.first.lock().unwrap() = Some(key.as_str().to_owned());
-            gate.reached.notify_one();
-            gate.open.notified().await;
-        }
+        self.stand("delete", key).await;
         self.inner.delete(key).await
     }
 
@@ -263,7 +281,10 @@ impl Answer {
 
     pub fn code(&self) -> String {
         let body = self.json();
-        body["error"]["code"].as_str().unwrap_or_default().to_owned()
+        body["error"]["code"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
     }
 
     pub fn seen(&self) -> (u16, String) {
@@ -284,7 +305,7 @@ impl Answer {
     }
 }
 
-type Work = Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>>;
+pub type Work = Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>>;
 
 fn ear(_: JobContext, _: Value) -> Work {
     Box::pin(async { Ok(()) })
@@ -421,10 +442,29 @@ impl Site {
         panic!("each job makes a new job");
     }
 
+    /// What the worker gives to a job, with the clock of the test.
+    pub fn context(&self) -> JobContext {
+        JobContext {
+            db: self.state.db.clone(),
+            clock: self.state.clock.clone(),
+            job_id: 1,
+            attempt: 1,
+            ports: self.state.ports.clone(),
+            registry: self.state.registry.clone(),
+        }
+    }
+
+    /// The real handler of this job.
+    pub fn begin(&self, kind: &str, payload: Value) -> Work {
+        let handlers = self.state.registry.job_handlers();
+        let job = handlers.iter().find(|h| h.kind == kind);
+        let job = job.unwrap_or_else(|| panic!("no job {kind}"));
+        (job.handler)(self.context(), payload)
+    }
+
     /// One job of this module; an error is `Err(true)` if it should be tried again.
     pub async fn job(&self, kind: &str, payload: Value) -> Result<(), bool> {
-        let done = media::api::testing::run_job(&self.state, kind, payload);
-        match soon(kind, done).await {
+        match soon(kind, self.begin(kind, payload)).await {
             Ok(()) => Ok(()),
             Err(JobError::Retry(_)) => Err(true),
             Err(JobError::Permanent(_)) => Err(false),
@@ -462,6 +502,41 @@ impl Site {
                 .await
                 .expect("events");
         rows.into_iter().map(|(p,)| p["data"].clone()).collect()
+    }
+
+    /// Runs the worker of the program until no job waits. It has its own clock.
+    pub async fn real_worker(&self) {
+        let stop = CancellationToken::new();
+        let options = WorkerOptions {
+            concurrency: 1,
+            poll_interval: Duration::from_millis(20),
+            lock_for: Duration::from_secs(60),
+        };
+        let worker = tokio::spawn(run_worker_with_registry(
+            self.state.db.clone(),
+            self.state.ports.clone(),
+            self.state.registry.clone(),
+            options,
+            stop.clone(),
+        ));
+        soon("the jobs", async {
+            // pack-lint: allow-sleep asks the database until the jobs are done
+            while self.unfinished().await > 0 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        stop.cancel();
+        soon("the end of the worker", worker).await.unwrap();
+    }
+
+    async fn unfinished(&self) -> i64 {
+        sqlx::query_scalar(
+            "select count(*) from platform.jobs where finished_at is null and dead_at is null",
+        )
+        .fetch_one(self.state.db.pool())
+        .await
+        .expect("count")
     }
 
     pub async fn rows(&self) -> i64 {
