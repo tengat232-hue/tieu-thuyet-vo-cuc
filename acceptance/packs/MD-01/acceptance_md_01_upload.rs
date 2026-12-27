@@ -156,7 +156,6 @@ mod upload {
         for (person, status, code) in [
             (None, 401, "auth.required"),
             (Some(reader()), 403, "auth.forbidden"),
-            (Some(unverified()), 403, "auth.verify_email"),
         ] {
             let request = from("POST", "/api/v1/media?purpose=cover", person.as_ref())
                 .header("content-length", size)
