@@ -17,4 +17,5 @@ export const platformErrors: Record<string, string> = {
   "auth.verify_email": "Bạn cần xác nhận địa chỉ email để tiếp tục.",
   "auth.mfa_required": "Bạn cần nhập mã xác thực hai bước để tiếp tục.",
   "auth.csrf": "Phiên làm việc không còn hợp lệ. Vui lòng tải lại trang và thử lại.",
+  "media.storage_full": "Kho lưu tệp đang đầy nên chưa thể tải lên. Vui lòng thử lại sau.",
 };

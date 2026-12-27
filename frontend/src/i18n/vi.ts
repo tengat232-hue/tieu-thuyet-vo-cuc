@@ -91,4 +91,5 @@ export const codesOutsideRegistry: readonly string[] = [
   "auth.verify_email",
   "auth.mfa_required",
   "auth.csrf",
+  "media.storage_full",
 ];
