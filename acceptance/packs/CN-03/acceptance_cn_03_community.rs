@@ -375,9 +375,8 @@ mod comment_for_case {
         }
 
         // The writer has left: no text, no person.
-        let sql = format!(
-            "update community.comments set body = '', user_id = null where id = '{id}'"
-        );
+        let sql =
+            format!("update community.comments set body = '', user_id = null where id = '{id}'");
         run(&mut conn, &sql).await;
         let gone = read(&mut conn, id).await;
         assert_eq!(
