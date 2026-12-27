@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Orbit } from "../components/demo/Orbit";
+import { Rankings } from "../components/demo/Rankings";
 import { DemoMark, StoryCard } from "../components/domain/StoryCard";
 import { demoBySlug, demoStories, type DemoStory } from "../demo/data";
 import { getNewestStories } from "../lib/data/home";
@@ -69,20 +70,7 @@ export default async function Home() {
                 <StoryCard key={story.slug} story={story} chapters={chapters} />
               ))}
             </div>
-            <aside className="rank" aria-label="Bảng xếp hạng tuần">
-              <h3>Bảng xếp hạng tuần</h3>
-              {listed.slice(0, 5).map(({ story }, i) => (
-                <Link key={story.slug} className="rrow" href={`/truyen/${story.slug}`}>
-                  <span className="rnum">0{i + 1}</span>
-                  <span>
-                    <b>{story.title}</b>
-                    <span>
-                      {story.author} · {story.reads} lượt đọc
-                    </span>
-                  </span>
-                </Link>
-              ))}
-            </aside>
+            <Rankings />
           </div>
         </section>
 

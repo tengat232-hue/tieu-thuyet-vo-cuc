@@ -553,3 +553,24 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 .vc .chapter-row.on { border-color: var(--line); background: rgba(255,255,255,.55); }
 .vc .chapter-row small { margin-left: auto; color: #43555e; }
 @media (max-width: 640px) { .vc .search-bar .btn-main { width: 100%; } }
+
+/* Community (#367): rating stars, comments, ranking tabs. */
+.vc .community-panel { margin: 18px 0; display: grid; gap: 8px; }
+.vc .stars { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.vc .star { font-size: 26px; line-height: 1; min-width: 44px; min-height: 44px;
+  background: none; border: 0; cursor: pointer; color: var(--mut); }
+.vc .star.on { color: var(--gold, #b98a2e); }
+.vc .community-nums { display: flex; gap: 18px; flex-wrap: wrap; color: var(--mut); font-size: 14px; }
+.vc .community-note { color: var(--sea); font-size: 14px; }
+.vc .comments .comment { border-top: 1px solid var(--line); padding: 16px 0; }
+.vc .comments .comment.reply { margin-left: 28px; border-top: 0; padding: 10px 0 0; }
+.vc .comments header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.vc .comments time { color: var(--mut); font-size: 12.5px; }
+.vc .comments p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.vc .comment-reply-btn { background: none; border: 0; cursor: pointer; color: var(--sea);
+  font-weight: 700; min-height: 44px; padding: 0 8px 0 0; }
+.vc .comment-form textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px; font: inherit; background: rgba(255,255,255,.5); }
+.vc .comment-form-row { display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin-top: 8px; color: var(--mut); font-size: 13px; }
+.vc .rank-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }

@@ -36,6 +36,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/demo/comments/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_hide_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/demo/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/demo/stories/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_hide_story"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/flags": {
         parameters: {
             query?: never;
@@ -600,6 +648,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rankings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reads": {
         parameters: {
             query?: never;
@@ -673,6 +737,54 @@ export interface paths {
         };
         get: operations["get_chapter"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_comments"];
+        put?: never;
+        post: operations["create_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}/community": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_community"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_rating"];
         post?: never;
         delete?: never;
         options?: never;
@@ -805,6 +917,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminCommentDto: {
+            author: string;
+            body: string;
+            createdAt: string;
+            hidden: boolean;
+            /** Format: uuid */
+            id: string;
+            storyTitle: string;
+        };
+        AdminOverviewDto: {
+            /** Format: int64 */
+            chapters: number;
+            commentList: components["schemas"]["AdminCommentDto"][];
+            /** Format: int64 */
+            comments: number;
+            /** Format: int64 */
+            reads: number;
+            /** Format: int64 */
+            stories: number;
+            storyList: components["schemas"]["AdminStoryDto"][];
+            /** Format: int64 */
+            users: number;
+        };
+        AdminStoryDto: {
+            author: string;
+            hidden: boolean;
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+        };
         AdminUserDto: {
             /** Format: date-time */
             createdAt: string;
@@ -950,6 +1093,31 @@ export interface components {
             publishedAt: string;
             title: string;
         };
+        CommentDto: {
+            author: string;
+            body: string;
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            replies: components["schemas"]["ReplyDto"][];
+        };
+        CommentListDto: {
+            items: components["schemas"]["CommentDto"][];
+        };
+        CommunityDto: {
+            /** Format: int64 */
+            comments: number;
+            /** Format: int64 */
+            followers: number;
+            /** Format: int32 */
+            myRating?: number | null;
+            /** Format: double */
+            ratingAverage?: number | null;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            reads: number;
+        };
         CoverDto: {
             coverUrl: string;
         };
@@ -958,6 +1126,13 @@ export interface components {
             chapterId: string;
             note?: string | null;
             paragraphId?: string | null;
+        };
+        CreateCommentRequest: {
+            body: string;
+            /** Format: int32 */
+            chapterNumber?: number | null;
+            /** Format: uuid */
+            parentId?: string | null;
         };
         DeleteMeRequest: {
             code?: string | null;
@@ -978,6 +1153,12 @@ export interface components {
         };
         GenreListDto: {
             items: components["schemas"]["GenreDto"][];
+        };
+        HiddenDto: {
+            hidden: boolean;
+        };
+        HideRequest: {
+            hidden: boolean;
         };
         LibraryItemDto: {
             author: string;
@@ -1124,6 +1305,25 @@ export interface components {
             reason: string;
             value: unknown;
         };
+        RankingDto: {
+            items: components["schemas"]["RankingItemDto"][];
+            period: string;
+        };
+        RankingItemDto: {
+            author: string;
+            /** Format: double */
+            ratingAverage?: number | null;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            reads: number;
+            slug: string;
+            title: string;
+        };
+        RatingRequest: {
+            /** Format: int32 */
+            score: number;
+        };
         ReadRequest: {
             /** Format: uuid */
             chapterId: string;
@@ -1147,6 +1347,13 @@ export interface components {
             email: string;
             handle: string;
             password: string;
+        };
+        ReplyDto: {
+            author: string;
+            body: string;
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
         };
         SettingDto: {
             default: unknown;
@@ -1317,6 +1524,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPageDto"];
+                };
+            };
+        };
+    };
+    admin_hide_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideRequest"];
+            };
+        };
+        responses: {
+            /** @description Comment hidden or restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenDto"];
+                };
+            };
+        };
+    };
+    admin_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Admin numbers and hide lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverviewDto"];
+                };
+            };
+        };
+    };
+    admin_hide_story: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideRequest"];
+            };
+        };
+        responses: {
+            /** @description Story hidden or restored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HiddenDto"];
                 };
             };
         };
@@ -2203,6 +2482,29 @@ export interface operations {
             };
         };
     };
+    rankings: {
+        parameters: {
+            query?: {
+                /** @description day | week | all */
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stories by simple read count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingDto"];
+                };
+            };
+        };
+    };
     post_read: {
         parameters: {
             query?: never;
@@ -2360,6 +2662,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_comments: {
+        parameters: {
+            query?: {
+                chapter?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible comments, one reply level */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListDto"];
+                };
+            };
+        };
+    };
+    create_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created comment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentDto"];
+                };
+            };
+        };
+    };
+    get_community: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rating, followers, reads, comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityDto"];
+                };
+            };
+        };
+    };
+    put_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated community numbers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityDto"];
+                };
             };
         };
     };

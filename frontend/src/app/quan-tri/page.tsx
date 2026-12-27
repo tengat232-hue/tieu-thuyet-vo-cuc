@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Admin } from "../../components/demo/Admin";
-import { DemoMark } from "../../components/domain/StoryCard";
 
 export const metadata: Metadata = { title: "Quản trị — Tiểu Thuyết Vô Cực" };
 
-/** Admin = prototype admin.html, sample data marked. */
+/** Admin = prototype admin.html with real numbers (#367). */
 export default function AdminPage() {
   return (
     <main>
@@ -15,7 +14,7 @@ export default function AdminPage() {
             Phòng <em>điều hành</em>
           </h1>
           <p>
-            <DemoMark />
+            Số liệu thật từ hệ thống; hàng chờ kiểm duyệt và cảnh báo để sau.
           </p>
         </div>
         <Admin />

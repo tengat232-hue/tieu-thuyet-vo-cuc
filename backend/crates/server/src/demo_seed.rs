@@ -357,7 +357,7 @@ pub async fn seed_demo() -> anyhow::Result<()> {
 
 async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i32> {
     let mut total_chapters = 0;
-    for (title, slug, genre, chapters, colour) in STORIES {
+    for (index, (title, slug, genre, chapters, colour)) in STORIES.iter().enumerate() {
         let story_id = Uuid::now_v7();
         let cover_id = Uuid::now_v7();
         let svg = cover_svg(title, colour);
@@ -390,6 +390,21 @@ async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i3
         .bind(i64::from(*chapters) * 120)
         .execute(pool)
         .await?;
+        // Invented read counts for the last 8 days so rankings and the
+        // admin numbers show something before the first real beacon.
+        for day_ago in 0..8_i32 {
+            let seed_no = i32::try_from(index).unwrap_or(0);
+            let reads = 40 + ((seed_no * 37 + day_ago * 13) % 160);
+            sqlx::query(
+                "insert into stats.story_stats_daily (story_id, day, reads) \
+                 values ($1, current_date - $2, $3)",
+            )
+            .bind(story_id)
+            .bind(day_ago)
+            .bind(reads)
+            .execute(pool)
+            .await?;
+        }
         sqlx::query(
             "insert into catalog.story_genres (story_id, genre_slug) \
              select $1, slug from catalog.genres where name = $2 \

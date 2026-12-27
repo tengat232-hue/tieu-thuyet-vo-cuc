@@ -34,12 +34,13 @@ platform = { path = "../platform" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+time.workspace = true
 tokio = { workspace = true, features = ["signal", "time", "net"] }
 tokio-util = "0.7"
 tower = "0.5"
 tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "compression-br", "limit", "timeout"] }
 tracing = "0.1"
-utoipa = "6"
+utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
@@ -53,5 +54,6 @@ flate2 = "1"
 http-body-util = "0.1"
 platform = { path = "../platform", features = ["testing"] }
 serde_json.workspace = true
+time.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "net", "time", "test-util"] }
 tower = { version = "0.5", features = ["util"] }

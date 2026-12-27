@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Comments, RatingPanel } from "../../../../components/demo/Community";
 import { FollowButton } from "../../../../components/demo/FollowButton";
 import { StoryThread } from "../../../../components/demo/StoryThread";
 import { CoverArt } from "../../../../components/domain/CoverArt";
@@ -108,6 +109,7 @@ export default async function StoryPage({ params }: Props) {
               </div>
             </div>
             <p className="synopsis">{synopsis}</p>
+            {storyId && <RatingPanel slug={slug} />}
             <div className="tags">
               {(demo?.tags ?? []).map((t) => (
                 <Link key={t} className="tag" href={`/the-loai?the-loai=${encodeURIComponent(demo?.genre ?? "")}`}>
@@ -159,6 +161,8 @@ export default async function StoryPage({ params }: Props) {
             ))}
           </div>
         </section>
+
+        {storyId && <Comments slug={slug} />}
 
         <section className="block reveal" aria-labelledby="related-h">
           <div className="shead">

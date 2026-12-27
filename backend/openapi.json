@@ -109,6 +109,102 @@
         }
       }
     },
+    "/api/v1/admin/demo/comments/{id}/hide": {
+      "post": {
+        "tags": [],
+        "operationId": "admin_hide_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Comment hidden or restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/demo/overview": {
+      "get": {
+        "tags": [],
+        "operationId": "admin_overview",
+        "responses": {
+          "200": {
+            "description": "Admin numbers and hide lists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/demo/stories/{id}/hide": {
+      "post": {
+        "tags": [],
+        "operationId": "admin_hide_story",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Story hidden or restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/flags": {
       "get": {
         "tags": [],
@@ -1060,6 +1156,35 @@
         }
       }
     },
+    "/api/v1/rankings": {
+      "get": {
+        "tags": [],
+        "operationId": "rankings",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "day | week | all",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stories by simple read count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reads": {
       "post": {
         "tags": [],
@@ -1208,6 +1333,145 @@
           },
           "422": {
             "description": "Malformed slug or chapter number"
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "list_comments",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chapter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible comments, one reply level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_comment",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/community": {
+      "get": {
+        "tags": [],
+        "operationId": "get_community",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rating, followers, reads, comments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/rating": {
+      "put": {
+        "tags": [],
+        "operationId": "put_rating",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated community numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1535,6 +1799,112 @@
   },
   "components": {
     "schemas": {
+      "AdminCommentDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyTitle",
+          "author",
+          "body",
+          "hidden",
+          "createdAt"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminOverviewDto": {
+        "type": "object",
+        "required": [
+          "users",
+          "stories",
+          "chapters",
+          "reads",
+          "comments",
+          "storyList",
+          "commentList"
+        ],
+        "properties": {
+          "chapters": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "commentList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminCommentDto"
+            }
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stories": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "storyList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminStoryDto"
+            }
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "author",
+          "hidden"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "AdminUserDto": {
         "type": "object",
         "required": [
@@ -2054,6 +2424,92 @@
           }
         }
       },
+      "CommentDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "body",
+          "createdAt",
+          "replies"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplyDto"
+            }
+          }
+        }
+      },
+      "CommentListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          }
+        }
+      },
+      "CommunityDto": {
+        "type": "object",
+        "required": [
+          "ratingCount",
+          "followers",
+          "reads",
+          "comments"
+        ],
+        "properties": {
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "followers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "myRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CoverDto": {
         "type": "object",
         "required": [
@@ -2086,6 +2542,31 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "CreateCommentRequest": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -2161,6 +2642,28 @@
             "items": {
               "$ref": "#/components/schemas/GenreDto"
             }
+          }
+        }
+      },
+      "HiddenDto": {
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HideRequest": {
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
           }
         }
       },
@@ -2713,6 +3216,72 @@
           "value": {}
         }
       },
+      "RankingDto": {
+        "type": "object",
+        "required": [
+          "period",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingItemDto"
+            }
+          },
+          "period": {
+            "type": "string"
+          }
+        }
+      },
+      "RankingItemDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "reads",
+          "ratingCount"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "RatingRequest": {
+        "type": "object",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ReadRequest": {
         "type": "object",
         "required": [
@@ -2777,6 +3346,30 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "ReplyDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "body",
+          "createdAt"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
