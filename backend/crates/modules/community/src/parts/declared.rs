@@ -362,7 +362,8 @@ pub async fn get_authors_id_follow(Extension(id): Extension<RequestId>) -> Respo
         get_authors_id_follow
     ),
     components(schemas(CommunitySort))
-)]struct Api;
+)]
+struct Api;
 
 fn openapi() -> utoipa::openapi::OpenApi {
     <Api as utoipa::OpenApi>::openapi()
