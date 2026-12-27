@@ -388,11 +388,8 @@ mod tests {
         );
         assert_eq!(variant_url(&json!({}), &sha, "m", false), None);
         assert_eq!(
-            variant_url(&json!({"s": {"key": "s.webp"}}), &sha, "s", true)
-                .unwrap()
-                .rsplit('/')
-                .next(),
-            Some("s.webp")
+            variant_url(&json!({"s": {"key": "stored-abc.webp"}}), &sha, "s", true).as_deref(),
+            Some(format!("/media/v/{}/stored-abc.webp", hex(&sha)).as_str())
         );
         assert_eq!(OwnerKind::Story.as_str(), "story");
         assert_eq!(MediaPurpose::Cover.as_str(), "cover");
