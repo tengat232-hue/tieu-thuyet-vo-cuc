@@ -3,6 +3,7 @@
 # a mistake in .env is found by `check` in the service migrate, and the commands of deploy/README.md do what they say.
 # The real compose file, the real api image and the real README. Needs Docker and about 1 GB of memory.
 # PROTECTED (ADR-048): a module branch must not change it.
+# shellcheck disable=SC2015,SC2086  # `fail` ends the script; $NEW is a list of names
 set -euo pipefail
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then
   echo "only on a GitHub-hosted machine, never on a server" >&2; exit 1
@@ -37,8 +38,8 @@ OLD_SECRETS="VOCUC_PG_SUPERUSER_PASSWORD VOCUC_MIGRATOR_PASSWORD VOCUC_APP_PASSW
 trap finish EXIT
 
 config() {  # config ENV_FILE JSON_FILE: Compose must accept the file without a word
-  compose "$1" config --format json > "$2" 2> "$T/said" || fail "Compose refuses the file: $(cat "$T/said")"
-  [ ! -s "$T/said" ] || fail "Compose warns: $(cat "$T/said")"
+  compose "$1" config --format json > "$2" 2> "$T/warnings" || fail "Compose refuses the file: $(cat "$T/warnings")"
+  [ ! -s "$T/warnings" ] || fail "Compose warns: $(cat "$T/warnings")"
 }
 
 name=each_setting_only_where_it_is_needed
@@ -66,7 +67,7 @@ for name, service in services.items():
     for k, v in value.items():
         if v in text and k not in want.get(name, {}):
             bad.append(f"{name}: holds the value of {k}")
-print("\n".join(bad))
+print("\n".join(bad), end="\n" if bad else "")
 sys.exit(bool(bad))
 PY
 ok
@@ -80,7 +81,7 @@ services, media, names = json.load(open(sys.argv[1]))["services"], sys.argv[2], 
 bad = [f"{s}: {n} has a value" for s, d in services.items() for n in names if (d.get("environment") or {}).get(n)]
 bad += [f"{s}: VOCUC_MEDIA_DIR is not {media}" for s in ("api", "worker", "migrate")
         if services[s]["environment"].get("VOCUC_MEDIA_DIR") != media]
-print("\n".join(bad))
+print("\n".join(bad), end="\n" if bad else "")
 sys.exit(bool(bad))
 PY
 done; ok
@@ -113,7 +114,7 @@ home() { mkdir -p "$T/$1/vocuc/prod"; echo "$T/$1/vocuc/prod/.env"; }
 last() { sed -n "s/^$2=//p" "$1" | tail -n 1; }
 
 name=first_installation_makes_the_env
-first="$(block .env.full.example)"; env="$(home first)"
+first="$(block .env.full.example)" || fail "no such block"; env="$(home first)"
 copied "$T/first" "$first" || fail "the block ends with an error: $(cat "$T/said")"
 [ "$(stat -c %a "$env")" = 600 ] || fail "mode $(stat -c %a "$env")"
 filled=()
@@ -129,7 +130,7 @@ cp "$env" "$T/kept"; copied "$T/first" "$first" || true
 cmp -s "$env" "$T/kept" || fail "a second run replaced an existing .env"; ok
 
 name=keys_for_a_site_that_runs
-second="$(block VOCUC_COOKIE_KEY .env.full.example)"
+second="$(block VOCUC_COOKIE_KEY .env.full.example)" || fail "no such block"
 given="$(hex)"
 cat "$T/old" > "$T/case-plain"
 printf '%s' "$(cat "$T/old")" > "$T/case-no-line-end"

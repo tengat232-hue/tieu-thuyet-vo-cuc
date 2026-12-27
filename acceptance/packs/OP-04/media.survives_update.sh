@@ -98,11 +98,12 @@ if has_volume; then fail "the volume is there already: the test proves nothing";
 name=new_file_with_the_image_before
 start $NOW old
 has_volume || fail "no volume vocuc_media, but: $(as 'docker volume ls -q' | paste -sd' ')"
-one_volume; ok
+one_volume
+[ "$(like vocuc-api-1 "stat -c %u $DIR")" = 0 ] || fail "the volume does not belong to root: the next step proves nothing"; ok
 
 name=the_program_may_write
 start $NOW new; one_volume
-owner="$(like vocuc-api-1 "stat -c %u $DIR")"; [ "$owner" = $OWNER ] || fail "the folder belongs to $owner, not to $OWNER: a volume that an older image made stays unusable"
+owner="$(like vocuc-api-1 "stat -c %u $DIR")"; [ "$owner" = $OWNER ] || fail "the folder belongs to $owner, not to $OWNER"
 api="$(write api a)" || fail "the api cannot write"
 worker="$(write worker b)" || fail "the worker cannot write"
 [ "$(sum worker a)" = "$api" ] && [ "$(sum api b)" = "$worker" ] || fail "api and worker do not see the same files"
