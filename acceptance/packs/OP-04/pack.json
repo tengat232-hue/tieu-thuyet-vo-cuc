@@ -1,0 +1,21 @@
+{
+  "module": "OP-04",
+  "critical": false,
+  "written_by": "Claude (chief engineer)",
+  "files": [
+    { "src": "settings.only_where_needed.sh", "dest": "scripts/tests/settings.only_where_needed.sh" },
+    { "src": "media.survives_update.sh", "dest": "scripts/tests/media.survives_update.sh" },
+    { "src": "before/compose.yml", "dest": "scripts/tests/before-op-04/compose.yml" }
+  ],
+  "suites": [
+    { "runner": "script", "script": "scripts/tests/settings.only_where_needed.sh" },
+    { "runner": "script", "script": "scripts/tests/media.survives_update.sh" }
+  ],
+  "tests": ["settings.only_where_needed", "media.survives_update"],
+  "coder_must_add": [
+    "deploy/compose.yml: the settings and the volume of the table in the spec",
+    "backend/Dockerfile: the folder /var/lib/vocuc/media, owned by 65532",
+    ".env.full.example: the eight names; deploy/README.md: the two command blocks and the text around them"
+  ],
+  "allowed_protected_paths": []
+}
