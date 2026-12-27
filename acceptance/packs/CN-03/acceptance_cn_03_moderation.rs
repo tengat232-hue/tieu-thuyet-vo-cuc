@@ -119,7 +119,7 @@ mod ensure_case {
                     start.wait().await;
                     // Another one arrives last each time.
                     let reporters = 1 + (reporters + round as u32 * 7) % CALLS;
-                    cases.push(spam(&mut conn, target.clone(), reporters).await);
+                    cases.push(spam(&mut conn, *target, reporters).await);
                 }
                 cases
             }));
@@ -151,12 +151,12 @@ mod ensure_case {
         // After it is closed, a new report opens a second case; the old one stays as it is.
         for closed in ["resolved", "dismissed"] {
             let target = comment();
-            let old = spam(&mut conn, target.clone(), 4).await;
-            assert_eq!(spam(&mut conn, target.clone(), 2).await, old);
+            let old = spam(&mut conn, target, 4).await;
+            assert_eq!(spam(&mut conn, target, 2).await, old);
             set(&mut conn, old, "state = 'in_review'").await;
-            assert_eq!(spam(&mut conn, target.clone(), 3).await, old, "in review");
+            assert_eq!(spam(&mut conn, target, 3).await, old, "in review");
             set(&mut conn, old, &format!("state = '{closed}'")).await;
-            let new = spam(&mut conn, target.clone(), 1).await;
+            let new = spam(&mut conn, target, 1).await;
             assert_ne!(new, old, "{closed}");
             assert!(same(due(&mut conn, new).await, 24.0));
             assert!(same(due(&mut conn, old).await, 8.0));
@@ -173,7 +173,7 @@ mod ensure_case {
 
         for (reporters, wanted) in [(0, 24.0), (1, 24.0), (2, 12.0), (4, 8.0), (8, 6.0)] {
             let target = comment();
-            let case = spam(&mut conn, target.clone(), reporters).await;
+            let case = spam(&mut conn, target, reporters).await;
             let seen = due(&mut conn, case).await;
             assert!(same(seen, wanted), "{reporters} reporters: {seen} h");
             // Fewer do not move it back, and a reason with more time does not either.
@@ -188,7 +188,7 @@ mod ensure_case {
         }
         // The kind is the one of the first call, also when the second would have less time.
         let story = TargetRef::Story(StoryId::new());
-        let case = ensure(&mut conn, CaseKind::Copyright, None, story.clone(), 0).await;
+        let case = ensure(&mut conn, CaseKind::Copyright, None, story, 0).await;
         assert!(same(due(&mut conn, case).await, 24.0));
         assert_eq!(
             ensure(&mut conn, CaseKind::StoryReview, None, story, 0).await,
@@ -246,7 +246,7 @@ mod ensure_case {
             let mut last = f64::INFINITY;
             for place in &order {
                 let (reason, reporters) = four[*place];
-                let case = ensure(&mut conn, kind, Some(reason), target.clone(), reporters).await;
+                let case = ensure(&mut conn, kind, Some(reason), target, reporters).await;
                 let seen = due(&mut conn, case).await;
                 assert!(seen <= last, "{order:?}: moved back to {seen} h");
                 last = seen;
@@ -273,7 +273,7 @@ mod ensure_case {
                 shortest = shortest.min(sla(kind, reason));
                 most = most.max(reporters);
                 let code = reason.map(|place| REASONS[place].0);
-                let case = ensure(&mut conn, kind, code, target.clone(), reporters).await;
+                let case = ensure(&mut conn, kind, code, target, reporters).await;
                 let seen = due(&mut conn, case).await;
                 let wanted = hours(shortest, most);
                 assert!(same(seen, wanted), "round {round}: {seen} h, not {wanted} h");
@@ -290,7 +290,7 @@ mod ensure_case {
         let db = ProductionDb::new().await;
         let mut conn = db.connect("vocuc_app").await;
         let target = comment();
-        let case = spam(&mut conn, target.clone(), 1).await;
+        let case = spam(&mut conn, target, 1).await;
         let (lease, staff) = (Uuid::new_v4(), UserId::new());
         let change = format!(
             "created_at = '2027-01-15 10:00Z', due_at = '2027-01-16 10:00Z', state = 'in_review',
@@ -334,7 +334,7 @@ mod queue {
             let (kind, reporters) = (CaseKind::ContentReport, 1 + random.below(20) as u32);
             let reporters = if number == 0 { 1 } else { reporters };
             let (target, reason) = (comment(), Some(REASONS[place].0));
-            let case = ensure(&mut conn, kind, reason, target.clone(), 1).await;
+            let case = ensure(&mut conn, kind, reason, target, 1).await;
             let change = format!(
                 "created_at = '2027-01-15 10:00Z'::timestamptz + {created} * interval '1 min',
                  due_at = 'infinity'"
@@ -445,17 +445,15 @@ mod facades {
         assert_eq!(ids, wanted[5..]);
         for limit in [1_u32, 2, 9] {
             let mut ids = vec![wanted[0]];
-            let mut last = all[0].clone();
+            let mut last = (all[0].at, all[0].case_id);
             loop {
-                let cursor = DecisionCursor {
-                    at: last.at,
-                    id: last.case_id,
-                };
+                let (at, id) = last;
+                let cursor = DecisionCursor { at, id };
                 let page = api::recent_decisions(&mut conn, Some(cursor), limit).await;
                 let page = page.unwrap();
                 assert!(page.len() <= limit as usize);
                 let Some(end) = page.last() else { break };
-                last = end.clone();
+                last = (end.at, end.case_id);
                 ids.extend(page.iter().map(|d| d.case_id.as_uuid()));
             }
             assert_eq!(ids, wanted, "pages of {limit}");
