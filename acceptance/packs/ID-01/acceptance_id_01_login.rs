@@ -189,6 +189,32 @@ mod throttle {
         assert_eq!(answer.seen(), (200, ""));
     }
 
+    /// Guesses at the same moment do not all see the counter from before the first one.
+    #[tokio::test]
+    async fn parallel_guesses_are_counted() {
+        let site = Site::new(false).await;
+        let (binh, mai) = (site.person("binh").await, site.person("mai").await);
+        let one = Browser::new();
+        for (what, email, free, browsers) in [
+            ("one address", &binh.email, 5, vec![one; 10]),
+            (
+                "many addresses",
+                &mai.email,
+                20,
+                (0..24).map(|_| Browser::new()).collect(),
+            ),
+        ] {
+            let body = json!({ "email": email, "password": WRONG });
+            let guesses = browsers
+                .iter()
+                .map(|b| site.send(b.request("POST", "/auth/login", Some(&body))));
+            let answers = futures::future::join_all(guesses).await;
+            let reached = answers.iter().filter(|a| a.seen() == BAD).count();
+            let refused = answers.iter().filter(|a| a.seen() == LATER).count();
+            assert_eq!((reached, refused), (free, browsers.len() - free), "{what}");
+        }
+    }
+
     #[tokio::test]
     async fn known_device_survives_attack() {
         let site = Site::new(false).await;
