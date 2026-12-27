@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { loggedInHint } from "../../lib/api/account";
+import { formatRating } from "../../lib/format";
 import {
   getComments,
   getCommunity,
@@ -51,7 +52,7 @@ export function RatingPanel({ slug }: { slug: string }) {
             role="radio"
             aria-checked={data.myRating === score}
             aria-label={`${score} sao`}
-            className={data.myRating && score <= data.myRating ? "star on" : "star"}
+            className={data.myRating && score <= data.myRating ? "rate-star on" : "rate-star"}
             onClick={() => void rate(score)}
           >
             ★
@@ -59,7 +60,7 @@ export function RatingPanel({ slug }: { slug: string }) {
         ))}
         <span>
           {data.ratingAverage
-            ? `${data.ratingAverage.toFixed(1)} · ${data.ratingCount} đánh giá`
+            ? `${formatRating(data.ratingAverage)} · ${data.ratingCount} đánh giá`
             : "Chưa có đánh giá"}
         </span>
       </div>

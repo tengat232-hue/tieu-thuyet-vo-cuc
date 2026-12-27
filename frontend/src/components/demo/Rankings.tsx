@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getRankings, type Ranking } from "../../lib/api/community";
+import { formatRating } from "../../lib/format";
 
 type Period = "day" | "week" | "all";
 const TABS: [Period, string][] = [
@@ -50,7 +51,7 @@ export function Rankings() {
             <b>{s.title}</b>
             <span>
               {s.author} · {s.reads.toLocaleString("vi-VN")} lượt đọc
-              {s.ratingAverage ? ` · ★ ${s.ratingAverage.toFixed(1)}` : ""}
+              {s.ratingAverage ? ` · ★ ${formatRating(s.ratingAverage)}` : ""}
             </span>
           </span>
         </Link>
