@@ -5,10 +5,10 @@
 .vc {
   --paper: #f3efe6; --ink: #14181b; --sea: #0b5a68; --gold: #b98a2e;
   --gold-t: #8a6d1f; --mut: #6f6a5c; --line: #d8d2c2;
-  --f-display: var(--font-instrument), var(--font-noto-serif), Georgia, serif;
-  --f-serif: var(--font-noto-serif), Georgia, serif;
-  --f-ui: var(--font-be-vietnam), system-ui, sans-serif;
-  --f-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --f-display: "Instrument Serif", "Noto Serif", Georgia, serif;
+  --f-serif: "Noto Serif", Georgia, serif;
+  --f-ui: "Be Vietnam Pro", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
   font-family: var(--f-ui); background: var(--paper); color: var(--ink);
   min-height: 100dvh; overflow-x: clip; transition: background 0.6s ease, color 0.6s ease;
 }

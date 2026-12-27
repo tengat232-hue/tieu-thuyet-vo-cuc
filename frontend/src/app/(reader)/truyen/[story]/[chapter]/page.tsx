@@ -28,7 +28,8 @@ async function load(params: Props["params"]) {
   let api = null;
   try {
     api = await getChapter(slug, segment);
-  } catch {
+  } catch (error) {
+    if (!demo) throw error;
     api = null;
   }
   if (!api && (!demo || !number || number > demo.chapters)) notFound();

@@ -27,8 +27,9 @@ async function load(params: Props["params"]) {
   let api = null;
   try {
     api = await getStory(slug);
-  } catch {
-    api = null; // API down: sample data below, or 404 for unknown slugs
+  } catch (error) {
+    if (!demo) throw error; // real failures still surface for non-demo stories
+    api = null; // API down: sample data below for demo stories
   }
   if (!api && !demo) notFound();
   const chapters = api

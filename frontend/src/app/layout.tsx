@@ -1,46 +1,27 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro, IBM_Plex_Mono, Instrument_Serif, Noto_Serif } from "next/font/google";
 import type { ReactNode } from "react";
 import { Shell } from "../components/layout/Shell";
 import "./globals.css";
-
-/* Prototype fonts. Be Vietnam Pro / Noto Serif / IBM Plex Mono carry the
-   Vietnamese subset; Instrument Serif (display) falls back to Noto Serif
-   for Vietnamese diacritics it does not have. */
-const beVietnam = Be_Vietnam_Pro({
-  subsets: ["vietnamese", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-be-vietnam",
-});
-const notoSerif = Noto_Serif({
-  subsets: ["vietnamese", "latin"],
-  weight: ["500", "600"],
-  style: ["normal", "italic"],
-  variable: "--font-noto-serif",
-});
-const plexMono = IBM_Plex_Mono({
-  subsets: ["vietnamese", "latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-plex-mono",
-});
-const instrument = Instrument_Serif({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  variable: "--font-instrument",
-});
 
 export const metadata: Metadata = {
   title: "Tiểu Thuyết Vô Cực",
   description: "Đọc và đăng truyện tiếng Việt — miễn phí.",
 };
 
+/* Prototype fonts, same Google Fonts link as prototypes/*.html.
+   Be Vietnam Pro / Noto Serif / IBM Plex Mono carry the Vietnamese subset;
+   Instrument Serif (display) falls back to Noto Serif for diacritics. */
+const FONT_HREF =
+  "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,500;0,600;1,500&display=swap";
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="vi"
-      className={`${beVietnam.variable} ${notoSerif.variable} ${plexMono.variable} ${instrument.variable}`}
-    >
+    <html lang="vi">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href={FONT_HREF} rel="stylesheet" />
+      </head>
       <body>
         <Shell>{children}</Shell>
       </body>
