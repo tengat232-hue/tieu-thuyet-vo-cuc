@@ -103,7 +103,7 @@ mod cover {
             _ => GREEN,
         });
         // Two shades in one cell of 16 × 16 × 16: the mean of its pixels.
-        let shade = |x: u32| if x % 2 == 0 { 162 } else { 172 };
+        let shade = |x: u32| if x.is_multiple_of(2) { 162 } else { 172 };
         let shades = painted(600, 900, |x, _| [shade(x), 34, 50]);
         // What is cut off does not count: 1,400 wide, 600 of them stay.
         let cut = painted(1_400, 900, |x, _| {
