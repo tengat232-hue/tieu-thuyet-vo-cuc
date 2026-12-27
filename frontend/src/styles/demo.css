@@ -769,7 +769,7 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 .vc .sr-c1 { right: 6.5%; top: 9%; rotate: 7deg; }
 .vc .sr-c2 { right: 17%; top: 44%; width: 6.2rem; rotate: -8deg; animation-delay: -2.4s; }
 .vc .sr-c3 { right: 3.2%; top: 56%; width: 5.6rem; rotate: 11deg; animation-delay: -4.6s; }
-.vc .sr-c4 { right: 26%; top: 6%; width: 5rem; rotate: -13deg; animation-delay: -1.2s; opacity: .92; }
+.vc .sr-c4 { right: 26%; top: 11%; width: 5rem; rotate: -13deg; animation-delay: -1.2s; opacity: .92; }
 @keyframes sr-floaty { 0%,100% { translate: 0 0; } 50% { translate: 0 -12px; } }
 .vc .sr-shade { position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgba(6,24,36,.58), rgba(6,24,36,.30) 46%, transparent 72%),
@@ -957,12 +957,12 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
   .vc .sr-sort { margin-left: 0; width: 100%; }
   .vc .sr-sort select { flex: 1; }
   .vc .sr-period button { padding: 9px 18px; }
-  .vc .sr-orbit { height: 31.5rem; }
+  .vc .sr-orbit { height: 32.8rem; }
   .vc .sr-orbit-svg { height: 64%; top: 3rem; }
   .vc .sr-podium { width: 44%; }
   .vc .sr-podium.leader { width: 62%; }
-  .vc .sr-podium.second { left: 25%; top: 17.4rem; }
-  .vc .sr-podium.third { left: 75%; top: 17.4rem; }
+  .vc .sr-podium.second { left: 25%; top: 18.7rem; }
+  .vc .sr-podium.third { left: 75%; top: 18.7rem; }
   .vc .sr-podium .cover { width: 4.9rem; }
   .vc .sr-podium.leader .cover { width: 6.9rem; }
   .vc .sr-podium > h3 { font-size: .98rem; }
