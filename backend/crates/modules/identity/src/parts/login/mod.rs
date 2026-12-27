@@ -112,7 +112,7 @@ async fn login_inner(
         _ => return Err(AppError::forbidden("auth.account_deleted")),
     }
     // Rotation: the old session of this browser ends (ID-01).
-    if let Some(old) = accounts::session_token(headers) {
+    if let Some(old) = accounts::session_token(state, headers) {
         accounts::revoke_session(&mut conn, &old).await?;
     }
     let token = accounts::create_session(&mut conn, row.id).await?;
@@ -133,7 +133,7 @@ pub async fn logout(
     Extension(request_id): Extension<RequestId>,
     headers: HeaderMap,
 ) -> Response {
-    if let Some(token) = accounts::session_token(&headers) {
+    if let Some(token) = accounts::session_token(&state, &headers) {
         let revoked = async {
             let mut conn = state
                 .db

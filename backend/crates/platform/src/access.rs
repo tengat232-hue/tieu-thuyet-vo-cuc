@@ -276,9 +276,16 @@ fn check_csrf(
     next: Next,
 ) -> BoxFuture<'static, Response> {
     Box::pin(async move {
+        // Plain cookie name only on a plain-http origin; https accepts only
+        // the `__Host-` name (a subdomain must not be able to plant it).
+        let cookie = if origin.starts_with("https://") {
+            CSRF_COOKIE
+        } else {
+            CSRF_COOKIE_LOCAL
+        };
         if request.method().is_safe()
             || is_exempt(&request)
-            || (is_from(request.headers(), &origin) && has_token(request.headers()))
+            || (is_from(request.headers(), &origin) && has_token_named(request.headers(), cookie))
         {
             return next.run(request).await;
         }
@@ -297,16 +304,18 @@ fn is_from(headers: &HeaderMap, origin: &str) -> bool {
 }
 
 /// Header and cookie have the same token, and it is not empty.
+/// The strict `__Host-` name; [`check_csrf`] picks the name by origin scheme.
+#[cfg(test)]
 fn has_token(headers: &HeaderMap) -> bool {
+    has_token_named(headers, CSRF_COOKIE)
+}
+
+fn has_token_named(headers: &HeaderMap, name: &[u8]) -> bool {
     let cookies = headers
         .get_all(header::COOKIE)
         .iter()
         .flat_map(|value| value.as_bytes().split(|byte| *byte == b';'))
-        .filter_map(|pair| {
-            let pair = pair.trim_ascii();
-            pair.strip_prefix(CSRF_COOKIE)
-                .or_else(|| pair.strip_prefix(CSRF_COOKIE_LOCAL))
-        });
+        .filter_map(|pair| pair.trim_ascii().strip_prefix(name));
     match (only(cookies), only(headers.get_all(CSRF_HEADER).iter())) {
         (Some(cookie), Some(header)) => !cookie.is_empty() && same(cookie, header.as_bytes()),
         _ => false,

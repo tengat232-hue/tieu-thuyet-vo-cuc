@@ -331,9 +331,14 @@ fn cookie_value<'a>(headers: &'a HeaderMap, names: &[&str]) -> Option<&'a str> {
         .map(|(_, value)| value)
 }
 
-/// The session token of a request, under either cookie name.
+/// The session token of a request. The plain name is accepted only on a
+/// plain-http origin; https accepts only `__Host-vc_session`.
 #[must_use]
-pub fn session_token(headers: &HeaderMap) -> Option<SessionToken> {
-    cookie_value(headers, &["__Host-vc_session", "vc_session"])
-        .map(|value| SessionToken(value.to_owned()))
+pub fn session_token(state: &AppState, headers: &HeaderMap) -> Option<SessionToken> {
+    let name = if https(state) {
+        "__Host-vc_session"
+    } else {
+        "vc_session"
+    };
+    cookie_value(headers, &[name]).map(|value| SessionToken(value.to_owned()))
 }

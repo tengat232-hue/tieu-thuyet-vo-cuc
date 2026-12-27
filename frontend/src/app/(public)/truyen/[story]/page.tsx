@@ -78,6 +78,7 @@ export default async function StoryPage({ params }: Props) {
     genre, genreSlug, coverUrl, reads, ratingAverage, updated, related,
   } = await load(params);
   const last = chapters[chapters.length - 1];
+  const first = chapters[0];
 
   return (
     <main>
@@ -142,9 +143,11 @@ export default async function StoryPage({ params }: Props) {
               </div>
             )}
             <div className="actions">
-              <Link className="btn-main" href={`/truyen/${slug}/chuong-1`}>
-                Đọc từ chương 1 ↗
-              </Link>
+              {first && (
+                <Link className="btn-main" href={`/truyen/${slug}/chuong-${first.number}`}>
+                  Đọc từ chương {first.number} ↗
+                </Link>
+              )}
               {last && last.number > 1 && (
                 <Link className="btn-ghost" href={`/truyen/${slug}/chuong-${last.number}`}>
                   Đọc chương mới nhất ({last.number})
@@ -162,7 +165,7 @@ export default async function StoryPage({ params }: Props) {
             </h2>
             <span className="sub">{chapterCount} chương chảy trên một vòng vô cực — rê vào từng mốc</span>
           </div>
-          <StoryThread chapters={chapterCount} slug={slug} />
+          <StoryThread chapters={chapters} slug={slug} />
         </section>
 
         <section className="block reveal" aria-labelledby="chapters-h">
