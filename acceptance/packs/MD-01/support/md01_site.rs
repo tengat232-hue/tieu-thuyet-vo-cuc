@@ -21,7 +21,9 @@ use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, request};
 use kernel::{Actor, Capability, Clock, FixedClock, RoleKey, Timestamp, UserId};
-use platform::jobs::{JobContext, JobError, JobHandlerDef, WorkerOptions, run_worker_with_registry};
+use platform::jobs::{
+    JobContext, JobError, JobHandlerDef, WorkerOptions, run_worker_with_registry,
+};
 use platform::ports::{FakeObjectStore, ObjectKey, ObjectStore, PortError};
 use platform::testing::TestDb;
 use platform::{AppState, Config, ModuleDef, Ports, Registry, SubscriptionDef};
