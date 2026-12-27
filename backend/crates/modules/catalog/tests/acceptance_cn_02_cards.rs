@@ -30,7 +30,6 @@ use sqlx::PgConnection;
 use support::{ProductionDb, Statements, run, user};
 use time::OffsetDateTime;
 use tower::ServiceExt;
-use uuid::Uuid;
 
 /// 2027-01-15T10:00:00Z
 const NOW: i64 = 1_800_007_200;
