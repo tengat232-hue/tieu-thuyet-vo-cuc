@@ -11,6 +11,7 @@ pub fn envelope(status: u16, code: &'static str, request_id: &RequestId) -> Resp
         status,
         fields: None,
         source: None,
+        details: None,
     };
     error_response(&err, request_id)
 }
