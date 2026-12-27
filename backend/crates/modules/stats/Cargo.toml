@@ -29,6 +29,8 @@ utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+serde.workspace = true
+tracing = "0.1"
 axum = "0.8"
 base64 = "0.23"
 hex = "0.4"
@@ -39,7 +41,7 @@ platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = "0.7"
 tower = { version = "0.5", features = ["util"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }

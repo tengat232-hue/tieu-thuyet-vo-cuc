@@ -2,8 +2,10 @@
 
 use platform::ModuleDef;
 
+use crate::parts::declared;
+
 /// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub const PARTS: &[ModuleDef] = &[declared::declared()];
 
 /// What belongs to no part.
 #[must_use]

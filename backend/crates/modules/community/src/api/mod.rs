@@ -2,8 +2,23 @@
 
 use platform::ModuleDef;
 
+use crate::parts::{declared, deletion};
+
+pub mod events;
+
+pub use crate::parts::facades::{
+    CommentRef, CommentState, MyCommunityState, author_followers, comment_refs, my_state,
+    story_followers,
+};
+
+/// Doors for the acceptance tests.
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub use crate::parts::deletion::forget_user;
+}
+
 /// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub const PARTS: &[ModuleDef] = &[declared::declared(), deletion::part()];
 
 /// What belongs to no part.
 #[must_use]

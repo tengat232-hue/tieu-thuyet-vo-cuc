@@ -2,8 +2,16 @@
 
 use platform::ModuleDef;
 
+use crate::parts::{declared, deletion};
+
+/// Doors for the acceptance tests.
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub use crate::parts::upsert::{Notice, upsert};
+}
+
 /// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub const PARTS: &[ModuleDef] = &[declared::declared(), deletion::part()];
 
 /// What belongs to no part.
 #[must_use]

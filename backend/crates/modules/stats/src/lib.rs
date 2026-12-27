@@ -4,7 +4,9 @@ pub mod api;
 mod app {
     pub mod viewer;
 }
+mod declared;
 mod http;
+mod numbers;
 mod runtime;
 
 pub use api::module;

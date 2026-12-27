@@ -12,7 +12,12 @@ use platform::{BackgroundDef, Db, ModuleDef};
 use time::Date;
 use uuid::Uuid;
 
+pub use kernel::vietnam_day;
+
 pub use crate::app::viewer::viewer_key;
+pub use crate::numbers::{
+    DayRange, Sample, SampleKey, StoryDaily, daily_story_stats, samples, trusted_reads,
+};
 
 pub const MAX_PENDING_ENTRIES: usize = 200_000;
 
@@ -31,11 +36,6 @@ pub enum IngestOutcome {
     Accepted,
     Duplicate,
     FlushNeeded,
-}
-
-#[must_use]
-pub fn vietnam_day(at: Timestamp) -> Date {
-    (at.as_offset() + Duration::from_hours(7)).date()
 }
 
 pub struct Aggregator {
@@ -275,7 +275,7 @@ const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
 }];
 
 /// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub const PARTS: &[ModuleDef] = &[crate::declared::declared()];
 
 #[must_use]
 pub const fn module() -> ModuleDef {
