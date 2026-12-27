@@ -61,7 +61,7 @@ pub async fn upsert(
          set payload = case excluded.kind when 'new_chapters' then excluded.payload
              || jsonb_build_object(
                  'first', least((n.payload->>'first')::int, (excluded.payload->>'first')::int),
-                 'last', greatest((n.payload->>'last')::int, (excluded.payload->>'last')::int))
+                 'last', (excluded.payload->>'last')::int)
              else excluded.payload end",
     )
     .bind(&ids)

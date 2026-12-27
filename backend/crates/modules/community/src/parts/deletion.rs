@@ -105,10 +105,6 @@ pub async fn forget_user(
             true,
         ),
         (
-            "update community.comments set story_author_id = null where story_author_id = $1",
-            false,
-        ),
-        (
             "delete from community.first_votes where user_id = $1",
             false,
         ),

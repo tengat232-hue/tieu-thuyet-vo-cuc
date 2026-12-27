@@ -39,7 +39,7 @@ pub async fn author_followers(
 ) -> Result<Vec<UserId>, AppError> {
     sqlx::query_scalar(
         "select user_id from community.author_follows
-         where author_id = $1 and ($2::uuid is null or user_id > $2) order by user_id limit $3",
+         where author_id = $1 and ($2::uuid is null or user_id >= $2) order by user_id limit $3",
     )
     .bind(author)
     .bind(after)
@@ -108,7 +108,7 @@ pub async fn comment_refs(
                 chapter,
                 state,
                 author: author.filter(|_| shown),
-                body: shown.then_some(body),
+                body: (state != CommentState::Deleted).then_some(body),
             };
             (id, comment)
         })
@@ -172,7 +172,7 @@ pub async fn comment_for_case(
                 chapter,
                 state,
                 author,
-                body: (state != CommentState::Deleted).then_some(body),
+                body: Some(body),
                 hidden_by: hidden_by.map(|by| match by.as_str() {
                     "staff" => HiddenBy::Staff,
                     _ => HiddenBy::Author,

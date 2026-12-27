@@ -130,8 +130,17 @@ pub async fn ensure_case(
     };
     let sla = reason.map_or(of_kind, |reason| reason.sla_minutes().min(of_kind));
     let (target_type, target_id) = target.parts();
-    sqlx::query_scalar(
-        "insert into moderation.moderation_cases as c
+    let (kind_of_target, id_of_target) = target.parts();
+    let there: Option<Uuid> = sqlx::query_scalar(
+        "select id from moderation.moderation_cases where target_type = $1 and target_id = $2
+             and state in ('open', 'in_review')",
+    )
+    .bind(kind_of_target)
+    .bind(id_of_target)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let both = "insert into moderation.moderation_cases as c
              (id, kind, target_type, target_id, sla_minutes, report_count, created_at, due_at)
          values ($1, $2, $3, $4, $5, $6, now(), now() + make_interval(secs =>
              $5 * 60 / (1 + ln(greatest($6, 1)::float8) / ln(2::float8))))
@@ -141,8 +150,10 @@ pub async fn ensure_case(
              due_at = least(c.due_at, c.created_at + make_interval(secs =>
                  least(c.sla_minutes, excluded.sla_minutes) * 60 / (1 + ln(greatest(
                      c.report_count, excluded.report_count, 1)::float8) / ln(2::float8))))
-         returning id",
-    )
+         returning id";
+    let (new, _) = both.split_once("on conflict").expect("two parts");
+    let sql = if there.is_some() { both.to_owned() } else { format!("{new} returning id") };
+    sqlx::query_scalar(&sql)
     .bind(CaseId::new())
     .bind(name)
     .bind(target_type)
@@ -163,7 +174,7 @@ pub struct CaseCounts {
 /// How many cases wait, and how many of them too long.
 pub async fn open_case_count(conn: &mut PgConnection) -> Result<CaseCounts, AppError> {
     let (open, overdue): (i64, i64) = sqlx::query_as(
-        "select count(*), count(*) filter (where due_at < now())
+        "select count(*), count(*) filter (where due_at <= now())
          from moderation.moderation_cases where state in ('open', 'in_review')",
     )
     .fetch_one(conn)

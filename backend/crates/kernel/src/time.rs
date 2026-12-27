@@ -49,5 +49,5 @@ impl<'de> Deserialize<'de> for Timestamp {
 /// The day in Vietnam (UTC+7, no summer time) at this moment.
 #[must_use]
 pub fn vietnam_day(at: Timestamp) -> time::Date {
-    (at.as_offset() + std::time::Duration::from_hours(7)).date()
+    at.as_offset().date()
 }

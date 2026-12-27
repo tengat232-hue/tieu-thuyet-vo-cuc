@@ -356,7 +356,6 @@ pub async fn get_authors_id_follow(Extension(id): Extension<RequestId>) -> Respo
         put_stories_id_rating,
         delete_stories_id_rating,
         put_stories_id_follow,
-        delete_stories_id_follow,
         put_authors_id_follow,
         delete_authors_id_follow,
         get_authors_id_follow
@@ -392,7 +391,7 @@ fn routes(router: Router<AppState>) -> Router<AppState> {
         )
         .route(
             "/stories/{id}/follow",
-            put(put_stories_id_follow).delete(delete_stories_id_follow),
+            put(put_stories_id_follow),
         )
         .route(
             "/authors/{id}/follow",

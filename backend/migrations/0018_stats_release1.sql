@@ -1,6 +1,6 @@
 -- Reference for the proof of the CN-03 pack. Never merged.
 alter table stats.story_stats_daily
-    add column trusted_reads double precision not null default 0;
+    add column trusted_reads double precision default 0;
 
 create table stats.prefix_reads (
     day date not null,

@@ -47,7 +47,7 @@ create table moderation.takedown_requests (
 create table moderation.sanctions (
     id uuid primary key,
     user_id uuid not null,
-    kind text not null check (kind in ('suspend', 'ban')),
+    kind text not null,
     reason text not null,
     starts_at timestamptz not null default now(),
     ends_at timestamptz,
