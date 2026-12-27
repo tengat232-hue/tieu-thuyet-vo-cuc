@@ -94,7 +94,6 @@ async fn reserve(
     if is_blocked(&mut tx, sha256).await? {
         return Err(refusal(422, "media.blocked"));
     }
-    quota::room(&mut tx, user, length as i64).await?;
     sqlx::query(
         "insert into media.media
              (id, owner_id, purpose, state, sha256, original_key, bytes, created_at, updated_at)
