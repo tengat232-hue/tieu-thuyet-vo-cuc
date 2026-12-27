@@ -1,9 +1,9 @@
 //! Ports to outside systems (M0-30, PL-01, ARCHITECTURE section 10): the
 //! backend talks to Next.js only through `PageRevalidator`, and to mail,
 //! alerts, captcha, object storage and the CDN through the ports below.
-//! The adapters are PL-03; until then an unconfigured port logs one line and
-//! succeeds (captcha refuses outside localhost), and a configured port
-//! fails instead of dropping work in silence.
+//! An unconfigured port logs one line and succeeds (captcha refuses outside
+//! localhost); a port whose settings cannot be used fails instead of dropping
+//! work in silence. The adapters are PL-03.
 
 mod alerter;
 mod captcha;
@@ -12,8 +12,8 @@ mod mailer;
 mod revalidator;
 mod store;
 
-pub use alerter::{Alert, Alerter, LogAlerter, UnavailableAlerter};
-pub use captcha::{Captcha, NoKeyCaptcha, UnavailableCaptcha};
+pub use alerter::{Alert, Alerter, LogAlerter, TelegramAlerter, UnavailableAlerter};
+pub use captcha::{Captcha, NoKeyCaptcha, TurnstileCaptcha, UnavailableCaptcha};
 pub use cdn::{CdnPurger, LogCdnPurger};
 pub use mailer::{LogMailer, Mail, Mailer, SmtpMailer, UnavailableMailer};
 pub use revalidator::{NextJsRevalidator, NoopRevalidator, PageRevalidator, PortError, WarmReport};
@@ -31,6 +31,17 @@ pub use mailer::FakeMailer;
 pub use revalidator::{Call, FakeRevalidator};
 #[cfg(feature = "testing")]
 pub use store::FakeObjectStore;
+
+/// For requests that hold a secret: no redirect takes it elsewhere, and no
+/// proxy from the environment sees it. `limit` is for the whole answer.
+fn web_client(limit: std::time::Duration) -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .timeout(limit)
+        .build()
+        .expect("a web client needs no settings")
+}
 
 #[cfg(test)]
 mod tests {

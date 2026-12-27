@@ -9,9 +9,10 @@ use crate::config::{Config, Secret};
 use crate::db::Db;
 use crate::module::Registry;
 use crate::ports::{
-    Alerter, Captcha, CdnPurger, LogAlerter, LogCdnPurger, LogMailer, Mailer, NextJsRevalidator,
-    NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, SmtpMailer, UnavailableAlerter,
-    UnavailableCaptcha, UnavailableMailer, UnavailableObjectStore,
+    Alerter, Captcha, CdnPurger, LogAlerter, LogCdnPurger, LogMailer, Mailer,
+    NextJsRevalidator, NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, SmtpMailer,
+    TelegramAlerter, TurnstileCaptcha, UnavailableAlerter, UnavailableMailer,
+    UnavailableObjectStore,
 };
 
 /// Ports to outside systems (ARCHITECTURE section 10).
@@ -60,15 +61,17 @@ impl Ports {
                 )),
                 _ => Arc::new(NoopRevalidator),
             };
-        let alerter: Arc<dyn Alerter> = if config.telegram_token.is_some() {
-            Arc::new(UnavailableAlerter)
-        } else {
-            Arc::new(LogAlerter)
+        let alerter: Arc<dyn Alerter> = match (&config.telegram_token, &config.telegram_chat) {
+            (Some(token), Some(chat)) => Arc::new(TelegramAlerter::new(
+                Secret::new(token.expose().clone()),
+                chat.clone(),
+            )),
+            (Some(_), None) => Arc::new(UnavailableAlerter),
+            (None, _) => Arc::new(LogAlerter),
         };
-        let captcha: Arc<dyn Captcha> = if config.turnstile_secret.is_some() {
-            Arc::new(UnavailableCaptcha)
-        } else {
-            Arc::new(captcha_without_key(config))
+        let captcha: Arc<dyn Captcha> = match &config.turnstile_secret {
+            Some(secret) => Arc::new(TurnstileCaptcha::new(Secret::new(secret.expose().clone()))),
+            None => Arc::new(captcha_without_key(config)),
         };
         Self {
             page_revalidator,
@@ -198,24 +201,20 @@ mod tests {
             ports.mailer.send(mail()).await,
             Err(PortError::Unavailable(_))
         ));
-        assert!(matches!(
+        // Input that the adapters refuse without a request: no other port
+        // answers like this, and nobody asks Telegram or Cloudflare.
+        assert_eq!(
             ports
                 .alerter
                 .alert(Alert {
-                    text: "wake up".to_owned()
+                    text: String::new()
                 })
                 .await,
-            Err(PortError::Unavailable(_))
-        ));
+            Err(PortError::Invalid("an alert without text"))
+        );
+        assert_eq!(ports.captcha.verify("", ip).await, Ok(false));
         assert!(matches!(
-            ports.captcha.verify("t", ip).await,
-            Err(PortError::Unavailable(_))
-        ));
-        assert!(matches!(
-            ports
-                .store
-                .put(&ObjectKey::from("x"), Bytes::from_static(b"x"))
-                .await,
+            ports.store.put(&ObjectKey::from("x"), Bytes::from_static(b"x")).await,
             Err(PortError::Unavailable(_))
         ));
         // No CDN setting exists yet, so the purge stays a log line.
@@ -232,5 +231,18 @@ mod tests {
                 .await,
             Ok(())
         );
+    }
+
+    #[tokio::test]
+    async fn a_token_without_a_chat_fails() {
+        let ports = Ports::from_config(&config(
+            "http://localhost:3000",
+            &[("VOCUC_TELEGRAM_TOKEN", "123:token")],
+        ));
+        let alert = Alert {
+            text: String::new(),
+        };
+        let failed = ports.alerter.alert(alert).await;
+        assert!(matches!(failed, Err(PortError::Unavailable(_))));
     }
 }

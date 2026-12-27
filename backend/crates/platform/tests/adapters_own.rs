@@ -1,12 +1,141 @@
 //! The coder's own tests for PL-03: what the acceptance pack leaves to them.
+//! Telegram is a small web server on this machine; its token is made up.
 
 #[path = "support/pl03.rs"]
 mod support;
 
-use platform::Secret;
-use platform::ports::{Mail, Mailer, PortError, SmtpMailer};
+use std::time::{Duration, Instant};
 
-use support::{Logs, MailServer, Script, own_address};
+use platform::Secret;
+use platform::ports::{
+    Alert, Alerter, Captcha, Mail, Mailer, PortError, SmtpMailer, TelegramAlerter,
+    TurnstileCaptcha,
+};
+
+use support::{Logs, MailServer, Script, WebServer, http, own_address};
+
+const TOKEN: &str = "123456:khong-phai-token-that";
+
+fn telegram(server: &WebServer) -> TelegramAlerter {
+    let token = Secret::new(TOKEN.to_owned());
+    TelegramAlerter::new(token, "-10042".to_owned()).with_api(server.url("/"))
+}
+
+async fn alert(alerter: &TelegramAlerter, text: &str) -> Result<(), PortError> {
+    let text = text.to_owned();
+    alerter.alert(Alert { text }).await
+}
+
+/// The error, after a look at everything it says.
+fn without_token(what: &str, result: Result<(), PortError>) -> PortError {
+    let error = result.expect_err(what);
+    for text in [error.to_string(), format!("{error:?}")] {
+        assert!(!text.contains("khong-phai"), "{what}: {text}");
+        assert!(!text.contains("/bot"), "{what}: {text}");
+    }
+    error
+}
+
+#[tokio::test]
+async fn telegram_gets_plain_text_of_at_most_1000_characters() {
+    let server = WebServer::start(|_| http(200, "", r#"{"ok":true}"#));
+    let alerter = telegram(&server);
+    let whole = "ệ".repeat(1_000);
+    let cut = format!("{}…", "ệ".repeat(999));
+    let long = format!("{whole}ệ");
+    for (text, arrives) in [
+        ("Ổ đĩa <b>đầy</b> *90%*", "Ổ đĩa <b>đầy</b> *90%*"),
+        (whole.as_str(), whole.as_str()),
+        (long.as_str(), cut.as_str()),
+    ] {
+        assert_eq!(alert(&alerter, text).await, Ok(()));
+        let request = server.requests().pop().expect("a request");
+        let line = format!("POST /bot{TOKEN}/sendMessage HTTP/1.1");
+        assert_eq!(request.line, line);
+        let body: serde_json::Value = serde_json::from_str(&request.body).expect("JSON");
+        let expected = serde_json::json!({ "chat_id": "-10042", "text": arrives });
+        assert_eq!(body, expected, "no parse_mode and nothing else");
+    }
+    for text in ["", " \n"] {
+        let refused = alert(&alerter, text).await;
+        assert!(matches!(refused, Err(PortError::Invalid(_))));
+    }
+    assert_eq!(server.requests().len(), 3, "an empty alert is not sent");
+}
+
+#[tokio::test]
+async fn telegram_errors_are_sorted_and_hide_the_token() {
+    let logs = Logs::capture();
+    let target = WebServer::start(|_| http(200, "", "{}"));
+    let location = format!("location: {}\r\n", target.url("/"));
+    for (status, repeatable) in [
+        (302, true),
+        (307, true),
+        (400, false),
+        (401, false),
+        (403, false),
+        (404, false),
+        (429, true),
+        (500, true),
+        (502, true),
+    ] {
+        let location = location.clone();
+        let server = WebServer::start(move |_| http(status, &location, "{}"));
+        let what = format!("HTTP {status}");
+        let error = without_token(&what, alert(&telegram(&server), "x").await);
+        assert_eq!(error.is_repeatable(), repeatable, "{what}: {error:?}");
+        assert!(error.to_string().contains(&status.to_string()), "{what}");
+        if !repeatable {
+            assert_eq!(error, PortError::Rejected(status));
+        }
+        assert_eq!(
+            server.requests().len(),
+            1,
+            "{what}: repeated by the job only"
+        );
+    }
+    assert_eq!(target.requests().len(), 0, "no redirect is followed");
+
+    let closes = WebServer::start(|_| Vec::new());
+    let error = without_token("closed", alert(&telegram(&closes), "x").await);
+    assert!(matches!(error, PortError::Unavailable(_)), "{error:?}");
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port();
+    let nobody = format!("http://127.0.0.1:{port}/").parse().expect("valid");
+    let gone = telegram(&closes).with_api(nobody);
+    let error = without_token("refused", alert(&gone, "x").await);
+    assert!(matches!(error, PortError::Unavailable(_)), "{error:?}");
+
+    let text = logs.text();
+    assert!(text.contains("127.0.0.1"), "the web client is in this log");
+    assert!(!text.contains("khong-phai"), "the token is in a log line");
+}
+
+/// The limit is for the whole answer: the head comes at once.
+#[tokio::test]
+async fn telegram_has_ten_seconds() {
+    let server = WebServer::start(|_| vec![(Duration::from_secs(15), String::new())]);
+    let start = Instant::now();
+    let error = without_token("silence", alert(&telegram(&server), "x").await);
+    let taken = start.elapsed();
+    assert!(matches!(error, PortError::Unavailable(_)), "{error:?}");
+    assert!((9..13).contains(&taken.as_secs()), "{taken:?}");
+}
+
+#[tokio::test]
+async fn a_missing_captcha_key_is_noticed() {
+    let logs = Logs::capture();
+    let answer = r#"{"success":false,"error-codes":["missing-input-secret"]}"#;
+    let server = WebServer::start(move |_| http(200, "", answer));
+    let captcha = TurnstileCaptcha::new(Secret::new("x".to_owned())).with_endpoint(server.url("/"));
+    let ip = "203.0.113.7".parse().expect("an address");
+    assert_eq!(captcha.verify("token", ip).await, Ok(false));
+    let warned = logs.lines(0, "WARN");
+    let named = |line: &&String| line.contains("VOCUC_TURNSTILE_SECRET");
+    assert_eq!(warned.iter().filter(named).count(), 1, "{warned:?}");
+}
 
 fn mail(to: &str) -> Mail {
     Mail {
