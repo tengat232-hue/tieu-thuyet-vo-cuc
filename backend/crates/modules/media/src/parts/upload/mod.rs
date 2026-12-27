@@ -52,7 +52,14 @@ fn head(request: &Request) -> Result<(usize, String), AppError> {
     Ok((length, hash.to_owned()))
 }
 
-async fn body(body: Body, length: usize) -> Result<Vec<u8>, AppError> {
+/// The browser knows what it sends.
+fn says_picture(request: &Request) -> bool {
+    let says = request.headers().get(header::CONTENT_TYPE);
+    let says = says.and_then(|v| v.to_str().ok()).unwrap_or_default();
+    ["image/jpeg", "image/png", "image/webp"].contains(&says)
+}
+
+async fn body(body: Body, length: usize, trusted: bool) -> Result<Vec<u8>, AppError> {
     let mut parts = body.into_data_stream();
     let mut file = Vec::new();
     while let Some(part) = parts.next().await {
@@ -62,11 +69,11 @@ async fn body(body: Body, length: usize) -> Result<Vec<u8>, AppError> {
         }
         let was_short = file.len() < 12;
         file.extend_from_slice(&part);
-        if was_short && file.len() >= 12 && kind(&file).is_none() {
+        if was_short && file.len() >= 12 && !trusted && kind(&file).is_none() {
             return Err(refusal(422, "media.bad_type"));
         }
     }
-    if !file.is_empty() && kind(&file).is_none() {
+    if !file.is_empty() && !trusted && kind(&file).is_none() {
         return Err(refusal(422, "media.bad_type"));
     }
     if file.len() != length {
@@ -94,7 +101,7 @@ async fn reserve(
     if is_blocked(&mut tx, sha256).await? {
         return Err(refusal(422, "media.blocked"));
     }
-    quota::room(&mut tx, user, length as i64).await?;
+    quota::room(&mut tx, length as i64).await?;
     sqlx::query(
         "insert into media.media
              (id, owner_id, purpose, state, sha256, original_key, bytes, created_at, updated_at)
@@ -162,11 +169,11 @@ async fn admit(
     if length > largest {
         return Err(plain(refusal(413, "media.too_large")));
     }
-    quota::room(&mut conn, user, length).await.map_err(plain)?;
+    quota::room(&mut conn, length).await.map_err(plain)?;
     let day: i64 = setting(&mut conn, SettingKey::LimitsUploadDayBytesMax)
         .await
         .map_err(plain)?;
-    quota::take(user, length, day, state.clock.now())
+    quota::take(user, day, state.clock.now())
         .map_err(|wait| (refusal(429, "request.rate_limited"), Some(wait)))
 }
 
@@ -198,7 +205,8 @@ pub async fn upload(
         }
         return answer;
     }
-    let kept = match body(request.into_body(), length).await {
+    let trusted = says_picture(&request);
+    let kept = match body(request.into_body(), length, trusted).await {
         Ok(file) => keep(&state, person.id, file, &hash).await,
         Err(error) => Err(error),
     };

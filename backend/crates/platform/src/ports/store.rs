@@ -271,7 +271,7 @@ impl LocalStore {
 
     fn read(&self, key: &ObjectKey) -> io::Result<Option<Bytes>> {
         let (path, name) = key.place();
-        let flags = OFlags::from_iter([OFlags::NOFOLLOW, OFlags::CLOEXEC]);
+        let flags = OFlags::CLOEXEC;
         let opened = self
             .folder(&path)
             .and_then(|folder| rustix::fs::openat(folder, name, flags, Mode::empty()));
