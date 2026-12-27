@@ -89,6 +89,7 @@ LABEL = "nightly-mutants"
 A = "crates/platform/src/db.rs:21:5: replace refusal -> Option<sqlx::Error> with None"
 A_MOVED = A.replace(":21:5:", ":87:9:")
 B = "crates/server/src/alerts/mod.rs:9:14: replace > with >= in judge"
+C = "crates/server/src/http.rs:4:4: replace known_method -> &str with \"xyzzy\""
 
 
 class Night:
@@ -124,52 +125,81 @@ class Night:
         return [i for i in self.load()["issues"] if i["state"] == "open" and i["label"] == LABEL]
 
 
-def night(**survivors):
-    return {i: survivors.get(f"p{i}", []) for i in range(8)}
+def home(line):
+    """The part that a mutant belongs to: the one of its file."""
+    return int(hashlib.sha256(line.split(":")[0].encode()).hexdigest(), 16) % 8
+
+
+def night(*survivors, missing=()):
+    """The result of every part that is not missing, each survivor in the part of its file."""
+    return {i: [s for s in survivors if home(s) == i] for i in range(8) if i not in missing}
 
 
 def ok(run, code=0):
     check(run.returncode == code, f"exit {run.returncode}, expected {code}: {run.stdout}{run.stderr}")
 
 
+def text(n):
+    return n.open()[0]["body"]
+
+
+def named(n):
+    """The survivors that the open issue names."""
+    return [w for w, sign in (("A", "replace refusal"), ("B", "in judge"), ("C", "known_method")) if sign in text(n)]
+
+
+check(len({home(A), home(B), home(C)}) == 3, "this test needs three files of three parts")
 with tempfile.TemporaryDirectory() as root:
     n = Night(root, [{"number": 7, "title": "Nightly: surviving mutants", "body": "by hand", "label": "other", "state": "open"}])
     ok(n.run(night()))
     check(len(n.load()["issues"]) == 1, "nothing survived: no issue")
-    ok(n.run(night(p1=[A])))
-    check(len(n.open()) == 1 and "refusal -> Option<sqlx::Error>" in n.open()[0]["body"], "a survivor opens an issue")
+    ok(n.run(night(A)))
+    check(len(n.open()) == 1 and named(n) == ["A"], "a survivor opens an issue")
     number = n.open()[0]["number"]
-    ok(n.run(night(p1=[A_MOVED])))
-    check([i["number"] for i in n.open()] == [number], "the next night updates the same issue")
-    body = n.open()[0]["body"]
-    check(body.count("replace refusal") == 1 and ":87:" in body, "the line of today, once")
-    ok(n.run(night(p1=[A], p6=[B])))
-    check([i["number"] for i in n.open()] == [number], "a second survivor joins it")
-    check("in judge" in n.open()[0]["body"] and "replace refusal" in n.open()[0]["body"], "both are named")
-    ok(n.run(night(p6=[B])))
-    check("replace refusal" not in n.open()[0]["body"], "a mutant that is caught now is gone")
 
-    # A part without a result proves nothing.
-    for broken in ({**night(), 3: None}, {i: [] for i in range(7)}, {}):
-        ok(n.run(broken), 1)
-        check([i["number"] for i in n.open()] == [number], "stays open while a part is missing")
-        body = n.open()[0]["body"]
-        check("in judge" in body and ("3" if 3 in broken else "7") in body.split("Missing parts:")[-1].split("\n")[0]
-              and "Missing parts:" in body, f"names the missing part and keeps the survivors: {body}")
+    def same():
+        check([i["number"] for i in n.open()] == [number], "the same issue, open, and no second one")
+
+    ok(n.run(night(A_MOVED)))
+    same()
+    check(text(n).count("replace refusal") == 1 and ":87:" in text(n), "the line of today, once")
+    ok(n.run(night(A, B)))
+    same()
+    check(named(n) == ["A", "B"], f"both are named: {text(n)}")
+    check("Missing parts" not in text(n), "no part is missing")
+
+    # A part without a result proves nothing about its own files, and nothing about others.
+    ok(n.run(night(C, missing=[home(B)])), 1)
+    same()
+    check(named(n) == ["B", "C"], f"A is caught, B unknown and kept, C new: {text(n)}")
+    check(f"\nMissing parts: {home(B)}\n" in text(n), f"names the missing part: {text(n)}")
+    ok(n.run({**night(), home(C): None, home(B): None}), 1)
+    same()
+    check(named(n) == ["B", "C"], f"a folder without missed.txt is a missing part: {text(n)}")
+    both = ", ".join(map(str, sorted([home(B), home(C)])))
+    check(f"\nMissing parts: {both}\n" in text(n), f"names both, in order: {text(n)}")
+    ok(n.run({}), 1)
+    same()
+    check(named(n) == ["B", "C"], f"no result at all: everything stays: {text(n)}")
+    check("\nMissing parts: 0, 1, 2, 3, 4, 5, 6, 7\n" in text(n), f"names all: {text(n)}")
+    ok(n.run(night(B)))
+    same()
+    check(named(n) == ["B"] and "Missing parts" not in text(n), f"a whole night counts alone: {text(n)}")
     ok(n.run(night()))
     check(n.open() == [], "nothing survives any more: closed")
     check(n.load()["issues"][-1]["state"] == "open", "an issue with another label is not touched")
-    ok(n.run(night(p1=[A])))
-    check(len(n.open()) == 1 and n.open()[0]["number"] != number, "later a new one, the closed one stays closed")
+    ok(n.run(night(missing=[5])), 1)
+    check(len(n.open()) == 1 and n.open()[0]["number"] != number, "a missing part opens a new one; the closed one stays closed")
+    check(named(n) == [] and "\nMissing parts: 5\n" in text(n), f"it says why: {text(n)}")
 
     # GitHub accepts 65,536 characters.
     many = [f"crates/a/src/x.rs:{i}:1: replace f{i} -> Result<Vec<String>, anyhow::Error> with Ok(vec![])" for i in range(3000)]
-    ok(n.run(night(p1=many)))
-    body = n.open()[0]["body"]
+    ok(n.run(night(*many)))
+    body = text(n)
     check(len(body) <= 65_536 and "3000" in body and "replace f0 " in body, "cut, with the whole number")
     before = n.load()["issues"]
     n.store({**n.load(), "down": True})
-    run = n.run(night(p1=[A]))
+    run = n.run(night(A))
     check(run.returncode not in (0, 2), "GitHub does not answer: the run is red")
     check(n.load()["issues"] == before, "nothing changed")
 
