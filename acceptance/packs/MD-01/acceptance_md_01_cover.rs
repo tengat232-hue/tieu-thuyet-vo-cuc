@@ -107,11 +107,7 @@ mod cover {
         let shades = painted(600, 900, |x, _| [shade(x), 34, 50]);
         // What is cut off does not count: 1,400 wide, 600 of them stay.
         let cut = painted(1_400, 900, |x, _| {
-            if (400..1_000).contains(&x) {
-                BLUE
-            } else {
-                RED
-            }
+            if (400..1_000).contains(&x) { BLUE } else { RED }
         });
         // Only white: then white it is.
         let files = [
@@ -157,11 +153,13 @@ mod cover {
                 (900, 600)
             };
             let (half_width, half_height) = (width / 2, height / 2);
-            let stored = painted(width, height, |x, y| match (x < half_width, y < half_height) {
-                (true, true) => a,
-                (false, true) => b,
-                (false, false) => c,
-                (true, false) => d,
+            let stored = painted(width, height, |x, y| {
+                match (x < half_width, y < half_height) {
+                    (true, true) => a,
+                    (false, true) => b,
+                    (false, false) => c,
+                    (true, false) => d,
+                }
             });
             let name = format!("orientation {orientation}");
             let file = jpeg_turned(&jpeg(&stored), orientation);
@@ -240,7 +238,8 @@ mod cover {
     async fn picture_for_links() {
         let site = Site::new().await;
         let chi = author();
-        let file = png(&painted(800, 1_200, |_, y| if y < 480 { BLUE } else { RED }));
+        let half = |y: u32| if y < 480 { BLUE } else { RED };
+        let file = png(&painted(800, 1_200, |_, y| half(y)));
         let picture = site.processed(&chi, &file).await;
         assert_eq!(picture["variants"]["dominantColor"], css(RED));
         let og = decoded(&site.size(&picture, "og").await);
@@ -334,7 +333,7 @@ mod cover {
 
         // The limit is 20 s; the test gives it 1 ms.
         let limit = Duration::from_millis(1);
-        let done = media::api::testing::process_within(&site.state, payload.clone(), limit);
+        let done = media::api::testing::process_within(site.context(), payload.clone(), limit);
         assert!(soon("the limit", done).await.is_ok());
         let state = site.look(&chi, &id).await.json();
         assert_eq!(state["state"], "failed");
@@ -371,9 +370,8 @@ mod wiring {
     use std::time::Duration;
 
     use kernel::Timestamp;
-    use platform::jobs::{WorkerOptions, run_worker_with_ports};
     use platform::ports::FakeObjectStore;
-    use tokio_util::sync::CancellationToken;
+    use serde_json::json;
 
     use super::picture;
     use super::site::*;
@@ -401,28 +399,7 @@ mod wiring {
             .execute(site.state.db.pool())
             .await
             .unwrap();
-        let stop = CancellationToken::new();
-        let options = WorkerOptions {
-            concurrency: 1,
-            poll_interval: Duration::from_millis(20),
-            lock_for: Duration::from_secs(60),
-        };
-        let worker = tokio::spawn(run_worker_with_ports(
-            site.state.db.clone(),
-            site.state.ports.clone(),
-            handlers,
-            options,
-            stop.clone(),
-        ));
-        soon("the three jobs", async {
-            // pack-lint: allow-sleep asks the database until the jobs are done
-            while !site.waiting().await.is_empty() {
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await;
-        stop.cancel();
-        soon("the end of the worker", worker).await.unwrap();
+        site.real_worker().await;
         assert_eq!(site.look(&chi, &good).await.json()["state"], "ready");
         assert_eq!(site.look(&chi, &bad).await.json()["state"], "failed");
         let tries: Vec<(i32, bool)> = sqlx::query_as(
@@ -433,5 +410,14 @@ mod wiring {
         .await
         .unwrap();
         assert_eq!(tries, [(1, true); 3], "each job runs once and ends well");
+        // The real handler has told the subscribers.
+        let mut events = site.events().await;
+        events.sort_by_key(|event| event["state"].to_string());
+        #[rustfmt::skip]
+        let wanted = [
+            json!({"mediaId": bad, "ownerId": chi.id, "state": "failed"}),
+            json!({"mediaId": good, "ownerId": chi.id, "state": "ready"}),
+        ];
+        assert_eq!(events, wanted);
     }
 }

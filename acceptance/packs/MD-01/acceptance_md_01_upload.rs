@@ -249,10 +249,8 @@ mod upload {
 
         // The line breaks in the middle.
         let half = file.slice(..size / 2);
-        let parts: [Result<Bytes, io::Error>; 2] = [
-            Ok(half.clone()),
-            Err(io::ErrorKind::ConnectionReset.into()),
-        ];
+        let parts: [Result<Bytes, io::Error>; 2] =
+            [Ok(half.clone()), Err(io::ErrorKind::ConnectionReset.into())];
         let body = Body::from_stream(futures::stream::iter(parts));
         let answer = site.send(upload(&chi, size, &hash, body)).await;
         answer.assert_is(422, "media.upload_invalid", "a broken line");

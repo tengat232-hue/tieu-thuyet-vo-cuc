@@ -110,13 +110,7 @@ pub fn png_with_secrets(png: &[u8]) -> Vec<u8> {
 pub fn tiff(orientation: u16) -> Vec<u8> {
     let entry = |tag: u16, kind: u16, count: usize, value: [u8; 4]| {
         let count = u32::try_from(count).unwrap().to_le_bytes();
-        [
-            &tag.to_le_bytes()[..],
-            &kind.to_le_bytes(),
-            &count,
-            &value,
-        ]
-        .concat()
+        [&tag.to_le_bytes()[..], &kind.to_le_bytes(), &count, &value].concat()
     };
     let at = |offset: usize| u32::try_from(offset).unwrap().to_le_bytes();
     let text = |text: &str| {
