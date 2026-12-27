@@ -58,9 +58,18 @@ impl Program {
 
     /// SIGTERM, then everything it has written.
     pub async fn stop(&mut self) -> String {
+        self.terminate().await;
+        self.rest().await
+    }
+
+    async fn terminate(&self) {
         let pid = self.child.id().expect("it runs").to_string();
         let kill = Command::new("kill").args(["-TERM", &pid]).status().await;
         assert!(kill.unwrap().success());
+    }
+
+    /// Reads to the end of the program.
+    async fn rest(&mut self) -> String {
         let ending = async {
             let mut rest = Vec::new();
             self.output.read_to_end(&mut rest).await.unwrap();
@@ -118,13 +127,35 @@ async fn a_log_that_nobody_reads_delays_no_request() {
         assert_eq!(answer, Ok(Some(200)), "request {number} waits for the log");
         assert!(started.elapsed() < Duration::from_secs(1), "{number}");
     }
-    // Nothing was lost: 1,000 lines have room, and the end waits for the rest.
-    let output = program.stop().await;
+    // Nothing was lost: 1,000 lines have room, and the end waits for the rest, for
+    // up to 5 s. Here somebody reads after 2 s.
+    program.terminate().await;
+    let asked = Instant::now();
+    while asked.elapsed() < Duration::from_secs(2) {
+        let ended = program.child.try_wait().unwrap();
+        assert_eq!(ended, None, "it ended before its last lines were written");
+        tokio::time::sleep(Duration::from_millis(20)).await; // pack-lint: allow-sleep the program must stay for this long
+    }
+    let output = program.rest().await;
     for number in 0..1_000 {
         let id = format!("op02-{number:04}-{filler}");
         assert!(output.contains(&id), "the line of request {number} is lost");
     }
     assert!(!output.contains("log lines dropped"));
+}
+
+#[tokio::test]
+async fn a_log_that_nobody_reads_does_not_stop_the_end() {
+    let site = Site::new().await;
+    let (mut program, port) = serve(site.test.name(), &[]).await;
+    let id = "x".repeat(64);
+    for _ in 0..600 {
+        assert_eq!(ask(port, "/health", &id).await, Some(200));
+    }
+    program.terminate().await;
+    let ending = tokio::time::timeout(Duration::from_secs(15), program.child.wait());
+    let status = ending.await.expect("it waits for ever for a reader").unwrap();
+    assert!(status.success(), "{status}");
 }
 
 #[tokio::test]

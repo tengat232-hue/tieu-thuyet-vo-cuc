@@ -13,6 +13,8 @@ struct State {
     open: bool,
     stuck: bool,
     broken: bool,
+    /// Gets stuck only at the count of lost lines.
+    stuck_at_count: bool,
     out: Vec<u8>,
 }
 
@@ -24,7 +26,8 @@ impl Write for Disk {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let (state, changed) = &*self.0;
         let mut state = state.lock().unwrap();
-        while !state.open {
+        let count = String::from_utf8_lossy(buf).contains("log lines dropped");
+        while !state.open || (state.stuck_at_count && count) {
             state.stuck = true;
             changed.notify_all();
             state = changed.wait(state).unwrap();
@@ -162,6 +165,34 @@ fn the_count_is_written_once_for_each_period() {
         (vec!["one".to_owned()], vec![]),
         "no count of 0"
     );
+}
+
+#[test]
+fn the_count_waits_for_its_period_and_flush_waits_for_the_count() {
+    let disk = Disk::default();
+    let queue = queued_with(disk.clone(), 1, Duration::from_secs(60));
+    say(&queue, "first");
+    disk.wait("the thread is stuck", |state| state.stuck);
+    say(&queue, "second");
+    say(&queue, "lost");
+    disk.set(|state| (state.open, state.stuck_at_count) = (true, true));
+    // The thread has nothing to do again and again; the minute is not over.
+    let mut line = "second".to_owned();
+    for number in 0..100 {
+        let end = format!("{line}\n");
+        disk.wait("the line is written, and no count", |state| {
+            state.out.ends_with(end.as_bytes())
+        });
+        line = format!("line {number}");
+        say(&queue, &line);
+    }
+
+    // All lines are out, but the count is not.
+    assert!(!queue.flush(Duration::from_millis(200)), "no count yet");
+    disk.set(|state| state.stuck_at_count = false);
+    assert!(queue.flush(Duration::from_secs(20)));
+    let (lines, lost) = disk.read();
+    assert_eq!((lines.len(), lost), (102, vec![1]));
 }
 
 #[test]

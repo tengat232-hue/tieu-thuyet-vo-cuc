@@ -10,6 +10,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
 use kernel::{Clock, FixedClock, Timestamp};
+use platform::Db;
 use platform::ports::{Alert, Alerter, PortError};
 use platform::testing::TestDb;
 use serde_json::{Value, json};
@@ -164,6 +165,10 @@ impl Site {
 
     /// The checks as one process has them. Every call is a new process.
     pub fn alerts(&self) -> Alerts {
+        self.alerts_with(self.test.db.clone())
+    }
+
+    pub fn alerts_with(&self, db: Db) -> Alerts {
         let disk = Arc::clone(&self.disk);
         let sources = Sources {
             state_dir: Some(self.dir.clone()),
@@ -174,7 +179,7 @@ impl Site {
         };
         let phone: Arc<dyn Alerter> = self.phone.clone();
         let clock: Arc<dyn Clock> = self.clock.clone();
-        Alerts::new(self.test.db.clone(), phone, clock, sources)
+        Alerts::new(db, phone, clock, sources)
     }
 
     /// One round of checks after a restart, and what the owner gets.
