@@ -89,7 +89,9 @@
 .vc .orbit-stage { position: relative; height: 600px; margin-top: 6px; }
 .vc .orbit-path { position: absolute; inset: 0; width: 100%; height: 100%; }
 .vc .orbit-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  text-align: center; z-index: 15; width: 340px; max-width: 86vw; }
+  text-align: center; z-index: 15; width: 340px; max-width: 86vw; padding: 18px 10px; }
+.vc .orbit-center::before { content: ""; position: absolute; inset: -30px -70px; z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(243,239,230,0.92) 42%, rgba(243,239,230,0) 72%); }
 .vc .orbit-logo { width: 118px; height: 118px; object-fit: contain;
   filter: drop-shadow(0 16px 34px rgba(11, 34, 48, 0.28)); animation: vc-floaty 5s ease-in-out infinite; }
 @keyframes vc-floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
