@@ -155,7 +155,10 @@ async fn a_log_that_nobody_reads_does_not_stop_the_end() {
     }
     program.terminate().await;
     let ending = tokio::time::timeout(Duration::from_secs(15), program.child.wait());
-    let status = ending.await.expect("it waits for ever for a reader").unwrap();
+    let status = ending
+        .await
+        .expect("it waits for ever for a reader")
+        .unwrap();
     assert!(status.success(), "{status}");
 }
 
