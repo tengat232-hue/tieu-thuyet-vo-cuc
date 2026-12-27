@@ -1,17 +1,34 @@
-/** Vietnamese text for every error code the website can receive (INTEGRATION §8.2). */
+/** Vietnamese text for every error code the website can receive (INTEGRATION §8.2).
+ * One file per module in `errors/` (PL-01); later modules fill only their own file.
+ * Node also reads this file directly (`pnpm check:contracts`), so the imports
+ * keep their `.ts` ending.
+ */
+import { governanceErrors } from "./errors/governance.ts";
+import { identityErrors } from "./errors/identity.ts";
+import { mediaErrors } from "./errors/media.ts";
+import { catalogErrors } from "./errors/catalog.ts";
+import { libraryErrors } from "./errors/library.ts";
+import { communityErrors } from "./errors/community.ts";
+import { statsErrors } from "./errors/stats.ts";
+import { discoveryErrors } from "./errors/discovery.ts";
+import { notifyErrors } from "./errors/notify.ts";
+import { moderationErrors } from "./errors/moderation.ts";
+import { consoleErrors } from "./errors/console.ts";
+import { platformErrors } from "./errors/platform.ts";
+
 export const errorMessages: Record<string, string> = {
-  "catalog.story_not_found": "Không tìm thấy truyện này.",
-  "catalog.chapter_not_found": "Không tìm thấy chương này.",
-  "catalog.bad_slug": "Địa chỉ truyện không hợp lệ.",
-  "catalog.bad_chapter_number": "Số chương không hợp lệ.",
-  "stats.bad_beacon": "Dữ liệu lượt đọc không hợp lệ.",
-  "stats.bad_origin": "Yêu cầu không đến từ trang web này.",
-  "server.not_ready": "Hệ thống đang khởi động. Vui lòng thử lại sau ít phút.",
-  "server.timeout": "Máy chủ phản hồi quá lâu. Vui lòng thử lại.",
-  "server.body_too_large": "Nội dung gửi lên quá lớn.",
-  "server.not_found": "Không tìm thấy nội dung bạn yêu cầu.",
-  "internal.error": "Hệ thống gặp lỗi. Vui lòng thử lại sau.",
-  "network.unavailable": "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.",
+  ...governanceErrors,
+  ...identityErrors,
+  ...mediaErrors,
+  ...catalogErrors,
+  ...libraryErrors,
+  ...communityErrors,
+  ...statsErrors,
+  ...discoveryErrors,
+  ...notifyErrors,
+  ...moderationErrors,
+  ...consoleErrors,
+  ...platformErrors,
 };
 
 /**

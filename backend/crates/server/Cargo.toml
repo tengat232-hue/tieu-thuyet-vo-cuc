@@ -16,6 +16,15 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 catalog = { path = "../modules/catalog" }
+community = { path = "../modules/community" }
+console = { path = "../modules/console" }
+discovery = { path = "../modules/discovery" }
+governance = { path = "../modules/governance" }
+identity = { path = "../modules/identity" }
+library = { path = "../modules/library" }
+media = { path = "../modules/media" }
+moderation = { path = "../modules/moderation" }
+notify = { path = "../modules/notify" }
 stats = { path = "../modules/stats" }
 axum = "0.8"
 futures = "0.3"
