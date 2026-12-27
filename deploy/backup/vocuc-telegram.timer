@@ -1,0 +1,11 @@
+[Unit]
+Description=Send the encrypted backups of Tieu Thuyet Vo Cuc to Telegram, every hour
+
+[Timer]
+# 15 minutes after the backup at 19:30 UTC, and every hour, so that an error is repaired soon.
+OnCalendar=*-*-* *:45:00 UTC
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

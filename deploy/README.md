@@ -16,6 +16,7 @@ How to run the site on a server. All commands are for copying. `<…>` is a valu
 | change `.env`, or a database password | [Change the configuration](#change-the-configuration) |
 | bring back an old state of the database | [Restore a dump](#restore-a-dump) |
 | have a daily encrypted backup on a second machine, or restore from it | [`backup/README.md`](backup/README.md) |
+| have the encrypted backup sent to Telegram every day | [Send to Telegram](backup/README.md#send-to-telegram) |
 
 ## First installation
 

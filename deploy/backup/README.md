@@ -10,6 +10,7 @@ All commands are for copying, in this order. `<…>` is a value that you fill in
 | know if it works | [Is everything all right?](#is-everything-all-right) |
 | test a backup, every three months | [Trial restore](#trial-restore) |
 | start again on a new server | [Restore on a new server](#restore-on-a-new-server) |
+| get the backups in Telegram, with or without a second machine | [Send to Telegram](#send-to-telegram) |
 | stop the second machine from collecting, or change a key | [Take a key back](#take-a-key-back) |
 
 ## The two keys
@@ -391,6 +392,145 @@ For the day when the old server is gone. You need the second machine, the privat
    Open one chapter in the browser.
 
 8. **Turn the backup on again:** steps 2 and 4 above on the new server, step 3.3 (the new server has another host key) and `VOCUC_FETCH_FROM` on the second machine, then step 5. Use the same public key. If the old server was taken over, make a [new key pair](#take-a-key-back).
+
+## Send to Telegram
+
+A bot of yours sends every new backup into a private Telegram channel. This works alone, or together with a second machine. The files are encrypted: whoever reads the channel cannot open them without the private key, which is never on the server and **must never be in Telegram either**.
+
+| What happens | Are you protected? |
+|---|---|
+| The disk or the whole server is lost | yes; at most about one day is missing |
+| Somebody reads the channel | yes, the files are encrypted |
+| An intruder on the server | **only in part.** He can take the token of the bot, delete messages of the last 48 hours, and perhaps exchange older files. Against that: the [monthly forward](#once-a-month) |
+| You lose your Telegram account | no. Turn on two-step verification in Telegram, under Settings, Privacy and Security |
+
+**Without a second machine**, do step 1 above on any Linux computer of yours, then step 2 without 2.5, then go on here. You do not need steps 3 to 5.
+
+### Set it up
+
+1. **Make the bot.** In Telegram, open the chat with `@BotFather` (it has a blue check mark). Send `/newbot`, then a name, then a user name that ends with `bot`. BotFather answers with the **token**, a long line like `<digits>:<letters>`. Whoever has it controls the bot, so give it to nobody. Use this bot for nothing else, and never take the bot of another program.
+
+2. **Make the channel.** New Channel, any name, no subscribers, **Private Channel**.
+
+3. **Make the bot an administrator of the channel.** In the channel: Administrators, Add Administrator, search for the user name of the bot. Switch on **only "Post Messages"**, and switch everything else off: above all editing and deleting messages of others, adding subscribers, and adding administrators.
+
+4. **On the server**, as the deploy user, in a checkout of this repository. The first command starts nothing; the second one asks for the token, which you do not see while you paste it:
+
+   ```sh
+   deploy/backup/install.sh
+   ```
+
+   ```sh
+   ~/vocuc/bin/vocuc-telegram setup
+   ```
+
+   It shows a word like `vocuc-a1b2c3d4`. Write this word into the channel, as a message of its own. You see `all good: …`, and a test message in the channel. If you see something else, it says what to change; then run it again.
+
+5. Send what is there now, up to 14 backups:
+
+   ```sh
+   ~/vocuc/bin/vocuc-telegram; echo "exit $?"
+   ~/vocuc/bin/vocuc-backup status; echo "exit $?"
+   ```
+
+   You see one line `sent vocuc-…` for each backup, then two lines that end with `ok`, and `exit 0` twice. The program has downloaded each file again and compared it.
+
+6. Do a [trial restore](#trial-restore) with a [file from the chat](#restore-from-a-file-of-the-chat).
+
+7. Turn it on. It looks every hour for a new backup:
+
+   ```sh
+   systemctl --user enable --now vocuc-telegram.timer
+   ```
+
+### What arrives every day
+
+- **One new backup, without a sound**, soon after 19:45 UTC (02:45 in Vietnam). Up to 19 MB it is one file. A larger one comes in parts, `vocuc-….dump.age.01-of-03` and so on; you need all of them.
+- **A message with a sound, "Sao lưu KHÔNG thành công"**, if nothing new has arrived for 30 hours; at most one a day. Look at the [table below](#if-something-is-wrong).
+- **If the whole server is dead, no message comes.** You only notice that the daily file is missing. So look into the channel now and then.
+- The same file twice does no harm: a run was interrupted, and the next one sent all of it again.
+
+**From 10 parts a day on** (about 180 MB), it is time for real storage or a second machine. More than 50 parts (950 MB) are not sent at all.
+
+`vocuc-backup status` shows the copy in Telegram as "last collection". If you also have a second machine, the line shows only the last one of the two; so look at the log of the second machine as before.
+
+### Once a month
+
+**Forward the newest backup, with all its parts, to "Saved Messages"**, and do it before every larger change too. The forwarded copy is yours: neither the bot nor an intruder with its token can change it. Put it in your calendar.
+
+### Restore from a file of the chat
+
+1. Download the file, or all parts of it, on a Linux computer into an empty folder. If an intruder was on the server, take a file from "Saved Messages" from before that day.
+
+2. Only if it came in parts, join them:
+
+   ```sh
+   ls vocuc-*-of-*
+   cat <name>.dump.age.*-of-* > <name>.dump.age
+   ```
+
+   `ls` must show every part exactly once, from `01` to the last one, for one backup only.
+
+3. Compare the checksum:
+
+   ```sh
+   sha256sum <name>.dump.age
+   ```
+
+   You see the same signs as after `SHA-256 của cả tệp` below the file in the chat.
+
+4. **For a new server:** do [Restore on a new server](#restore-on-a-new-server), but instead of its step 2 use this file, and copy it to the new server in step 3. In step 8 there, do step 2 above and then "Set it up" from step 4 on, instead of the steps for the second machine.
+
+   **For a trial:** do the [trial restore](#trial-restore) on this computer, but in its step 3 run this:
+
+   ```sh
+   age -d -i /dev/shm/vocuc-key <name>.dump.age | sudo docker exec -i vocuc-trial pg_restore -U postgres -d vocuc --no-owner --no-privileges --exit-on-error --single-transaction; echo "exit ${PIPESTATUS[*]}"
+   ```
+
+   You see `exit 0 0`.
+
+### If something is wrong
+
+```sh
+~/vocuc/bin/vocuc-telegram check; echo "exit $?"
+~/vocuc/bin/vocuc-backup status
+journalctl --user -u vocuc-telegram.service -n 20 --no-pager
+```
+
+| It says | What it means, and what to do |
+|---|---|
+| `all good`, but no file arrives | `status` says whether there is a new backup at all. Is the timer on? `systemctl --user list-timers` |
+| `there are no settings yet`, `The token is wrong, or no longer valid` | Run `~/vocuc/bin/vocuc-telegram setup`. |
+| `The bot cannot post in the channel` | Do step 3 of "Set it up" again, then `check`. If the channel is gone, make a new one and run `setup`. |
+| `the bot has too many rights`, `the channel is public` | Change it in the settings of the channel, then `check`. |
+| `Telegram cannot be reached`, `too many requests` | The next run, within an hour, tries again. |
+| `this file is NOT encrypted` | Somebody has put a file into `~/vocuc/backup/files` that `vocuc-backup` did not make. Find out who. It was not sent. |
+| `… is damaged in the channel` | The next run sends it again. |
+| `the certificate of api.telegram.org is not valid` | Check the clock of the server with `date -u`. If it is right, get help: somebody may be listening. |
+
+### The token has leaked, or an intruder was on the server
+
+1. In the chat with `@BotFather`, send `/revoke` and choose the bot. The old token stops working at once, and you get a new one.
+2. On the server, after it is clean again:
+
+   ```sh
+   ~/vocuc/bin/vocuc-telegram setup
+   ```
+
+3. Do not trust the files in the channel any more: somebody with the token could exchange older ones too. Use the copies in "Saved Messages" from before the leak.
+
+### Another channel
+
+Make it as in "Set it up", and run `setup` again with the same token. Only new backups go there. The old channel stays as it is until you delete it.
+
+### Switch it off
+
+```sh
+systemctl --user disable --now vocuc-telegram.timer
+rm ~/vocuc/backup/telegram/settings
+```
+
+The second line removes the token from the server. The files in the channel stay. To delete the bot too, send `/deletebot` to `@BotFather`.
 
 ## Take a key back
 
