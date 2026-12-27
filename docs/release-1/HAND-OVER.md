@@ -8,8 +8,7 @@ For the owner. One AI, one module, one session. Copy a text below, replace `<ID>
 
 | Step | Coder on | Test author on | Can run at the same time |
 |---|---|---|---|
-| now | PL-01, FE-01 | CN-01, PL-02, PL-03, OP-01 | all six |
-| after PL-01 | CN-01, PL-02, PL-03 | CN-02, ID-01, MD-01, OP-02 | 7 |
+| now (PL-01 and FE-01 are done) | CN-01, PL-02, PL-03, OP-01 | OP-02; CN-02, ID-01 and MD-01 as soon as CN-01 is done, because their proof needs its code | 5 |
 | after CN-01 | CN-02, then ID-01, MD-01, OP-02 as their dependencies merge | CN-03, CT-01, CT-04, ID-02, ID-03 | up to 8 |
 | after CN-02 | CN-03, CT-01, CT-04, ID-02, ID-03 | the modules of wave 4 | up to 8 |
 | after CN-03 | wave 4, FE-02 first: nine page modules wait for it | wave 5 | 5 to 8 |
