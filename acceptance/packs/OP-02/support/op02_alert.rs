@@ -382,6 +382,7 @@ async fn telegram_does_not_answer() {
     // It waits 10 s for all of them together, and the site answers meanwhile.
     site.wait(60);
     let alerts = site.alerts();
+    let round = Instant::now();
     let slow = tokio::spawn(async move { alerts.round().await });
     until("both are tried again", async || {
         site.phone.asked().len() == 4
@@ -392,10 +393,8 @@ async fn telegram_does_not_answer() {
     assert!(started.elapsed() < Duration::from_secs(5), "requests wait");
     assert!(!slow.is_finished(), "Telegram gets more than a moment");
     slow.await.unwrap().expect("a silent Telegram is no error");
-    assert!(
-        started.elapsed() < Duration::from_secs(15),
-        "one after the other"
-    );
+    let took = round.elapsed();
+    assert!(took < Duration::from_secs(15), "one after the other: {took:?}");
 
     site.phone.rule(&[]);
     site.wait(60);

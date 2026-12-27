@@ -150,7 +150,8 @@ async fn a_log_that_nobody_reads_does_not_stop_the_end() {
     let (mut program, port) = serve(site.test.name(), &[]).await;
     let id = "x".repeat(64);
     for _ in 0..600 {
-        assert_eq!(ask(port, "/health", &id).await, Some(200));
+        let answer = tokio::time::timeout(Duration::from_secs(3), ask(port, "/health", &id));
+        assert_eq!(answer.await, Ok(Some(200)), "a request waits for the log");
     }
     program.terminate().await;
     let ending = tokio::time::timeout(Duration::from_secs(15), program.child.wait());
