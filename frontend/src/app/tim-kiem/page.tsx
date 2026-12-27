@@ -11,13 +11,6 @@ export default async function SearchPage({
   const { q } = await searchParams;
   return (
     <main>
-      <div className="g-hero">
-        <div className="kicker">TÌM TRUYỆN</div>
-        <h1>
-          Tìm <em>truyện</em>
-        </h1>
-        <p>Gõ tên truyện hoặc tác giả, có dấu hay không dấu đều được.</p>
-      </div>
       <SearchStories initial={q ?? ""} />
     </main>
   );

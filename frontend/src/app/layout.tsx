@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 /* Self-hosted prototype fonts (public/fonts, Fontsource OFL packages,
    Vietnamese + latin subsets). No external font host: the nginx CSP
-   blocks Google Fonts. Instrument Serif has no Vietnamese subset and
-   falls back to Noto Serif for diacritics. */
+   blocks Google Fonts. Playfair Display carries the
+   Vietnamese subset for display headings; Noto Serif stays for reading. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi">
