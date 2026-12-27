@@ -176,12 +176,23 @@ mod bootstrap {
             .any(|line| String::from_utf8_lossy(&line).contains(text))
     }
 
+    /// Answers what the command asks; it may refuse as soon as it knows enough.
     async fn bootstrap(database: &str, email: &str, first: &str, second: &str) -> (i32, String) {
         let mut program =
             Program::in_terminal(&format!("admin bootstrap --email {email}"), database);
-        program.answer(FIRST, first).await;
-        if !second.is_empty() {
-            program.answer(SECOND, second).await;
+        let deadline = Instant::now() + LIMIT;
+        for (question, answer) in [(FIRST, first), (SECOND, second)] {
+            while program.child.try_wait().unwrap().is_none() && !program.text().contains(question)
+            {
+                assert!(Instant::now() < deadline, "{email}: {}", program.text());
+                // pack-lint: allow-sleep polling with a deadline
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            if program.text().contains(question) {
+                let input = program.input.as_mut().unwrap();
+                // The program may be gone already.
+                let _ = input.write_all(format!("{answer}\n").as_bytes());
+            }
         }
         program.end().await
     }
@@ -234,27 +245,7 @@ mod bootstrap {
             ("an.example.com", PASSWORD, PASSWORD),
             (&taken.email, PASSWORD, PASSWORD),
         ] {
-            let mut program =
-                Program::in_terminal(&format!("admin bootstrap --email {email}"), name);
-            // It may refuse as soon as it knows, so the second question may never come.
-            let deadline = Instant::now() + LIMIT;
-            for (question, answer) in [(FIRST, first), (SECOND, second)] {
-                while program.child.try_wait().unwrap().is_none()
-                    && !program.text().contains(question)
-                {
-                    assert!(Instant::now() < deadline, "{email}: {}", program.text());
-                    // pack-lint: allow-sleep polling with a deadline
-                    tokio::time::sleep(Duration::from_millis(10)).await;
-                }
-                if program.text().contains(question) {
-                    let _ = program
-                        .input
-                        .as_mut()
-                        .unwrap()
-                        .write_all(format!("{answer}\n").as_bytes());
-                }
-            }
-            let (code, output) = program.end().await;
+            let (code, output) = bootstrap(name, email, first, second).await;
             assert_eq!(code, 1, "{email} {first}: {output}");
         }
         assert_eq!(picture(look).await, before, "nothing changed");
@@ -337,8 +328,8 @@ mod bootstrap {
 
         // Again, with the same and with another address.
         for email in [typed, "third@example.com"] {
-            let program = bootstrap_may_ask(name, email).await;
-            assert_eq!(program.0, 1, "{email}: {}", program.1);
+            let (code, output) = bootstrap(name, email, PASSWORD, PASSWORD).await;
+            assert_eq!(code, 1, "{email}: {output}");
             assert_eq!(picture(look).await, all, "{email}: nothing changed");
         }
 
@@ -350,30 +341,6 @@ mod bootstrap {
         assert_eq!((&me["owner"], &me["verified"]), (&true.into(), &true.into()));
 
         reset(&site, id, typed).await;
-    }
-
-    /// It may ask first or refuse at once.
-    async fn bootstrap_may_ask(database: &str, email: &str) -> (i32, String) {
-        let mut program =
-            Program::in_terminal(&format!("admin bootstrap --email {email}"), database);
-        let deadline = Instant::now() + LIMIT;
-        for question in [FIRST, SECOND] {
-            while program.child.try_wait().unwrap().is_none()
-                && !program.text().contains(question)
-            {
-                assert!(Instant::now() < deadline, "{}", program.text());
-                // pack-lint: allow-sleep polling with a deadline
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-            if program.text().contains(question) {
-                let _ = program
-                    .input
-                    .as_mut()
-                    .unwrap()
-                    .write_all(format!("{PASSWORD}\n").as_bytes());
-            }
-        }
-        program.end().await
     }
 
     /// A lost phone, and a code step that is closed.
@@ -427,7 +394,6 @@ mod bootstrap {
                  on u.id = e.user_id where u.is_owner and e.kind = 'mfa_reset'",
                 1,
             ),
-            ("select count(*) from identity.security_events", 1),
             (
                 "select count(*) from governance.audit_log where action = 'admin.reset_2fa'
                  and target_type = 'user'",

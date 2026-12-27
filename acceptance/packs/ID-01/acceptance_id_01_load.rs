@@ -179,8 +179,10 @@ mod login {
         assert_eq!(answer.unwrap().unwrap().status, 401);
     }
 
+    type Form = (u16, BTreeMap<String, String>, Value);
+
     /// Everything a browser sees, without what differs for each request.
-    fn form(answer: &Answer) -> (u16, BTreeMap<String, String>, Value) {
+    fn form(answer: &Answer) -> Form {
         let mut body = answer.body.clone();
         body["error"]["requestId"] = Value::Null;
         let headers = answer
@@ -216,7 +218,8 @@ mod login {
             site.pass(3_601);
             let statements = Statements::count(site).await;
             let mut times = [Vec::new(), Vec::new()];
-            let mut first: Option<((u16, BTreeMap<String, String>, Value), usize)> = None;
+            let mut queries = [Vec::new(), Vec::new()];
+            let mut first: Option<Form> = None;
             for i in 0..200 {
                 // Who comes first changes, so that a trend of the machine hits both.
                 for kind in [i % 2, 1 - i % 2] {
@@ -229,13 +232,20 @@ mod login {
                     let start = Instant::now();
                     let answer = attempt(site.router.clone(), email).await;
                     times[kind].push(start.elapsed());
-                    let this = (form(&answer), statements.taken());
-                    assert_eq!(this.0.0, 401, "{}", answer.body);
+                    queries[kind].push(statements.taken());
+                    let this = form(&answer);
+                    assert_eq!(this.0, 401, "{}", answer.body);
                     match &first {
                         None => first = Some(this),
                         Some(first) => assert_eq!(&this, first, "login {i}, kind {kind}"),
                     }
                 }
+            }
+            // The flag `captcha` is read again every 30 s, by whoever comes then.
+            let usual = queries[0][100];
+            for (kind, queries) in queries.iter().enumerate() {
+                let others = queries.iter().filter(|q| **q != usual).count();
+                assert!(others <= 5, "kind {kind}, not {usual}: {queries:?}");
             }
             let [unknown, wrong] = times.map(median);
             assert!(
