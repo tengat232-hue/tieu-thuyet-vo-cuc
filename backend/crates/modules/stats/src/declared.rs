@@ -102,10 +102,10 @@ pub async fn get_studio_stats(Extension(id): Extension<RequestId>) -> Response {
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(
-    post_presence,
-    get_studio_stats,
-))]
+#[openapi(
+    paths(post_presence, get_studio_stats),
+    components(schemas(StatsRange))
+)]
 struct Api;
 
 fn openapi() -> utoipa::openapi::OpenApi {

@@ -342,7 +342,7 @@ async fn on_seeded_database() {
     let took = begin.elapsed();
     assert!(took < Duration::from_secs(10), "it took {took:?}");
     for (sql, sum) in &before {
-        assert_eq!(texts(&mut root, sql).await, [sum.clone()], "changed: {sql}");
+        assert_eq!(texts(&mut root, sql).await, [sum.as_str()], "changed: {sql}");
     }
     let old = "select count(*)::text from stats.story_stats_daily where trusted_reads = 0";
     assert_eq!(texts(&mut root, old).await, ["6000"]);

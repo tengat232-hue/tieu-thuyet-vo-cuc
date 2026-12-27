@@ -341,26 +341,28 @@ pub async fn get_authors_id_follow(Extension(id): Extension<RequestId>) -> Respo
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(
-    get_stories_slug_comments,
-    get_chapters_id_comments,
-    get_comments_id_replies,
-    get_chapters_id_comment_counts,
-    post_comments,
-    patch_comments_id,
-    delete_comments_id,
-    post_comments_id_hide,
-    post_comments_id_restore,
-    get_studio_comments,
-    put_stories_id_rating,
-    delete_stories_id_rating,
-    put_stories_id_follow,
-    delete_stories_id_follow,
-    put_authors_id_follow,
-    delete_authors_id_follow,
-    get_authors_id_follow,
-))]
-struct Api;
+#[openapi(
+    paths(
+        get_stories_slug_comments,
+        get_chapters_id_comments,
+        get_comments_id_replies,
+        get_chapters_id_comment_counts,
+        post_comments,
+        patch_comments_id,
+        delete_comments_id,
+        post_comments_id_hide,
+        post_comments_id_restore,
+        get_studio_comments,
+        put_stories_id_rating,
+        delete_stories_id_rating,
+        put_stories_id_follow,
+        delete_stories_id_follow,
+        put_authors_id_follow,
+        delete_authors_id_follow,
+        get_authors_id_follow
+    ),
+    components(schemas(CommunitySort))
+)]struct Api;
 
 fn openapi() -> utoipa::openapi::OpenApi {
     <Api as utoipa::OpenApi>::openapi()

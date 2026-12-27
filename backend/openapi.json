@@ -5,6 +5,33 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/admin/activity": {
+      "get": {
+        "tags": [],
+        "operationId": "get_admin_activity",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleGetAdminActivityAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/announcement": {
       "put": {
         "tags": [],
@@ -162,6 +189,59 @@
         }
       }
     },
+    "/api/v1/admin/kpis": {
+      "get": {
+        "tags": [],
+        "operationId": "get_admin_kpis",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleGetAdminKpisAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reads-24h": {
+      "get": {
+        "tags": [],
+        "operationId": "get_admin_reads_24h",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleGetAdminReads24hAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sanctions/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_admin_sanctions_id",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationDeleteAdminSanctionsIdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
     "/api/v1/admin/settings": {
       "get": {
         "tags": [],
@@ -211,6 +291,52 @@
         "responses": {
           "204": {
             "description": "Setting changed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/takedowns": {
+      "post": {
+        "tags": [],
+        "operationId": "post_admin_takedowns",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostAdminTakedownsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/admin/unusual": {
+      "get": {
+        "tags": [],
+        "operationId": "get_admin_unusual",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleGetAdminUnusualAnswer"
+                }
+              }
+            }
           }
         }
       }
@@ -310,6 +436,48 @@
         "responses": {
           "204": {
             "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/sanctions": {
+      "get": {
+        "tags": [],
+        "operationId": "get_admin_users_id_sanctions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationGetAdminUsersIdSanctionsAnswer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "post_admin_users_id_sanctions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostAdminUsersIdSanctionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationPostAdminUsersIdSanctionsAnswer"
+                }
+              }
+            }
           }
         }
       }
@@ -546,6 +714,223 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/authors/{id}/follow": {
+      "get": {
+        "tags": [],
+        "operationId": "get_authors_id_follow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityGetAuthorsIdFollowAnswer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [],
+        "operationId": "put_authors_id_follow",
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_authors_id_follow",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/chapters/{id}/comment-counts": {
+      "get": {
+        "tags": [],
+        "operationId": "get_chapters_id_comment_counts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityGetChaptersIdCommentCountsAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chapters/{id}/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "get_chapters_id_comments",
+        "parameters": [
+          {
+            "name": "paragraphId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CommunitySort"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityComments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments": {
+      "post": {
+        "tags": [],
+        "operationId": "post_comments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityPostCommentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityComment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_comments_id",
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "patch_comments_id",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityPatchCommentsIdRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityComment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/hide": {
+      "post": {
+        "tags": [],
+        "operationId": "post_comments_id_hide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityPostCommentsIdHideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/comments/{id}/replies": {
+      "get": {
+        "tags": [],
+        "operationId": "get_comments_id_replies",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityComments"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/restore": {
+      "post": {
+        "tags": [],
+        "operationId": "post_comments_id_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityPostCommentsIdRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
         }
       }
     },
@@ -861,6 +1246,69 @@
         }
       }
     },
+    "/api/v1/me/notifications": {
+      "get": {
+        "tags": [],
+        "operationId": "get_me_notifications",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyGetMeNotificationsAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications/read": {
+      "post": {
+        "tags": [],
+        "operationId": "post_me_notifications_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifyPostMeNotificationsReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/me/notifications/unread-count": {
+      "get": {
+        "tags": [],
+        "operationId": "get_me_notifications_unread_count",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyGetMeNotificationsUnreadCountAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/password": {
       "post": {
         "tags": [],
@@ -925,6 +1373,23 @@
         },
         "responses": {
           "204": {}
+        }
+      }
+    },
+    "/api/v1/me/story-state/{storyId}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_me_story_state_story_id",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStateGetMeStoryStateStoryIdAnswer"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1010,6 +1475,167 @@
         }
       }
     },
+    "/api/v1/mod/cases": {
+      "get": {
+        "tags": [],
+        "operationId": "get_mod_cases",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ModerationKind"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ModerationState"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationGetModCasesAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_mod_cases_id",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationGetModCasesIdAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}/claim": {
+      "post": {
+        "tags": [],
+        "operationId": "post_mod_cases_id_claim",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostModCasesIdClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationPostModCasesIdClaimAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}/decide": {
+      "post": {
+        "tags": [],
+        "operationId": "post_mod_cases_id_decide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostModCasesIdDecideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}/release": {
+      "post": {
+        "tags": [],
+        "operationId": "post_mod_cases_id_release",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostModCasesIdReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/presence": {
+      "post": {
+        "tags": [],
+        "operationId": "post_presence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatsPostPresenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/rankings/{kind}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_rankings_kind",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryGetRankingsKindAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reads": {
       "post": {
         "tags": [],
@@ -1041,6 +1667,111 @@
           },
           "422": {
             "description": "Malformed beacon"
+          }
+        }
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "tags": [],
+        "operationId": "post_reports",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostReportsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {}
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [],
+        "operationId": "get_search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "progress",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryGetSearchAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/suggest": {
+      "get": {
+        "tags": [],
+        "operationId": "get_search_suggest",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryGetSearchSuggestAnswer"
+                }
+              }
+            }
           }
         }
       }
@@ -1110,6 +1841,48 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/stories/{id}/follow": {
+      "put": {
+        "tags": [],
+        "operationId": "put_stories_id_follow",
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_stories_id_follow",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/stories/{id}/rating": {
+      "put": {
+        "tags": [],
+        "operationId": "put_stories_id_rating",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityPutStoriesIdRatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_stories_id_rating",
+        "responses": {
+          "204": {}
         }
       }
     },
@@ -1217,6 +1990,41 @@
           },
           "422": {
             "description": "Malformed slug or chapter number"
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "get_stories_slug_comments",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CommunitySort"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityComments"
+                }
+              }
+            }
           }
         }
       }
@@ -1360,6 +2168,49 @@
         }
       }
     },
+    "/api/v1/studio/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "get_studio_comments",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unanswered",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityGetStudioCommentsAnswer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/studio/imports/{importId}": {
       "get": {
         "tags": [],
@@ -1370,6 +2221,41 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stats": {
+      "get": {
+        "tags": [],
+        "operationId": "get_studio_stats",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StatsRange"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsGetStudioStatsAnswer"
                 }
               }
             }
@@ -1716,6 +2602,25 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/takedown-requests": {
+      "post": {
+        "tags": [],
+        "operationId": "post_takedown_requests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationPostTakedownRequestsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {}
         }
       }
     }
@@ -2386,6 +3291,599 @@
           }
         }
       },
+      "CommunityComment": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "author",
+          "isAuthorReply",
+          "body",
+          "createdAt",
+          "edited",
+          "paragraphId",
+          "chapterNumber",
+          "replyCount",
+          "replies"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommunityPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isAuthorReply": {
+            "type": "boolean"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunityComment"
+            }
+          },
+          "replyCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CommunityState"
+          }
+        }
+      },
+      "CommunityComments": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunityComment"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CommunityGetAuthorsIdFollowAnswer": {
+        "type": "object",
+        "required": [
+          "following"
+        ],
+        "properties": {
+          "following": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommunityGetChaptersIdCommentCountsAnswer": {
+        "type": "object",
+        "required": [
+          "total",
+          "paragraphs"
+        ],
+        "properties": {
+          "paragraphs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CommunityGetStudioCommentsAnswer": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunityGetStudioCommentsAnswerItemsItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CommunityGetStudioCommentsAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "author",
+          "isAuthorReply",
+          "body",
+          "createdAt",
+          "edited",
+          "paragraphId",
+          "chapterNumber",
+          "replyCount",
+          "replies",
+          "story"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommunityPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isAuthorReply": {
+            "type": "boolean"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunityComment"
+            }
+          },
+          "replyCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CommunityState"
+          },
+          "story": {
+            "$ref": "#/components/schemas/CommunityGetStudioCommentsAnswerItemsItemStory"
+          }
+        }
+      },
+      "CommunityGetStudioCommentsAnswerItemsItemStory": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CommunityPatchCommentsIdRequest": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommunityPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "handle",
+          "displayName"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "CommunityPostCommentsIdHideRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommunityReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommunityPostCommentsIdRestoreRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommunityReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommunityPostCommentsRequest": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "chapterId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storyId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommunityPutStoriesIdRatingRequest": {
+        "type": "object",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommunityReasonCode": {
+        "type": "string",
+        "enum": [
+          "spam",
+          "harassment",
+          "hate",
+          "violence",
+          "sexual",
+          "minors",
+          "copyright",
+          "not_ready",
+          "wrong_info",
+          "other"
+        ]
+      },
+      "CommunitySort": {
+        "type": "string",
+        "enum": [
+          "top",
+          "new"
+        ]
+      },
+      "CommunityState": {
+        "type": "string",
+        "enum": [
+          "visible",
+          "hidden",
+          "deleted"
+        ]
+      },
+      "ConsoleGetAdminActivityAnswer": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleGetAdminActivityAnswerItemsItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ConsoleGetAdminActivityAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "at",
+          "actor",
+          "action",
+          "title"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ConsoleSource"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ConsoleGetAdminKpisAnswer": {
+        "type": "object",
+        "required": [
+          "at",
+          "readersOnline",
+          "readsToday",
+          "newChaptersToday",
+          "openCases",
+          "overdueCases"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "newChaptersToday": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "openCases": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "overdueCases": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "readersOnline": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "readsToday": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ConsoleGetAdminReads24hAnswer": {
+        "type": "object",
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleGetAdminReads24hAnswerPointsItem"
+            }
+          }
+        }
+      },
+      "ConsoleGetAdminReads24hAnswerPointsItem": {
+        "type": "object",
+        "required": [
+          "at",
+          "value"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ConsoleGetAdminUnusualAnswer": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleGetAdminUnusualAnswerItemsItem"
+            }
+          }
+        }
+      },
+      "ConsoleGetAdminUnusualAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "title",
+          "day",
+          "test",
+          "reads",
+          "ratio"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "storyId": {
+            "type": "string"
+          },
+          "test": {
+            "$ref": "#/components/schemas/ConsoleTest"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ConsoleSource": {
+        "type": "string",
+        "enum": [
+          "decision",
+          "audit",
+          "chapter",
+          "account"
+        ]
+      },
+      "ConsoleTest": {
+        "type": "string",
+        "enum": [
+          "burst",
+          "diversity",
+          "jump"
+        ]
+      },
       "CoverDto": {
         "type": "object",
         "required": [
@@ -2438,6 +3936,204 @@
             "type": "string"
           }
         }
+      },
+      "DiscoveryCover": {
+        "type": "object",
+        "required": [
+          "s",
+          "m",
+          "l",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "l": {
+            "type": "string"
+          },
+          "m": {
+            "type": "string"
+          },
+          "s": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscoveryGetRankingsKindAnswer": {
+        "type": "object",
+        "required": [
+          "kind",
+          "computedAt",
+          "comparedWith",
+          "items"
+        ],
+        "properties": {
+          "comparedWith": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "computedAt": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryGetRankingsKindAnswerItemsItem"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DiscoveryKind"
+          }
+        }
+      },
+      "DiscoveryGetRankingsKindAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "rank",
+          "movement",
+          "value",
+          "story"
+        ],
+        "properties": {
+          "movement": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "story": {
+            "$ref": "#/components/schemas/ListedStoryDto"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "DiscoveryGetSearchAnswer": {
+        "type": "object",
+        "required": [
+          "items",
+          "didYouMean",
+          "nextCursor"
+        ],
+        "properties": {
+          "didYouMean": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryGetSearchAnswerItemsItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "DiscoveryGetSearchAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "story",
+          "marks"
+        ],
+        "properties": {
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryGetSearchAnswerItemsItemMarksItem"
+            }
+          },
+          "story": {
+            "$ref": "#/components/schemas/ListedStoryDto"
+          }
+        }
+      },
+      "DiscoveryGetSearchAnswerItemsItemMarksItem": {
+        "type": "object",
+        "required": [
+          "start",
+          "length"
+        ],
+        "properties": {
+          "length": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DiscoveryGetSearchSuggestAnswer": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryGetSearchSuggestAnswerItemsItem"
+            }
+          }
+        }
+      },
+      "DiscoveryGetSearchSuggestAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "penName",
+          "cover"
+        ],
+        "properties": {
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryCover"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "penName": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "DiscoveryKind": {
+        "type": "string",
+        "enum": [
+          "hot",
+          "weekly",
+          "monthly",
+          "all_time",
+          "new"
+        ]
       },
       "FlagDto": {
         "type": "object",
@@ -3026,6 +4722,589 @@
           }
         }
       },
+      "ModerationCase": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "targetType",
+          "title",
+          "reasons",
+          "reportCount",
+          "createdAt",
+          "dueAt",
+          "claimedBy"
+        ],
+        "properties": {
+          "claimedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModerationCaseClaimedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModerationKind"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationReasonCode"
+            }
+          },
+          "reportCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ModerationState"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/ModerationTargetType"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationCaseClaimedBy": {
+        "type": "object",
+        "required": [
+          "displayName",
+          "until"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationDeleteAdminSanctionsIdRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationGetAdminUsersIdSanctionsAnswer": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationGetAdminUsersIdSanctionsAnswerItemsItem"
+            }
+          }
+        }
+      },
+      "ModerationGetAdminUsersIdSanctionsAnswerItemsItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "startsAt",
+          "endsAt",
+          "revokedAt",
+          "by"
+        ],
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModerationKindX"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationGetModCasesAnswer": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor",
+          "openCount"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationCase"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ModerationGetModCasesIdAnswer": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "targetType",
+          "title",
+          "reasons",
+          "reportCount",
+          "createdAt",
+          "dueAt",
+          "claimedBy",
+          "content",
+          "contentVersion",
+          "author",
+          "reports",
+          "history",
+          "actions"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationGetModCasesIdAnswerActionsItem"
+            }
+          },
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModerationPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claimedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModerationCaseClaimedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "type": "string"
+          },
+          "contentVersion": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "dueAt": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationGetModCasesIdAnswerHistoryItem"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ModerationKind"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationReasonCode"
+            }
+          },
+          "reportCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModerationGetModCasesIdAnswerReportsItem"
+            }
+          },
+          "state": {
+            "$ref": "#/components/schemas/ModerationState"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/ModerationTargetType"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationGetModCasesIdAnswerActionsItem": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "reject",
+          "hide",
+          "restore",
+          "dismiss"
+        ]
+      },
+      "ModerationGetModCasesIdAnswerHistoryItem": {
+        "type": "object",
+        "required": [
+          "action",
+          "reason",
+          "at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModerationReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ModerationGetModCasesIdAnswerReportsItem": {
+        "type": "object",
+        "required": [
+          "reason",
+          "details",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ModerationReasonCode"
+          }
+        }
+      },
+      "ModerationKind": {
+        "type": "string",
+        "enum": [
+          "story_review",
+          "content_report",
+          "user_report",
+          "copyright"
+        ]
+      },
+      "ModerationKindX": {
+        "type": "string",
+        "enum": [
+          "suspend",
+          "ban"
+        ]
+      },
+      "ModerationPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "handle",
+          "displayName"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationPostAdminTakedownsRequest": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "targetType",
+          "targetId",
+          "legalReason"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string"
+          },
+          "legalReason": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/ModerationTargetType"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationPostAdminUsersIdSanctionsAnswer": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationPostAdminUsersIdSanctionsRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ModerationKindX"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationPostModCasesIdClaimAnswer": {
+        "type": "object",
+        "required": [
+          "token",
+          "until"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        }
+      },
+      "ModerationPostModCasesIdClaimRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationPostModCasesIdDecideRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "contentVersion",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ModerationGetModCasesIdAnswerActionsItem"
+          },
+          "contentVersion": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModerationReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationPostModCasesIdReleaseRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationPostReportsRequest": {
+        "type": "object",
+        "required": [
+          "targetType",
+          "targetId",
+          "reason"
+        ],
+        "properties": {
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ModerationReasonCode"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/ModerationTargetType"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationPostTakedownRequestsRequest": {
+        "type": "object",
+        "required": [
+          "claimantName",
+          "claimantEmail",
+          "workTitle",
+          "urls",
+          "statement",
+          "captcha"
+        ],
+        "properties": {
+          "captcha": {
+            "type": "string"
+          },
+          "claimantEmail": {
+            "type": "string"
+          },
+          "claimantName": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workTitle": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModerationReasonCode": {
+        "type": "string",
+        "enum": [
+          "spam",
+          "harassment",
+          "hate",
+          "violence",
+          "sexual",
+          "minors",
+          "copyright",
+          "not_ready",
+          "wrong_info",
+          "other"
+        ]
+      },
+      "ModerationState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "in_review",
+          "resolved",
+          "dismissed"
+        ]
+      },
+      "ModerationTargetType": {
+        "type": "string",
+        "enum": [
+          "story",
+          "chapter",
+          "comment",
+          "user"
+        ]
+      },
       "NameDto": {
         "type": "object",
         "required": [
@@ -3079,6 +5358,135 @@
             "type": "string"
           }
         }
+      },
+      "NotifyGetMeNotificationsAnswer": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotifyNotice"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NotifyGetMeNotificationsUnreadCountAnswer": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NotifyKind": {
+        "type": "string",
+        "enum": [
+          "new_chapters",
+          "decision",
+          "system"
+        ]
+      },
+      "NotifyNotice": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "read",
+          "title",
+          "path",
+          "first",
+          "last",
+          "action",
+          "text"
+        ],
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "first": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NotifyKind"
+          },
+          "last": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NotifyPostMeNotificationsReadRequest": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "upTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
       },
       "OrderRequest": {
         "type": "object",
@@ -3612,6 +6020,179 @@
           }
         }
       },
+      "StatsGetStudioStatsAnswer": {
+        "type": "object",
+        "required": [
+          "series",
+          "totals",
+          "change",
+          "heat"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/StatsGetStudioStatsAnswerChange"
+          },
+          "heat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsGetStudioStatsAnswerHeatItem"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsGetStudioStatsAnswerSeriesItem"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsNumbers"
+          }
+        }
+      },
+      "StatsGetStudioStatsAnswerChange": {
+        "type": "object",
+        "required": [
+          "reads",
+          "follows",
+          "comments",
+          "ratings"
+        ],
+        "properties": {
+          "comments": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "follows": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratings": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "reads": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "StatsGetStudioStatsAnswerHeatItem": {
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "reads",
+          "rereads",
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rereads": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "StatsGetStudioStatsAnswerSeriesItem": {
+        "type": "object",
+        "required": [
+          "day",
+          "reads",
+          "follows",
+          "comments",
+          "ratings",
+          "complete"
+        ],
+        "properties": {
+          "comments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "day": {
+            "type": "string"
+          },
+          "follows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ratings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StatsNumbers": {
+        "type": "object",
+        "required": [
+          "reads",
+          "follows",
+          "comments",
+          "ratings"
+        ],
+        "properties": {
+          "comments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "follows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ratings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StatsPostPresenceRequest": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "StatsRange": {
+        "type": "string",
+        "enum": [
+          "7d",
+          "30d",
+          "90d"
+        ]
+      },
       "StoryDto": {
         "type": "object",
         "required": [
@@ -3743,6 +6324,56 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "StoryStateGetMeStoryStateStoryIdAnswer": {
+        "type": "object",
+        "required": [
+          "inReading",
+          "isFavorite",
+          "following",
+          "followingAuthor",
+          "myRating",
+          "chapterNumber",
+          "paragraphId",
+          "readBitmap"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "followingAuthor": {
+            "type": "boolean"
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "myRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readBitmap": {
+            "type": "string"
           }
         }
       },
