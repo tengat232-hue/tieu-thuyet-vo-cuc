@@ -8,10 +8,10 @@
 //! `setsid` (util-linux) for a terminal and for no terminal.
 #![allow(clippy::pedantic)]
 
-#[path = "support/pl02_server.rs"]
-mod pl02;
 #[path = "support/id01_site.rs"]
 mod site;
+#[path = "support/id01_wire.rs"]
+mod wire;
 
 use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
@@ -24,7 +24,7 @@ const USAGE: i32 = 2;
 fn configured(mut command: Command, database: &str) -> Command {
     command
         .env("VOCUC_DATABASE_URL", site::url_as(database, "vocuc_app"))
-        .env("VOCUC_PUBLIC_ORIGIN", pl02::ORIGIN)
+        .env("VOCUC_PUBLIC_ORIGIN", wire::ORIGIN)
         .env("VOCUC_COOKIE_KEY", "01".repeat(32))
         .env("VOCUC_MFA_KEY", "02".repeat(32))
         .env("VOCUC_LOG_LEVEL", "trace");
@@ -338,7 +338,10 @@ mod bootstrap {
         let answer = browser.login(&site, typed, PASSWORD).await;
         assert_eq!(answer.seen(), (200, ""), "{}", answer.body);
         let me = browser.who(&site).await;
-        assert_eq!((&me["owner"], &me["verified"]), (&true.into(), &true.into()));
+        assert_eq!(
+            (&me["owner"], &me["verified"]),
+            (&true.into(), &true.into())
+        );
 
         reset(&site, id, typed).await;
     }
@@ -377,10 +380,7 @@ mod bootstrap {
             .await;
         assert_eq!(code, 0, "{output}");
         // The very next request, although this process has the session in its cache.
-        assert_eq!(
-            staff.change(site).await,
-            (401, "auth.required".to_owned())
-        );
+        assert_eq!(staff.change(site).await, (401, "auth.required".to_owned()));
         for (sql, expected) in [
             ("select count(*) from identity.sessions", 0),
             (
