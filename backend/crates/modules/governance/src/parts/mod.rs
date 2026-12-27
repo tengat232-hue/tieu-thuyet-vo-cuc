@@ -1,1 +1,5 @@
-//! One folder per part, created by the contract modules (PL-01 ground).
+//! One folder per part (CN-01). Routes are declared here; ID-03 builds them.
+
+pub mod admin_config;
+pub mod announcement;
+pub mod audit_list;

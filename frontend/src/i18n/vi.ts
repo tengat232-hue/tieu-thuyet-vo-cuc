@@ -32,10 +32,46 @@ export const errorMessages: Record<string, string> = {
 };
 
 /**
- * Codes above that `vocuc error-codes --json` does not list, because no backend module
- * declares them. `pnpm check:contracts` rejects any other code the backend does not know.
+ * Every non-catalog code above, declared by a backend module or not (CN-01 added the
+ * governance, auth and media codes when those modules started declaring them).
+ * `pnpm check:contracts` rejects any code the backend does not know that is not listed.
  */
 export const codesOutsideRegistry: readonly string[] = [
+  "governance.setting_not_found",
+  "governance.flag_not_found",
+  "governance.bad_setting",
+  "governance.bad_announcement",
+  "auth.required",
+  "auth.forbidden",
+  "auth.invalid_credentials",
+  "auth.email_taken",
+  "auth.handle_taken",
+  "auth.handle_invalid",
+  "auth.email_invalid",
+  "auth.password_weak",
+  "auth.password_required",
+  "auth.mfa_required",
+  "auth.mfa_invalid",
+  "auth.mfa_locked",
+  "auth.token_invalid",
+  "auth.token_expired",
+  "auth.captcha_failed",
+  "auth.account_suspended",
+  "auth.account_banned",
+  "auth.account_deleted",
+  "auth.email_not_verified",
+  "auth.registration_closed",
+  "auth.user_not_found",
+  "auth.role_not_found",
+  "auth.owner_protected",
+  "auth.sanction_invalid",
+  "media.not_found",
+  "media.blocked",
+  "media.not_ready",
+  "media.too_large",
+  "media.bad_type",
+  "media.upload_invalid",
+  "media.purpose_invalid",
   "stats.bad_beacon",
   "stats.bad_origin",
   "server.not_ready",
