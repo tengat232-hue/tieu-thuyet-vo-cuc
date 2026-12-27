@@ -1460,12 +1460,22 @@ dependencies = [
 name = "media"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "axum",
  "image",
  "kernel",
  "platform",
  "quick-xml",
+ "serde",
+ "serde_json",
  "sha2",
+ "sqlx",
+ "time",
+ "tokio",
+ "tracing",
+ "url",
  "utoipa",
+ "uuid",
  "webp",
  "zip",
 ]
