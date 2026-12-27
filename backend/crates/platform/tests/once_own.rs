@@ -79,9 +79,7 @@ async fn a_stored_answer_of_another_form_is_an_error() {
         Box::pin(async { Ok("text".to_owned()) })
     });
     assert_eq!(text.await.unwrap(), "text");
-    let number: Result<u8, AppError> = idempotent(&t.db, user, Some("k"), b"{}", |_| {
-        Box::pin(async { Ok(1) })
-    })
-    .await;
+    let number: Result<u8, AppError> =
+        idempotent(&t.db, user, Some("k"), b"{}", |_| Box::pin(async { Ok(1) })).await;
     assert_eq!(number.unwrap_err().code, "internal.error");
 }

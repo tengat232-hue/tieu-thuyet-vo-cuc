@@ -21,7 +21,7 @@ use tokio::net::{TcpListener, TcpStream};
 const READ_BURST: usize = 300;
 
 async fn waits_for_ever() {
-    std::future::pending().await
+    std::future::pending().await;
 }
 
 async fn panics() {
@@ -31,7 +31,10 @@ async fn panics() {
 fn routes(router: Router<AppState>) -> Router<AppState> {
     router
         .route("/own/read", get("ok"))
-        .route("/own/json", post(async |Json(value): Json<Value>| Json(value)))
+        .route(
+            "/own/json",
+            post(async |Json(value): Json<Value>| Json(value)),
+        )
         .route("/own/pending", get(waits_for_ever))
         .route("/own/panic", get(panics))
         .route("/media", post(async |body: Bytes| body.len().to_string()))
@@ -130,7 +133,10 @@ async fn announced_size_is_enough() {
 #[tokio::test]
 async fn too_large_for_a_json_handler() {
     let app = app().await;
-    for (length, seen) in [(65_536, (200, "")), (65_537, (413, "server.body_too_large"))] {
+    for (length, seen) in [
+        (65_536, (200, "")),
+        (65_537, (413, "server.body_too_large")),
+    ] {
         let json = format!("\"{}\"", "a".repeat(length - 2));
         let request = change(&app, &BINH, "/api/v1/own/json");
         let request = request.header("content-type", "application/json");

@@ -7,6 +7,7 @@
 //!
 //! The refusals always come in this order: guest, capability, confirmed address, 2FA.
 
+use std::future::{Ready, ready};
 use std::hint::black_box;
 use std::sync::Arc;
 
@@ -137,18 +138,21 @@ impl SessionActor {
     }
 }
 
-/// The logged-in person, if `rule` accepts them.
-fn person_if<S>(
+/// The logged-in person as `extractor`, if `rule` accepts them.
+fn person_if<S, E>(
     parts: &Parts,
     state: &S,
     rule: impl FnOnce(&SessionActor) -> Result<(), AppError>,
-) -> Result<SessionActor, AppError>
+    extractor: impl FnOnce(SessionActor) -> E,
+) -> Ready<Result<E, Response>>
 where
     AppState: FromRef<S>,
 {
-    let person = SessionActor::from_parts(parts, state)?;
-    rule(&person)?;
-    Ok(person)
+    ready(
+        SessionActor::from_parts(parts, state)
+            .and_then(|person| rule(&person).map(|()| extractor(person)))
+            .map_err(|error| answer(&error, parts)),
+    )
 }
 
 fn answer(error: &AppError, parts: &Parts) -> Response {
@@ -161,10 +165,11 @@ where
 {
     type Rejection = Response;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Response> {
-        person_if(parts, state, |_| Ok(()))
-            .map(Self)
-            .map_err(|error| answer(&error, parts))
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Response>> {
+        person_if(parts, state, |_| Ok(()), Self)
     }
 }
 
@@ -174,10 +179,11 @@ where
 {
     type Rejection = Response;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Response> {
-        person_if(parts, state, SessionActor::require_verified)
-            .map(Self)
-            .map_err(|error| answer(&error, parts))
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Response>> {
+        person_if(parts, state, SessionActor::require_verified, Self)
     }
 }
 
@@ -192,12 +198,12 @@ where
 {
     type Rejection = Response;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Response> {
-        person_if(parts, state, |person| {
-            person.require_capability(Self::CAPABILITY)
-        })
-        .map(Self)
-        .map_err(|error| answer(&error, parts))
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Response>> {
+        let rule = |person: &SessionActor| person.require_capability(Self::CAPABILITY);
+        person_if(parts, state, rule, Self)
     }
 }
 
@@ -207,10 +213,11 @@ where
 {
     type Rejection = Response;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Response> {
-        person_if(parts, state, SessionActor::require_fresh_mfa)
-            .map(Self)
-            .map_err(|error| answer(&error, parts))
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, Response>> {
+        person_if(parts, state, SessionActor::require_fresh_mfa, Self)
     }
 }
 
@@ -229,17 +236,19 @@ fn version_of(value: &HeaderValue) -> Option<i64> {
 impl<S: Send + Sync> FromRequestParts<S> for IfMatch {
     type Rejection = Response;
 
-    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Response> {
-        let error = if parts.headers.contains_key(header::IF_MATCH) {
-            let versions = parts.headers.get_all(header::IF_MATCH);
-            match only(versions.iter()).and_then(version_of) {
-                Some(version) => return Ok(Self(version)),
-                None => refused("request.version_conflict", 412),
+    fn from_request_parts(
+        parts: &mut Parts,
+        _: &S,
+    ) -> impl Future<Output = Result<Self, Response>> {
+        let versions = parts.headers.get_all(header::IF_MATCH);
+        let version = match only(versions.iter()).and_then(version_of) {
+            Some(version) => Ok(Self(version)),
+            None if parts.headers.contains_key(header::IF_MATCH) => {
+                Err(refused("request.version_conflict", 412))
             }
-        } else {
-            refused("request.precondition_required", 428)
+            None => Err(refused("request.precondition_required", 428)),
         };
-        Err(answer(&error, parts))
+        ready(version.map_err(|error| answer(&error, parts)))
     }
 }
 

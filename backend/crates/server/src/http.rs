@@ -269,9 +269,8 @@ async fn rate_limit_middleware(
 ) -> Response {
     let extensions = request.extensions();
     // Looking for paths that do not exist is reading.
-    let class = api_route(extensions).map_or(RateClass::Read, |route| {
-        rate_class(request.method(), route)
-    });
+    let class =
+        api_route(extensions).map_or(RateClass::Read, |route| rate_class(request.method(), route));
     let quotas = class.quotas();
     let mut keys = Vec::with_capacity(2);
     // The web container renders pages for many readers from one address.
@@ -292,7 +291,11 @@ async fn rate_limit_middleware(
         // A script learns nothing.
         return StatusCode::NO_CONTENT.into_response();
     }
-    let error = envelope(429, "request.rate_limited", &request_id(request.extensions()));
+    let error = envelope(
+        429,
+        "request.rate_limited",
+        &request_id(request.extensions()),
+    );
     ([(header::RETRY_AFTER, retry_after_secs)], error).into_response()
 }
 
@@ -382,8 +385,8 @@ async fn body_middleware(
     let request_id = request_id(request.extensions());
     let class = BodyClass::of(&request);
     let reading = Arc::new(Reading::default());
-    let mut request = request
-        .map(|body| limited(body, class, places.of(class), Arc::clone(&reading)));
+    let mut request =
+        request.map(|body| limited(body, class, places.of(class), Arc::clone(&reading)));
     // Otherwise axum stops at 2 MB.
     DefaultBodyLimit::disable().apply(&mut request);
     let response = next.run(request).await;

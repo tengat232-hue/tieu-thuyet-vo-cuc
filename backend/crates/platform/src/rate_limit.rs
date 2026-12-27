@@ -385,10 +385,7 @@ mod tests {
     #[test]
     fn a_prefix_is_64_bits() {
         let key = |ip: [u16; 8]| RateKey::address(RateClass::Read, Ipv6Addr::from(ip).into());
-        assert_eq!(
-            key([1, 2, 3, 4, 5, 6, 7, 8]),
-            key([1, 2, 3, 4, 9, 9, 9, 9])
-        );
+        assert_eq!(key([1, 2, 3, 4, 5, 6, 7, 8]), key([1, 2, 3, 4, 9, 9, 9, 9]));
         for other in [[9, 2, 3, 4], [1, 9, 3, 4], [1, 2, 9, 4], [1, 2, 3, 9]] {
             let [a, b, c, d] = other;
             assert_ne!(key([1, 2, 3, 4, 5, 6, 7, 8]), key([a, b, c, d, 5, 6, 7, 8]));
