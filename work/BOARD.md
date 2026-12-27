@@ -85,6 +85,7 @@ Plan, rules for parallel work and maths: [docs/RELEASE-1.md](../docs/RELEASE-1.m
 | CN-01 | Contracts 1: governance, accounts, media | be | PL-01 | — | [CN-01](specs/CN-01.md) |
 | PL-02 | Request protection: limits, cache, access, one effect per request | be | PL-01 | — | [PL-02](specs/PL-02.md) |
 | PL-03 | Adapters: mail, captcha, alerts, file store | be | PL-01 | — | [PL-03](specs/PL-03.md) |
+| OP-04 | Volume for covers, and the new settings in the containers | ops | PL-01, OP-01 | the server change needs owner go-ahead | [OP-04](specs/OP-04.md) |
 | CN-02 | Contracts 2: chapter blocks, catalog, library | be | CN-01 | — | [CN-02](specs/CN-02.md) |
 | ID-01 | Log in: passwords, sessions, owner account | be | CN-01, PL-02 | — | [ID-01](specs/ID-01.md) |
 | MD-01 | Covers: upload, process, serve | be | CN-01, PL-02, PL-03 | — | [MD-01](specs/MD-01.md) |
@@ -116,7 +117,7 @@ Plan, rules for parallel work and maths: [docs/RELEASE-1.md](../docs/RELEASE-1.m
 | UI-09 | Studio: editor and publishing | fe | FE-02 | — | [UI-09](specs/UI-09.md) |
 | UI-10 | Staff: queue, control room, admin | fe | FE-02 | — | [UI-10](specs/UI-10.md) |
 | MO-01 | Moderation: reports, queue, decisions, sanctions | be | CM-01, CT-02, CT-04, ID-03, PL-03 | — | [MO-01](specs/MO-01.md) |
-| IC-5 | Final check of Release 1: all flows and the load test | e2e | CT-03, CT-05, ID-02, MD-01, MO-01, NT-01, OP-01, OP-02, OP-03, ST-01, ST-02, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10 | needs owner go-ahead for the load test | [IC-5](specs/IC-5.md) |
+| IC-5 | Final check of Release 1: all flows and the load test | e2e | CT-03, CT-05, ID-02, MD-01, MO-01, NT-01, OP-01, OP-02, OP-03, OP-04, ST-01, ST-02, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10 | needs owner go-ahead for the load test | [IC-5](specs/IC-5.md) |
 | MD-02 | Import and export of files | be | CT-03, UI-08 | can move to a later release | [MD-02](specs/MD-02.md) |
 
 ## Release 1 epics (ADR-043; split into the modules above on 2026-12-24)

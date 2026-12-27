@@ -1,7 +1,7 @@
 # IC-5 — Final check of Release 1: all flows and the load test
 
 - Layer: e2e
-- Depends on: CT-03, CT-05, ID-02, MD-01, MO-01, NT-01, OP-01, OP-02, OP-03, ST-01, ST-02, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10
+- Depends on: CT-03, CT-05, ID-02, MD-01, MO-01, NT-01, OP-01, OP-02, OP-03, OP-04, ST-01, ST-02, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10
 - Status: draft (the owner approves it by merging the Release 1 plan)
 - Size check: 4 parts, larger than WORKFLOW §3 allows; permitted for Release 1 by ADR-049. Build and commit one part after the other.
 
@@ -18,7 +18,7 @@
 - `work/specs/M0-24.md`
 
 ## Interfaces you can use
-Section "What to provide" of [CT-03](CT-03.md), [CT-05](CT-05.md), [ID-02](ID-02.md), [MD-01](MD-01.md), [MO-01](MO-01.md), [NT-01](NT-01.md), [OP-01](OP-01.md), [OP-02](OP-02.md), [OP-03](OP-03.md), [ST-01](ST-01.md), [ST-02](ST-02.md), [UI-01](UI-01.md), [UI-02](UI-02.md), [UI-03](UI-03.md), [UI-05](UI-05.md), [UI-06](UI-06.md), [UI-07](UI-07.md), [UI-08](UI-08.md), [UI-09](UI-09.md), [UI-10](UI-10.md).
+Section "What to provide" of [CT-03](CT-03.md), [CT-05](CT-05.md), [ID-02](ID-02.md), [MD-01](MD-01.md), [MO-01](MO-01.md), [NT-01](NT-01.md), [OP-01](OP-01.md), [OP-02](OP-02.md), [OP-03](OP-03.md), [OP-04](OP-04.md), [ST-01](ST-01.md), [ST-02](ST-02.md), [UI-01](UI-01.md), [UI-02](UI-02.md), [UI-03](UI-03.md), [UI-05](UI-05.md), [UI-06](UI-06.md), [UI-07](UI-07.md), [UI-08](UI-08.md), [UI-09](UI-09.md), [UI-10](UI-10.md).
 
 ## What to provide
 
