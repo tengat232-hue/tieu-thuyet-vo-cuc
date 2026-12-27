@@ -5,7 +5,7 @@ Scope: [ROADMAP.md](ROADMAP.md) §3, unchanged. Maths: [ALGORITHMS-R1.md](ALGORI
 
 ## 1. The idea in short
 
-Release 1 is cut into **39 modules** with **184 acceptance tests**. (178 until 2026-12-26; one more came from the corrections of PL-02, five from the security issues #300 to #308. The first draft had 133 modules and 479 tests; the owner asked for fewer.)
+Release 1 is cut into **40 modules** with **186 acceptance tests**. (178 until 2026-12-26; one more came from the corrections of PL-02, five from the security issues #300 to #308, and two on 2026-12-27 from OP-04, which no module had covered. The first draft had 133 modules and 479 tests; the owner asked for fewer.)
 
 1. **Contracts first.** CN-01, CN-02 and CN-03 create all tables, function signatures, routes and API types, but no features. After them, backend features and pages start together. Pages are tested against a fake API made from the same types.
 2. **One owner per file.** `python3 docs/release-1/sim/plan.py` checks that two modules that can run at the same time never own the same file. A module may visit a file of another one if its File scope says `(only …)` and names the lines.
@@ -16,7 +16,7 @@ Release 1 is cut into **39 modules** with **184 acceptance tests**. (178 until 2
 | Wave | Modules |
 |---|---|
 | 0 | PL-01, FE-01, OP-01 |
-| 1 | CN-01, PL-02, PL-03 |
+| 1 | CN-01, PL-02, PL-03, OP-04 |
 | 2 | CN-02, ID-01, MD-01, OP-02 |
 | 3 | CN-03, CT-01, CT-04, ID-03, ID-02 |
 | 4 | CM-02, CM-01, FE-02, LB-01, UI-04, CT-05, NT-01, ST-02 |
@@ -28,7 +28,7 @@ A module starts as soon as its own dependencies are merged. If every module took
 
 | Coders at the same time | 1 | 3 | 5 | 8 | 10 | no limit |
 |---|---|---|---|---|---|---|
-| Rounds | 39 | 14 | 10 | 8 | 8 | 8 |
+| Rounds | 40 | 14 | 10 | 8 | 8 | 8 |
 
 - **5 to 8 coders are sensible.** More than 8 save nothing.
 - **Start with PL-01, FE-01 and OP-01.** The contracts come one after the other, so the first four rounds have little parallel work; most of it is in waves 4 and 5.
@@ -107,6 +107,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | [OP-01](../work/specs/OP-01.md) | Separate database network, hourly backups | M0-22 | 2 |
 | [OP-02](../work/specs/OP-02.md) | Alerts and nightly checks | PL-03 | 2 |
 | [OP-03](../work/specs/OP-03.md) | Edge: shared page cache, limits, CDN | CT-04, FE-02 | 3 |
+| [OP-04](../work/specs/OP-04.md) | Volume for covers, and the new settings in the containers | PL-01, OP-01 | 2 |
 | [IC-5](../work/specs/IC-5.md) | Final check of Release 1: all flows and the load test | all others except MD-02 | 4 |
 | [MD-02](../work/specs/MD-02.md) | Import and export of files | CT-03, UI-08 | 6 |
 
@@ -120,7 +121,8 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | a mail service and a sender address | PL-03 on the real site | before accounts open |
 | approval of terms, privacy and copyright texts | UI-07 | before accounts open |
 | own domain and Cloudflare account | OP-03 | before the load test with 1,000 readers |
-| go-ahead for each change on the server | OP-01, OP-03, IC-5 | when the module is merged |
+| who backs up the covers. OP-01 leaves them out, and no module has the task. Proposal: a part of its own after MD-01, the originals only, encrypted, to the second machine; the other sizes can be made again | MD-01 on the real site | before the first real cover |
+| go-ahead for each change on the server | OP-01, OP-03, OP-04, IC-5 | when the module is merged |
 
 **Not proven yet**
 - Search under 30 ms with 50,000 stories (CT-05 measures it).

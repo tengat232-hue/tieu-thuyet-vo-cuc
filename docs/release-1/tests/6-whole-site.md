@@ -13,6 +13,8 @@ Read [README.md](README.md) §1 and §2 first.
 | `cache.same_bytes_all_routes` (OP-03) | Every public page through the real nginx: guest, `binh`, `an`; then hide a chapter | Equal bytes. The hidden page is gone within 20 s for all three. The page cache is refreshed before the CDN, also after an error. 95 addresses: 4 requests | another cache for members |
 | `cache.personal_never_stored` (OP-03) | Personal routes with a deliberately wrong header `public, max-age=600`; a public page with `Set-Cookie`; a new route that no list names; a forged `CF-Connecting-IP` | Never stored; the second reader never gets the first one's answer. The new route is not stored. The forged address is ignored | "do not cache" as a list instead of the default |
 | `edge.random_addresses_memory` (OP-03) | 100,000 made-up addresses of 5 forms; at the same time the recorded session of a normal reader, played 20 times | `web` grows by less than 20 MB, and the disk cache stays in its limit. The reader is never limited | store every 404 |
+| `settings.only_where_needed` (OP-04) | The real compose file, with a different known value for every setting; the same with an `.env` from before the module, and with all new names empty. `check` and `check --release` in `migrate` with the real image: everything set; nothing set; half of each pair; a key of 63 digits. The two commands are cut out of `deploy/README.md` and run in an empty home folder: once, a second time, and with an `.env` whose last line has no line end | Each value is in exactly the containers of the table in the spec, compared as a whole and not only for the names that are searched. The old `.env` works. Half a pair and the short key: refused, the setting is named, no value is shown. The new `.env` has exactly seven secrets with a value, all different, 64 hexadecimal digits, mode 600; the captcha lines are empty. The second command adds each key once, prints none, and changes nothing the second time | the two keys on `web`; `:?` instead of `:-`; one name forgotten in `migrate`; the old pattern `*SECRET=`; the pattern `*_KEY=`; a new key each time |
+| `media.survives_update` (OP-04) | On an engine without root, with the image built from the real Dockerfile: old compose file, new one, a file written into the volume as the user of `api`; an update, the way back, the new file again. A second time with a volume that an image without the folder created first | The volume is called `vocuc_media`. Writing works in both cases, and the worker reads the same bytes. After every step the file is there, unchanged. `web` and `migrate` do not have the volume. Nothing outside the volume can be written except `/tmp` | no folder in the image; the folder owned by root; the volume only on `api`; `tmpfs` instead of the volume; the volume named `vocuc_media` in the file |
 
 ## 2. IC-5: the four checkpoints
 
@@ -49,7 +51,7 @@ Real server, worker, PostgreSQL, nginx, Mailpit and browser. Each runs at 360 px
 
 ## 3. Visual check
 
-The 184 tests say whether the site works, not whether it is beautiful. The first release showed that this gap matters, so each screen also passes these two steps.
+The 186 tests say whether the site works, not whether it is beautiful. The first release showed that this gap matters, so each screen also passes these two steps.
 
 **By machine, for each screen below** (new job `visual`, not a pack): pictures at 390 px and 1440 px with the same data every time; the reader also in the themes Vàng and Đêm (the other pages have only one theme).
 - The picture stands beside its prototype in the report of the pull request.
@@ -85,7 +87,7 @@ For the last row a prototype comes first and is approved, before the module star
 | T7 bad files | the pack MD-01, `book::zip_ratio_and_paths`, `book::no_external_entities` |
 | T8 overload | `login::unknown_email_same_work`, `edge.random_addresses_memory`, `load.1000_readers` |
 | T9 lost data | `restore.full_cycle`, `publish::double_click`, `draft.crash_recovery` |
-| T10 leaked secrets | `config::pairs_checked`, `network.web_cannot_reach_db`, `bootstrap::only_once` |
+| T10 leaked secrets | `config::pairs_checked`, `settings.only_where_needed`, `network.web_cannot_reach_db`, `bootstrap::only_once` |
 | T11 personal data | `deletion::nothing_left_in_schema`, `me::shape`, `cache.personal_never_stored` |
 
 Not proven by any test, and therefore said openly: other programs on the same server that run with administrator rights (risk accepted by the owner until accounts open), and an attack from many hijacked devices.
