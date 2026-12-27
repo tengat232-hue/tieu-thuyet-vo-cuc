@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, Row};
 use support::{ProductionDb, Random, Statements, orders, run};
 use tokio::sync::Barrier;
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 /// The codes, their texts and the hours of ALGORITHMS-R1 §16.
@@ -109,11 +110,11 @@ mod ensure_case {
         let targets: Vec<TargetRef> = (0..ROUNDS).map(|_| comment()).collect();
         let targets = Arc::new(targets);
         let start = Arc::new(Barrier::new(CALLS as usize));
-        let mut calls = Vec::new();
+        let mut calls = JoinSet::new();
         for reporters in 1..=CALLS {
             let mut conn = db.connect("vocuc_app").await;
             let (targets, start) = (targets.clone(), start.clone());
-            calls.push(tokio::spawn(async move {
+            calls.spawn(async move {
                 let mut cases = Vec::new();
                 for (round, target) in targets.iter().enumerate() {
                     start.wait().await;
@@ -122,11 +123,12 @@ mod ensure_case {
                     cases.push(spam(&mut conn, *target, reporters).await);
                 }
                 cases
-            }));
+            });
         }
         let mut answers = Vec::new();
-        for call in calls {
-            answers.push(call.await.expect("every call has an answer"));
+        // The first one that fails ends the test; the others would wait for it forever.
+        while let Some(call) = calls.join_next().await {
+            answers.push(call.expect("every call has an answer"));
         }
         let mut conn = db.connect("vocuc_app").await;
         for round in 0..ROUNDS {
