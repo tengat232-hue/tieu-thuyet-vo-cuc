@@ -21,7 +21,7 @@ use tokio::net::{TcpListener, TcpStream};
 const READ_BURST: usize = 300;
 
 async fn waits_for_ever() {
-    std::future::pending().await;
+    std::future::pending::<()>().await;
 }
 
 async fn panics() {
