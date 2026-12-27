@@ -126,7 +126,8 @@ pub struct LocalStore {
 }
 
 fn open_folder(parent: &OwnedFd, name: &str) -> rustix::io::Result<OwnedFd> {
-    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let flags = [OFlags::DIRECTORY, OFlags::NOFOLLOW, OFlags::CLOEXEC];
+    let flags = OFlags::from_iter(flags);
     rustix::fs::openat(parent, name, flags, Mode::empty())
 }
 
@@ -189,7 +190,7 @@ impl LocalStore {
     }
 
     fn opened(root: PathBuf) -> io::Result<Self> {
-        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        let flags = OFlags::from_iter([OFlags::DIRECTORY, OFlags::CLOEXEC]);
         let store = Self {
             root: Arc::new(rustix::fs::open(root, flags, Mode::empty())?),
             min_free: MIN_FREE,
@@ -239,7 +240,13 @@ impl LocalStore {
         key: &ObjectKey,
         bytes: &[u8],
     ) -> io::Result<()> {
-        let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC;
+        let flags = [
+            OFlags::WRONLY,
+            OFlags::CREATE,
+            OFlags::EXCL,
+            OFlags::CLOEXEC,
+        ];
+        let flags = OFlags::from_iter(flags);
         let mode = Mode::from_raw_mode(0o644);
         let mut file = File::from(rustix::fs::openat(tmp, name, flags, mode)?);
         file.write_all(bytes)?;
@@ -264,7 +271,7 @@ impl LocalStore {
 
     fn read(&self, key: &ObjectKey) -> io::Result<Option<Bytes>> {
         let (path, name) = key.place();
-        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let flags = OFlags::from_iter([OFlags::NOFOLLOW, OFlags::CLOEXEC]);
         let opened = self
             .folder(&path)
             .and_then(|folder| rustix::fs::openat(folder, name, flags, Mode::empty()));
@@ -440,5 +447,17 @@ mod tests {
         ] {
             assert_eq!(is_stale(modified, now), stale, "{modified}");
         }
+    }
+
+    #[test]
+    fn a_program_started_by_the_server_gets_no_open_folder() {
+        let root = std::env::temp_dir().join(format!("pl03-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir(&root).unwrap();
+        let store = LocalStore::open(root.clone()).unwrap();
+        for folder in [&*store.root, &store.folder(&[TMP]).unwrap()] {
+            let flags = rustix::io::fcntl_getfd(folder).unwrap();
+            assert!(flags.contains(rustix::io::FdFlags::CLOEXEC));
+        }
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
