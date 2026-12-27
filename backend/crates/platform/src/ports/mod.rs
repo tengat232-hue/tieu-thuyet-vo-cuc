@@ -15,7 +15,7 @@ mod store;
 pub use alerter::{Alert, Alerter, LogAlerter, UnavailableAlerter};
 pub use captcha::{Captcha, NoKeyCaptcha, UnavailableCaptcha};
 pub use cdn::{CdnPurger, LogCdnPurger};
-pub use mailer::{LogMailer, Mail, Mailer, UnavailableMailer};
+pub use mailer::{LogMailer, Mail, Mailer, SmtpMailer, UnavailableMailer};
 pub use revalidator::{NextJsRevalidator, NoopRevalidator, PageRevalidator, PortError, WarmReport};
 pub use store::{ObjectKey, ObjectStore, UnavailableObjectStore};
 

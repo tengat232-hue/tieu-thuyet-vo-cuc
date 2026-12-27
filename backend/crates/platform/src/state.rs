@@ -10,7 +10,7 @@ use crate::db::Db;
 use crate::module::Registry;
 use crate::ports::{
     Alerter, Captcha, CdnPurger, LogAlerter, LogCdnPurger, LogMailer, Mailer, NextJsRevalidator,
-    NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, UnavailableAlerter,
+    NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, SmtpMailer, UnavailableAlerter,
     UnavailableCaptcha, UnavailableMailer, UnavailableObjectStore,
 };
 
@@ -60,13 +60,6 @@ impl Ports {
                 )),
                 _ => Arc::new(NoopRevalidator),
             };
-        // The adapters are PL-03: a configured service fails loudly until
-        // then, an unconfigured one logs one line and succeeds.
-        let mailer: Arc<dyn Mailer> = if config.smtp_url.is_some() {
-            Arc::new(UnavailableMailer)
-        } else {
-            Arc::new(LogMailer)
-        };
         let alerter: Arc<dyn Alerter> = if config.telegram_token.is_some() {
             Arc::new(UnavailableAlerter)
         } else {
@@ -79,11 +72,30 @@ impl Ports {
         };
         Self {
             page_revalidator,
-            mailer,
+            mailer: mailer(config),
             alerter,
             captcha,
             store: Arc::new(UnavailableObjectStore),
             cdn: Arc::new(LogCdnPurger),
+        }
+    }
+}
+
+/// Settings that cannot be used do not stop the server: one ERROR line, and
+/// every mail fails loudly.
+fn mailer(config: &Config) -> Arc<dyn Mailer> {
+    let Some(url) = &config.smtp_url else {
+        return Arc::new(LogMailer);
+    };
+    let from = config.mail_from.as_deref().unwrap_or_default();
+    match SmtpMailer::new(url, from) {
+        Ok(mailer) => Arc::new(mailer),
+        Err(error) => {
+            tracing::error!(
+                ?error,
+                "VOCUC_SMTP_URL or VOCUC_MAIL_FROM is wrong; no mail"
+            );
+            Arc::new(UnavailableMailer)
         }
     }
 }
@@ -175,7 +187,7 @@ mod tests {
             "http://localhost:3000",
             &[
                 ("VOCUC_SMTP_URL", "smtps://user:pw@mail.example:465"),
-                ("VOCUC_MAIL_FROM", "from@mail.example"),
+                ("VOCUC_MAIL_FROM", "@"),
                 ("VOCUC_TELEGRAM_TOKEN", "123:token"),
                 ("VOCUC_TELEGRAM_CHAT", "-10042"),
                 ("VOCUC_TURNSTILE_SECRET", "secret"),
