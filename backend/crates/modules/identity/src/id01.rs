@@ -322,16 +322,17 @@ fn device(state: &AppState, id: Uuid, user: Uuid, version: i32) -> Result<String
 }
 
 fn is_known(state: &AppState, text: &str, user: Uuid, version: i32) -> bool {
-    let id = text.split('.').next().and_then(|id| id.parse().ok());
+    let id: Option<Uuid> = text.split('.').next().and_then(|id| id.parse().ok());
     id.is_some_and(|id| device(state, id, user, version).is_ok_and(|right| same(&right, text)))
 }
 
 pub async fn device_cookie(state: &AppState, user: UserId) -> Result<String, AppError> {
-    let version = sqlx::query_scalar("select password_version from identity.users where id = $1")
-        .bind(user.as_uuid())
-        .fetch_one(state.db.pool())
-        .await
-        .map_err(down)?;
+    let version: i32 =
+        sqlx::query_scalar("select password_version from identity.users where id = $1")
+            .bind(user.as_uuid())
+            .fetch_one(state.db.pool())
+            .await
+            .map_err(down)?;
     device(state, Uuid::now_v7(), user.as_uuid(), version)
 }
 
@@ -476,12 +477,12 @@ pub async fn session_actor(
     let mut row = cache()
         .get_or_load(&key, KEPT, || load_session(state, &hash))
         .await?;
-    let fresh = is_unsafe && row.as_ref().as_ref().is_some_and(|r| r.mfa_at.is_some());
+    let fresh = is_unsafe && (*row).as_ref().is_some_and(|r| r.mfa_at.is_some());
     if fresh {
         row = Arc::new(load_session(state, &hash).await?);
     }
     let now = state.clock.now().as_offset();
-    let Some(row) = row.as_ref().clone() else {
+    let Some(row) = (*row).clone() else {
         return Ok(None);
     };
     if now > row.idle || now > row.absolute {
@@ -711,7 +712,7 @@ async fn enter(
         return Err(error("auth.banned", 403).with_details(details));
     }
     let suspended = !may_enter("suspended", found.suspended_until, now);
-    if found.status == "deleted" && found.suspended_until.is_some() && suspended {
+    if suspended && found.status == "deleted" && found.suspended_until.is_some() {
         sqlx::query(
             "update identity.users set deleted_at = null, status = 'suspended' where id = $1",
         )
@@ -721,10 +722,8 @@ async fn enter(
         .map_err(down)?;
         forget_user(UserId::from_uuid(found.id));
     }
-    if ["suspended", "deleted"].contains(&found.status.as_str())
-        && found.suspended_until.is_some()
-        && suspended
-    {
+    let was_suspended = found.status == "deleted" && found.suspended_until.is_some();
+    if suspended && (found.status == "suspended" || was_suspended) {
         let until = found.suspended_until.map(Timestamp::from_offset);
         let details = serde_json::json!({ "reason": null, "until": until });
         return Err(error("auth.suspended", 403).with_details(details));

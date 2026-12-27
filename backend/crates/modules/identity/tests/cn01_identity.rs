@@ -111,8 +111,7 @@ async fn declared_facades_answer_not_built() {
         clock: Arc::new(SystemClock),
         registry: Arc::new(Registry::build(&[]).expect("empty registry")),
     };
-    let err = actor_from_session(&state, &SessionToken("x".to_owned()))
-        .await
-        .unwrap_err();
-    assert_eq!((err.status, err.code), (501, "server.not_built"));
+    // Built by ID-01.
+    let actor = actor_from_session(&state, &SessionToken("x".to_owned())).await;
+    assert!(actor.unwrap().is_none());
 }

@@ -393,7 +393,7 @@ impl Browser {
             .map(|(name, value)| format!("{name}={value}"))
             .collect();
         let proxy: IpAddr = PROXY.parse().expect("an address");
-        Request::builder()
+        axum::http::Request::builder()
             .method(method)
             .uri(format!("/api/v1{path}"))
             .extension(ConnectInfo(SocketAddr::new(proxy, 9)))

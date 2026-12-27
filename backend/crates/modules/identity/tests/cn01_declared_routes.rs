@@ -67,6 +67,10 @@ async fn declared_routes_answer_not_built() {
         .layer(axum::Extension(RequestId("cn01-test".to_owned())))
         .with_state(state);
     for (method, path) in ROUTES {
+        // Built by ID-01.
+        if ["/auth/csrf", "/auth/login", "/auth/logout"].contains(path) {
+            continue;
+        }
         let uri = path
             .replace("{id}", "00000000-0000-4000-8000-000000000001")
             .replace("{key}", "comments");
