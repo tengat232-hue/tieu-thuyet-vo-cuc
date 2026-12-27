@@ -98,13 +98,6 @@ pub async fn forget_user(
     let ids: Vec<Uuid> = gone.iter().map(|(id, ..)| id.as_uuid()).collect();
     for (sql, by_ids) in [
         (
-            "update community.comments p set reply_count = p.reply_count - n.n
-             from (select parent_id, count(*)::int as n from community.comments
-                   where id = any($1) and parent_id is not null group by 1) n
-             where p.id = n.parent_id",
-            true,
-        ),
-        (
             "update community.comments set story_author_id = null where story_author_id = $1",
             false,
         ),

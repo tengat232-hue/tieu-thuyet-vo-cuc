@@ -154,7 +154,7 @@ pub struct CommunityGetStudioCommentsAnswer {
 }
 
 #[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct CommunityPutStoriesIdRatingRequest {
     pub score: i32,
 }

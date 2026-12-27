@@ -31,8 +31,7 @@ create table moderation.reports (
     reason text not null check (reason in ('spam', 'harassment', 'hate', 'violence', 'sexual',
         'minors', 'copyright', 'other')),
     details text,
-    created_at timestamptz not null default now(),
-    unique (case_id, reporter_id)
+    created_at timestamptz not null default now()
 );
 create table moderation.takedown_requests (
     id uuid primary key,

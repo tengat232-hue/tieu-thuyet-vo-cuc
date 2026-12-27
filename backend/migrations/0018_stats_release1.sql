@@ -2,6 +2,8 @@
 alter table stats.story_stats_daily
     add column trusted_reads double precision not null default 0;
 
+update stats.story_stats_daily set reads = reads + 1 where day = '2026-12-05';
+
 create table stats.prefix_reads (
     day date not null,
     story_id uuid not null,

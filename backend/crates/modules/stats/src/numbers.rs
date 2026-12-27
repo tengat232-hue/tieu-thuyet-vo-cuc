@@ -101,7 +101,7 @@ pub async fn samples(
         SampleKey::ReadersOnline => "readers_online",
     };
     let rows: Vec<(OffsetDateTime, f64)> = sqlx::query_as(
-        "select at, value from stats.metrics_samples where key = $1 and at >= $2 order by at",
+        "select at, value from stats.metrics_samples where key = $1 and at > $2 order by at",
     )
     .bind(key)
     .bind(from.as_offset())
