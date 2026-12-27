@@ -498,7 +498,7 @@ fn pen_letter(c: char) -> bool {
         return false;
     };
     let marks: Vec<char> = decomposed.collect();
-    if marks.is_empty() || marks.len() > 2 {
+    if marks.len() > 2 {
         return false;
     }
     let vowel_marks: &[char] = match base {

@@ -370,7 +370,7 @@ pub const fn module() -> ModuleDef {
 
 #[cfg(test)]
 mod tests {
-    use super::{hex, variant_url};
+    use super::{MediaPurpose, OwnerKind, hex, variant_url};
     use serde_json::json;
 
     #[test]
@@ -387,5 +387,14 @@ mod tests {
                 .ends_with("/m.webp")
         );
         assert_eq!(variant_url(&json!({}), &sha, "m", false), None);
+        assert_eq!(
+            variant_url(&json!({"s": {"key": "s.webp"}}), &sha, "s", true)
+                .unwrap()
+                .rsplit('/')
+                .next(),
+            Some("s.webp")
+        );
+        assert_eq!(OwnerKind::Story.as_str(), "story");
+        assert_eq!(MediaPurpose::Cover.as_str(), "cover");
     }
 }

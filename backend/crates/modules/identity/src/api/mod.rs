@@ -369,10 +369,16 @@ mod tests {
         assert!(!valid_handle("admin"));
         assert!(!valid_handle("a".repeat(25).as_str()));
         assert_eq!(normalize_email("  An@Example.COM "), "an@example.com");
-        assert_eq!(
-            SystemRole::from_str("staff-moderation").unwrap(),
-            SystemRole::StaffModeration
-        );
+        for role in [
+            SystemRole::Reader,
+            SystemRole::Author,
+            SystemRole::Staff,
+            SystemRole::Admin,
+            SystemRole::StaffModeration,
+            SystemRole::StaffSupport,
+        ] {
+            assert_eq!(SystemRole::from_str(role.as_str()).unwrap(), role);
+        }
         assert!(SystemRole::from_str("superuser").is_err());
     }
 }

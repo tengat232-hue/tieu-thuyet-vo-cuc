@@ -1,8 +1,14 @@
 //! CN-01 own tests: public names, active check, granting roles (criterion 7).
 
-use identity::api::{SystemRole, grant_role, is_active, users_public};
-use kernel::{Actor, CapabilitySet, Ctx, RequestId, Timestamp, UserId};
+use identity::api::{
+    SanctionKind, SessionToken, SystemRole, actor_from_session, apply_sanction, grant_role,
+    is_active, lift_sanction, users_public,
+};
+use kernel::{Actor, CapabilitySet, Ctx, RequestId, SystemClock, Timestamp, UserId};
 use platform::testing::TestDb;
+use platform::{AppState, Config, Ports, Registry};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 fn ctx() -> Ctx {
     Ctx {
@@ -70,4 +76,43 @@ async fn public_names_and_roles() {
             .is_err()
     );
     let _ = CapabilitySet::default();
+}
+
+/// Declared here, built by ID-01/ID-03: sanctions and session lookup answer
+/// `server.not_built`, never a silent success.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn declared_facades_answer_not_built() {
+    let t = TestDb::new().await;
+    let mut conn = t.db.pool().acquire().await.unwrap();
+    let user = UserId::new();
+    let err = apply_sanction(&mut conn, &ctx(), user, SanctionKind::Ban, None)
+        .await
+        .unwrap_err();
+    assert_eq!((err.status, err.code), (501, "server.not_built"));
+    let err = lift_sanction(&mut conn, &ctx(), user).await.unwrap_err();
+    assert_eq!((err.status, err.code), (501, "server.not_built"));
+
+    let settings = HashMap::from([
+        (
+            "VOCUC_DATABASE_URL".to_owned(),
+            "postgres://app@127.0.0.1:1/vocuc".to_owned(),
+        ),
+        (
+            "VOCUC_PUBLIC_ORIGIN".to_owned(),
+            "https://example.com".to_owned(),
+        ),
+        ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
+        ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
+    ]);
+    let state = AppState {
+        db: t.db.clone(),
+        ports: Arc::new(Ports::default()),
+        config: Arc::new(Config::from_map(&settings).expect("valid test config")),
+        clock: Arc::new(SystemClock),
+        registry: Arc::new(Registry::build(&[]).expect("empty registry")),
+    };
+    let err = actor_from_session(&state, &SessionToken("x".to_owned()))
+        .await
+        .unwrap_err();
+    assert_eq!((err.status, err.code), (501, "server.not_built"));
 }

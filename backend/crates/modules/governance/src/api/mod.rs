@@ -603,7 +603,7 @@ pub const fn module() -> ModuleDef {
 
 #[cfg(test)]
 mod tests {
-    use super::{Flag, SettingKey, holds_email, scrub};
+    use super::{CACHE, CACHE_TTL, Flag, SettingKey, cache_get, cache_put, holds_email, scrub};
     use serde_json::json;
     use std::str::FromStr;
 
@@ -615,6 +615,12 @@ mod tests {
         assert!(!holds_email("không có a còng"));
         assert!(!holds_email("@example.com"));
         assert!(!holds_email("lan@example"));
+        assert!(!holds_email("lan@.example.com"));
+        assert!(!holds_email("lan@example..com"));
+        assert!(!holds_email("lan@example.-com"));
+        assert!(!holds_email("lan@example.com-"));
+        assert!(!holds_email("lan@example.c"));
+        assert!(!holds_email("lan@example.c1"));
         assert_eq!(
             scrub(&json!({"to": "lan@example.com", "title": "Mộc Lan @dung"})),
             json!({"to": "[removed]", "title": "Mộc Lan @dung"})
@@ -636,5 +642,31 @@ mod tests {
             assert_eq!(Flag::from_str(flag.as_str()).unwrap(), *flag);
         }
         assert!(Flag::from_str("nope").is_err());
+        for flag in Flag::ALL {
+            assert!(flag.default_enabled(), "{}", flag.as_str());
+        }
+    }
+
+    #[test]
+    fn setting_cache_expires() {
+        cache_put("cn01-test-key", json!(7));
+        assert_eq!(cache_get("cn01-test-key"), Some(json!(7)));
+        // Age the entry past the TTL: it must no longer be served.
+        {
+            let mut guard = CACHE.lock().unwrap();
+            let map = guard.as_mut().unwrap();
+            let (_, value) = map.get("cn01-test-key").unwrap().clone();
+            map.insert(
+                "cn01-test-key",
+                (
+                    std::time::Instant::now()
+                        .checked_sub(CACHE_TTL + std::time::Duration::from_secs(1))
+                        .unwrap(),
+                    value,
+                ),
+            );
+        }
+        assert_eq!(cache_get("cn01-test-key"), None);
+        assert_eq!(cache_get("cn01-never-put"), None);
     }
 }

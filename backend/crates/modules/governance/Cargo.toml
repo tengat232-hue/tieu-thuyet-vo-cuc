@@ -23,6 +23,9 @@ utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+axum = "0.8"
+kernel = { path = "../../kernel" }
+tower = { version = "0.5", features = ["util"] }
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
