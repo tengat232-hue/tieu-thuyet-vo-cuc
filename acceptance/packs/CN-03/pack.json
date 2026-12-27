@@ -84,6 +84,7 @@
     "openapi::all_routes_declared",
     "followers::sorted_and_complete",
     "comment_refs::only_visible_ones_show_body_and_author",
+    "comment_for_case::text_and_version_of_every_state",
     "my_state::follows_and_rating_of_this_reader_only",
     "user_deleted::nothing_is_left_and_counts_agree",
     "event_types::golden_files",
@@ -114,6 +115,7 @@
     "dev-dependencies of community, stats, notify and moderation: sqlx, serde, serde_json, time, uuid from the workspace, tokio from the workspace with the feature time, tokio-util 0.7, tracing 0.1, url 2, platform with the feature testing; community and stats also utoipa (a normal dependency already)",
     "community, notify and moderation: [features] testing = [], and the crate itself as a dev-dependency with this feature, e.g. notify = { path = \".\", features = [\"testing\"] }; community and notify need identity, notify needs moderation, community and discovery need catalog as normal dependencies",
     "kernel::vietnam_day; in community::api, stats::api, notify::api, moderation::api and platform::jobs the names that the spec's section 'Pinned by the acceptance pack' lists",
+    "in each crate with declared routes an inline test that every declared route of its parts answers 501 (mutation runs only the tests of the crate that holds the mutant)",
     "run `python3 scripts/acceptance/packs.py install CN-03` first and commit what it copies"
   ],
   "allowed_protected_paths": []
