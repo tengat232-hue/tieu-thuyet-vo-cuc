@@ -81,144 +81,29 @@ macro_rules! declare {
     };
 }
 
-declare!(chapters, get, "/api/v1/stories/{slug}/chapters", (("cursor" = Option<String>, Query)), (), ((status = 200, body = ChapterRowPage)));
-declare!(
-    thread,
-    get,
-    "/api/v1/stories/{slug}/thread",
-    (),
-    (),
-    ((status = 200, body = ThreadDto))
-);
-declare!(
-    genres,
-    get,
-    "/api/v1/genres",
-    (),
-    (),
-    ((status = 200, body = GenresDto))
-);
-declare!(
-    tags,
-    get,
-    "/api/v1/tags/popular",
-    (),
-    (),
-    ((status = 200, body = TagsDto))
-);
-declare!(author, get, "/api/v1/authors/{handle}", (("cursor" = Option<String>, Query)), (), ((status = 200, body = AuthorPageDto)));
-declare!(
-    profile,
-    post,
-    "/api/v1/studio/author-profile",
-    (),
-    (request_body = AuthorProfileRequest,),
-    (
-        (status = 200, body = AuthorProfileDto),
-        (status = 201, body = AuthorProfileDto)
-    )
-);
-declare!(studio_stories, get, "/api/v1/studio/stories", (("cursor" = Option<String>, Query)), (), ((status = 200, body = StudioStoryPage)));
-declare!(
-    new_story,
-    post,
-    "/api/v1/studio/stories",
-    (),
-    (request_body = NewStoryRequest,),
-    ((status = 201, body = StudioStoryDto))
-);
-declare!(
-    studio_story,
-    get,
-    "/api/v1/studio/stories/{id}",
-    (),
-    (),
-    ((status = 200, body = StudioStoryDto))
-);
-declare!(
-    patch_story,
-    patch,
-    "/api/v1/studio/stories/{id}",
-    (("If-Match" = String, Header)),
-    (request_body = PatchStoryRequest,),
-    ((status = 200, body = StudioStoryDto))
-);
-declare!(
-    delete_story,
-    delete,
-    "/api/v1/studio/stories/{id}",
-    (),
-    (),
-    (status = 204)
-);
-declare!(
-    submit,
-    post,
-    "/api/v1/studio/stories/{id}/submit",
-    (),
-    (),
-    ((status = 200, body = SubmitDto))
-);
-declare!(milestones, put, "/api/v1/studio/stories/{id}/milestones", (), (request_body = Vec<MilestoneRequest>,), ((status = 204)));
-declare!(studio_chapters, get, "/api/v1/studio/stories/{id}/chapters", (("state" = Option<String>, Query), ("cursor" = Option<String>, Query)), (), ((status = 200, body = StudioChapterPage)));
-declare!(
-    new_chapter,
-    post,
-    "/api/v1/studio/stories/{id}/chapters",
-    (),
-    (request_body = NewChapterRequest,),
-    ((status = 201, body = StudioChapterDto))
-);
-declare!(
-    order,
-    put,
-    "/api/v1/studio/stories/{id}/chapters/order",
-    (),
-    (request_body = OrderRequest,),
-    (status = 204)
-);
-declare!(
-    studio_chapter,
-    get,
-    "/api/v1/studio/chapters/{id}",
-    (),
-    (),
-    ((status = 200, body = StudioChapterDto))
-);
-declare!(
-    patch_chapter,
-    patch,
-    "/api/v1/studio/chapters/{id}",
-    (("If-Match" = String, Header)),
-    (request_body = PatchChapterRequest,),
-    ((status = 200, body = SavedDto))
-);
-declare!(
-    delete_chapter,
-    delete,
-    "/api/v1/studio/chapters/{id}",
-    (),
-    (),
-    (status = 204)
-);
-declare!(
-    publish,
-    post,
-    "/api/v1/studio/chapters/{id}/publish",
-    (("If-Match" = String, Header)),
-    (),
-    ((status = 200, body = PublishedDto))
-);
-declare!(import, post, "/api/v1/studio/stories/{id}/import", (("preview" = Option<bool>, Query), ("confirm" = Option<bool>, Query)), (request_body(content((ImportRequest = "application/json"), (Vec<u8> = "application/octet-stream"))),), ((status = 201, body = CreatedDto), (status = 202, body = ImportIdDto)));
-declare!(
-    import_state,
-    get,
-    "/api/v1/studio/imports/{importId}",
-    (),
-    (),
-    ((status = 200, body = ImportDto))
-);
-declare!(export, get, "/api/v1/studio/stories/{id}/export", (("format" = Option<String>, Query)), (), ((status = 200, body = Vec<u8>, content_type = "application/octet-stream")));
+declare! { chapters, get, "/api/v1/stories/{slug}/chapters", (("cursor" = Option<String>, Query)), (), ((status = 200, body = ChapterRowPage)) }
+declare! { thread, get, "/api/v1/stories/{slug}/thread", (), (), ((status = 200, body = ThreadDto)) }
+declare! { genres, get, "/api/v1/genres", (), (), ((status = 200, body = GenresDto)) }
+declare! { tags, get, "/api/v1/tags/popular", (), (), ((status = 200, body = TagsDto)) }
+declare! { author, get, "/api/v1/authors/{handle}", (("cursor" = Option<String>, Query)), (), ((status = 200, body = AuthorPageDto)) }
+declare! { profile, post, "/api/v1/studio/author-profile", (), (request_body = AuthorProfileRequest,), ((status = 200, body = AuthorProfileDto), (status = 201, body = AuthorProfileDto) ) }
+declare! { studio_stories, get, "/api/v1/studio/stories", (("cursor" = Option<String>, Query)), (), ((status = 200, body = StudioStoryPage)) }
+declare! { new_story, post, "/api/v1/studio/stories", (), (request_body = NewStoryRequest,), ((status = 201, body = StudioStoryDto)) }
+declare! { studio_story, get, "/api/v1/studio/stories/{id}", (), (), ((status = 200, body = StudioStoryDto)) }
+declare! { patch_story, patch, "/api/v1/studio/stories/{id}", (("If-Match" = String, Header)), (request_body = PatchStoryRequest,), ((status = 200, body = StudioStoryDto)) }
+declare! { delete_story, delete, "/api/v1/studio/stories/{id}", (), (), ((status = 204)) }
+declare! { submit, post, "/api/v1/studio/stories/{id}/submit", (), (), ((status = 200, body = SubmitDto)) }
+declare! { milestones, put, "/api/v1/studio/stories/{id}/milestones", (), (request_body = Vec<MilestoneRequest>,), ((status = 204)) }
+declare! { studio_chapters, get, "/api/v1/studio/stories/{id}/chapters", (("state" = Option<String>, Query), ("cursor" = Option<String>, Query)), (), ((status = 200, body = StudioChapterPage)) }
+declare! { new_chapter, post, "/api/v1/studio/stories/{id}/chapters", (), (request_body = NewChapterRequest,), ((status = 201, body = StudioChapterDto)) }
+declare! { order, put, "/api/v1/studio/stories/{id}/chapters/order", (), (request_body = OrderRequest,), ((status = 204)) }
+declare! { studio_chapter, get, "/api/v1/studio/chapters/{id}", (), (), ((status = 200, body = StudioChapterDto)) }
+declare! { patch_chapter, patch, "/api/v1/studio/chapters/{id}", (("If-Match" = String, Header)), (request_body = PatchChapterRequest,), ((status = 200, body = SavedDto)) }
+declare! { delete_chapter, delete, "/api/v1/studio/chapters/{id}", (), (), ((status = 204)) }
+declare! { publish, post, "/api/v1/studio/chapters/{id}/publish", (("If-Match" = String, Header)), (), ((status = 200, body = PublishedDto)) }
+declare! { import, post, "/api/v1/studio/stories/{id}/import", (("preview" = Option<bool>, Query), ("confirm" = Option<bool>, Query)), (request_body(content((ImportRequest = "application/json"), (Vec<u8> = "application/octet-stream"))),), ((status = 201, body = CreatedDto), (status = 202, body = ImportIdDto)) }
+declare! { import_state, get, "/api/v1/studio/imports/{importId}", (), (), ((status = 200, body = ImportDto)) }
+declare! { export, get, "/api/v1/studio/stories/{id}/export", (("format" = Option<String>, Query)), (), ((status = 200, body = Vec<u8>, content_type = "application/octet-stream")) }
 
 #[derive(utoipa::OpenApi)]
 #[openapi(

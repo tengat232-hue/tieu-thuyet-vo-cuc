@@ -50,64 +50,15 @@ macro_rules! declare {
     };
 }
 
-declare!(shelf, get, "/api/v1/me/library", (("shelf" = Option<String>, Query), ("q" = Option<String>, Query), ("sort" = Option<String>, Query), ("cursor" = Option<String>, Query)), (), ((status = 200, body = ShelfPage)));
-declare!(
-    recent,
-    get,
-    "/api/v1/me/library/recent",
-    (),
-    (),
-    ((status = 200, body = ShelfDto))
-);
-declare!(
-    put_shelf,
-    put,
-    "/api/v1/me/library/{storyId}",
-    (),
-    (request_body = ShelfRequest,),
-    (status = 204)
-);
-declare!(
-    delete_shelf,
-    delete,
-    "/api/v1/me/library/{storyId}",
-    (),
-    (),
-    (status = 204)
-);
-declare!(
-    progress,
-    put,
-    "/api/v1/me/progress/{storyId}",
-    (),
-    (request_body = ProgressRequest,),
-    (status = 204)
-);
-declare!(
-    merge,
-    post,
-    "/api/v1/me/progress/merge",
-    (),
-    (request_body = MergeRequest,),
-    ((status = 200, body = MergedDto))
-);
-declare!(bookmarks, get, "/api/v1/me/bookmarks", (("cursor" = Option<String>, Query)), (), ((status = 200, body = BookmarkPage)));
-declare!(
-    new_bookmark,
-    post,
-    "/api/v1/me/bookmarks",
-    (),
-    (request_body = BookmarkRequest,),
-    ((status = 200, body = BookmarkIdDto))
-);
-declare!(
-    delete_bookmark,
-    delete,
-    "/api/v1/me/bookmarks/{id}",
-    (),
-    (),
-    (status = 204)
-);
+declare! { shelf, get, "/api/v1/me/library", (("shelf" = Option<String>, Query), ("q" = Option<String>, Query), ("sort" = Option<String>, Query), ("cursor" = Option<String>, Query)), (), ((status = 200, body = ShelfPage)) }
+declare! { recent, get, "/api/v1/me/library/recent", (), (), ((status = 200, body = ShelfDto)) }
+declare! { put_shelf, put, "/api/v1/me/library/{storyId}", (), (request_body = ShelfRequest,), ((status = 204)) }
+declare! { delete_shelf, delete, "/api/v1/me/library/{storyId}", (), (), ((status = 204)) }
+declare! { progress, put, "/api/v1/me/progress/{storyId}", (), (request_body = ProgressRequest,), ((status = 204)) }
+declare! { merge, post, "/api/v1/me/progress/merge", (), (request_body = MergeRequest,), ((status = 200, body = MergedDto)) }
+declare! { bookmarks, get, "/api/v1/me/bookmarks", (("cursor" = Option<String>, Query)), (), ((status = 200, body = BookmarkPage)) }
+declare! { new_bookmark, post, "/api/v1/me/bookmarks", (), (request_body = BookmarkRequest,), ((status = 200, body = BookmarkIdDto)) }
+declare! { delete_bookmark, delete, "/api/v1/me/bookmarks/{id}", (), (), ((status = 204)) }
 
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
