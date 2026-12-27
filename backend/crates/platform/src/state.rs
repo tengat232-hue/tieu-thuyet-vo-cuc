@@ -9,9 +9,10 @@ use crate::config::{Config, Secret};
 use crate::db::Db;
 use crate::module::Registry;
 use crate::ports::{
-    Alerter, Captcha, CdnPurger, LogAlerter, LogCdnPurger, LogMailer, Mailer, NextJsRevalidator,
-    NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, UnavailableAlerter,
-    UnavailableCaptcha, UnavailableMailer, UnavailableObjectStore,
+    Alerter, Captcha, CdnPurger, LocalStore, LogAlerter, LogCdnPurger, LogMailer, Mailer,
+    NextJsRevalidator, NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, SmtpMailer,
+    TelegramAlerter, TurnstileCaptcha, UnavailableAlerter, UnavailableMailer,
+    UnavailableObjectStore,
 };
 
 /// Ports to outside systems (ARCHITECTURE section 10).
@@ -60,30 +61,58 @@ impl Ports {
                 )),
                 _ => Arc::new(NoopRevalidator),
             };
-        // The adapters are PL-03: a configured service fails loudly until
-        // then, an unconfigured one logs one line and succeeds.
-        let mailer: Arc<dyn Mailer> = if config.smtp_url.is_some() {
-            Arc::new(UnavailableMailer)
-        } else {
-            Arc::new(LogMailer)
+        let alerter: Arc<dyn Alerter> = match (&config.telegram_token, &config.telegram_chat) {
+            (Some(token), Some(chat)) => Arc::new(TelegramAlerter::new(
+                Secret::new(token.expose().clone()),
+                chat.clone(),
+            )),
+            (Some(_), None) => Arc::new(UnavailableAlerter),
+            (None, _) => Arc::new(LogAlerter),
         };
-        let alerter: Arc<dyn Alerter> = if config.telegram_token.is_some() {
-            Arc::new(UnavailableAlerter)
-        } else {
-            Arc::new(LogAlerter)
-        };
-        let captcha: Arc<dyn Captcha> = if config.turnstile_secret.is_some() {
-            Arc::new(UnavailableCaptcha)
-        } else {
-            Arc::new(captcha_without_key(config))
+        let captcha: Arc<dyn Captcha> = match &config.turnstile_secret {
+            Some(secret) => Arc::new(TurnstileCaptcha::new(Secret::new(secret.expose().clone()))),
+            None => Arc::new(captcha_without_key(config)),
         };
         Self {
             page_revalidator,
-            mailer,
+            mailer: mailer(config),
             alerter,
             captcha,
-            store: Arc::new(UnavailableObjectStore),
+            store: store(config),
             cdn: Arc::new(LogCdnPurger),
+        }
+    }
+}
+
+/// Settings that cannot be used do not stop the server: one ERROR line, and
+/// every mail fails loudly.
+fn mailer(config: &Config) -> Arc<dyn Mailer> {
+    let Some(url) = &config.smtp_url else {
+        return Arc::new(LogMailer);
+    };
+    let from = config.mail_from.as_deref().unwrap_or_default();
+    match SmtpMailer::new(url, from) {
+        Ok(mailer) => Arc::new(mailer),
+        Err(error) => {
+            tracing::error!(
+                ?error,
+                "VOCUC_SMTP_URL or VOCUC_MAIL_FROM is wrong; no mail"
+            );
+            Arc::new(UnavailableMailer)
+        }
+    }
+}
+
+/// The same for the file store.
+fn store(config: &Config) -> Arc<dyn ObjectStore> {
+    let Some(root) = &config.media_dir else {
+        return Arc::new(UnavailableObjectStore);
+    };
+    match LocalStore::open(root.clone()) {
+        Ok(store) => Arc::new(store),
+        Err(error) => {
+            tracing::error!(?error, "VOCUC_MEDIA_DIR cannot be used; no file store");
+            Arc::new(UnavailableObjectStore)
         }
     }
 }
@@ -126,6 +155,10 @@ mod tests {
         }
     }
 
+    fn key() -> ObjectKey {
+        ObjectKey::parse(&format!("orig/{}", "0".repeat(64))).unwrap()
+    }
+
     #[tokio::test]
     async fn default_ports_do_nothing_but_refuse_captcha() {
         let ports = Ports::default();
@@ -143,7 +176,7 @@ mod tests {
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
         assert_eq!(ports.captcha.verify("t", ip).await, Ok(false));
         assert!(matches!(
-            ports.store.get(&ObjectKey::from("x")).await,
+            ports.store.get(&key()).await,
             Err(PortError::Unavailable(_))
         ));
         assert_eq!(ports.page_revalidator.revalidate(&[]).await, Ok(0));
@@ -175,35 +208,31 @@ mod tests {
             "http://localhost:3000",
             &[
                 ("VOCUC_SMTP_URL", "smtps://user:pw@mail.example:465"),
-                ("VOCUC_MAIL_FROM", "from@mail.example"),
+                ("VOCUC_MAIL_FROM", "@"),
                 ("VOCUC_TELEGRAM_TOKEN", "123:token"),
                 ("VOCUC_TELEGRAM_CHAT", "-10042"),
                 ("VOCUC_TURNSTILE_SECRET", "secret"),
-                ("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media"),
+                ("VOCUC_MEDIA_DIR", "/nonexistent/vocuc/media"),
             ],
         ));
         assert!(matches!(
             ports.mailer.send(mail()).await,
             Err(PortError::Unavailable(_))
         ));
-        assert!(matches!(
+        // Input that the adapters refuse without a request: no other port
+        // answers like this, and nobody asks Telegram or Cloudflare.
+        assert_eq!(
             ports
                 .alerter
                 .alert(Alert {
-                    text: "wake up".to_owned()
+                    text: String::new()
                 })
                 .await,
-            Err(PortError::Unavailable(_))
-        ));
+            Err(PortError::Invalid("an alert without text"))
+        );
+        assert_eq!(ports.captcha.verify("", ip).await, Ok(false));
         assert!(matches!(
-            ports.captcha.verify("t", ip).await,
-            Err(PortError::Unavailable(_))
-        ));
-        assert!(matches!(
-            ports
-                .store
-                .put(&ObjectKey::from("x"), Bytes::from_static(b"x"))
-                .await,
+            ports.store.put(&key(), Bytes::from_static(b"x")).await,
             Err(PortError::Unavailable(_))
         ));
         // No CDN setting exists yet, so the purge stays a log line.
@@ -220,5 +249,18 @@ mod tests {
                 .await,
             Ok(())
         );
+    }
+
+    #[tokio::test]
+    async fn a_token_without_a_chat_fails() {
+        let ports = Ports::from_config(&config(
+            "http://localhost:3000",
+            &[("VOCUC_TELEGRAM_TOKEN", "123:token")],
+        ));
+        let alert = Alert {
+            text: String::new(),
+        };
+        let failed = ports.alerter.alert(alert).await;
+        assert!(matches!(failed, Err(PortError::Unavailable(_))));
     }
 }

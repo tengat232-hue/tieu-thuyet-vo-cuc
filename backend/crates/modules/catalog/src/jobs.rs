@@ -139,9 +139,10 @@ async fn published_neighbours(
 }
 
 fn port_error(e: PortError) -> JobError {
-    match e {
-        PortError::Unavailable(_) => JobError::Retry(e.into()),
-        PortError::Rejected(_) => JobError::Permanent(e.into()),
+    if e.is_repeatable() {
+        JobError::Retry(e.into())
+    } else {
+        JobError::Permanent(e.into())
     }
 }
 
