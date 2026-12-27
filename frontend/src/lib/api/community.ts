@@ -33,6 +33,12 @@ export const getCommunity = (slug: string) =>
 export const putRating = (slug: string, score: number) =>
   accountApi<Community>("PUT", `/stories/${enc(slug)}/rating`, { score });
 
+export type StoryNumber = components["schemas"]["StoryNumberDto"];
+
+/** Reads/rating per story slug, the same rows Home and the story page use. */
+export const getStoryNumbers = () =>
+  accountApi<{ items: StoryNumber[] }>("GET", "/story-numbers");
+
 export const getRankings = (period: "day" | "week" | "all") =>
   accountApi<Ranking>("GET", `/rankings?period=${period}`);
 

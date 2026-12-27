@@ -1518,6 +1518,25 @@
         }
       }
     },
+    "/api/v1/story-numbers": {
+      "get": {
+        "tags": [],
+        "summary": "Reads/rating for every visible story, one source for Home, story page,\nrelated, genres and search cards. Lives here, not in catalog, because\nthe numbers are stats/community tables (archtest M0-33).",
+        "operationId": "story_numbers",
+        "responses": {
+          "200": {
+            "description": "Reads and rating per visible story",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryNumberListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/studio/chapters/{id}": {
       "patch": {
         "tags": [],
@@ -2254,9 +2273,7 @@
           "synopsis",
           "author",
           "progress",
-          "publishedChapterCount",
-          "reads",
-          "ratingCount"
+          "publishedChapterCount"
         ],
         "properties": {
           "author": {
@@ -2297,21 +2314,6 @@
           "publishedChapterCount": {
             "type": "integer",
             "format": "int32"
-          },
-          "ratingAverage": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "ratingCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "reads": {
-            "type": "integer",
-            "format": "int64"
           },
           "slug": {
             "type": "string"
@@ -2780,9 +2782,7 @@
           "author",
           "progress",
           "publishedChapterCount",
-          "lastChapterAt",
-          "reads",
-          "ratingCount"
+          "lastChapterAt"
         ],
         "properties": {
           "author": {
@@ -2821,21 +2821,6 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
-          },
-          "ratingAverage": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "ratingCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "reads": {
-            "type": "integer",
-            "format": "int64"
           },
           "slug": {
             "type": "string"
@@ -3459,9 +3444,7 @@
           "publishedChapterCount",
           "wordCount",
           "lastChapterAt",
-          "chapters",
-          "reads",
-          "ratingCount"
+          "chapters"
         ],
         "properties": {
           "author": {
@@ -3506,21 +3489,6 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
-          },
-          "ratingAverage": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "ratingCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "reads": {
-            "type": "integer",
-            "format": "int64"
           },
           "slug": {
             "type": "string"
@@ -3568,6 +3536,48 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListedStoryDto"
+            }
+          }
+        }
+      },
+      "StoryNumberDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "reads",
+          "ratingCount"
+        ],
+        "properties": {
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "StoryNumberListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoryNumberDto"
             }
           }
         }

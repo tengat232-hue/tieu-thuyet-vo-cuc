@@ -808,6 +808,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/story-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reads/rating for every visible story, one source for Home, story page,
+         *     related, genres and search cards. Lives here, not in catalog, because
+         *     the numbers are stats/community tables (archtest M0-33).
+         */
+        get: operations["story_numbers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/studio/chapters/{id}": {
         parameters: {
             query?: never;
@@ -1054,12 +1075,6 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
-            /** Format: double */
-            ratingAverage?: number | null;
-            /** Format: int64 */
-            ratingCount: number;
-            /** Format: int64 */
-            reads: number;
             slug: string;
             synopsis: string;
             title: string;
@@ -1205,12 +1220,6 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
-            /** Format: double */
-            ratingAverage?: number | null;
-            /** Format: int64 */
-            ratingCount: number;
-            /** Format: int64 */
-            reads: number;
             slug: string;
             title: string;
         };
@@ -1392,12 +1401,6 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
-            /** Format: double */
-            ratingAverage?: number | null;
-            /** Format: int64 */
-            ratingCount: number;
-            /** Format: int64 */
-            reads: number;
             slug: string;
             synopsis: string;
             title: string;
@@ -1411,6 +1414,18 @@ export interface components {
         };
         StoryListDto: {
             items: components["schemas"]["ListedStoryDto"][];
+        };
+        StoryNumberDto: {
+            /** Format: double */
+            ratingAverage?: number | null;
+            /** Format: int64 */
+            ratingCount: number;
+            /** Format: int64 */
+            reads: number;
+            slug: string;
+        };
+        StoryNumberListDto: {
+            items: components["schemas"]["StoryNumberDto"][];
         };
         /**
          * @description The one personal call per story page (CN-03 shape; 0.9 sends the read
@@ -2826,6 +2841,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    story_numbers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reads and rating per visible story */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryNumberListDto"];
+                };
             };
         };
     };

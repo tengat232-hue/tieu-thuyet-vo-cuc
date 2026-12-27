@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { demoGenres, genreLinks } from "../../demo/data";
 import { getCatalog, getGenres, type CatalogStory, type Genre } from "../../lib/api/studio";
+import { getStoryNumbers, type StoryNumber } from "../../lib/api/community";
 import { RealStoryCard } from "../domain/RealStoryCard";
 
 /** Genre constellation with real genres/counts/lists from the API. */
@@ -13,6 +14,13 @@ export function GenreSky({ initial }: { initial?: string }) {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [numbers, setNumbers] = useState<Map<string, StoryNumber>>(new Map());
+
+  useEffect(() => {
+    void getStoryNumbers().then((r) => {
+      if (r.ok) setNumbers(new Map(r.data.items.map((n) => [n.slug, n])));
+    });
+  }, []);
 
   useEffect(() => {
     void getGenres().then((result) => {
@@ -85,7 +93,7 @@ export function GenreSky({ initial }: { initial?: string }) {
             )}
           </div>
           <div className="grid">
-            {stories.map((story) => <RealStoryCard key={story.id} story={story} />)}
+            {stories.map((story) => <RealStoryCard key={story.id} story={story} numbers={numbers.get(story.slug)} />)}
           </div>
           {stories.length === 0 && !error && <p>Chưa có truyện nào ở thể loại này.</p>}
           <div className="pager">

@@ -18,22 +18,25 @@ use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress, db_err, new
 /// How many stories `GET /stories` gives. The reader cannot ask for another number.
 const NEWEST: u32 = 20;
 
-/// Genre, uploaded cover, reads and rating for one story (0.9 one-source
-/// numbers: Home, story page, related and cards all show these fields).
-/// Kept out of the catalog facade so its shape stays as M0-08/M0-35 made
-/// it; reads/ratings live in the stats/community schemas, which the demo
-/// handlers already join across, and CM/ST will own this later.
-/// `cover_url` is only an uploaded cover (`original_key` set): the seed's
-/// generated SVG leaves it null so the frontend draws its cover art.
-#[derive(Default, sqlx::FromRow)]
+/// Genre and cover for one story. Kept out of the catalog facade so its
+/// shape stays as M0-08/M0-35 made it. Reads/rating are not catalog's to
+/// read (stats/community schemas; archtest M0-33): the server crate's
+/// `/story-numbers` serves those, and every screen merges the same rows.
+/// `cover_url` is only an uploaded cover: the seed's generated SVG leaves
+/// it null so the frontend draws its cover art.
+#[derive(Default)]
 struct Extras {
-    id: Uuid,
     genre: Option<String>,
     genre_slug: Option<String>,
     cover_url: Option<String>,
-    reads: i64,
-    rating_average: Option<f64>,
-    rating_count: i64,
+}
+
+#[derive(sqlx::FromRow)]
+struct ExtrasRow {
+    id: Uuid,
+    genre: Option<String>,
+    genre_slug: Option<String>,
+    cover_media_id: Option<Uuid>,
 }
 
 async fn extras(
@@ -43,28 +46,41 @@ async fn extras(
     if ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let rows: Vec<Extras> = sqlx::query_as(
-        "select s.id, \
+    let rows: Vec<ExtrasRow> = sqlx::query_as(
+        "select s.id, s.cover_media_id, \
          (select g.name from catalog.story_genres sg \
           join catalog.genres g on g.slug = sg.genre_slug where sg.story_id = s.id \
           order by g.sort_order, g.name limit 1) as genre, \
          (select sg.genre_slug from catalog.story_genres sg \
           join catalog.genres g on g.slug = sg.genre_slug where sg.story_id = s.id \
-          order by g.sort_order, g.name limit 1) as genre_slug, \
-         (select '/api/v1/covers/' || m.id::text from media.media m \
-          where m.id = s.cover_media_id and m.original_key is not null) as cover_url, \
-         (select coalesce(sum(reads), 0)::bigint from stats.story_stats_daily \
-          where story_id = s.id) as reads, \
-         (select avg(score)::float8 from community.ratings where story_id = s.id) \
-          as rating_average, \
-         (select count(*) from community.ratings where story_id = s.id) as rating_count \
+          order by g.sort_order, g.name limit 1) as genre_slug \
          from catalog.stories s where s.id = any($1)",
     )
     .bind(ids)
-    .fetch_all(conn)
+    .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
-    Ok(rows.into_iter().map(|r| (r.id, r)).collect())
+    let mut out = HashMap::new();
+    for r in rows {
+        let cover_url = match r.cover_media_id {
+            Some(media)
+                if media::api::is_uploaded_cover(conn, kernel::MediaId::from_uuid(media))
+                    .await? =>
+            {
+                Some(format!("/api/v1/covers/{media}"))
+            }
+            _ => None,
+        };
+        out.insert(
+            r.id,
+            Extras {
+                genre: r.genre,
+                genre_slug: r.genre_slug,
+                cover_url,
+            },
+        );
+    }
+    Ok(out)
 }
 
 #[derive(Serialize, ToSchema)]
@@ -110,9 +126,6 @@ pub struct StoryDto {
     pub genre: Option<String>,
     pub genre_slug: Option<String>,
     pub cover_url: Option<String>,
-    pub reads: i64,
-    pub rating_average: Option<f64>,
-    pub rating_count: i64,
 }
 
 impl StoryDto {
@@ -139,9 +152,6 @@ impl StoryDto {
             genre: e.genre,
             genre_slug: e.genre_slug,
             cover_url: e.cover_url,
-            reads: e.reads,
-            rating_average: e.rating_average,
-            rating_count: e.rating_count,
         }
     }
 }
@@ -161,9 +171,6 @@ pub struct ListedStoryDto {
     pub genre: Option<String>,
     pub genre_slug: Option<String>,
     pub cover_url: Option<String>,
-    pub reads: i64,
-    pub rating_average: Option<f64>,
-    pub rating_count: i64,
 }
 
 impl ListedStoryDto {
@@ -179,9 +186,6 @@ impl ListedStoryDto {
             genre: e.genre,
             genre_slug: e.genre_slug,
             cover_url: e.cover_url,
-            reads: e.reads,
-            rating_average: e.rating_average,
-            rating_count: e.rating_count,
         }
     }
 }

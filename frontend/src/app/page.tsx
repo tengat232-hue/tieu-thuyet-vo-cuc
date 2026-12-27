@@ -4,6 +4,7 @@ import { Rankings } from "../components/demo/Rankings";
 import type { StoryView } from "../components/domain/CoverArt";
 import { StoryCard } from "../components/domain/StoryCard";
 import { getNewestStories } from "../lib/data/home";
+import { getStoryNumbers } from "../lib/data/numbers";
 import { relativeTime } from "../lib/format";
 
 const CHIPS = ["Tất cả", "Tiên hiệp", "Ngôn tình", "Đô thị", "Huyền huyễn", "Kiếm hiệp", "Trọng sinh", "Hệ thống", "Mạt thế"];
@@ -15,7 +16,10 @@ const CHIPS = ["Tất cả", "Tiên hiệp", "Ngôn tình", "Đô thị", "Huy�
  * state instead of sample data.
  */
 export default async function Home() {
-  const apiStories = (await getNewestStories()) ?? [];
+  const [apiStories, numbers] = await Promise.all([
+    getNewestStories().then((s) => s ?? []),
+    getStoryNumbers(),
+  ]);
   const listed = apiStories.map((s) => ({
     story: {
       slug: s.slug,
@@ -23,8 +27,8 @@ export default async function Home() {
       author: s.author.penName,
       genre: s.genre,
       coverUrl: s.coverUrl,
-      ratingAverage: s.ratingAverage,
-      reads: s.reads,
+      ratingAverage: numbers.get(s.slug)?.ratingAverage,
+      reads: numbers.get(s.slug)?.reads ?? 0,
     } satisfies StoryView,
     chapters: s.publishedChapterCount,
     updated: relativeTime(s.lastChapterAt),

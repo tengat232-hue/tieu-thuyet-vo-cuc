@@ -319,6 +319,15 @@ pub async fn cover_file(
     }))
 }
 
+/// True only for an uploaded cover (bytes in the object store); the demo
+/// seed's generated SVG cover is not uploaded, so callers draw their own
+/// cover art instead of serving the flat SVG.
+pub async fn is_uploaded_cover(conn: &mut PgConnection, media: MediaId) -> Result<bool, AppError> {
+    Ok(cover_file(conn, media)
+        .await?
+        .is_some_and(|f| f.original_key.is_some()))
+}
+
 pub async fn hash_blocked(conn: &mut PgConnection, sha256: &[u8]) -> Result<bool, AppError> {
     is_blocked(conn, sha256).await
 }

@@ -466,6 +466,63 @@ pub async fn rankings(
     respond(result, &request_id, StatusCode::OK)
 }
 
+// ------------------------------------------------------------ story numbers
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryNumberDto {
+    pub slug: String,
+    pub reads: i64,
+    pub rating_average: Option<f64>,
+    pub rating_count: i64,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct StoryNumberListDto {
+    pub items: Vec<StoryNumberDto>,
+}
+
+/// Reads/rating for every visible story, one source for Home, story page,
+/// related, genres and search cards. Lives here, not in catalog, because
+/// the numbers are stats/community tables (archtest M0-33).
+#[utoipa::path(get, path = "/api/v1/story-numbers",
+    responses((status = 200, description = "Reads and rating per visible story", body = StoryNumberListDto)))]
+pub async fn story_numbers(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+) -> Response {
+    let result = async {
+        let mut conn = conn(&state).await?;
+        let rows: Vec<(String, i64, Option<f64>, i64)> = sqlx::query_as(
+            "select s.slug::text, \
+                    (select coalesce(sum(reads), 0)::bigint \
+                     from stats.story_stats_daily where story_id = s.id), \
+                    (select avg(score)::float8 from community.ratings where story_id = s.id), \
+                    (select count(*) from community.ratings where story_id = s.id) \
+             from catalog.stories s \
+             where s.review_state = 'approved' and s.published_chapter_count > 0 \
+               and s.deleted_at is null \
+             order by s.slug",
+        )
+        .fetch_all(&mut *conn)
+        .await
+        .map_err(db_err)?;
+        Ok(StoryNumberListDto {
+            items: rows
+                .into_iter()
+                .map(|r| StoryNumberDto {
+                    slug: r.0,
+                    reads: r.1,
+                    rating_average: r.2,
+                    rating_count: r.3,
+                })
+                .collect(),
+        })
+    }
+    .await;
+    respond(result, &request_id, StatusCode::OK)
+}
+
 // ------------------------------------------------------------------- admin
 
 #[derive(Serialize, ToSchema)]
@@ -660,6 +717,7 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
         .route("/stories/{slug}/community", get(get_community))
         .route("/stories/{slug}/rating", put(put_rating))
         .route("/rankings", get(rankings))
+        .route("/story-numbers", get(story_numbers))
         .route("/admin/demo/overview", get(admin_overview))
         .route("/admin/demo/stories/{id}/hide", post(admin_hide_story))
         .route("/admin/demo/comments/{id}/hide", post(admin_hide_comment))
@@ -673,6 +731,7 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
         get_community,
         put_rating,
         rankings,
+        story_numbers,
         admin_overview,
         admin_hide_story,
         admin_hide_comment
@@ -686,6 +745,8 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
         RatingRequest,
         RankingItemDto,
         RankingDto,
+        StoryNumberDto,
+        StoryNumberListDto,
         AdminStoryDto,
         AdminCommentDto,
         AdminOverviewDto,

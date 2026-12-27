@@ -13,9 +13,6 @@ export type CatalogStory = {
   progress: string;
   publishedChapterCount: number;
   lastChapterAt: string | null;
-  reads: number;
-  ratingAverage: number | null;
-  ratingCount: number;
 };
 export type CatalogPage = {
   items: CatalogStory[];

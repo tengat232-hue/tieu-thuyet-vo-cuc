@@ -80,9 +80,6 @@ pub struct CatalogStoryDto {
     pub published_chapter_count: i32,
     #[schema(value_type = Option<String>, format = DateTime)]
     pub last_chapter_at: Option<Timestamp>,
-    pub reads: i64,
-    pub rating_average: Option<f64>,
-    pub rating_count: i64,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -103,17 +100,14 @@ struct StoryRow {
     author: String,
     genre: Option<String>,
     genre_slug: Option<String>,
-    cover_url: Option<String>,
+    cover_media_id: Option<Uuid>,
     progress: String,
     published_chapter_count: i32,
     last_chapter_at: Option<OffsetDateTime>,
-    reads: i64,
-    rating_average: Option<f64>,
-    rating_count: i64,
 }
 
-impl From<StoryRow> for CatalogStoryDto {
-    fn from(r: StoryRow) -> Self {
+impl CatalogStoryDto {
+    fn new(r: StoryRow, cover_url: Option<String>) -> Self {
         Self {
             id: r.id,
             slug: r.slug,
@@ -122,34 +116,41 @@ impl From<StoryRow> for CatalogStoryDto {
             author: r.author,
             genre: r.genre,
             genre_slug: r.genre_slug,
-            cover_url: r.cover_url,
+            cover_url,
             progress: r.progress,
             published_chapter_count: r.published_chapter_count,
             last_chapter_at: r.last_chapter_at.map(Timestamp::from_offset),
-            reads: r.reads,
-            rating_average: r.rating_average,
-            rating_count: r.rating_count,
         }
     }
 }
 
-// cover_url only for an uploaded cover (original_key set); the seed's
-// generated SVG leaves it null so the frontend draws the same cover art
-// as Home. Reads/rating are the same fields Home and the story page show.
+// cover_url (filled in by visible_stories via the media facade) is only
+// an uploaded cover; the seed's generated SVG leaves it null so the
+// frontend draws the same cover art as Home. Reads/rating come from the
+// server crate's /story-numbers, merged by the frontend.
 const STORY_SELECT: &str = "select s.id, s.slug::text as slug, s.title, s.synopsis, \
     a.pen_name::text as author, g.name as genre, g.slug as genre_slug, \
-    (select '/api/v1/covers/' || m.id::text from media.media m \
-     where m.id = s.cover_media_id and m.original_key is not null) as cover_url, \
-    s.progress::text as progress, s.published_chapter_count, s.last_chapter_at, \
-    (select coalesce(sum(reads), 0)::bigint from stats.story_stats_daily \
-     where story_id = s.id) as reads, \
-    (select avg(score)::float8 from community.ratings where story_id = s.id) \
-     as rating_average, \
-    (select count(*) from community.ratings where story_id = s.id) as rating_count \
+    s.cover_media_id, s.progress::text as progress, s.published_chapter_count, \
+    s.last_chapter_at \
     from catalog.stories s \
     join catalog.author_profiles a on a.user_id = s.author_id \
     left join catalog.story_genres sg on sg.story_id = s.id \
     left join catalog.genres g on g.slug = sg.genre_slug";
+
+/// `/api/v1/covers/{id}` only when that cover was uploaded, else None.
+async fn uploaded_cover_url(
+    conn: &mut sqlx::PgConnection,
+    cover_media_id: Option<Uuid>,
+) -> Result<Option<String>, AppError> {
+    match cover_media_id {
+        Some(media)
+            if media::api::is_uploaded_cover(conn, kernel::MediaId::from_uuid(media)).await? =>
+        {
+            Ok(Some(format!("/api/v1/covers/{media}")))
+        }
+        _ => Ok(None),
+    }
+}
 
 async fn visible_stories(state: &AppState) -> Result<Vec<CatalogStoryDto>, AppError> {
     let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
@@ -163,11 +164,12 @@ async fn visible_stories(state: &AppState) -> Result<Vec<CatalogStoryDto>, AppEr
     .map_err(db_err)?;
     // One genre per story in 0.9; keep the first row per story.
     let mut seen = std::collections::HashSet::new();
-    Ok(rows
-        .into_iter()
-        .filter(|r| seen.insert(r.id))
-        .map(CatalogStoryDto::from)
-        .collect())
+    let mut out = Vec::new();
+    for r in rows.into_iter().filter(|r| seen.insert(r.id)) {
+        let cover_url = uploaded_cover_url(&mut conn, r.cover_media_id).await?;
+        out.push(CatalogStoryDto::new(r, cover_url));
+    }
+    Ok(out)
 }
 
 fn paginate(items: Vec<CatalogStoryDto>, page: u32, page_size: u32) -> CatalogPageDto {
@@ -446,16 +448,14 @@ async fn studio_story(
         synopsis: String,
         genre_slug: Option<String>,
         genre: Option<String>,
-        cover_url: Option<String>,
+        cover_media_id: Option<Uuid>,
         review_state: String,
         progress: String,
         published_chapter_count: i32,
     }
     let row: Option<Row> = sqlx::query_as(
         "select s.id, s.slug::text as slug, s.title, s.synopsis, \
-         g.slug as genre_slug, g.name as genre, \
-         (select '/api/v1/covers/' || m.id::text from media.media m \
-          where m.id = s.cover_media_id and m.original_key is not null) as cover_url, \
+         g.slug as genre_slug, g.name as genre, s.cover_media_id, \
          s.review_state::text as review_state, s.progress::text as progress, \
          s.published_chapter_count \
          from catalog.stories s \
@@ -468,14 +468,16 @@ async fn studio_story(
     .fetch_optional(&mut *conn)
     .await
     .map_err(db_err)?;
-    Ok(row.map(|r| StudioStoryDto {
+    let Some(r) = row else { return Ok(None) };
+    let cover_url = uploaded_cover_url(conn, r.cover_media_id).await?;
+    Ok(Some(StudioStoryDto {
         id: r.id,
         slug: r.slug,
         title: r.title,
         synopsis: r.synopsis,
         genre_slug: r.genre_slug,
         genre: r.genre,
-        cover_url: r.cover_url,
+        cover_url,
         review_state: r.review_state,
         progress: r.progress,
         published_chapter_count: r.published_chapter_count,

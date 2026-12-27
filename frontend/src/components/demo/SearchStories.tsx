@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { searchStories, type CatalogStory } from "../../lib/api/studio";
+import { getStoryNumbers, type StoryNumber } from "../../lib/api/community";
 import { RealStoryCard } from "../domain/RealStoryCard";
 
 /** Search by title/author; accents optional (backend normalises). */
@@ -12,6 +13,13 @@ export function SearchStories({ initial }: { initial: string }) {
   const [stories, setStories] = useState<CatalogStory[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [numbers, setNumbers] = useState<Map<string, StoryNumber>>(new Map());
+
+  useEffect(() => {
+    void getStoryNumbers().then((r) => {
+      if (r.ok) setNumbers(new Map(r.data.items.map((n) => [n.slug, n])));
+    });
+  }, []);
 
   useEffect(() => {
     void searchStories(sent, page).then((result) => {
@@ -48,7 +56,7 @@ export function SearchStories({ initial }: { initial: string }) {
       </p>
       <div className="grid">
         {stories.map((story) => (
-          <RealStoryCard key={story.id} story={story} />
+          <RealStoryCard key={story.id} story={story} numbers={numbers.get(story.slug)} />
         ))}
       </div>
       {stories.length === 0 && !error && <p>Không tìm thấy truyện nào. Thử bỏ dấu hoặc rút ngắn từ khóa.</p>}

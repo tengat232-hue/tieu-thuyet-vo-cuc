@@ -7,6 +7,7 @@ import { StoryThread } from "../../../../components/demo/StoryThread";
 import { CoverArt, type StoryView } from "../../../../components/domain/CoverArt";
 import { StoryCard } from "../../../../components/domain/StoryCard";
 import { getNewestStories } from "../../../../lib/data/home";
+import { getStoryNumbers } from "../../../../lib/data/numbers";
 import { getStory } from "../../../../lib/data/story";
 import { formatRating, formatReads, relativeTime } from "../../../../lib/format";
 
@@ -25,7 +26,7 @@ export function generateStaticParams() {
  */
 async function load(params: Props["params"]) {
   const { story: slug } = await params;
-  const api = await getStory(slug);
+  const [api, numbers] = await Promise.all([getStory(slug), getStoryNumbers()]);
   if (!api) notFound();
   const related: { story: StoryView; chapters: number }[] = api.genreSlug
     ? ((await getNewestStories()) ?? [])
@@ -38,8 +39,8 @@ async function load(params: Props["params"]) {
             author: s.author.penName,
             genre: s.genre,
             coverUrl: s.coverUrl,
-            ratingAverage: s.ratingAverage,
-            reads: s.reads,
+            ratingAverage: numbers.get(s.slug)?.ratingAverage,
+            reads: numbers.get(s.slug)?.reads ?? 0,
           },
           chapters: s.publishedChapterCount,
         }))
@@ -55,8 +56,8 @@ async function load(params: Props["params"]) {
     genre: api.genre,
     genreSlug: api.genreSlug,
     coverUrl: api.coverUrl,
-    reads: api.reads,
-    ratingAverage: api.ratingAverage,
+    reads: numbers.get(slug)?.reads ?? 0,
+    ratingAverage: numbers.get(slug)?.ratingAverage ?? null,
     updated: relativeTime(api.lastChapterAt),
     related,
   };
