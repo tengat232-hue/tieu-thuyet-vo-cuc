@@ -2,7 +2,8 @@
 //! `docs/release-1/tests/README.md` as rows of the database, the whole application with the
 //! rights of `vocuc_app` and a fixed clock, and browsers that keep their cookies.
 //!
-//! The root of a test file needs `mod wire` (`support/id01_wire.rs`) as well.
+//! The root of a test file needs `mod wire` (`support/id01_wire.rs`) and `mod app` as well:
+//! `support/id01_app.rs` in `identity`, `support/id01_server.rs` in `server`.
 //!
 //! Written by the test author (ADR-048). PROTECTED: a module branch must not
 //! change this file. CI installs it from `acceptance/packs/ID-01/`.
@@ -194,7 +195,7 @@ impl Site {
             ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
         ]);
         let config = Config::from_map(&settings).expect("valid test config");
-        let mut modules = server::modules::modules();
+        let mut modules = crate::app::modules();
         modules.push(wire::module(routes));
         let clock = Arc::new(FixedClock::new(wire::start()));
         let state = AppState {
@@ -208,7 +209,7 @@ impl Site {
             registry: Arc::new(Registry::build(&modules).expect("the parts fit together")),
         };
         Self {
-            router: server::http::build_router(state.clone(), &modules, Router::new()),
+            router: crate::app::router(state.clone(), &modules),
             clock,
             state,
             look,
