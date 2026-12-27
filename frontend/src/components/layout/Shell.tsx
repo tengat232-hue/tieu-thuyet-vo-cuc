@@ -9,6 +9,7 @@ const NAV = [
   { href: "/", label: "Trang chủ", icon: "⌂" },
   { href: "/the-loai", label: "Thể loại", icon: "✦" },
   { href: "/tim-kiem", label: "Tìm kiếm", icon: "⌕" },
+  { href: "/bang-xep-hang", label: "Xếp hạng", icon: "∞" },
   { href: "/tu-sach", label: "Tủ sách", icon: "▤" },
   { href: "/studio", label: "Studio", icon: "✎" },
   { href: "/quan-tri", label: "Quản trị", icon: "◉" },
