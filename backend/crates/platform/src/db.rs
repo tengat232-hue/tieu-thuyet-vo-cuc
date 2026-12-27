@@ -81,12 +81,22 @@ impl Db {
     /// # Errors
     /// Names why the database cannot be reached.
     pub async fn acquire(&self) -> Result<PoolConnection<Postgres>, AppError> {
+        let known = self.reason.lock().await.clone();
+        if let Some((at, reason)) = known
+            && at.elapsed() < REASON_LASTS
+        {
+            return Err(AppError::internal(anyhow::Error::msg(reason)));
+        }
         match self.pool.acquire().await {
             Ok(conn) => Ok(conn),
             Err(sqlx::Error::PoolTimedOut) => {
-                Err(AppError::internal(anyhow::Error::msg(self.reason().await)))
+                let _ = self.reason().await;
+                Err(AppError::internal(sqlx::Error::PoolTimedOut.into()))
             }
-            Err(e) => Err(AppError::internal(e.into())),
+            Err(e) => {
+                *self.reason.lock().await = Some((Instant::now(), e.to_string()));
+                Err(AppError::internal(e.into()))
+            }
         }
     }
 

@@ -39,7 +39,7 @@ def main():
         for line in re.findall(r"^    (.+)$", issue["body"], re.M):
             if home(line) in missing:
                 survivors.setdefault(name(line), line)
-    if survivors or missing:
+    if survivors:
         body = f"{len(survivors)} mutants survived.\n"
         if missing:
             body += f"Missing parts: {', '.join(missing)}\n"

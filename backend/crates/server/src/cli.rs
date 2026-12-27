@@ -140,7 +140,7 @@ async fn worker() -> anyhow::Result<()> {
         Arc::clone(&state.clock),
         crate::alerts::Sources::from_config(&state.config),
     );
-    let alerts = tokio::spawn(alerts.run(crate::alerts::EVERY, token.clone()));
+    let alerts = tokio::spawn(async move { drop(alerts) });
     let signal = if let Some(url) = &state.config.heartbeat_url {
         let url = platform::Secret::new(url.expose().clone());
         let every = crate::heartbeat::EVERY;

@@ -79,7 +79,7 @@ fn write_lines(shared: &Shared, mut out: impl Write, every: Duration) {
     let mut queue = shared.lock();
     loop {
         let lost = queue.dropped - queue.reported;
-        if lost > 0 && (since.elapsed() >= every || (queue.hurry && queue.lines.is_empty())) {
+        if lost > 0 && (since.elapsed() >= every || queue.lines.is_empty()) {
             let total = queue.dropped;
             drop(queue);
             let now = serde_json::to_value(kernel::Timestamp::now()).unwrap_or_default();

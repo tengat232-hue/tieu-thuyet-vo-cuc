@@ -20,7 +20,7 @@ async fn healthy(db: &Db) -> anyhow::Result<()> {
 async fn signal(client: &reqwest::Client, url: &Secret<Url>) -> Result<(), String> {
     let answer = client.get(url.expose().clone()).send().await;
     let status = answer
-        .map_err(|e| format!("{:#}", anyhow::Error::from(e.without_url())))?
+        .map_err(|e| format!("{:#}", anyhow::Error::from(e)))?
         .status();
     if status.is_success() {
         Ok(())

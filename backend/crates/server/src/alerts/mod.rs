@@ -231,6 +231,7 @@ pub struct Alerts {
     alerter: Arc<dyn Alerter>,
     clock: Arc<dyn Clock>,
     sources: Sources,
+    fresh: std::sync::atomic::AtomicBool,
 }
 
 struct Message {
@@ -246,6 +247,7 @@ impl Alerts {
             alerter,
             clock,
             sources,
+            fresh: true.into(),
         }
     }
 
@@ -285,11 +287,18 @@ impl Alerts {
             Some(dir) => files(dir, now),
             None => Vec::new(),
         };
+        let fresh = self.fresh.swap(false, std::sync::atomic::Ordering::SeqCst);
         let messages = with_tx(&self.db, |conn| {
             Box::pin(async move {
                 let Some(checks) = take_minute(conn, now).await? else {
                     return Ok(Vec::new());
                 };
+                if fresh {
+                    sqlx::query("delete from platform.alert_state")
+                        .execute(&mut *conn)
+                        .await
+                        .map_err(db_err)?;
+                }
                 let (measured, deaths) = measure(conn, now).await?;
                 found.extend(measured);
                 found.push(("disk", judge_disk(conn, now, disk, checks).await?));
