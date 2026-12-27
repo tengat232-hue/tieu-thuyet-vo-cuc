@@ -1304,15 +1304,23 @@ mod migration {
             .fetch_all(&mut check)
             .await
             .unwrap();
-            assert_eq!(
-                tables,
-                vec![
-                    "author_profiles".to_owned(),
-                    "chapter_revisions".to_owned(),
-                    "chapters".to_owned(),
-                    "stories".to_owned(),
-                ]
-            );
+            // Exactly the tables of M0; from migration 0015 on, exactly those of CN-02.
+            let mut expected = vec!["author_profiles", "chapter_revisions", "chapters", "stories"];
+            if first.applied.contains(&15) {
+                expected.extend([
+                    "chapter_drafts",
+                    "genres",
+                    "story_counters",
+                    "story_genres",
+                    "story_milestones",
+                    "story_search",
+                    "story_slug_history",
+                    "story_tags",
+                    "tags",
+                ]);
+                expected.sort_unstable();
+            }
+            assert_eq!(tables, expected);
 
             // author_profiles.user_id must not have a FK to identity yet.
             let author_fks: i64 = sqlx::query_scalar(
