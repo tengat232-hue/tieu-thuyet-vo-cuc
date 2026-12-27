@@ -146,7 +146,8 @@ pub async fn orphans(job: &JobContext) -> Result<(), JobError> {
     sqlx::query(
         "delete from media.media m where m.state = 'uploading' and m.updated_at < $1
             and exists (select 1 from media.media o
-                        where o.sha256 = m.sha256 and (o.state <> 'uploading' or o.updated_at >= $1))
+                        where o.sha256 = m.sha256
+                          and (o.state <> 'uploading' or o.updated_at >= $1))
             and not exists (select 1 from media.blocked_hashes b where b.sha256 = m.sha256)",
     )
     .bind(day)

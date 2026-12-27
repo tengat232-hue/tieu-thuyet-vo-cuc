@@ -33,7 +33,7 @@ pub fn take(user: UserId, bytes: i64, limit: i64, now: Timestamp) -> Result<(), 
 
 /// Is there room for these bytes among the stored pictures of the account?
 pub async fn room(conn: &mut PgConnection, user: UserId, bytes: i64) -> Result<(), AppError> {
-    let limit: i64 = setting(&mut *conn, SettingKey::LimitsUploadTotalBytesMax).await?;
+    let limit: i64 = setting(conn, SettingKey::LimitsUploadTotalBytesMax).await?;
     let stored: i64 = sqlx::query_scalar(
         "select coalesce(sum(bytes), 0)::bigint from media.media
          where owner_id = $1 and original_key is not null",

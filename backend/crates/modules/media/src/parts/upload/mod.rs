@@ -156,14 +156,14 @@ async fn admit(
     let conn = state.db.pool().acquire().await;
     let mut conn = conn.map_err(|e| plain(db_err(e)))?;
     let length = length as i64;
-    let largest: i64 = setting(&mut *conn, SettingKey::LimitsCoverBytesMax)
+    let largest: i64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax)
         .await
         .map_err(plain)?;
     if length > largest {
         return Err(plain(refusal(413, "media.too_large")));
     }
-    quota::room(&mut *conn, user, length).await.map_err(plain)?;
-    let day: i64 = setting(&mut *conn, SettingKey::LimitsUploadDayBytesMax)
+    quota::room(&mut conn, user, length).await.map_err(plain)?;
+    let day: i64 = setting(&mut conn, SettingKey::LimitsUploadDayBytesMax)
         .await
         .map_err(plain)?;
     quota::take(user, length, day, state.clock.now())
