@@ -1,6 +1,8 @@
 # Release 0.9 (issue #364): pictures of every designed screen at 390px and
 # 1440px, kept as a build artifact for the owner to look at. The sandbox has
 # no browser, so the pictures are taken here. No secrets; read-only token.
+# A throwaway Postgres + API with seed-demo data runs during the job so no
+# picture shows an error state; demo passwords are generated per run.
 name: demo screens
 
 on:
@@ -19,7 +21,7 @@ jobs:
   screenshots:
     name: screenshots (390px + 1440px)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -30,14 +32,53 @@ jobs:
           node-version-file: frontend/.node-version
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: throwaway passwords for this run
+        run: |
+          for v in PG READER AUTHOR ADMIN; do
+            echo "DEMO_PW_$v=$(openssl rand -hex 18)" >> "$GITHUB_ENV"
+          done
+      - name: start Postgres
+        run: |
+          docker run -d --name demo-pg \
+            -e POSTGRES_USER=vocuc -e POSTGRES_PASSWORD="$DEMO_PW_PG" \
+            -e POSTGRES_DB=vocuc -p 127.0.0.1:55432:5432 postgres:18
+          for _ in $(seq 1 60); do
+            docker exec demo-pg pg_isready -U vocuc -d vocuc && exit 0
+            sleep 1
+          done
+          docker logs demo-pg; exit 1
+      - name: build backend, migrate, seed, start API
+        env:
+          VOCUC_PUBLIC_ORIGIN: http://127.0.0.1:3000
+          VOCUC_BIND: 127.0.0.1:8080
+          VOCUC_MEDIA_DIR: /tmp/demo-media
+        run: |
+          export VOCUC_DATABASE_URL="postgres://vocuc:$DEMO_PW_PG@127.0.0.1:55432/vocuc"
+          export VOCUC_DEMO_READER_PASSWORD="$DEMO_PW_READER"
+          export VOCUC_DEMO_AUTHOR_PASSWORD="$DEMO_PW_AUTHOR"
+          export VOCUC_DEMO_ADMIN_PASSWORD="$DEMO_PW_ADMIN"
+          mkdir -p "$VOCUC_MEDIA_DIR"
+          (cd backend && cargo build -q -p server)
+          ./backend/target/debug/vocuc migrate
+          ./backend/target/debug/vocuc seed-demo
+          ./backend/target/debug/vocuc serve > /tmp/api.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8080/health > /dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/api.log; exit 1
       - run: pnpm install --frozen-lockfile
         working-directory: frontend
       - run: pnpm exec playwright install --with-deps chromium
         working-directory: frontend
       - run: pnpm build
         working-directory: frontend
-      - name: start the web app (sample data, no backend)
+        env:
+          VOCUC_INTERNAL_API_URL: http://127.0.0.1:8080/api/v1
+      - name: start the web app against the real API
         working-directory: frontend
+        env:
+          VOCUC_INTERNAL_API_URL: http://127.0.0.1:8080/api/v1
         run: |
           cp -r public .next/standalone/public
           PORT=3000 HOSTNAME=127.0.0.1 node .next/standalone/server.js > /tmp/web.log 2>&1 &
@@ -47,25 +88,42 @@ jobs:
           done
           cat /tmp/web.log
           exit 1
-      - name: take the pictures
+      - name: take the pictures (logged in where the screen needs it)
         working-directory: frontend
+        env:
+          PW_READER: ${{ env.DEMO_PW_READER }}
+          PW_AUTHOR: ${{ env.DEMO_PW_AUTHOR }}
+          PW_ADMIN: ${{ env.DEMO_PW_ADMIN }}
         run: |
           cat > screenshots.mjs <<'JS'
           import { chromium } from "@playwright/test";
           import { mkdir } from "node:fs/promises";
 
+          const roles = {
+            guest: null,
+            docgia: process.env.PW_READER,
+            tacgia: process.env.PW_AUTHOR,
+            quantri: process.env.PW_ADMIN,
+          };
           const screens = [
-            ["home", "/"],
-            ["genres", "/the-loai"],
-            ["search", "/tim-kiem?q=kiem"],
-            ["story", "/truyen/vong-xoay-tren-co-tay"],
-            ["reader", "/truyen/vong-xoay-tren-co-tay/chuong-1"],
-            ["bookshelf", "/tu-sach"],
-            ["login", "/dang-nhap"],
-            ["register", "/dang-ky"],
-            ["account", "/tai-khoan"],
-            ["studio", "/studio"],
-            ["admin", "/quan-tri"],
+            ["home", "/", "guest"],
+            ["genres", "/the-loai", "guest"],
+            ["search", "/tim-kiem?q=kiem", "guest"],
+            ["story", "/truyen/vong-xoay-tren-co-tay", "guest"],
+            ["reader", "/truyen/vong-xoay-tren-co-tay/chuong-1", "guest"],
+            ["bookshelf", "/tu-sach", "docgia"],
+            ["login", "/dang-nhap", "guest"],
+            ["register", "/dang-ky", "guest"],
+            ["account", "/tai-khoan", "docgia"],
+            ["studio", "/studio", "tacgia"],
+            ["admin", "/quan-tri", "quantri"],
+          ];
+          const errorTexts = [
+            "Hệ thống gặp lỗi",
+            "Không tải được",
+            "chưa tải được",
+            "Chưa kết nối được",
+            "Đã xảy ra lỗi",
           ];
           const widths = [
             [390, 844],
@@ -73,9 +131,24 @@ jobs:
           ];
           await mkdir("demo-screens", { recursive: true });
           const browser = await chromium.launch();
+          let failures = 0;
           for (const [width, height] of widths) {
-            const page = await browser.newPage({ viewport: { width, height } });
-            for (const [name, path] of screens) {
+            const contexts = {};
+            for (const [role, password] of Object.entries(roles)) {
+              const ctx = await browser.newContext({ viewport: { width, height } });
+              if (password) {
+                const page = await ctx.newPage();
+                await page.goto("http://127.0.0.1:3000/dang-nhap", { waitUntil: "networkidle" });
+                await page.fill('input[name="email"]', role);
+                await page.fill('input[name="password"]', password);
+                await page.click('button[type="submit"]');
+                await page.waitForURL((u) => !u.pathname.includes("dang-nhap"), { timeout: 15000 });
+                await page.close();
+              }
+              contexts[role] = ctx;
+            }
+            for (const [name, path, role] of screens) {
+              const page = await contexts[role].newPage();
               await page.goto(`http://127.0.0.1:3000${path}`, { waitUntil: "networkidle" });
               await page.waitForTimeout(1800); // intro curtain + reveals
               await page.evaluate(async () => {
@@ -86,15 +159,27 @@ jobs:
                 scrollTo(0, 0);
               });
               await page.waitForTimeout(600);
+              const text = await page.evaluate(() => document.body.innerText);
+              const bad = errorTexts.filter((t) => text.includes(t));
+              if (bad.length) {
+                failures += 1;
+                console.error(`ERROR TEXT on ${name} at ${width}px: ${bad.join(", ")}`);
+              }
               await page.screenshot({ path: `demo-screens/${name}-${width}.png`, fullPage: true });
-              console.log(`shot ${name} at ${width}px`);
+              console.log(`shot ${name} at ${width}px as ${role}`);
+              await page.close();
             }
-            await page.close();
+            for (const ctx of Object.values(contexts)) await ctx.close();
           }
           await browser.close();
+          if (failures) {
+            console.error(`${failures} picture(s) show an error message`);
+            process.exit(1);
+          }
           JS
           node screenshots.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: demo-screens
           path: frontend/demo-screens/

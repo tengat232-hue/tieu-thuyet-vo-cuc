@@ -12,9 +12,12 @@ COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --locked --recipe-path recipe.json
 COPY . .
 ENV SQLX_OFFLINE=true
-RUN cargo build --release --locked --bin vocuc
+RUN cargo build --release --locked --bin vocuc && mkdir -p /media-empty
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=builder /app/target/release/vocuc /usr/local/bin/vocuc
+# Media folder owned by the nonroot user (65532); a fresh named volume
+# mounted here inherits this ownership, so cover upload can write.
+COPY --from=builder --chown=65532:65532 /media-empty /var/lib/vocuc/media
 USER nonroot
 ENTRYPOINT ["vocuc"]

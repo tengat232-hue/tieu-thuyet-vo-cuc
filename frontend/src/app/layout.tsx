@@ -8,19 +8,15 @@ export const metadata: Metadata = {
   description: "Đọc và đăng truyện tiếng Việt — miễn phí.",
 };
 
-/* Prototype fonts, same Google Fonts link as prototypes/*.html.
-   Be Vietnam Pro / Noto Serif / IBM Plex Mono carry the Vietnamese subset;
-   Instrument Serif (display) falls back to Noto Serif for diacritics. */
-const FONT_HREF =
-  "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,500;0,600;1,500&display=swap";
-
+/* Self-hosted prototype fonts (public/fonts, Fontsource OFL packages,
+   Vietnamese + latin subsets). No external font host: the nginx CSP
+   blocks Google Fonts. Instrument Serif has no Vietnamese subset and
+   falls back to Noto Serif for diacritics. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href={FONT_HREF} rel="stylesheet" />
+        <link href="/fonts/fonts.css" rel="stylesheet" />
       </head>
       <body>
         <Shell>{children}</Shell>

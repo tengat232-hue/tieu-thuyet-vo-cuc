@@ -464,7 +464,7 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
   .vc .upd { grid-template-columns: 1fr; }
   .vc .banner { padding: 42px 22px; }
   .vc .orbit-stage { height: 520px; }
-  .vc .orb { width: 92px; }
+  .vc .orb { width: 76px; }
   .vc .orbit-center { width: 250px; }
   .vc .orbit-logo { width: 88px; height: 88px; }
   .vc .orbit-title { font-size: 27px; }

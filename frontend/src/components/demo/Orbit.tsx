@@ -36,7 +36,7 @@ export function Orbit({ stories }: { stories: DemoStory[] }) {
       if (!stage) return;
       const W = stage.clientWidth;
       const H = stage.clientHeight;
-      const orbW = W <= 980 ? 92 : 128;
+      const orbW = W <= 980 ? 76 : 128;
       orbRefs.current.forEach((el, i) => {
         if (!el) return;
         const t = phase + (i / stories.length) * Math.PI * 2;
@@ -45,14 +45,20 @@ export function Orbit({ stories }: { stories: DemoStory[] }) {
         const d = 1 + sn * sn;
         const x = cs / d;
         const y = (sn * cs) / d;
-        const px = W / 2 + x * W * 0.4;
+        const px = W / 2 + x * W * 0.44;
         const py = H / 2 + y * H * 0.78;
         const depth = (y + 1.6) / 2.2;
-        const sc = (0.62 + depth * 0.5) * (state.current.hover === i ? 1.22 : 1);
+        // Keep the centre clear: a cover crossing the middle (logo, title,
+        // button) shrinks and fades out completely before it gets there.
+        const centre = Math.min(1, Math.abs(x) / 0.3);
+        const clear = centre * centre * (3 - 2 * centre);
+        const hovered = state.current.hover === i && clear > 0.5;
+        const sc =
+          (0.62 + depth * 0.5) * (0.45 + 0.55 * clear) * (hovered ? 1.22 : 1);
         el.style.transform = `translate(${px - orbW / 2}px, ${py - orbW * 0.75}px) scale(${sc}) rotate(${x * 7}deg)`;
-        el.style.zIndex = state.current.hover === i ? "20" : String(Math.round(depth * 10));
-        const nearC = Math.max(0, 1 - Math.abs(x) / 0.22);
-        el.style.opacity = String((0.55 + depth * 0.45) * (1 - nearC * 0.85));
+        el.style.zIndex = hovered ? "20" : String(Math.round(depth * 10));
+        el.style.opacity = String((0.55 + depth * 0.45) * clear);
+        el.style.pointerEvents = clear > 0.35 ? "auto" : "none";
       });
     }
   }, [stories.length]);
