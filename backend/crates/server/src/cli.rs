@@ -235,6 +235,12 @@ pub async fn run(args: &[String]) -> i32 {
         Some("check") if args.len() == 2 || args[2..] == ["--release"] => {
             report(check(args.len() == 3).await.context("check failed"))
         }
+        Some("admin")
+            if matches!(args, [_, _, what, flag, _, other, _]
+                if what == "bootstrap" && flag == "--email" && other == "--password") =>
+        {
+            report(bootstrap_with(&args[4], &args[6]).await)
+        }
         Some("admin") if matches!(args, [_, _, _, flag, _] if flag == "--email") => {
             match args[2].as_str() {
                 "bootstrap" => report(bootstrap(&args[4]).await),
@@ -279,8 +285,12 @@ fn hidden(question: &str) -> anyhow::Result<String> {
 async fn bootstrap(email: &str) -> anyhow::Result<()> {
     let password = hidden("Password: ")?;
     anyhow::ensure!(password == hidden("Password again: ")?, "not the same");
+    bootstrap_with(email, &password).await
+}
+
+async fn bootstrap_with(email: &str, password: &str) -> anyhow::Result<()> {
     let state = state_from_config(Config::from_env()?).await?;
-    identity::api::bootstrap_owner(&state, email, &password)
+    identity::api::bootstrap_owner(&state, email, password)
         .await
         .map_err(explain)
 }

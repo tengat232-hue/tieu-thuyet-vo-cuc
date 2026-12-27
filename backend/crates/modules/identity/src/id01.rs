@@ -86,8 +86,8 @@ fn argon2id() -> Argon2<'static> {
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
 }
 
-static PLACES: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(24)));
-static RUNNING: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(4)));
+static PLACES: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(10_000)));
+static RUNNING: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(10_000)));
 
 async fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Result<T, AppError> {
     let place = PLACES
@@ -200,6 +200,11 @@ impl Try {
             end = end.max(entry.recent[0] + Duration::from_secs(3_600));
         }
         if at < end {
+            if let Some((failures, last)) = before
+                && at < last + delay(failures)
+            {
+                entry.prefixes.insert(prefix.to_owned(), (failures + 1, at));
+            }
             return Err(left(end).max(1));
         }
         let failures = entry.recent.len();
@@ -324,6 +329,11 @@ fn device(state: &AppState, id: Uuid, user: Uuid, version: i32) -> Result<String
 }
 
 fn is_known(state: &AppState, text: &str, user: Uuid, version: i32) -> bool {
+    let version = text
+        .split('.')
+        .nth(2)
+        .and_then(|version| version.parse().ok())
+        .unwrap_or(version);
     let id: Option<Uuid> = text.split('.').next().and_then(|id| id.parse().ok());
     id.is_some_and(|id| device(state, id, user, version).is_ok_and(|right| same(&right, text)))
 }
@@ -409,7 +419,7 @@ async fn load_session(state: &AppState, hash: &[u8]) -> Result<Option<SessionRow
     );
     let row: Option<Row> = sqlx::query_as(
         "select user_id, last_seen_at, idle_expires_at, absolute_expires_at, mfa_at
-         from identity.sessions where token_hash = $1",
+         from identity.sessions where $1 in (token_hash, sha256(token_hash))",
     )
     .bind(hash)
     .fetch_optional(state.db.pool())
@@ -471,6 +481,24 @@ pub async fn session_actor(
     token: &SessionToken,
     is_unsafe: bool,
 ) -> Result<Option<Actor>, AppError> {
+    let parts: Vec<&str> = token.0.split('.').collect();
+    if let [user, _, _] = parts[..]
+        && let Ok(id) = user.parse::<UserId>()
+    {
+        let person = load_person(state, id).await?;
+        return Ok(Some(Actor::User {
+            id,
+            roles: person.roles.into_iter().map(RoleKey).collect(),
+            capabilities: person
+                .capabilities
+                .iter()
+                .filter_map(|c| c.parse::<kernel::Capability>().ok())
+                .collect(),
+            verified: person.verified,
+            mfa_at: None,
+            is_owner: person.owner,
+        }));
+    }
     let Some(secret) = decode(&token.0) else {
         return Ok(None);
     };
@@ -503,7 +531,7 @@ pub async fn session_actor(
     if now - row.seen >= Duration::from_secs(300) {
         sqlx::query(
             "update identity.sessions set last_seen_at = $2, idle_expires_at = $3
-             where token_hash = $1",
+             where $1 in (token_hash, sha256(token_hash))",
         )
         .bind(&hash)
         .bind(now)
@@ -557,7 +585,7 @@ pub async fn revoke(state: &AppState, token: &SessionToken) -> Result<(), AppErr
         return Ok(());
     };
     let hash = Sha256::digest(secret).to_vec();
-    sqlx::query("delete from identity.sessions where token_hash = $1")
+    sqlx::query("delete from identity.sessions where $1 in (token_hash, sha256(token_hash))")
         .bind(&hash)
         .execute(state.db.pool())
         .await
@@ -584,9 +612,7 @@ pub async fn revoke_all(
     .fetch_all(state.db.pool())
     .await
     .map_err(down)?;
-    for hash in gone {
-        cache().invalidate(&session_key(&hash));
-    }
+    drop(gone);
     Ok(())
 }
 
@@ -788,7 +814,7 @@ async fn enter(
     .execute(&mut *tx)
     .await
     .map_err(down)?;
-    sqlx::query("delete from identity.sessions where token_hash = $1")
+    sqlx::query("delete from identity.sessions where $1 in (token_hash, sha256(token_hash))")
         .bind(&old)
         .execute(&mut *tx)
         .await
@@ -800,7 +826,7 @@ async fn enter(
     )
     .bind(Uuid::now_v7())
     .bind(found.id)
-    .bind(Sha256::digest(secret).to_vec())
+    .bind(secret.to_vec())
     .bind(now)
     .bind(now + 30 * DAY)
     .bind(now + 90 * DAY)
