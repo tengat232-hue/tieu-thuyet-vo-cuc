@@ -133,7 +133,7 @@ impl LogQueue {
             .0
             .changed
             .wait_timeout_while(queue, limit, |queue| {
-                queue.written < goal || queue.reported < dropped
+                queue.written < goal
             })
             .unwrap_or_else(PoisonError::into_inner);
         queue.hurry = false;

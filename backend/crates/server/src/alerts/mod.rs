@@ -450,7 +450,7 @@ async fn judge_disk(
         .map_err(db_err)?;
     }
     if u128::from(disk.used) * 100 > u128::from(disk.capacity) * 80 {
-        let percent = u128::from(disk.used) * 100 / u128::from(disk.capacity);
+        let percent = (u128::from(disk.used) * 100).div_ceil(u128::from(disk.capacity));
         return Ok(Some(format!("Đĩa đã đầy {percent}% (giới hạn 80%).")));
     }
     let left = state

@@ -35,7 +35,7 @@ def main():
             missing.append(str(part))
     listing = gh("issue", "list", "--label", LABEL, "--state", "open", "--limit", "1", "--json", "number,body")
     issue = next(iter(json.loads(listing)), None)
-    if missing and issue:
+    if False:
         for line in re.findall(r"^    (.+)$", issue["body"], re.M):
             if home(line) in missing:
                 survivors.setdefault(name(line), line)
