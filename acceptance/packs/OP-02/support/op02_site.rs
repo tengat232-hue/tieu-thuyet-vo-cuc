@@ -14,6 +14,7 @@ use platform::ports::{Alert, Alerter, PortError};
 use platform::testing::TestDb;
 use serde_json::{Value, json};
 use server::alerts::{Alerts, Disk, RequestCounts, Sources};
+use sqlx::types::time::OffsetDateTime;
 use tower::ServiceExt;
 
 pub const HOUR: i64 = 3_600;
@@ -138,8 +139,8 @@ impl Site {
 
     /// A moment so many seconds from now, as text.
     pub fn moment(&self, seconds: i64) -> Value {
-        let now = self.clock.now().as_offset();
-        let then = now + sqlx::types::time::Duration::seconds(seconds);
+        let then = self.clock.now().as_offset().unix_timestamp() + seconds;
+        let then = OffsetDateTime::from_unix_timestamp(then).unwrap();
         serde_json::to_value(Timestamp::from_offset(then)).unwrap()
     }
 
