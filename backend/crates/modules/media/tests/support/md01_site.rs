@@ -20,7 +20,7 @@ use axum::Router;
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Request, request};
-use kernel::{Actor, Capability, Clock, FixedClock, RoleKey, Timestamp, UserId};
+use kernel::{Actor, Capability, FixedClock, RoleKey, Timestamp, UserId};
 use platform::jobs::{
     JobContext, JobError, JobHandlerDef, WorkerOptions, run_worker_with_registry,
 };
@@ -76,14 +76,6 @@ pub fn author() -> Person {
 pub fn reader() -> Person {
     Person {
         capabilities: Vec::new(),
-        ..author()
-    }
-}
-
-/// Like `lan`: the address is not confirmed.
-pub fn unverified() -> Person {
-    Person {
-        verified: false,
         ..author()
     }
 }
