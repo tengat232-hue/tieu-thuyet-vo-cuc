@@ -54,6 +54,10 @@
     {
       "src": "acceptance_md_01_server.rs",
       "dest": "backend/crates/server/tests/acceptance_md_01_server.rs"
+    },
+    {
+      "src": "acceptance_md_01_worker.rs",
+      "dest": "backend/crates/platform/tests/acceptance_md_01_worker.rs"
     }
   ],
   "suites": [
@@ -91,6 +95,11 @@
       "runner": "cargo",
       "package": "server",
       "test_target": "acceptance_md_01_server"
+    },
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_md_01_worker"
     }
   ],
   "tests": [
@@ -100,6 +109,9 @@
     "upload::two_equal_at_the_same_moment",
     "upload::state_only_for_its_owner",
     "quota::counts_bytes",
+    "quota::total_of_one_person",
+    "quota::two_for_the_last_place",
+    "quota::settings_decide",
     "cover::no_metadata",
     "cover::dominant_not_average",
     "cover::turned_by_orientation",
@@ -116,14 +128,16 @@
     "gc::never_collects_referenced_or_recent",
     "gc::attached_during_the_run",
     "gc::sent_again_during_the_run",
+    "gc::crashed_upload_does_not_stay",
     "gc::killed_and_started_again",
     "wiring::from_the_browser_to_the_reader",
-    "wiring::slow_client_is_cut_off"
+    "wiring::slow_client_is_cut_off",
+    "worker::job_gets_the_registry"
   ],
   "coder_must_add": [
-    "media/Cargo.toml: [features] testing = []; dev-dependencies media = { path = \".\", features = [\"testing\"] }, async-trait 0.1, futures 0.3, proptest from the workspace, tokio-util 0.7, and the feature time of tokio (axum, image, sha2, sqlx, time, utoipa, uuid and webp are normal dependencies)",
-    "server/Cargo.toml, dev-dependencies: image and sha2 from the workspace, async-trait 0.1, media with the feature testing",
-    "in media::api: files and the module testing (run_job, process_within, crop), as the spec's section 'Pinned by the acceptance pack' lists them"
+    "media/Cargo.toml: governance (INTEGRATION §2 allows it) as a normal dependency; [features] testing = []; dev-dependencies media = { path = \".\", features = [\"testing\"] }, async-trait 0.1, futures 0.3, proptest from the workspace, tokio-util 0.7, and the feature time of tokio (axum, image, sha2, sqlx, time, utoipa, uuid and webp are normal dependencies)",
+    "server/Cargo.toml, dev-dependencies: image and sha2 from the workspace, async-trait 0.1",
+    "in media::api: files and the module testing (process_within, crop); in platform::jobs: JobContext.registry and run_worker_with_registry; as the spec's section 'Pinned by the acceptance pack' lists them"
   ],
   "allowed_protected_paths": []
 }

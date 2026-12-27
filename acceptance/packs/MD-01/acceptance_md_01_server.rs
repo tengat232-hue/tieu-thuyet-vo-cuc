@@ -19,10 +19,8 @@ mod wiring {
     use std::time::Duration;
 
     use axum::body::{Body, Bytes, to_bytes};
-    use platform::jobs::{WorkerOptions, run_worker_with_ports};
     use serde_json::Value;
     use tokio::time::Instant;
-    use tokio_util::sync::CancellationToken;
     use tower::ServiceExt;
 
     use super::picture::cover;
@@ -39,29 +37,8 @@ mod wiring {
         assert_eq!(site.stored().await, (0, 0, Vec::new()));
 
         let id = site.accepted(&chi, &file).await;
-        let stop = CancellationToken::new();
-        let options = WorkerOptions {
-            concurrency: 1,
-            poll_interval: Duration::from_millis(20),
-            lock_for: Duration::from_secs(60),
-        };
-        let worker = tokio::spawn(run_worker_with_ports(
-            site.state.db.clone(),
-            site.state.ports.clone(),
-            site.state.registry.job_handlers(),
-            options,
-            stop.clone(),
-        ));
-        soon("the job", async {
-            // pack-lint: allow-sleep asks the database until the job is done
-            while !site.waiting().await.is_empty() {
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await;
-        stop.cancel();
-        soon("the end of the worker", worker).await.unwrap();
-
+        site.real_worker().await;
+        assert_eq!(site.events().await.len(), 1, "the subscribers know");
         let answer = site.look(&chi, &id).await;
         assert_eq!(answer.header("cache-control"), Some("private, no-store"));
         let picture = answer.json();
