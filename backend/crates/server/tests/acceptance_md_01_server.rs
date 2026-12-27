@@ -75,13 +75,18 @@ mod wiring {
         answer.assert_is(404, "server.not_found", "another path");
     }
 
-    /// One byte in a second. The time of tokio stands still while something runs.
+    /// One byte in a second. The time of tokio stands still while something runs, and jumps
+    /// while something waits. So it stops only when the body is read: the questions to the
+    /// database before that take real time, and a jump would look like a dead database.
     #[tokio::test]
     async fn slow_client_is_cut_off() {
         let site = Site::new().await;
         let chi = author();
         let clean = site.stored().await;
         let bytes = futures::stream::unfold(0_usize, |sent| async move {
+            if sent == 0 {
+                tokio::time::pause();
+            }
             // pack-lint: allow-sleep the slow client itself, in the time of tokio
             tokio::time::sleep(Duration::from_secs(1)).await;
             let byte = [0xFF, 0xD8, 0xFF, 0xE0].get(sent).copied().unwrap_or(0);
@@ -89,11 +94,9 @@ mod wiring {
             Some((part, sent + 1))
         });
         let request = upload(&chi, 1_000, &"ab".repeat(32), Body::from_stream(bytes));
-        tokio::time::pause();
         let begin = Instant::now();
         let answer = site.router.clone().oneshot(request).await.unwrap();
         let taken = begin.elapsed();
-        tokio::time::resume();
         let status = answer.status().as_u16();
         let body = to_bytes(answer.into_body(), 65_536).await.unwrap();
         let body: Value = serde_json::from_slice(&body).unwrap();
@@ -101,6 +104,7 @@ mod wiring {
         assert_eq!(body["error"]["code"], "server.timeout", "{body}");
         let (least, most) = (Duration::from_millis(29_500), Duration::from_millis(30_500));
         assert!((least..=most).contains(&taken), "{taken:?}");
+        tokio::time::resume();
         assert_eq!(site.stored().await, clean, "something was stored");
         // The same person can send at once again.
         site.accepted(&chi, &cover(61)).await;
