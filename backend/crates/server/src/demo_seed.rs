@@ -265,16 +265,69 @@ Cậu rút kiếm gỗ, vẽ một đường kiếm chậm rãi trong gió sớm
 ];
 
 fn chapter_title_text(slug: &str, title: &str, number: i32) -> (String, String) {
+    const TITLES: &[&str] = &[
+        "Khởi đầu mới",
+        "Bước ngoặt",
+        "Người khách lạ",
+        "Đêm không ngủ",
+        "Lời hứa cũ",
+        "Vết nứt",
+        "Đường về",
+        "Thử thách đầu tiên",
+        "Bí mật hé mở",
+        "Không lùi bước",
+    ];
     if let Some((_, _, chapter_title, text)) = SPECIAL_CHAPTERS
         .iter()
         .find(|(s, n, _, _)| *s == slug && *n == number)
     {
         return ((*chapter_title).to_string(), (*text).to_string());
     }
-    (
-        format!("Chương {number}: Khởi đầu mới"),
-        chapter_text(title, number),
-    )
+    let idx = usize::try_from(number).unwrap_or(1).saturating_sub(1) % TITLES.len();
+    (TITLES[idx].to_string(), chapter_text(title, number))
+}
+
+fn synopsis(slug: &str, title: &str) -> String {
+    let text = match slug {
+        "thanh-kiem-go-cua-cha" => {
+            "Cố Trường Ca rời thôn với thanh kiếm gỗ cha đẽo, đi tìm đáp án: kiếm đạo là để giết người hay để giữ người?"
+        }
+        "ngai-vang-lan-thu-hai" => {
+            "Vị vua trẻ tỉnh lại trước ngày đăng cơ, quyết không lặp lại những sai lầm đã đưa vương triều đến bờ vực."
+        }
+        "hop-kim-cham-xuong-pho" => {
+            "Thần y trẻ xuống phố mở phòng khám nhỏ, chữa bệnh cho người nghèo và vướng vào những ca bệnh không ai dám nhận."
+        }
+        "ba-tram-nam-sau-loi-hua" => {
+            "Ba trăm năm sau lời hứa dưới gốc đào, người ấy trở về — còn nàng vẫn giữ nguyên một chiếc trâm gỗ."
+        }
+        "hop-dong-ca-phe-it-duong" => {
+            "Một bản hợp đồng hôn nhân, hai ly cà phê ít đường, và điều khoản cuối cùng không ai dám đọc to."
+        }
+        "nguoi-tro-ve-sau-muoi-nam" => {
+            "Mười năm xa nhà, người lính trở về thị trấn cũ, nơi mọi thứ đã đổi khác trừ một lời hẹn."
+        }
+        "nhiem-vu-moi-buoi-sang" => {
+            "Mỗi sáng thức dậy là một nhiệm vụ mới: hoàn thành thì được thưởng, thất bại thì mất một ngày tuổi thọ."
+        }
+        "vong-xoay-tren-co-tay" => {
+            "Bị đuổi khỏi tông môn, Lâm Phong phát hiện vòng xoáy trên cổ tay là chìa khóa của một truyền thừa thất truyền."
+        }
+        "quan-nuoc-ben-ben-song" => {
+            "Quán nước nhỏ bên bến sông, nơi mỗi vị khách ghé qua đều để lại một câu chuyện."
+        }
+        "chiec-o-mua-mua" => {
+            "Chiếc ô bị bỏ quên trong cơn mưa đầu mùa đưa hai người xa lạ vào cùng một mái hiên, rồi cùng một đời."
+        }
+        "tieng-go-cua-luc-ba-gio" => {
+            "Ba giờ sáng, tiếng gõ cửa vang lên đều đặn bảy đêm liền. Đêm thứ tám, cô quyết định mở cửa."
+        }
+        "ban-do-ve-tay-cua-ong" => {
+            "Tấm bản đồ vẽ tay của ông nội dẫn hai anh em qua những con đường không có trên bất kỳ bản đồ nào."
+        }
+        _ => return format!("Truyện mẫu bịa cho bản demo 0.9: {title}."),
+    };
+    text.to_string()
 }
 
 pub async fn seed_demo() -> anyhow::Result<()> {
@@ -348,10 +401,86 @@ pub async fn seed_demo() -> anyhow::Result<()> {
         .await?;
 
     let total_chapters = seed_stories(pool, author_id).await?;
+    seed_reader_shelf(pool).await?;
     println!(
         "seeded demo data: {} stories, {total_chapters} chapters, 3 users (docgia/tacgia/quantri)",
         STORIES.len()
     );
+    Ok(())
+}
+
+/// The demo reader already reads five stories, follows three, rated and
+/// commented, so the bookshelf, story and admin screens show real rows.
+async fn seed_reader_shelf(pool: &sqlx::PgPool) -> anyhow::Result<()> {
+    let shelf: &[(&str, i32, bool)] = &[
+        ("vong-xoay-tren-co-tay", 12, true),
+        ("thanh-kiem-go-cua-cha", 7, true),
+        ("hop-dong-ca-phe-it-duong", 5, true),
+        ("tieng-go-cua-luc-ba-gio", 3, false),
+        ("ban-do-ve-tay-cua-ong", 2, false),
+    ];
+    for (slug, chapter, following) in shelf {
+        sqlx::query(
+            "insert into library.entries (user_id, story_id, in_reading, following, updated_at) \
+             select u.id, s.id, true, $3, now() - ($2 || ' hours')::interval \
+             from identity.users u, catalog.stories s \
+             where u.handle = 'docgia' and s.slug = $1",
+        )
+        .bind(slug)
+        .bind(chapter)
+        .bind(following)
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "insert into library.progress (user_id, story_id, chapter_number, updated_at) \
+             select u.id, s.id, $2, now() - ($2 || ' hours')::interval \
+             from identity.users u, catalog.stories s \
+             where u.handle = 'docgia' and s.slug = $1",
+        )
+        .bind(slug)
+        .bind(chapter)
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "insert into library.read_chapters (user_id, story_id, chapter_number) \
+             select u.id, s.id, g from identity.users u, catalog.stories s, \
+             generate_series(1, $2) g where u.handle = 'docgia' and s.slug = $1",
+        )
+        .bind(slug)
+        .bind(chapter)
+        .execute(pool)
+        .await?;
+        sqlx::query(
+            "insert into community.ratings (user_id, story_id, score) \
+             select u.id, s.id, 5 from identity.users u, catalog.stories s \
+             where u.handle = 'docgia' and s.slug = $1",
+        )
+        .bind(slug)
+        .execute(pool)
+        .await?;
+    }
+    for (slug, body) in [
+        (
+            "vong-xoay-tren-co-tay",
+            "Đoạn vòng xoáy thứ hai đỉnh thật sự!",
+        ),
+        ("thanh-kiem-go-cua-cha", "Kiếm gỗ mà giữ được người, hay."),
+        (
+            "hop-dong-ca-phe-it-duong",
+            "Điều khoản cuối cùng làm mình tò mò quá.",
+        ),
+    ] {
+        sqlx::query(
+            "insert into community.comments (id, story_id, user_id, body) \
+             select $3, s.id, u.id, $2 from identity.users u, catalog.stories s \
+             where u.handle = 'docgia' and s.slug = $1",
+        )
+        .bind(slug)
+        .bind(body)
+        .bind(Uuid::now_v7())
+        .execute(pool)
+        .await?;
+    }
     Ok(())
 }
 
@@ -384,7 +513,7 @@ async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i3
         .bind(slug)
         .bind(author_id)
         .bind(title)
-        .bind(format!("[{genre}] Truyện mẫu bịa cho bản demo 0.9: {title}."))
+        .bind(synopsis(slug, title))
         .bind(cover_id)
         .bind(chapters)
         .bind(i64::from(*chapters) * 120)

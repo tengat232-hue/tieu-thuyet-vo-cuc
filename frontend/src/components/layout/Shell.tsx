@@ -59,7 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
-    const els = document.querySelectorAll(".vc .reveal, .vc .card, .vc .rrow, .vc .urow, .vc .chrow, .vc .kpi");
+    const selector = ".vc .reveal, .vc .card, .vc .rrow, .vc .urow, .vc .chrow, .vc .kpi";
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -70,11 +70,22 @@ export function Shell({ children }: { children: ReactNode }) {
         }),
       { threshold: 0.1 },
     );
-    els.forEach((el, i) => {
-      (el as HTMLElement).style.transitionDelay = `${(i % 8) * 0.07}s`;
-      io.observe(el);
-    });
-    return () => io.disconnect();
+    let seen = 0;
+    const watch = (root: ParentNode) =>
+      root.querySelectorAll(selector).forEach((el) => {
+        if (el.classList.contains("in")) return;
+        (el as HTMLElement).style.transitionDelay = `${(seen++ % 8) * 0.07}s`;
+        io.observe(el);
+      });
+    watch(document);
+    // Cards rendered after a client fetch (genres, search, rankings) must
+    // be observed too, or they stay at opacity 0 forever.
+    const mo = new MutationObserver(() => watch(document));
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
   }, [pathname]);
 
   return (

@@ -50,7 +50,7 @@ export function Orbit({ stories }: { stories: DemoStory[] }) {
         const depth = (y + 1.6) / 2.2;
         // Keep the centre clear: a cover crossing the middle (logo, title,
         // button) shrinks and fades out completely before it gets there.
-        const centre = Math.min(1, Math.abs(x) / 0.3);
+        const centre = Math.min(1, Math.abs(x) / 0.45);
         const clear = centre * centre * (3 - 2 * centre);
         const hovered = state.current.hover === i && clear > 0.5;
         const sc =
