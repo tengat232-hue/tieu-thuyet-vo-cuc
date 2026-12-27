@@ -1,1 +1,5 @@
-//! One folder per part, created by the contract modules (PL-01 ground).
+//! One folder per part (LB-01).
+
+pub mod bookmarks;
+pub mod progress;
+pub mod shelf;

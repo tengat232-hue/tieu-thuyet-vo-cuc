@@ -20,7 +20,7 @@ const STORY = {
   synopsis: "Tóm tắt",
   author: { userId: "01940000-0000-7000-8000-000000000002", penName: "Tác giả" },
   progress: "ongoing",
-  publishedChapterCount: 0,
+  publishedChapterCount: 0, reads: 0, ratingAverage: null, ratingCount: 0,
   wordCount: 0,
   lastChapterAt: "2026-12-22T00:00:00Z",
   chapters: [],

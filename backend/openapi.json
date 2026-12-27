@@ -5,6 +5,1186 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/admin/announcement": {
+      "put": {
+        "tags": [],
+        "operationId": "put_announcement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutAnnouncementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Announcement set"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_announcement",
+        "responses": {
+          "204": {
+            "description": "Announcement taken down"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "tags": [],
+        "operationId": "list_audit",
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "Actor id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "Action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "description": "Target",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "From time",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "To time",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/demo/comments/{id}/hide": {
+      "post": {
+        "tags": [],
+        "operationId": "admin_hide_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Comment hidden or restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/demo/overview": {
+      "get": {
+        "tags": [],
+        "operationId": "admin_overview",
+        "responses": {
+          "200": {
+            "description": "Admin numbers and hide lists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverviewDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/demo/stories/{id}/hide": {
+      "post": {
+        "tags": [],
+        "operationId": "admin_hide_story",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Story hidden or restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HiddenDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/flags": {
+      "get": {
+        "tags": [],
+        "operationId": "list_flags",
+        "responses": {
+          "200": {
+            "description": "Every flag",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlagDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/flags/{key}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_flag",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Flag key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutFlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Flag changed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "tags": [],
+        "operationId": "list_settings",
+        "responses": {
+          "200": {
+            "description": "Every setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettingDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings/{key}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_setting",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Setting key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutSettingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Setting changed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": [],
+        "operationId": "list_users",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Declared, not built",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Declared, not built",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/roles": {
+      "put": {
+        "tags": [],
+        "operationId": "put_roles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutRolesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/announcement": {
+      "get": {
+        "tags": [],
+        "operationId": "get_announcement",
+        "responses": {
+          "200": {
+            "description": "The active announcement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No announcement is active"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/csrf": {
+      "get": {
+        "tags": [],
+        "operationId": "csrf",
+        "responses": {
+          "204": {
+            "description": "Sets the CSRF cookie"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [],
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Logged in; session cookie set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login/2fa": {
+      "post": {
+        "tags": [],
+        "operationId": "login_2fa",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login2faRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [],
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Session deleted; cookies cleared"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset": {
+      "post": {
+        "tags": [],
+        "operationId": "password_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password-reset/confirm": {
+      "post": {
+        "tags": [],
+        "operationId": "password_reset_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reauth": {
+      "post": {
+        "tags": [],
+        "operationId": "reauth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [],
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Account created and logged in"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "tags": [],
+        "operationId": "verify_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built (left out in 0.9)"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify-email/resend": {
+      "post": {
+        "tags": [],
+        "operationId": "resend_verify_email",
+        "responses": {
+          "204": {
+            "description": "Declared, not built (left out in 0.9)"
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/stories": {
+      "get": {
+        "tags": [],
+        "operationId": "catalog_stories",
+        "responses": {
+          "200": {
+            "description": "Visible stories, paginated, optional genre slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/covers/{id}": {
+      "get": {
+        "tags": [],
+        "summary": "Serve a cover: uploaded bytes from the object store, or the generated\nSVG the demo seed stored. Fixed type, nosniff, sandboxed.",
+        "operationId": "get_cover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cover image"
+          },
+          "404": {
+            "description": "No cover"
+          }
+        }
+      }
+    },
+    "/api/v1/genres": {
+      "get": {
+        "tags": [],
+        "operationId": "list_genres",
+        "responses": {
+          "200": {
+            "description": "Genres with visible story counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenreListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [],
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "My account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Declared, not built"
+          }
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "patch_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchMeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "My account, changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa/disable": {
+      "post": {
+        "tags": [],
+        "operationId": "mfa_disable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaDisableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa/enable": {
+      "post": {
+        "tags": [],
+        "operationId": "mfa_enable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaEnableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Declared, not built",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaEnableResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/2fa/setup": {
+      "post": {
+        "tags": [],
+        "operationId": "mfa_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Declared, not built",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MfaSetupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/bookmarks": {
+      "get": {
+        "tags": [],
+        "operationId": "list_bookmarks",
+        "responses": {
+          "200": {
+            "description": "My bookmarks, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_bookmark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Bookmark saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/bookmarks/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_bookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Bookmark id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bookmark removed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/library": {
+      "get": {
+        "tags": [],
+        "operationId": "get_library",
+        "parameters": [
+          {
+            "name": "shelf",
+            "in": "query",
+            "description": "reading | favorite | following | history",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "My bookshelf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/library/recent": {
+      "get": {
+        "tags": [],
+        "operationId": "get_recent",
+        "responses": {
+          "200": {
+            "description": "The 5 most recently read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/library/{storyId}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_library",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutLibraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Shelf flags saved"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_library",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed from the shelf; history stays"
+          }
+        }
+      }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "tags": [],
+        "operationId": "change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/me/progress/{storyId}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_progress",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Progress saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/story-state/{storyId}": {
+      "get": {
+        "tags": [],
+        "operationId": "story_state",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Everything personal on a story page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media": {
+      "post": {
+        "tags": [],
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "description": "What the picture is for",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Content-SHA256",
+            "in": "header",
+            "description": "SHA-256 of the bytes, hex",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Upload accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/media/{id}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "State of the picture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rankings": {
+      "get": {
+        "tags": [],
+        "operationId": "rankings",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "description": "day | week | all",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stories by simple read count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reads": {
       "post": {
         "tags": [],
@@ -36,6 +1216,24 @@
           },
           "422": {
             "description": "Malformed beacon"
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [],
+        "operationId": "search",
+        "responses": {
+          "200": {
+            "description": "Search title and author, accents optional",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPageDto"
+                }
+              }
+            }
           }
         }
       }
@@ -138,10 +1336,803 @@
           }
         }
       }
+    },
+    "/api/v1/stories/{slug}/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "list_comments",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chapter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible comments, one reply level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_comment",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/community": {
+      "get": {
+        "tags": [],
+        "operationId": "get_community",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rating, followers, reads, comments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/rating": {
+      "put": {
+        "tags": [],
+        "operationId": "put_rating",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated community numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{storyId}/follow": {
+      "put": {
+        "tags": [],
+        "operationId": "follow",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Following the story"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "unfollow",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No longer following"
+          }
+        }
+      }
+    },
+    "/api/v1/story-numbers": {
+      "get": {
+        "tags": [],
+        "summary": "Reads/rating for every visible story, one source for Home, story page,\nrelated, genres and search cards. Lives here, not in catalog, because\nthe numbers are stats/community tables (archtest M0-33).",
+        "operationId": "story_numbers",
+        "responses": {
+          "200": {
+            "description": "Reads and rating per visible story",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryNumberListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/chapters/{id}": {
+      "patch": {
+        "tags": [],
+        "operationId": "update_chapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Draft saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not mine, missing, or already published"
+          }
+        }
+      }
+    },
+    "/api/v1/studio/chapters/{id}/publish": {
+      "post": {
+        "tags": [],
+        "summary": "Publish a draft: number, counters and the `chapter_published` event in\none transaction, so the existing M0-18 handler revalidates and warms\nthe story/chapter pages.",
+        "operationId": "publish_chapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chapter published",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not mine, missing, or already published"
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories": {
+      "get": {
+        "tags": [],
+        "operationId": "my_stories",
+        "responses": {
+          "200": {
+            "description": "My stories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_story",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Story created (approved in 0.9; review left out)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}": {
+      "patch": {
+        "tags": [],
+        "operationId": "update_story",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Own story updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not mine or missing"
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/chapters": {
+      "get": {
+        "tags": [],
+        "operationId": "my_chapters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chapters of my story, drafts included",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_chapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Draft chapter saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/cover": {
+      "post": {
+        "tags": [],
+        "summary": "Raw image bytes as the body; type is decided by magic bytes, never by\nthe file name or the declared content type.",
+        "operationId": "upload_cover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Cover stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not mine or missing"
+          },
+          "422": {
+            "description": "Not a JPEG/PNG/WebP or over 5 MB"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdminCommentDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyTitle",
+          "author",
+          "body",
+          "hidden",
+          "createdAt"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storyTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminOverviewDto": {
+        "type": "object",
+        "required": [
+          "users",
+          "stories",
+          "chapters",
+          "reads",
+          "comments",
+          "storyList",
+          "commentList"
+        ],
+        "properties": {
+          "chapters": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "commentList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminCommentDto"
+            }
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stories": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "storyList": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminStoryDto"
+            }
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "author",
+          "hidden"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminUserDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "handle",
+          "displayName",
+          "verified",
+          "status",
+          "roles",
+          "mfaEnabled",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "suspendedUntil": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdminUserItemDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "handle",
+          "displayName",
+          "status",
+          "roles"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminUserPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AnnouncementDto": {
+        "type": "object",
+        "required": [
+          "text",
+          "endsAt"
+        ],
+        "properties": {
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AuditActorDto": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "AuditItemDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "targetType",
+          "targetId"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorDto"
+          },
+          "after": {},
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {},
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetType": {
+            "type": "string"
+          }
+        }
+      },
+      "AuditPageDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AuthorDto": {
         "type": "object",
         "required": [
@@ -174,6 +2165,179 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "BookmarkDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyId",
+          "slug",
+          "title",
+          "chapterId",
+          "chapterNumber",
+          "note",
+          "createdAt"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "BookmarkListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookmarkDto"
+            }
+          }
+        }
+      },
+      "CatalogPageDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogStoryDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CatalogStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "synopsis",
+          "author",
+          "progress",
+          "publishedChapterCount"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastChapterAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "progress": {
+            "type": "string"
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "synopsis": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "current",
+          "next"
+        ],
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "next": {
+            "type": "string"
           }
         }
       },
@@ -243,6 +2407,20 @@
           }
         }
       },
+      "ChapterInput": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "ChapterItemDto": {
         "type": "object",
         "required": [
@@ -265,6 +2443,336 @@
           }
         }
       },
+      "CommentDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "body",
+          "createdAt",
+          "replies"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplyDto"
+            }
+          }
+        }
+      },
+      "CommentListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          }
+        }
+      },
+      "CommunityDto": {
+        "type": "object",
+        "required": [
+          "ratingCount",
+          "followers",
+          "reads",
+          "comments"
+        ],
+        "properties": {
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "followers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "myRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CoverDto": {
+        "type": "object",
+        "required": [
+          "coverUrl"
+        ],
+        "properties": {
+          "coverUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateBookmarkRequest": {
+        "type": "object",
+        "required": [
+          "chapterId"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateCommentRequest": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "DeleteMeRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "FlagDto": {
+        "type": "object",
+        "required": [
+          "key",
+          "enabled",
+          "description",
+          "updatedAt"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "GenreDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "storyCount"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "GenreListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenreDto"
+            }
+          }
+        }
+      },
+      "HiddenDto": {
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HideRequest": {
+        "type": "object",
+        "required": [
+          "hidden"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LibraryItemDto": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "slug",
+          "title",
+          "author",
+          "publishedChapterCount",
+          "visible",
+          "inReading",
+          "isFavorite",
+          "following",
+          "newChapters",
+          "updatedAt"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "newChapters": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Published chapters minus the highest chapter read, never below 0.",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "False when the story is hidden: the shelf says \"không còn khả dụng\"."
+          }
+        }
+      },
+      "LibraryListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryItemDto"
+            }
+          }
+        }
+      },
       "ListedStoryDto": {
         "type": "object",
         "required": [
@@ -279,6 +2787,24 @@
         "properties": {
           "author": {
             "$ref": "#/components/schemas/AuthorDto"
+          },
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string",
@@ -301,6 +2827,495 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "Login2faRequest": {
+        "type": "object",
+        "required": [
+          "mfaTicket",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "mfaTicket": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "captcha": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "mfaRequired"
+        ],
+        "properties": {
+          "mfaRequired": {
+            "type": "boolean"
+          },
+          "mfaTicket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MeDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "handle",
+          "displayName",
+          "bio",
+          "verified",
+          "roles",
+          "capabilities",
+          "mfaEnabled"
+        ],
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MediaDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "variants": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MediaVariantsDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MediaVariantsDto": {
+        "type": "object",
+        "properties": {
+          "dominantColor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "l": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "m": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "og": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MfaDisableRequest": {
+        "type": "object",
+        "required": [
+          "password",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "MfaEnableRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "MfaEnableResponse": {
+        "type": "object",
+        "required": [
+          "recoveryCodes"
+        ],
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MfaSetupRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "MfaSetupResponse": {
+        "type": "object",
+        "required": [
+          "secret",
+          "uri"
+        ],
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordResetConfirmRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordResetRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "captcha"
+        ],
+        "properties": {
+          "captcha": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "PatchMeRequest": {
+        "type": "object",
+        "properties": {
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ProgressDto": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "chapterNumber",
+          "updatedAt"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PutAnnouncementRequest": {
+        "type": "object",
+        "required": [
+          "text",
+          "startsAt",
+          "endsAt"
+        ],
+        "properties": {
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "PutFlagRequest": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "reason"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "PutLibraryRequest": {
+        "type": "object",
+        "properties": {
+          "following": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "inReading": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isFavorite": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "PutProgressRequest": {
+        "type": "object",
+        "required": [
+          "chapterNumber"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PutRolesRequest": {
+        "type": "object",
+        "required": [
+          "roles",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PutSettingRequest": {
+        "type": "object",
+        "required": [
+          "value",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "value": {}
+        }
+      },
+      "RankingDto": {
+        "type": "object",
+        "required": [
+          "period",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingItemDto"
+            }
+          },
+          "period": {
+            "type": "string"
+          }
+        }
+      },
+      "RankingItemDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "author",
+          "reads",
+          "ratingCount"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "RatingRequest": {
+        "type": "object",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -333,6 +3348,90 @@
         },
         "additionalProperties": false
       },
+      "ReauthRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "handle",
+          "captcha",
+          "consent"
+        ],
+        "properties": {
+          "captcha": {
+            "type": "string"
+          },
+          "consent": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "ReplyDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "body",
+          "createdAt"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SettingDto": {
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "default",
+          "updatedAt"
+        ],
+        "properties": {
+          "default": {},
+          "key": {
+            "type": "string"
+          },
+          "max": {},
+          "min": {},
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {}
+        }
+      },
       "StoryDto": {
         "type": "object",
         "required": [
@@ -356,6 +3455,24 @@
             "items": {
               "$ref": "#/components/schemas/ChapterItemDto"
             }
+          },
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string",
@@ -389,6 +3506,26 @@
           }
         }
       },
+      "StoryInput": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "synopsis": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "StoryListDto": {
         "type": "object",
         "required": [
@@ -400,6 +3537,256 @@
             "items": {
               "$ref": "#/components/schemas/ListedStoryDto"
             }
+          }
+        }
+      },
+      "StoryNumberDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "reads",
+          "ratingCount"
+        ],
+        "properties": {
+          "ratingAverage": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "StoryNumberListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoryNumberDto"
+            }
+          }
+        }
+      },
+      "StoryStateDto": {
+        "type": "object",
+        "description": "The one personal call per story page (CN-03 shape; 0.9 sends the read\nchapter numbers as a list instead of the bitmap, and rating/follow-author\nbelong to community, still to come).",
+        "required": [
+          "inReading",
+          "isFavorite",
+          "following",
+          "followingAuthor",
+          "readChapters"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "followingAuthor": {
+            "type": "boolean"
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "myRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readChapters": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "StudioChapterDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyId",
+          "title",
+          "state",
+          "body",
+          "wordCount"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "state": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "StudioChapterListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioChapterDto"
+            }
+          }
+        }
+      },
+      "StudioStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "synopsis",
+          "reviewState",
+          "progress",
+          "publishedChapterCount"
+        ],
+        "properties": {
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genre": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "genreSlug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "progress": {
+            "type": "string"
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reviewState": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "synopsis": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "StudioStoryListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioStoryDto"
+            }
+          }
+        }
+      },
+      "UploadResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "VerifyEmailRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "token": {
+            "type": "string"
           }
         }
       }

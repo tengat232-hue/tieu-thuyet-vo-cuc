@@ -23,7 +23,7 @@ const fetchMock = vi.fn();
 
 function listed(slug: string, title: string, penName: string, publishedChapterCount: number) {
   const id = "0190b5a0-0000-7000-8000-000000000001";
-  return { id, slug, title, author: { userId: id, penName }, progress: "ongoing", publishedChapterCount, lastChapterAt: "2026-12-20T10:00:00Z" };
+  return { id, slug, title, author: { userId: id, penName }, progress: "ongoing", publishedChapterCount, reads: 0, ratingAverage: null, ratingCount: 0, lastChapterAt: "2026-12-20T10:00:00Z" };
 }
 
 function answer(status: number, body: unknown): void {

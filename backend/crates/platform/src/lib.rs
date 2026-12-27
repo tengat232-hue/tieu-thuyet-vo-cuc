@@ -17,6 +17,7 @@ pub mod telemetry;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+pub use cache::cache;
 pub use config::{Config, ConfigError, Mode, Secret};
 pub use db::{Db, MigrateReport, migrate, with_tx};
 pub use events::{emit, emit_with_id};

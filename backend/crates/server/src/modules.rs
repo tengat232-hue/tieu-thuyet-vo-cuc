@@ -28,6 +28,7 @@ pub fn modules() -> Vec<ModuleDef> {
     modules.extend_from_slice(moderation::api::PARTS);
     modules.push(notify::module());
     modules.extend_from_slice(notify::api::PARTS);
+    modules.push(crate::community_demo::module());
     modules.push(console::module());
     modules.extend_from_slice(console::api::PARTS);
     modules

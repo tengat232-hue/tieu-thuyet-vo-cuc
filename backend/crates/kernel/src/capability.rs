@@ -109,6 +109,39 @@ impl Capability {
         }
     }
 
+    /// Only an account with a confirmed address may use it (¹ in DOMAIN section 4).
+    #[must_use]
+    pub const fn needs_verified(self) -> bool {
+        matches!(
+            self,
+            Self::CommentCreate
+                | Self::RatingCreate
+                | Self::ReportCreate
+                | Self::AuthorProfileCreate
+        )
+    }
+
+    /// Only a session with an accepted code may use it: every capability that a reader or
+    /// an author does not have. The list names those without a code, so a new capability
+    /// asks for one until somebody decides otherwise.
+    #[must_use]
+    pub const fn needs_mfa(self) -> bool {
+        !matches!(
+            self,
+            Self::LibraryManage
+                | Self::CommentCreate
+                | Self::RatingCreate
+                | Self::ReportCreate
+                | Self::AuthorProfileCreate
+                | Self::StoryCreate
+                | Self::StoryManageOwn
+                | Self::ChapterManageOwn
+                | Self::MediaUpload
+                | Self::CommentHideOwnStory
+                | Self::CommentReplyAsAuthor
+        )
+    }
+
     const fn bit(self) -> u128 {
         1_u128 << (self as u32)
     }

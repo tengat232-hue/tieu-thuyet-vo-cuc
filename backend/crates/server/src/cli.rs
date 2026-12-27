@@ -239,11 +239,12 @@ pub async fn run(args: &[String]) -> i32 {
         ),
         Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
+        Some("seed-demo") => report(crate::demo_seed::seed_demo().await),
         Some("publish") => report(publish(&args[2..]).await),
         Some("add-story") => report(add_story(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|seed-demo|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
             );
             2
         }

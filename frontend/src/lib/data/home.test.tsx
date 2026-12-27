@@ -18,7 +18,7 @@ const STORY = {
   title: "Kiếm Đạo",
   author: { userId: "0190b5a0-0000-7000-8000-000000000002", penName: "Mộng Sinh" },
   progress: "ongoing",
-  publishedChapterCount: 12,
+  publishedChapterCount: 12, reads: 0, ratingAverage: null, ratingCount: 0,
   lastChapterAt: "2026-12-20T10:00:00Z",
 };
 const NOTICE = "Danh sách truyện tạm thời chưa tải được. Vui lòng thử lại sau ít phút.";

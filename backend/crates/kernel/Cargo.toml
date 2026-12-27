@@ -18,6 +18,7 @@ unicode-normalization.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+unicode-normalization.workspace = true
 proptest.workspace = true
 sqlx.workspace = true
 uuid.workspace = true

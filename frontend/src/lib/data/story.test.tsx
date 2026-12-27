@@ -28,7 +28,7 @@ const STORY = {
   synopsis: `S${HOSTILE}`,
   author: { userId: "u", penName: `P${HOSTILE}` },
   progress: "ongoing",
-  publishedChapterCount: 2,
+  publishedChapterCount: 2, reads: 0, ratingAverage: null, ratingCount: 0,
   wordCount: 10,
   lastChapterAt: "2026-12-20T10:00:00Z",
   chapters: [

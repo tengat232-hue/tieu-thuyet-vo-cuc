@@ -1,6 +1,6 @@
 //! `GET /stories` (M0-35) and `GET /stories/{slug}` (M0-08).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -17,6 +17,71 @@ use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress, db_err, new
 
 /// How many stories `GET /stories` gives. The reader cannot ask for another number.
 const NEWEST: u32 = 20;
+
+/// Genre and cover for one story. Kept out of the catalog facade so its
+/// shape stays as M0-08/M0-35 made it. Reads/rating are not catalog's to
+/// read (stats/community schemas; archtest M0-33): the server crate's
+/// `/story-numbers` serves those, and every screen merges the same rows.
+/// `cover_url` is only an uploaded cover: the seed's generated SVG leaves
+/// it null so the frontend draws its cover art.
+#[derive(Default)]
+struct Extras {
+    genre: Option<String>,
+    genre_slug: Option<String>,
+    cover_url: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+struct ExtrasRow {
+    id: Uuid,
+    genre: Option<String>,
+    genre_slug: Option<String>,
+    cover_media_id: Option<Uuid>,
+}
+
+async fn extras(
+    conn: &mut sqlx::PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Extras>, AppError> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows: Vec<ExtrasRow> = sqlx::query_as(
+        "select s.id, s.cover_media_id, \
+         (select g.name from catalog.story_genres sg \
+          join catalog.genres g on g.slug = sg.genre_slug where sg.story_id = s.id \
+          order by g.sort_order, g.name limit 1) as genre, \
+         (select sg.genre_slug from catalog.story_genres sg \
+          join catalog.genres g on g.slug = sg.genre_slug where sg.story_id = s.id \
+          order by g.sort_order, g.name limit 1) as genre_slug \
+         from catalog.stories s where s.id = any($1)",
+    )
+    .bind(ids)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let cover_url = match r.cover_media_id {
+            Some(media)
+                if media::api::is_uploaded_cover(conn, kernel::MediaId::from_uuid(media))
+                    .await? =>
+            {
+                Some(format!("/api/v1/covers/{media}"))
+            }
+            _ => None,
+        };
+        out.insert(
+            r.id,
+            Extras {
+                genre: r.genre,
+                genre_slug: r.genre_slug,
+                cover_url,
+            },
+        );
+    }
+    Ok(out)
+}
 
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -58,10 +123,16 @@ pub struct StoryDto {
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
     pub chapters: Vec<ChapterItemDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre_slug: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover_url: Option<String>,
 }
 
-impl From<PublicStory> for StoryDto {
-    fn from(s: PublicStory) -> Self {
+impl StoryDto {
+    fn new(s: PublicStory, e: Extras) -> Self {
         Self {
             id: s.id.as_uuid(),
             slug: s.slug,
@@ -81,6 +152,9 @@ impl From<PublicStory> for StoryDto {
                     published_at: c.published_at,
                 })
                 .collect(),
+            genre: e.genre,
+            genre_slug: e.genre_slug,
+            cover_url: e.cover_url,
         }
     }
 }
@@ -97,10 +171,16 @@ pub struct ListedStoryDto {
     pub published_chapter_count: u32,
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre_slug: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover_url: Option<String>,
 }
 
-impl From<ListedStory> for ListedStoryDto {
-    fn from(s: ListedStory) -> Self {
+impl ListedStoryDto {
+    fn new(s: ListedStory, e: Extras) -> Self {
         Self {
             id: s.id.as_uuid(),
             slug: s.slug,
@@ -109,6 +189,9 @@ impl From<ListedStory> for ListedStoryDto {
             progress: s.progress,
             published_chapter_count: s.published_chapter_count,
             last_chapter_at: s.last_chapter_at,
+            genre: e.genre,
+            genre_slug: e.genre_slug,
+            cover_url: e.cover_url,
         }
     }
 }
@@ -138,11 +221,21 @@ pub async fn list_stories(
 ) -> Response {
     let listed = async {
         let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
-        newest_stories(&mut conn, NEWEST).await
+        let stories = newest_stories(&mut conn, NEWEST).await?;
+        let ids: Vec<Uuid> = stories.iter().map(|s| s.id.as_uuid()).collect();
+        let mut by_id = extras(&mut conn, &ids).await?;
+        Ok::<_, AppError>(
+            stories
+                .into_iter()
+                .map(|s| {
+                    let e = by_id.remove(&s.id.as_uuid()).unwrap_or_default();
+                    ListedStoryDto::new(s, e)
+                })
+                .collect::<Vec<_>>(),
+        )
     };
     match listed.await {
-        Ok(stories) => {
-            let items = stories.into_iter().map(ListedStoryDto::from).collect();
+        Ok(items) => {
             let cache = "public, s-maxage=60, stale-while-revalidate=300";
             (
                 [(header::CACHE_CONTROL, cache)],
@@ -180,9 +273,21 @@ pub async fn get_story(
             return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
         }
     };
-    match crate::api::public_story_by_slug(&mut conn, &slug).await {
+    let found = async {
+        let story = crate::api::public_story_by_slug(&mut conn, &slug).await?;
+        match story {
+            Some(story) => {
+                let mut by_id = extras(&mut conn, &[story.id.as_uuid()]).await?;
+                let e = by_id.remove(&story.id.as_uuid()).unwrap_or_default();
+                Ok::<_, AppError>(Some(StoryDto::new(story, e)))
+            }
+            None => Ok(None),
+        }
+    }
+    .await;
+    match found {
         Ok(Some(story)) => {
-            let mut response = Json(StoryDto::from(story)).into_response();
+            let mut response = Json(story).into_response();
             response.headers_mut().insert(
                 header::CACHE_CONTROL,
                 HeaderValue::from_static("public, s-maxage=60, stale-while-revalidate=300"),
