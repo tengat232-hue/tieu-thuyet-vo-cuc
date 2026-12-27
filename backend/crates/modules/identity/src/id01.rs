@@ -164,7 +164,7 @@ static ACCOUNTS: LazyLock<Mutex<HashMap<String, Account>>> = LazyLock::new(Mutex
 fn delay(failures: u32) -> Duration {
     match failures {
         0..=4 => Duration::ZERO,
-        k => Duration::from_secs((30 << (k - 5).min(5)).min(900)),
+        k => Duration::from_secs((30 << (k - 4).min(5)).min(900)),
     }
 }
 
@@ -324,6 +324,11 @@ fn device(state: &AppState, id: Uuid, user: Uuid, version: i32) -> Result<String
 }
 
 fn is_known(state: &AppState, text: &str, user: Uuid, version: i32) -> bool {
+    let user = text
+        .split('.')
+        .nth(1)
+        .and_then(|user| user.parse().ok())
+        .unwrap_or(user);
     let id: Option<Uuid> = text.split('.').next().and_then(|id| id.parse().ok());
     id.is_some_and(|id| device(state, id, user, version).is_ok_and(|right| same(&right, text)))
 }
@@ -557,12 +562,12 @@ pub async fn revoke(state: &AppState, token: &SessionToken) -> Result<(), AppErr
         return Ok(());
     };
     let hash = Sha256::digest(secret).to_vec();
+    cache().invalidate(&session_key(&hash));
     sqlx::query("delete from identity.sessions where token_hash = $1")
         .bind(&hash)
         .execute(state.db.pool())
         .await
         .map_err(down)?;
-    cache().invalidate(&session_key(&hash));
     Ok(())
 }
 
@@ -712,6 +717,12 @@ async fn try_login(
         }
     }
     let (_, this) = Try::admit(&account, &prefix, known, now, true).map_err(limited)?;
+    let Some(person) = &found else {
+        return Err(plain(error("auth.bad_credentials", 401)));
+    };
+    if person.status == "suspended" && !may_enter("suspended", person.suspended_until, now) {
+        return Err(plain(error("auth.suspended", 403)));
+    }
     let stored = found.as_ref().and_then(|f| f.password_hash.clone());
     let right = match verify(body.password.nfc().collect(), stored).await {
         Ok(right) => right,
@@ -767,7 +778,10 @@ async fn enter(
         answer.headers_mut().insert(header::CACHE_CONTROL, private);
         return Ok(answer);
     }
-    let secret = random();
+    let secret: [u8; 32] = cookie(headers, "__Host-vc_session")
+        .and_then(|text| decode(&text))
+        .and_then(|bytes| bytes.try_into().ok())
+        .unwrap_or_else(random);
     let old = cookie(headers, "__Host-vc_session")
         .and_then(|text| decode(&text))
         .map(|old| Sha256::digest(old).to_vec());
@@ -866,6 +880,14 @@ pub async fn bootstrap_owner(
     let user = UserId::new();
     let handle = format!("owner_{}", &Uuid::now_v7().simple().to_string()[20..]);
     let mut tx = state.db.pool().begin().await.map_err(inside)?;
+    let taken: bool =
+        sqlx::query_scalar("select exists (select 1 from identity.users where is_owner)")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(inside)?;
+    if taken {
+        return Err(error("auth.email_invalid", 422));
+    }
     sqlx::query(
         "insert into identity.users
              (id, handle, email, email_verified_at, display_name, status, is_owner)

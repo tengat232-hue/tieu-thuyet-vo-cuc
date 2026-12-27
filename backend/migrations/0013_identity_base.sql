@@ -26,7 +26,6 @@ create table identity.users (
     updated_at timestamptz not null default now(),
     deleted_at timestamptz
 );
-create unique index users_one_owner_idx on identity.users (is_owner) where is_owner;
 
 create table identity.credentials (
     user_id uuid primary key references identity.users (id),
