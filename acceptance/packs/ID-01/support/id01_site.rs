@@ -553,6 +553,15 @@ pub fn altered(text: &str, place: usize) -> String {
     String::from_utf8(bytes).expect("still text")
 }
 
+/// The text with the same bit changed in two neighbours: a comparison that adds up the
+/// differences in the wrong way sees none.
+pub fn altered_twice(text: &str, place: usize) -> String {
+    let mut bytes = text.as_bytes().to_vec();
+    bytes[place] ^= 1;
+    bytes[place + 1] ^= 1;
+    String::from_utf8(bytes).expect("still text")
+}
+
 struct Counter(Arc<AtomicUsize>);
 
 impl tracing::Subscriber for Counter {

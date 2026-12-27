@@ -125,7 +125,7 @@ mod login {
     use identity::api::testing;
     use kernel::Timestamp;
     use serde_json::{Value, json};
-    use site::{CSRF, LOGGED_IN, altered};
+    use site::{CSRF, LOGGED_IN, altered, altered_twice};
 
     use super::*;
 
@@ -361,6 +361,10 @@ mod login {
             let other = altered(ticket, place);
             assert_eq!(user(&other, browser.address), None, "character {place}");
         }
+        for place in 0..ticket.len() - 1 {
+            let other = altered_twice(ticket, place);
+            assert_eq!(user(&other, browser.address), None, "from {place} on");
+        }
         for other in ["", ".", "A", &format!("{ticket}A"), &ticket[1..]] {
             assert_eq!(user(other, browser.address), None, "{other:?}");
         }
@@ -472,7 +476,7 @@ mod login {
 }
 
 mod sessions {
-    use identity::api::{SessionToken, testing};
+    use identity::api::{SessionToken, actor_from_session, testing};
     use serde_json::json;
     use sha2::{Digest, Sha256};
     use site::{Statements, base64url, token_bytes};
@@ -618,6 +622,16 @@ mod sessions {
         assert!(Browser::new().is_guest(&site).await);
         assert_eq!(statements.taken(), 0, "queries for a guest");
         drop(statements);
+
+        // The facade for the other crates sees the same person as the session layer.
+        let token = SessionToken(browser.cookie(SESSION).to_owned());
+        let actor = actor_from_session(&site.state, &token).await.unwrap();
+        assert_eq!(actor.and_then(|a| a.user_id()), Some(binh.id));
+        for other in ["", "x", &base64url(&[9; 32])] {
+            let token = SessionToken(other.to_owned());
+            let actor = actor_from_session(&site.state, &token).await.unwrap();
+            assert!(actor.is_none(), "{other:?}");
+        }
 
         // `except` keeps one session, and only that one.
         let keep = Browser::new().with(SESSION, &site.session(binh.id, false).await);

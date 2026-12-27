@@ -33,7 +33,7 @@ mod throttle {
     use std::net::IpAddr;
 
     use identity::api::testing;
-    use site::altered;
+    use site::{altered, altered_twice};
 
     use super::*;
 
@@ -266,6 +266,10 @@ mod throttle {
         for place in 0..known.len() {
             let what = format!("character {place} of the cookie");
             refused(Some(altered(&known, place)), PASSWORD, what).await;
+        }
+        for place in 0..known.len() - 1 {
+            let what = format!("characters {place} and the next one");
+            refused(Some(altered_twice(&known, place)), PASSWORD, what).await;
         }
 
         // A ticket is no device, and a device is no ticket.
