@@ -1,0 +1,6 @@
+[
+  {"route": "GET /stories", "access": "public", "rate": "read"},
+  {"route": "GET /stories/{slug}", "access": "public", "rate": "read"},
+  {"route": "GET /stories/{slug}/chapters/{number}", "access": "public", "rate": "read"},
+  {"route": "POST /reads", "access": "public", "rate": "beacon"}
+]

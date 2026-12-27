@@ -1,0 +1,14 @@
+# User unit of the deploy user, on the server.
+[Unit]
+Description=Send the encrypted backups of Tieu Thuyet Vo Cuc to Telegram (M0-37)
+
+[Service]
+Type=oneshot
+ExecStart=%h/vocuc/bin/vocuc-telegram
+NoNewPrivileges=yes
+Nice=10
+UMask=0077
+# A program that crashes must not write its memory, with the token of the bot, to the disk.
+LimitCORE=0
+# The program has its own limits; this is for a connection that is endlessly slow.
+TimeoutStartSec=2h

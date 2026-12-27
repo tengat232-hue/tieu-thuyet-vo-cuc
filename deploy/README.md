@@ -17,6 +17,7 @@ How to run the site on a server. All commands are for copying. `<…>` is a valu
 | see who can reach the database | [Networks](#networks) |
 | bring back an old state of the database | [Restore a dump](#restore-a-dump) |
 | have encrypted backups on a second machine, or restore from them, also to a certain minute | [`backup/README.md`](backup/README.md) |
+| have the encrypted backup sent to Telegram every day | [Send to Telegram](backup/README.md#send-to-telegram) |
 
 ## First installation
 

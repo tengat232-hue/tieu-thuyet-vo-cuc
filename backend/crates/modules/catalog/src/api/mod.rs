@@ -379,6 +379,9 @@ pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
     paths
 }
 
+/// One definition per part; the contract modules create the parts.
+pub const PARTS: &[ModuleDef] = &[];
+
 #[must_use]
 pub const fn module() -> ModuleDef {
     ModuleDef {

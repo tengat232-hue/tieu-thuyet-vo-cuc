@@ -84,13 +84,13 @@ Order matters: first commit, then invalidate. For "all sessions of a user" the k
 
 ## 4. One effect per event, one answer per request
 
-**Events.** `platform::events::once(conn, handler, event_id) -> bool` inserts into `platform.handled_events` in the handler's transaction; `false` means "already done". ALGORITHMS-MATH Theorem 4 then holds **as long as the row outlives every possible repeat**. Jobs are deleted 7 days after they end, so rows are kept for 30 days.
+**Events.** `platform::once::once(conn, handler, event_id) -> bool` inserts into `platform.handled_events` in the handler's transaction; `false` means "already done". ALGORITHMS-MATH Theorem 4 then holds **as long as the row outlives every possible repeat**. Jobs are deleted 7 days after they end, so rows are kept for 30 days.
 
 **Requests.** `Idempotency-Key`: the row (user, key, hash of the body) is inserted first in the use case's transaction, and the answer is written into it before the commit.
 - A second identical request waits at the unique index until the first commits, then returns the stored answer.
 - The same key with another body: `422 request.idempotency_mismatch`.
 - If the first transaction rolls back, its row disappears and the second request runs normally.
-- Only answers below 500 are stored. Rows live for 24 h.
+- Only a success is stored; an error rolls back and frees the key. Rows live for 24 h.
 
 **Tests:** `once::repeat_has_no_effect`, `idempotency::concurrent_twins_one_effect`, `idempotency::other_body_422`, `idempotency::rollback_frees_the_key`.
 

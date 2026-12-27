@@ -84,6 +84,8 @@ mod tests {
 MOVED = INLINE.replace('assert_eq!(two(), 2, "a long message (with a bracket) so that rustfmt wraps");',
                        'assert_eq!(\n            two(),\n            2,\n'
                        '            "a long message (with a bracket) so that rustfmt wraps",\n        );')
+ASSERT = "        assert_eq!(two(), 2);\n"
+LISTED = "#[test]\nfn t() {\n" + ASSERT * 2 + "        assert_eq!(two(), 3);\n}\n"
 SCRIPTS = {"build": "next build", "lint": "eslint .", "test": "vitest run"}
 
 
@@ -92,7 +94,7 @@ def package(**scripts) -> str:
 
 
 MAIN = {
-    "acceptance/packs/M0-32/pack.json": pack("M0-32"),
+    "acceptance/packs/M0-32/pack.json": pack("M0-32", changed_test_lines={"backend/crates/a/src/listed.rs": [ASSERT.strip()]}),
     "acceptance/packs/M0-32/acceptance_m0_32.rs": "// exam 32\n",
     "acceptance/packs/M0-33/pack.json": pack("M0-33"),
     "acceptance/packs/M0-33/acceptance_m0_33.rs": "// exam 33\n",
@@ -103,6 +105,8 @@ MAIN = {
     "backend/crates/a/Cargo.toml": CARGO,
     "backend/crates/a/src/lib.rs": LIB,
     "backend/crates/a/src/two.rs": INLINE,
+    "backend/crates/a/src/listed.rs": LISTED,
+    "backend/crates/a/src/unlisted.rs": LISTED,
     "backend/crates/a/src/plain.rs": "pub fn p() {\n    debug_assert!(true);\n}\n",
     "backend/crates/a/tests/old.rs": "#[test]\nfn t() {}\n",
     "backend/testdata": ("link", "../testdata"),
@@ -178,6 +182,16 @@ case("4 moved without the assertion", {A + "src/two.rs": None, A + "src/two/mod.
      re.sub(r"assert_eq!.*\n", "\n", INLINE)}, "assert_eq!(two(),2")
 case("4 moved together with its tests, wrapped again", {A + "src/two.rs": None, A + "src/two/mod.rs": MOVED}, None)
 case("4 deleted source file without tests", {A + "src/plain.rs": None}, None)
+
+# 4b. inline tests of a file that stays: only the lines that the pack lists
+GONE = "removes a test line: assert_eq!(two(), "
+case("4b a listed line changes", {A + "src/listed.rs": LISTED.replace(ASSERT, "", 1)}, None)
+case("4b the listed line a second time", {A + "src/listed.rs": LISTED.replace(ASSERT, "")}, GONE + "2)")
+case("4b another line of the same file", {A + "src/listed.rs": LISTED.replace("3)", "4)")}, GONE + "3)")
+case("4b the same line of another file", {A + "src/unlisted.rs": LISTED.replace(ASSERT, "", 1)}, GONE + "2)")
+case("4b another module", {A + "src/listed.rs": LISTED.replace(ASSERT, "", 1),
+     "backend/crates/a/tests/acceptance_m0_32.rs": None, "backend/crates/a/tests/acceptance_m0_33.rs": "// exam 33\n"},
+     GONE + "2)", "module/m0-33-x")
 
 # 5. files that change what the checks do
 for path in (".cargo/config.toml", "backend/.cargo/config.toml", "backend/rust-toolchain", A + "clippy.toml", A + ".clippy.toml",

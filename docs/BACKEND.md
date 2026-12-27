@@ -69,11 +69,11 @@ Middleware order in `server` (outermost first):
 | 1 | request ID | accept `X-Request-ID` from nginx or generate; attach to tracing span |
 | 2 | tracing | structured log per request (method, route template, status, latency, actor id) — never bodies, cookies or tokens |
 | 3 | timeout | 10 s default, 30 s uploads |
-| 4 | body limit | per route (API.md §1) |
+| 4 | body limit | per route (PL-02, `BODY_CLASSES`) |
 | 5 | real client IP | from `X-Real-IP` set by nginx (nginx restores it from `CF-Connecting-IP` behind Cloudflare); the API trusts it only from the nginx address |
-| 6 | session | read `__Host-vc_session`, look up (30 s in-process cache), build `Actor`; expired/revoked → guest; suspended/banned → guest + flag |
+| 6 | session | read `__Host-vc_session`, look up (30 s in-process cache), build `Actor`; expired/revoked → guest; suspended/banned → guest + flag. Layers 6 to 8 cover `/api/v1` only. Answers to logged-in requests get `private, no-store` |
 | 7 | CSRF | unsafe methods: header token = cookie token, `Origin` in the allowlist |
-| 8 | rate limit | class per route (API.md §1), keyed by IP and/or account |
+| 8 | rate limit | class from method and path (`rate_class`, PL-02), keyed by IP and account; the web container has no `read` limit per IP |
 | 9 | router | module routes; extractors `RequireSession`, `RequireVerified`, `RequireCap<C>`, `RequireRecentMfa` |
 
 Errors anywhere become the standard envelope with the request ID; `platform::http::error_response` is the only function that builds it. It also logs an internal error once, at `ERROR`, with the request ID and the chain of causes: always the `Display` form, because `Debug` prints refused rows. Panics are caught, logged the same way and returned as `500 internal.error` (M0-06a).
