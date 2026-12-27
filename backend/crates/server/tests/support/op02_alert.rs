@@ -394,7 +394,10 @@ async fn telegram_does_not_answer() {
     assert!(!slow.is_finished(), "Telegram gets more than a moment");
     slow.await.unwrap().expect("a silent Telegram is no error");
     let took = round.elapsed();
-    assert!(took < Duration::from_secs(15), "one after the other: {took:?}");
+    assert!(
+        took < Duration::from_secs(15),
+        "one after the other: {took:?}"
+    );
 
     site.phone.rule(&[]);
     site.wait(60);
