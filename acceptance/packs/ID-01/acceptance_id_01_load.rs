@@ -10,6 +10,8 @@
 //! Needs `VOCUC_TEST_DATABASE_URL` (via `platform::testing::TestDb`).
 #![allow(clippy::pedantic)]
 
+#[path = "support/id01_app.rs"]
+mod app;
 #[path = "support/id01_site.rs"]
 mod site;
 #[path = "support/id01_wire.rs"]
