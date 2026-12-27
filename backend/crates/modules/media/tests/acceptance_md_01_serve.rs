@@ -250,7 +250,7 @@ mod serve {
             }
             site.work().await;
             let files = site.shelf.files_of(&sha(&file)).await;
-            assert_eq!(files, [original.clone()], "{step}: only the original");
+            assert_eq!(files, [original.as_str()], "{step}: only the original");
         }
         assert_eq!(site.get(&url(&other, "l")).await.status, 200);
 
