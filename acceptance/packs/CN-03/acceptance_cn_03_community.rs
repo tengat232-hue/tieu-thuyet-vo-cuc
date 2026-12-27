@@ -599,6 +599,7 @@ mod event_types {
 
     #[test]
     fn golden_files() {
+        assert!(support::repo_root().join("backend/contracts/events").is_dir());
         golden::<events::CommentCreatedV1>(
             "community.comment_created.v1",
             &json!({"commentId": COMMENT, "storyId": STORY, "chapterId": CHAPTER,

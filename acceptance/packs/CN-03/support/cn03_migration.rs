@@ -351,7 +351,8 @@ async fn on_seeded_database() {
     // The program of before goes on counting.
     let mut app = db.connect("vocuc_app").await;
     let count = format!(
-        "insert into stats.story_stats_daily (story_id, day, reads) values ('{first}', '2027-01-15', 1)
+        "insert into stats.story_stats_daily (story_id, day, reads)
+             values ('{first}', '2027-01-15', 1)
          on conflict (story_id, day) do update
          set reads = stats.story_stats_daily.reads + excluded.reads"
     );
@@ -401,8 +402,9 @@ async fn columns_and_indexes() {
         }
         // Who wrote, who reported, who claims: not for the role that only reads numbers.
         if ["community", "notify", "moderation"].contains(&table.split('.').next().unwrap()) {
-            let sql =
-                format!("select has_any_column_privilege('vocuc_readonly', '{table}', 'select')::text");
+            let sql = format!(
+                "select has_any_column_privilege('vocuc_readonly', '{table}', 'select')::text"
+            );
             if texts(&mut conn, &sql).await != ["false"] {
                 problems.push(format!("{table}: vocuc_readonly may read it"));
             }
@@ -454,7 +456,7 @@ async fn right_rows_are_kept_and_wrong_ones_refused() {
             rule.table
         );
         for name in texts(&mut conn, &sql).await {
-            let sql = insert(rule, &[(&name, "null")]);
+            let sql = insert(rule, &[(name.as_str(), "null")]);
             let e = sqlx::raw_sql(&sql).execute(&mut conn).await;
             let e = e.expect_err("null must be refused");
             let code = e.as_database_error().and_then(|d| d.code());
