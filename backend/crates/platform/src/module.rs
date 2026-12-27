@@ -229,6 +229,7 @@ pub fn not_built(part: &'static str) -> AppError {
         status: 501,
         fields: None,
         source: Some(anyhow::anyhow!("{part} is declared but not built yet")),
+        details: None,
     }
 }
 

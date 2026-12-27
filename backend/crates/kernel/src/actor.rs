@@ -50,6 +50,7 @@ impl Actor {
                 status: 401,
                 fields: None,
                 source: None,
+                details: None,
             }),
             Self::User { .. } if self.can(cap) => Ok(()),
             Self::User { .. } => Err(AppError::forbidden("auth.forbidden")),
