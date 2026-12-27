@@ -44,10 +44,12 @@ if ! command -v dockerd-rootless-setuptool.sh > /dev/null; then
   sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release) stable" \
     | sudo tee /etc/apt/sources.list.d/docker-ci.list > /dev/null
-  # Only the programs of this one package. Installing it would update the engine of the machine and restart it, and
-  # everything that runs there would stop: also the database of the tests that come after this one.
-  sudo apt-get update -qq; extras="$(mktemp -d)"
-  (cd "$extras"; apt-get download -qq docker-ce-rootless-extras > /dev/null; dpkg -x docker-ce-rootless-extras_*.deb .; sudo install -m 755 usr/bin/* /usr/bin/)
+  # This also updates the engine of the machine. It must not restart: everything that runs there would stop, the build
+  # above and the database of the tests that come after this one. Programs started later are the new ones.
+  [ ! -e /usr/sbin/policy-rc.d ] || fail "this machine has a policy-rc.d of its own"
+  printf '#!/bin/sh\nexit 101\n' | sudo install -m 755 /dev/stdin /usr/sbin/policy-rc.d
+  sudo apt-get update -qq; sudo -E apt-get install -y -qq docker-ce-rootless-extras > /dev/null || installed=no
+  sudo rm /usr/sbin/policy-rc.d; [ "${installed:-yes}" = yes ] || fail "docker-ce-rootless-extras"
 fi
 sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
 sudo sed -i '/^XDG_/d' /etc/environment
