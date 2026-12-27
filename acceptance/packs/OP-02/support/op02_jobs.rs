@@ -36,7 +36,11 @@ fn breaks_a_rule(ctx: JobContext, _payload: Value) -> Run {
 }
 
 fn gives_up(_ctx: JobContext, _payload: Value) -> Run {
-    Box::pin(async { Err(JobError::Permanent(anyhow::anyhow!("het-cach").context("bo-cuoc"))) })
+    Box::pin(async {
+        Err(JobError::Permanent(
+            anyhow::anyhow!("het-cach").context("bo-cuoc"),
+        ))
+    })
 }
 
 fn panics(_ctx: JobContext, _payload: Value) -> Run {
@@ -111,12 +115,7 @@ fn options(concurrency: usize) -> WorkerOptions {
 /// Runs a worker until `done`, and waits for its end, so every line is written.
 async fn work_until(db: &Db, what: &str, done: impl AsyncFnMut() -> bool) {
     let stop = CancellationToken::new();
-    let worker = tokio::spawn(run_worker(
-        db.clone(),
-        handlers(),
-        options(1),
-        stop.clone(),
-    ));
+    let worker = tokio::spawn(run_worker(db.clone(), handlers(), options(1), stop.clone()));
     until(what, done).await;
     stop.cancel();
     worker.await.unwrap();
@@ -279,7 +278,12 @@ async fn a_job_that_lives_on_is_no_error() {
     let found = about(&lines, again);
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].0, "WARN");
-    assert!(found[0].1["error"].as_str().unwrap().contains("lan-nay-hong"));
+    assert!(
+        found[0].1["error"]
+            .as_str()
+            .unwrap()
+            .contains("lan-nay-hong")
+    );
     assert!(lines.json().iter().all(|line| line["level"] != "ERROR"));
 }
 
