@@ -9,7 +9,7 @@ use crate::config::{Config, Secret};
 use crate::db::Db;
 use crate::module::Registry;
 use crate::ports::{
-    Alerter, Captcha, CdnPurger, LogAlerter, LogCdnPurger, LogMailer, Mailer,
+    Alerter, Captcha, CdnPurger, LocalStore, LogAlerter, LogCdnPurger, LogMailer, Mailer,
     NextJsRevalidator, NoKeyCaptcha, NoopRevalidator, ObjectStore, PageRevalidator, SmtpMailer,
     TelegramAlerter, TurnstileCaptcha, UnavailableAlerter, UnavailableMailer,
     UnavailableObjectStore,
@@ -78,7 +78,7 @@ impl Ports {
             mailer: mailer(config),
             alerter,
             captcha,
-            store: Arc::new(UnavailableObjectStore),
+            store: store(config),
             cdn: Arc::new(LogCdnPurger),
         }
     }
@@ -99,6 +99,20 @@ fn mailer(config: &Config) -> Arc<dyn Mailer> {
                 "VOCUC_SMTP_URL or VOCUC_MAIL_FROM is wrong; no mail"
             );
             Arc::new(UnavailableMailer)
+        }
+    }
+}
+
+/// The same for the file store.
+fn store(config: &Config) -> Arc<dyn ObjectStore> {
+    let Some(root) = &config.media_dir else {
+        return Arc::new(UnavailableObjectStore);
+    };
+    match LocalStore::open(root.clone()) {
+        Ok(store) => Arc::new(store),
+        Err(error) => {
+            tracing::error!(?error, "VOCUC_MEDIA_DIR cannot be used; no file store");
+            Arc::new(UnavailableObjectStore)
         }
     }
 }
@@ -141,6 +155,10 @@ mod tests {
         }
     }
 
+    fn key() -> ObjectKey {
+        ObjectKey::parse(&format!("orig/{}", "0".repeat(64))).unwrap()
+    }
+
     #[tokio::test]
     async fn default_ports_do_nothing_but_refuse_captcha() {
         let ports = Ports::default();
@@ -158,7 +176,7 @@ mod tests {
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
         assert_eq!(ports.captcha.verify("t", ip).await, Ok(false));
         assert!(matches!(
-            ports.store.get(&ObjectKey::from("x")).await,
+            ports.store.get(&key()).await,
             Err(PortError::Unavailable(_))
         ));
         assert_eq!(ports.page_revalidator.revalidate(&[]).await, Ok(0));
@@ -194,7 +212,7 @@ mod tests {
                 ("VOCUC_TELEGRAM_TOKEN", "123:token"),
                 ("VOCUC_TELEGRAM_CHAT", "-10042"),
                 ("VOCUC_TURNSTILE_SECRET", "secret"),
-                ("VOCUC_MEDIA_DIR", "/var/lib/vocuc/media"),
+                ("VOCUC_MEDIA_DIR", "/nonexistent/vocuc/media"),
             ],
         ));
         assert!(matches!(
@@ -214,7 +232,7 @@ mod tests {
         );
         assert_eq!(ports.captcha.verify("", ip).await, Ok(false));
         assert!(matches!(
-            ports.store.put(&ObjectKey::from("x"), Bytes::from_static(b"x")).await,
+            ports.store.put(&key(), Bytes::from_static(b"x")).await,
             Err(PortError::Unavailable(_))
         ));
         // No CDN setting exists yet, so the purge stays a log line.

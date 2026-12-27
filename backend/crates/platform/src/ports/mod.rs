@@ -17,7 +17,7 @@ pub use captcha::{Captcha, NoKeyCaptcha, TurnstileCaptcha, UnavailableCaptcha};
 pub use cdn::{CdnPurger, LogCdnPurger};
 pub use mailer::{LogMailer, Mail, Mailer, SmtpMailer, UnavailableMailer};
 pub use revalidator::{NextJsRevalidator, NoopRevalidator, PageRevalidator, PortError, WarmReport};
-pub use store::{ObjectKey, ObjectStore, UnavailableObjectStore};
+pub use store::{LocalStore, ObjectKey, ObjectStore, UnavailableObjectStore};
 
 #[cfg(feature = "testing")]
 pub use alerter::FakeAlerter;
@@ -48,6 +48,10 @@ mod tests {
     use super::*;
     use bytes::Bytes;
     use std::net::IpAddr;
+
+    fn key(start: &str, end: &str) -> ObjectKey {
+        ObjectKey::parse(&format!("{start}/{}{end}", "ab01".repeat(16))).unwrap()
+    }
 
     fn mail() -> Mail {
         Mail {
@@ -97,7 +101,7 @@ mod tests {
             Err(PortError::Unavailable(_))
         ));
         let store = UnavailableObjectStore;
-        let key = ObjectKey::from("covers/x.jpg");
+        let key = key("orig", "");
         assert!(matches!(
             store.put(&key, Bytes::from_static(b"jpg")).await,
             Err(PortError::Unavailable(_))
@@ -156,8 +160,8 @@ mod tests {
         assert_eq!(cdn.purged.lock().unwrap().as_slice(), &[urls]);
 
         let store = FakeObjectStore::default();
-        let cover = ObjectKey::new("covers/x.jpg");
-        let avatar = ObjectKey::from("avatars/y.png".to_owned());
+        let cover = key("orig", "");
+        let avatar = key("v", "/m.webp");
         assert_eq!(store.get(&cover).await.unwrap(), None);
         store.put(&cover, Bytes::from_static(b"jpg")).await.unwrap();
         store
@@ -168,12 +172,13 @@ mod tests {
             store.get(&cover).await.unwrap(),
             Some(Bytes::from_static(b"jpg"))
         );
-        assert_eq!(store.list("covers/").await.unwrap(), vec![cover.clone()]);
+        assert_eq!(store.list("orig/").await.unwrap(), vec![cover.clone()]);
         assert_eq!(store.list("").await.unwrap().len(), 2);
         assert_eq!(store.list("nothing/").await.unwrap(), Vec::new());
         store.delete(&cover).await.unwrap();
         assert_eq!(store.get(&cover).await.unwrap(), None);
-        assert_eq!(cover.as_str(), "covers/x.jpg");
-        assert_eq!(cover.to_string(), "covers/x.jpg");
+        let text = format!("orig/{}", "ab01".repeat(16));
+        assert_eq!(cover.as_str(), text);
+        assert_eq!(cover.to_string(), text);
     }
 }

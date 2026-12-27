@@ -4,12 +4,16 @@
 #[path = "support/pl03.rs"]
 mod support;
 
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use platform::Secret;
 use platform::ports::{
-    Alert, Alerter, Captcha, Mail, Mailer, PortError, SmtpMailer, TelegramAlerter,
-    TurnstileCaptcha,
+    Alert, Alerter, Captcha, LocalStore, Mail, Mailer, ObjectKey, ObjectStore, PortError,
+    SmtpMailer, TelegramAlerter, TurnstileCaptcha,
 };
 
 use support::{Logs, MailServer, Script, WebServer, http, own_address};
@@ -195,4 +199,67 @@ fn port_errors_say_what_happened() {
     let error = PortError::Invalid("not a key");
     assert_eq!(error.to_string(), "invalid input: not a key");
     assert_eq!(PortError::StorageFull.to_string(), "storage full");
+}
+
+struct Folder(PathBuf);
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn folder(name: &str) -> Folder {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let path = path.join(format!("own-{name}-{:016x}", support::random(u64::MAX)));
+    fs::create_dir_all(&path).expect("a new folder");
+    Folder(path)
+}
+
+#[test]
+fn a_store_does_not_make_its_own_root() {
+    let folder = folder("root");
+    let missing = folder.0.join("not-mounted");
+    let opened = LocalStore::open(missing.clone());
+    assert!(matches!(opened, Err(PortError::Unavailable(_))));
+    assert!(!missing.exists());
+}
+
+/// Files in the wrong place and folders that this program may not read.
+#[tokio::test]
+async fn list_leaves_out_what_get_would_not_find() {
+    let folder = folder("list");
+    let root = &folder.0;
+    let store = LocalStore::open(root.clone()).expect("the store opens");
+    let store = store.with_min_free(0);
+    let hash = |start: &str| format!("{start:0<64}");
+    let good = [
+        format!("orig/{}", hash("abcd")),
+        format!("v/{}/m.webp", hash("abcd")),
+    ];
+    for name in &good {
+        let key = ObjectKey::parse(name).expect("a key");
+        let put = store.put(&key, Bytes::from_static(b"x")).await;
+        assert_eq!(put, Ok(()));
+    }
+    let (names, views) = (root.join("orig/ab/cd"), root.join("v/ab/cd"));
+    fs::write(names.join(hash("1234")), "wrong folder").expect("written");
+    fs::create_dir(views.join(hash("1234"))).expect("a folder");
+    fs::write(views.join(hash("1234")).join("m.webp"), "wrong").expect("written");
+    fs::write(root.join("orig/00"), "no folder").expect("written");
+    // Nobody may open the first one; the second one shows its names only.
+    for (name, mode) in [("11", 0o000), ("22", 0o444)] {
+        let closed = root.join("orig/ab").join(name);
+        fs::create_dir(&closed).expect("a folder");
+        fs::write(closed.join(hash(&format!("ab{name}"))), "closed").expect("written");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).expect("closed");
+    }
+    let listed = store.list("").await;
+    for name in ["11", "22"] {
+        let closed = root.join("orig/ab").join(name);
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).expect("open");
+    }
+    let listed = listed.expect("a list");
+    let listed: Vec<&str> = listed.iter().map(ObjectKey::as_str).collect();
+    assert_eq!(listed, good);
 }
