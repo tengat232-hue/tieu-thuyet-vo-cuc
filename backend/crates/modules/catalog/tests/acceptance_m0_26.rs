@@ -1305,7 +1305,12 @@ mod migration {
             .await
             .unwrap();
             // Exactly the tables of M0; from migration 0015 on, exactly those of CN-02.
-            let mut expected = vec!["author_profiles", "chapter_revisions", "chapters", "stories"];
+            let mut expected = vec![
+                "author_profiles",
+                "chapter_revisions",
+                "chapters",
+                "stories",
+            ];
             if first.applied.contains(&15) {
                 expected.extend([
                     "chapter_drafts",
