@@ -1,17 +1,11 @@
 name: release
 
-# Manual only (owner decision 2026-12-20, ADR-046 amendment): merges to main are NOT built or
-# deployed. To release: Actions -> release -> Run workflow, on main. It builds the api and web images for
-# arm64 (production) and amd64 (the test site), scans them, and only then sets the tags `sha-<commit>` and
-# `main`. With a version it also creates the git tag and the GitHub release.
-# Nothing is deployed: on the server, the deploy user runs `systemctl --user start vocuc-deploy.service`.
+# Manual only, demo 0.9 (owner decision 2026-12-27): run only from release-0.9, with no CI-green
+# check on this branch. It builds the api and web images for arm64 and amd64, scans them, and only
+# then sets the tags `sha-<commit>` and `demo-0.9`. It never sets the tag `main` and creates no
+# GitHub release. Nothing is deployed by this workflow.
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to publish as a GitHub release, for example v0.1.0 (empty: images only)"
-        type: string
-        default: ""
 
 permissions: {}
 
@@ -25,30 +19,14 @@ env:
 
 jobs:
   gate:
-    name: only a main commit that passed CI
+    name: only a release-0.9 commit
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      actions: read
+    permissions: {}
     steps:
-      - name: check the branch and its CI result
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: check the branch
         run: |
-          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::release only from main, not $GITHUB_REF"; exit 1; }
-          result="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
-            --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion // "none"')"
-          [ "$result" = success ] || { echo "::error::CI on $GITHUB_SHA is '${result:-still running}', not 'success'"; exit 1; }
-      - name: check the version
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          [ -n "$VERSION" ] || exit 0
-          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the version must look like v0.1.0"; exit 1; }
-          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$VERSION" >/dev/null; then
-            echo "::error::the tag $VERSION exists already; a released version is never replaced"; exit 1
-          fi
+          [ "$GITHUB_REF" = refs/heads/release-0.9 ] || { echo "::error::release only from release-0.9, not $GITHUB_REF"; exit 1; }
 
   build:
     name: build and scan ${{ matrix.image }} (${{ matrix.arch }})
@@ -162,13 +140,12 @@ jobs:
           if-no-files-found: error
 
   finish:
-    name: set the tag main, create the GitHub release
+    name: set the tag demo-0.9
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       actions: read
-      contents: write
       packages: write
     steps:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -176,33 +153,12 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Last, and only when both images are attested: the deploy agent pulls this tag.
-      - name: point main to this release
+      # Last, and only when both images are attested.
+      - name: point demo-0.9 to this release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "image-*" --dir images
           for i in api web; do
-            docker buildx imagetools create -t "$REGISTRY/vocuc-$i:main" "$(cat "images/image-$i/image-$i")"
+            docker buildx imagetools create -t "$REGISTRY/vocuc-$i:demo-0.9" "$(cat "images/image-$i/image-$i")"
           done
-      - name: create the GitHub release
-        if: inputs.version != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          {
-            echo "## Images"
-            echo
-            echo '```'
-            cat images/image-api/image-api images/image-web/image-web
-            echo '```'
-            echo
-            echo "Each digest holds arm64 and amd64. To check where an image was built:"
-            echo
-            echo '```'
-            echo "gh attestation verify oci://<image> --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/release.yml"
-            echo '```'
-          } > notes.md
-          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" \
-            --notes-file notes.md --generate-notes
