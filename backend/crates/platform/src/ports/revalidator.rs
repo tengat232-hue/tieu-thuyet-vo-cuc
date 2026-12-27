@@ -20,6 +20,18 @@ pub struct WarmReport {
 pub enum PortError {
     Unavailable(String),
     Rejected(u16),
+    /// The input can never be accepted; the text says what is wrong, not the value.
+    Invalid(&'static str),
+    /// The disk has no space left, or too little to go on writing.
+    StorageFull,
+}
+
+impl PortError {
+    /// Can the same call succeed later? A job repeats it then.
+    #[must_use]
+    pub fn is_repeatable(&self) -> bool {
+        matches!(self, Self::Unavailable(_) | Self::StorageFull)
+    }
 }
 
 impl fmt::Display for PortError {
@@ -27,6 +39,8 @@ impl fmt::Display for PortError {
         match self {
             Self::Unavailable(message) => write!(f, "revalidator unavailable: {message}"),
             Self::Rejected(status) => write!(f, "revalidator rejected request: HTTP {status}"),
+            Self::Invalid(what) => write!(f, "invalid input: {what}"),
+            Self::StorageFull => f.write_str("storage full"),
         }
     }
 }

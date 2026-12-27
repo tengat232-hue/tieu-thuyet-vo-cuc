@@ -24,6 +24,7 @@ fn unprocessable(code: &'static str) -> AppError {
         status: 422,
         fields: None,
         source: None,
+        details: None,
     }
 }
 

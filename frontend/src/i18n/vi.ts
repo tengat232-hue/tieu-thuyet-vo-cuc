@@ -50,9 +50,7 @@ export const codesOutsideRegistry: readonly string[] = [
   "request.idempotency_key_invalid",
   "request.precondition_required",
   "request.version_conflict",
-  "auth.required",
-  "auth.forbidden",
   "auth.verify_email",
-  "auth.mfa_required",
   "auth.csrf",
+  "media.storage_full",
 ];
