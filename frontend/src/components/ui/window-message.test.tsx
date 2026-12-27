@@ -177,6 +177,21 @@ describe("window: the page behind", () => {
   });
 });
 
+describe("window: nothing had the focus", () => {
+  it("opens and closes", () => {
+    const active = vi.spyOn(document, "activeElement", "get").mockReturnValue(null);
+    try {
+      const { rerender } = render(<Two first second={false} />);
+      rerender(<Two first={false} second={false} />);
+      closeEvents();
+      expect(windowOf("Một").hasAttribute("open")).toBe(false);
+      expect(overflow()).toBe("");
+    } finally {
+      active.mockRestore();
+    }
+  });
+});
+
 describe("window: who closes it", () => {
   it("pointer down inside and up on the backdrop keeps it open", () => {
     const onClose = vi.fn();
@@ -239,6 +254,9 @@ describe("window: who closes it", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialog.hasAttribute("open")).toBe(true);
     expect(overflow()).toBe("hidden");
+    closedByBrowser(dialog);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(dialog.hasAttribute("open")).toBe(true);
   });
 
   it("the `cancel` of a file field inside is not the Escape of the window", () => {
@@ -352,5 +370,17 @@ describe("message", () => {
     expect(screen.getByRole("status").textContent).toContain("Hai");
     wait(1);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("without a Toaster nobody takes the message", () => {
+    const { unmount } = render(<Toaster />);
+    unmount();
+    const text = vi.fn(() => "Không ai nghe");
+    showToast({
+      get text() {
+        return text();
+      },
+    });
+    expect(text).not.toHaveBeenCalled();
   });
 });

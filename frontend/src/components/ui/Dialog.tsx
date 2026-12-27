@@ -11,7 +11,7 @@ export type DialogProps = {
 };
 
 let locks = 0;
-let overflowBefore = "";
+let overflowBefore: string;
 
 /** Holds the page behind still until every caller has given its lock back. Call the result once. */
 function lockPage(): () => void {
@@ -31,12 +31,8 @@ function lockPage(): () => void {
  * The browser's `<dialog>`: focus stays inside and returns to the opener,
  * Escape closes, the page behind does not scroll. The title is the name.
  */
-export function Dialog({ open, onClose, title, children, closeOnBackdrop = true }: DialogProps) {
-  return (
-    <Window open={open} onClose={onClose} title={title} closeOnBackdrop={closeOnBackdrop} className="ui-dialog">
-      {children}
-    </Window>
-  );
+export function Dialog(props: DialogProps) {
+  return <Window {...props} className="ui-dialog" />;
 }
 
 export function Window({
