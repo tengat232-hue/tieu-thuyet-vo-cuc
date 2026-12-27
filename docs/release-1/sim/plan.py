@@ -2,7 +2,8 @@
 """Checks the Release 1 plan against itself: python3 docs/release-1/sim/plan.py
 
 - every dependency exists and there is no circle;
-- two modules that may be built at the same time never own the same file;
+- two modules that may be built at the same time never own the same file; a line marked
+  "(only …)" in a File scope is a visit of the named lines, not ownership;
 - IC-5 checks every module except MD-02, which may move to a later release;
 - number of rounds for k coders, if every module took the same time.
 """
@@ -41,7 +42,9 @@ for i in mods:
 owned = []
 for i in sorted(mods):
     text = (ROOT / f"work/specs/{i}.md").read_text(encoding="utf-8").split("\n## File scope", 1)[1].split("\n## ", 1)[0]
-    owned += [(p, i) for p in re.findall(r"^- `([^`]+)`", text, re.M) if p not in SHARED]
+    for line in re.findall(r"^- (`.+)$", text, re.M):
+        if "(only " not in line:
+            owned += [(p, i) for p in re.findall(r"`([^`]+)`", line.split(" (")[0]) if p not in SHARED]
 for n, (p, i) in enumerate(owned):
     for q, j in owned[n + 1:]:
         if i == j or i in anc[j] or j in anc[i]:
