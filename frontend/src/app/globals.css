@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/tokens.css";
+@import "../styles/demo.css";
 
 @theme {
   --color-paper: #f3efe6;
@@ -8,9 +9,9 @@
   --color-gold: #b98a2e;
   --color-gold-deep: #8a6d1f;
   --color-navy: #0b2230;
-  --font-display: "Instrument Serif", "Noto Serif", Georgia, serif;
-  --font-ui: "Be Vietnam Pro", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-display: var(--font-instrument), var(--font-noto-serif), Georgia, serif;
+  --font-ui: var(--font-be-vietnam), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {

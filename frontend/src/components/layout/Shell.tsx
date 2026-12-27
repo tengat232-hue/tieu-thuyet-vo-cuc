@@ -1,0 +1,126 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+const NAV = [
+  { href: "/", label: "Trang chủ", icon: "⌂" },
+  { href: "/the-loai", label: "Thể loại", icon: "✦" },
+  { href: "/tu-sach", label: "Tủ sách", icon: "▤" },
+  { href: "/studio", label: "Studio", icon: "✎" },
+  { href: "/quan-tri", label: "Quản trị", icon: "◉" },
+] as const;
+
+function isOn(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+/**
+ * Common frame of every 0.9 screen (FE-02): header, menu, footer, bottom nav,
+ * scroll progress, grain and the intro curtain from the prototypes.
+ */
+export function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname() ?? "/";
+  const [gone, setGone] = useState(false);
+  const progressRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setGone(true), 900);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const h = document.documentElement.scrollHeight - innerHeight;
+        if (progressRef.current) {
+          progressRef.current.style.width = `${h > 0 ? (scrollY / h) * 100 : 0}%`;
+        }
+        ticking = false;
+      });
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => removeEventListener("scroll", onScroll);
+  }, [pathname]);
+
+  useEffect(() => {
+    const els = document.querySelectorAll(".vc .reveal, .vc .card, .vc .rrow, .vc .urow, .vc .chrow, .vc .kpi");
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        }),
+      { threshold: 0.1 },
+    );
+    els.forEach((el, i) => {
+      (el as HTMLElement).style.transitionDelay = `${(i % 8) * 0.07}s`;
+      io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [pathname]);
+
+  return (
+    <div className="vc">
+      <div className="progress" ref={progressRef} aria-hidden="true" />
+      <div className="grain" aria-hidden="true" />
+      <div className={`curtain${gone ? " gone" : ""}`} aria-hidden="true">
+        <div className="c-in">
+          <Image src="/logo.png" alt="" width={110} height={110} priority />
+          <div className="c-logo">Tiểu Thuyết Vô Cực</div>
+          <div className="c-line" />
+          <div className="c-sub">THƯ VIỆN TRUYỆN · 2026</div>
+        </div>
+      </div>
+      <header className="site">
+        <div className="wrap hbar">
+          <Link className="logo" href="/" aria-label="Tiểu Thuyết Vô Cực — trang chủ">
+            <Image src="/logo.png" alt="Logo Tiểu Thuyết Vô Cực" width={46} height={46} priority />
+            <b>
+              Tiểu Thuyết <span>Vô Cực</span>
+            </b>
+          </Link>
+          <nav className="main" aria-label="Menu chính">
+            {NAV.slice(1).map((n) => (
+              <Link key={n.href} href={n.href} className={isOn(pathname, n.href) ? "on" : undefined}>
+                {n.label}
+              </Link>
+            ))}
+            <Link className="cta" href="/truyen/vong-xoay-tren-co-tay">
+              Đọc ngay <i aria-hidden="true">↗</i>
+            </Link>
+          </nav>
+        </div>
+      </header>
+      {children}
+      <footer className="site">
+        <div className="wrap">
+          <span>© 2026 Tiểu Thuyết Vô Cực — Đọc truyện miễn phí, mọi lúc mọi nơi.</span>
+          <nav aria-label="Menu cuối trang">
+            {NAV.map((n) => (
+              <Link key={n.href} href={n.href}>
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </footer>
+      <nav className="bottomnav" aria-label="Menu điện thoại">
+        {NAV.map((n) => (
+          <Link key={n.href} href={n.href} className={isOn(pathname, n.href) ? "on" : undefined}>
+            <span className="bn-ic" aria-hidden="true">{n.icon}</span>
+            {n.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}

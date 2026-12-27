@@ -1,57 +1,123 @@
+import Link from "next/link";
+import { Orbit } from "../components/demo/Orbit";
+import { DemoMark, StoryCard } from "../components/domain/StoryCard";
+import { demoBySlug, demoStories, type DemoStory } from "../demo/data";
 import { getNewestStories } from "../lib/data/home";
 
-/** Until UI-01 (Release 1) brings the real home page: the brand and the newest stories. */
-export default async function Home() {
-  const stories = await getNewestStories();
-  return (
-    <main className="mx-auto max-w-3xl px-6 pt-16 pb-24 sm:pt-24">
-      <header className="flex flex-col items-center text-center">
-        <p className="font-mono text-xs tracking-[0.35em] text-sea uppercase">
-          Thư viện truyện Việt
-        </p>
-        <h1 className="font-display mt-6 text-6xl leading-none text-navy sm:text-7xl">
-          Tiểu Thuyết <em className="text-gold-deep italic">Vô Cực</em>
-        </h1>
-        <div className="mt-8 flex items-center gap-3" aria-hidden>
-          <span className="h-px w-16 bg-gold" />
-          <span className="text-gold">∞</span>
-          <span className="h-px w-16 bg-gold" />
-        </div>
-        <p className="mt-8 max-w-md text-base leading-relaxed text-ink/70">
-          Đọc và đăng truyện tiếng Việt, miễn phí.
-        </p>
-      </header>
+const CHIPS = ["Tất cả", "Tiên hiệp", "Ngôn tình", "Đô thị", "Huyền huyễn", "Kiếm hiệp", "Trọng sinh", "Hệ thống", "Mạt thế"];
 
-      <section className="mt-16 sm:mt-20" aria-labelledby="newest">
-        <h2 id="newest" className="font-display text-3xl text-navy">
-          Truyện mới cập nhật
-        </h2>
-        {stories?.length ? (
-          <ul className="mt-5 divide-y divide-navy/15 border-y border-navy/15">
-            {stories.map(({ id, slug, title, author, publishedChapterCount }) => (
-              // The link covers its whole row, but its name is only the title.
-              <li key={id} className="group relative py-4">
-                <a
-                  href={`/truyen/${slug}`}
-                  className="font-display text-2xl leading-snug wrap-anywhere text-navy decoration-gold decoration-1 underline-offset-4 outline-none group-hover:text-sea group-hover:underline after:absolute after:-inset-x-3 after:inset-y-0 group-hover:after:bg-navy/5 focus-visible:after:outline-2 focus-visible:after:outline-sea"
-                >
-                  {title}
-                </a>
-                <p className="mt-1 flex justify-between gap-6 text-sm">
-                  <span className="min-w-0 wrap-anywhere text-ink/70">{author.penName}</span>{" "}
-                  <span className="shrink-0 text-sea tabular-nums">{`${publishedChapterCount} chương`}</span>
-                </p>
-              </li>
+/**
+ * Home = prototype P "Vòng Vô Cực". Story list comes from the real API
+ * (seeded by step 1); cover art/rating/reads are sample data until the API
+ * carries them, so the page is marked "Dữ liệu mẫu". Without an API the
+ * sample list stands in so the screen can still be shown.
+ */
+export default async function Home() {
+  const apiStories = await getNewestStories();
+  const fromApi = (apiStories ?? [])
+    .map((s) => {
+      const demo = demoBySlug.get(s.slug);
+      return demo
+        ? { story: { ...demo, title: s.title, author: s.author.penName }, chapters: s.publishedChapterCount }
+        : null;
+    })
+    .filter((x): x is { story: DemoStory; chapters: number } => x !== null);
+  const listed = fromApi.length
+    ? fromApi
+    : demoStories.map((story) => ({ story, chapters: story.chapters }));
+  const orbit = listed.slice(0, 8).map((x) => x.story);
+  const trending = listed.slice(0, 8);
+
+  return (
+    <main>
+      <div className="hero">
+        <div className="wrap">
+          <div className="meta-line">
+            <span className="dot" />
+            <span>BẢNG XẾP HẠNG · TUẦN NÀY</span>
+            <span className="rule" />
+            <DemoMark />
+          </div>
+          <h1>
+            Truyện hay<span className="it">tuần này.</span>
+          </h1>
+          <Orbit stories={orbit} />
+        </div>
+      </div>
+      <div className="wrap">
+        <div className="chips" aria-label="Lọc theo thể loại">
+          {CHIPS.map((g, i) => (
+            <Link key={g} className={`chip${i === 0 ? " on" : ""}`} href={i === 0 ? "/" : `/the-loai?the-loai=${encodeURIComponent(g)}`}>
+              {g}
+            </Link>
+          ))}
+        </div>
+
+        <section className="block reveal" aria-labelledby="trending">
+          <div className="shead">
+            <h2 id="trending">
+              Đang <em>thịnh hành</em>
+            </h2>
+            <span className="sub">Được đọc nhiều nhất 24 giờ qua</span>
+            <Link className="more" href="/the-loai">
+              Xem tất cả
+            </Link>
+          </div>
+          <div className="cols">
+            <div className="grid">
+              {trending.map(({ story, chapters }) => (
+                <StoryCard key={story.slug} story={story} chapters={chapters} />
+              ))}
+            </div>
+            <aside className="rank" aria-label="Bảng xếp hạng tuần">
+              <h3>Bảng xếp hạng tuần</h3>
+              {listed.slice(0, 5).map(({ story }, i) => (
+                <Link key={story.slug} className="rrow" href={`/truyen/${story.slug}`}>
+                  <span className="rnum">0{i + 1}</span>
+                  <span>
+                    <b>{story.title}</b>
+                    <span>
+                      {story.author} · {story.reads} lượt đọc
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </aside>
+          </div>
+        </section>
+
+        <section className="block reveal" aria-labelledby="newest">
+          <div className="shead">
+            <h2 id="newest">
+              Mới <em>cập nhật</em>
+            </h2>
+            <span className="sub">Chương mới nhất từ các tác giả</span>
+            <Link className="more" href="/the-loai">
+              Xem tất cả
+            </Link>
+          </div>
+          <div className="upd">
+            {listed.map(({ story, chapters }) => (
+              <Link key={story.slug} className="urow" href={`/truyen/${story.slug}/chuong-${chapters}`}>
+                <b>{story.title}</b>
+                <span>
+                  <span className="ch">Chương {chapters}</span> · {story.updated}
+                </span>
+              </Link>
             ))}
-          </ul>
-        ) : (
-          <p className="mt-5 border-y border-navy/15 py-10 text-center leading-relaxed text-balance text-ink/70">
-            {stories
-              ? "Chưa có truyện nào."
-              : "Danh sách truyện tạm thời chưa tải được. Vui lòng thử lại sau ít phút."}
-          </p>
-        )}
-      </section>
+          </div>
+        </section>
+
+        <div className="banner reveal">
+          <h2>
+            Câu chuyện của bạn xứng đáng <em>được đọc</em>
+          </h2>
+          <p>Đăng truyện miễn phí, tiếp cận hàng nghìn độc giả, thống kê theo thời gian thực.</p>
+          <Link className="btn" href="/studio">
+            Bắt đầu viết ngay
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }

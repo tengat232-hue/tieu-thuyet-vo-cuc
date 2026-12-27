@@ -13,85 +13,85 @@ use uuid::Uuid;
 // (title, slug, genre, chapters, cover colour)
 const STORIES: &[(&str, &str, &str, i32, &str)] = &[
     (
-        "Kiếm Lai Cửu Thiên",
-        "kiem-lai-cuu-thien",
+        "Thanh Kiếm Gỗ Của Cha",
+        "thanh-kiem-go-cua-cha",
         "Tiên hiệp",
         20,
         "#0B5A68",
     ),
     (
-        "Đế Vương Hồi Sinh",
-        "de-vuong-hoi-sinh",
+        "Ngai Vàng Lần Thứ Hai",
+        "ngai-vang-lan-thu-hai",
         "Huyền huyễn",
         18,
         "#7A2E2E",
     ),
     (
-        "Thần Y Xuống Núi",
-        "than-y-xuong-nui",
+        "Hộp Kim Châm Xuống Phố",
+        "hop-kim-cham-xuong-pho",
         "Đô thị",
         15,
         "#2E6B4F",
     ),
     (
-        "Ma Tôn Trọng Sinh",
-        "ma-ton-trong-sinh",
+        "Ba Trăm Năm Sau Lời Hứa",
+        "ba-tram-nam-sau-loi-hua",
         "Tiên hiệp",
         16,
         "#3B2E5A",
     ),
     (
-        "Tổng Tài Bá Đạo",
-        "tong-tai-ba-dao",
+        "Hợp Đồng Cà Phê Ít Đường",
+        "hop-dong-ca-phe-it-duong",
         "Ngôn tình",
         12,
         "#8A4B6B",
     ),
     (
-        "Chiến Thần Vô Song",
-        "chien-than-vo-song",
+        "Người Trở Về Sau Mười Năm",
+        "nguoi-tro-ve-sau-muoi-nam",
         "Quân sự",
         14,
         "#5A4A2E",
     ),
     (
-        "Hệ Thống Vô Địch",
-        "he-thong-vo-dich",
+        "Nhiệm Vụ Mỗi Buổi Sáng",
+        "nhiem-vu-moi-buoi-sang",
         "Hệ thống",
         20,
         "#24507A",
     ),
     (
-        "Vô Cực Kiếm Tôn",
-        "vo-cuc-kiem-ton",
+        "Vòng Xoay Trên Cổ Tay",
+        "vong-xoay-tren-co-tay",
         "Kiếm hiệp",
         17,
         "#0B2230",
     ),
     (
-        "Sông Dài Bến Vắng",
-        "song-dai-ben-vang",
+        "Quán Nước Bên Bến Sông",
+        "quan-nuoc-ben-ben-song",
         "Đời thường",
         8,
         "#6B7A4F",
     ),
     (
-        "Phố Nhỏ Mùa Mưa",
-        "pho-nho-mua-mua",
+        "Chiếc Ô Mùa Mưa",
+        "chiec-o-mua-mua",
         "Ngôn tình",
         10,
         "#4F6B7A",
     ),
     (
-        "Đêm Trên Đỉnh Núi",
-        "dem-tren-dinh-nui",
+        "Tiếng Gõ Cửa Lúc Ba Giờ",
+        "tieng-go-cua-luc-ba-gio",
         "Kinh dị",
         6,
         "#222222",
     ),
     (
-        "Hành Trình Về Đông",
-        "hanh-trinh-ve-dong",
+        "Bản Đồ Vẽ Tay Của Ông",
+        "ban-do-ve-tay-cua-ong",
         "Phiêu lưu",
         5,
         "#A05A2C",
@@ -135,6 +135,37 @@ fn chapter_text(title: &str, number: i32) -> String {
          Họ bước đi khi mặt trời vừa nhô khỏi rặng núi. Phía sau là những gì \
          đã qua, phía trước là điều chưa ai biết trước. Và câu chuyện, như mọi \
          câu chuyện hay, chỉ mới thật sự bắt đầu."
+    )
+}
+
+/// First 3 chapters written out for 4 stories (owner addendum); the frontend
+/// sample data in `frontend/src/demo/data.ts` carries the same text.
+/// (slug, chapter number, title, paragraphs joined by blank lines)
+const SPECIAL_CHAPTERS: &[(&str, i32, &str, &str)] = &[
+    ("vong-xoay-tren-co-tay", 1, "Cánh cổng khép lại", "\nĐêm mưa ấy, Lâm Phong đứng dưới chân núi Thanh Vân, nhìn cánh cổng tông môn khép lại sau lưng. Mười năm tu luyện, đổi lại một câu “phế vật” và thanh kiếm gãy bị ném xuống vực sâu.\nHắn không khóc. Cổ tay trái, nơi vòng xoáy khắc sâu vào da thịt từ ngày sinh ra, bỗng nóng lên như có một sợi chỉ vàng đang chảy trong huyết mạch.\n“Kiếm gãy thì sao?” Hắn nhặt nửa thanh kiếm còn lại, mũi kiếm chỉ xuống đất. “Vòng này chưa khép, ta chưa thua.”"),
+    ("vong-xoay-tren-co-tay", 2, "Nửa thanh kiếm", "\nBa năm ở thôn dưới núi, Lâm Phong mài nửa thanh kiếm mỗi buổi sáng. Người trong thôn chỉ thấy một thanh niên trầm lặng chẻ củi thuê, không ai biết mỗi nhát chẻ đều là một đường kiếm.\nĐêm nọ, vòng xoáy trên cổ tay tự xoay một vòng trọn vẹn. Nửa thanh kiếm ngân lên, chém đứt sợi mưa đang rơi trước mặt thành hai nửa không chạm đất.\nLão thợ rèn đầu thôn nhìn hồi lâu rồi nói: “Kiếm ý của ngươi không nằm ở lưỡi kiếm. Nó nằm ở chỗ ngươi không chịu buông.”"),
+    ("vong-xoay-tren-co-tay", 3, "Đại hội tông môn", "\nTại đại hội tông môn, một thiếu niên áo vải bước lên đài. Không ai nhận ra hắn, cho đến khi vòng xoáy trên cổ tay sáng lên và nửa thanh kiếm gãy ngân lên tiếng kiếm ý đầu tiên.\n“Lâm Phong?” Trưởng lão chủ trì đứng bật dậy. “Ngươi… ngươi đã bị trục xuất!” Thiếu niên mỉm cười, mũi kiếm vẽ một vòng tròn hoàn hảo trong không khí.\n“Ta trở về để khép vòng này.” Kiếm ý thành hình — không phải một đường thẳng, mà là một vòng xoáy nuốt trọn mọi đòn tấn công rồi trả lại gấp đôi. Cả quảng trường lặng đi."),
+    ("hop-kim-cham-xuong-pho", 1, "Xuống núi", "\nDiệp Phàm xuống núi vào một buổi sáng đầy sương, hộp kim châm đeo sau lưng, trong túi chỉ có ba đồng tiền và lời dặn của sư phụ: cứu người trước, hỏi tiền sau.\nXe buýt vào thành phố chật kín người. Một bà cụ ngất ngay cạnh ghế của cậu, cả xe hoảng loạn, chỉ có Diệp Phàm bình tĩnh mở hộp kim, châm ba huyệt trong chưa đầy một phút.\nBà cụ tỉnh lại, nắm tay cậu không buông: “Cháu là bác sĩ à? Bệnh viện nhà bà đang thiếu người như cháu đấy.”"),
+    ("hop-kim-cham-xuong-pho", 2, "Phòng cấp cứu", "\nBệnh viện thành phố không nhận người không bằng cấp, dù bà cụ có nói thế nào. Diệp Phàm đành ngồi ở ghế đá trước cổng, ai đi qua đau ở đâu cậu chỉ cách day huyệt ở đó.\nĐến chiều, một ca cấp cứu bị trả về vì hết giường. Diệp Phàm bước tới, xin mười phút. Mười phút sau bệnh nhân mở mắt, và vị trưởng khoa đứng lặng nhìn hộp kim châm cũ kỹ.\n“Cậu học ở đâu?” Trưởng khoa hỏi. Diệp Phàm gãi đầu: “Trên núi ạ. Sư phụ cháu bảo, y thuật mà không cứu được người thì chỉ là trò múa kim.”"),
+    ("hop-kim-cham-xuong-pho", 3, "Lời dặn của sư phụ", "\nTin đồn về chàng trai châm cứu trước cổng bệnh viện lan khắp khu phố. Người xếp hàng dài hơn mỗi ngày, mà Diệp Phàm vẫn không lấy tiền của người nghèo.\nMột công ty dược tìm đến, đề nghị mua lại “bí quyết” với giá đủ mua cả quả núi. Cậu lắc đầu: “Sư phụ cháu dặn, kim châm cứu người, không cứu túi tiền.”\nTối đó cậu viết thư lên núi, kể hết mọi chuyện. Cuối thư cậu hỏi: “Sư phụ, thành phố này bệnh nhiều hơn núi mình. Cháu ở lại thêm một thời gian, được không?”"),
+    ("hop-dong-ca-phe-it-duong", 1, "Điều khoản thứ bảy", "\nHợp đồng hôn nhân dày mười hai trang. Tô Thanh đọc kỹ từng dòng, rồi dừng ở điều khoản thứ bảy: không được yêu đối phương trong thời hạn một năm.\n“Điều khoản này thừa,” cô nói. Vị tổng tài đối diện ngẩng lên khỏi tập hồ sơ: “Thừa hay không, ký rồi sẽ biết.” Anh ta đẩy ly cà phê về phía cô — ít đường, đúng khẩu vị cô chưa từng nói ra.\nCô ký. Ngoài cửa sổ, mưa bắt đầu rơi trên thành phố, và một năm bắt đầu đếm ngược."),
+    ("hop-dong-ca-phe-it-duong", 2, "Cà phê ít đường", "\nSống chung một mái nhà, Tô Thanh phát hiện người đàn ông lạnh lùng ấy có những thói quen rất nhỏ: xếp dép ngay ngắn, tưới cây lúc sáu giờ, và luôn pha hai ly cà phê.\n“Anh nhớ khẩu vị của tôi từ khi nào?” cô hỏi. Anh ta đáp không nhìn lên: “Từ buổi ký hợp đồng. Tôi nhớ mọi thứ thuộc về… hợp đồng.”\nCô cười, không vạch trần. Nhưng tối đó, cô lén sửa điều khoản thứ bảy trong bản sao của mình thành một dấu hỏi."),
+    ("hop-dong-ca-phe-it-duong", 3, "Một năm đếm ngược", "\nCòn ba mươi ngày nữa là hết hạn hợp đồng. Tô Thanh bắt đầu dọn dần sách của mình vào thùng, chậm đến mức chính cô cũng nhận ra mình đang trì hoãn.\nAnh ta đứng ở cửa thư viện, nhìn thùng sách hồi lâu: “Điều khoản cuối cùng, em đọc chưa?” Cô lắc đầu. Anh ta đưa bản hợp đồng, trang cuối có một dòng viết tay.\n“Hết hạn thì gia hạn vô thời hạn, nếu cả hai cùng muốn.” Ngoài kia mưa lại rơi, và lần này cô pha cà phê — hai ly, ít đường."),
+    ("thanh-kiem-go-cua-cha", 1, "Rời thôn nhỏ", "\nCố Trường Ca rời thôn vào ngày lúa chín, mang theo thanh kiếm gỗ cha đẽo năm cậu mười tuổi và một câu hỏi chưa có lời đáp: kiếm đạo là để giết người hay để giữ người?\nMẹ gói cho cậu nắm cơm và chiếc khăn thêu hoa sen. “Đi đến đâu cũng nhớ đường về,” bà dặn. Cậu vái ba vái trước sân nhà rồi bước qua cầu tre.\nCon đường đất dẫn ra giang hồ dài hơn cậu tưởng. Nhưng thanh kiếm gỗ trên lưng nhẹ như một lời hứa."),
+    ("thanh-kiem-go-cua-cha", 2, "Quán trọ bên sông", "\nĐêm đầu tiên xa nhà, quán trọ bên sông đông khách giang hồ. Một kiếm khách trẻ cười thanh kiếm gỗ của cậu: “Kiếm này chém được ai?”\nChưa dứt lời, bọn cướp ập vào quán. Cố Trường Ca không rút kiếm gỗ để chém — cậu dùng nó gạt đổ ngọn đèn, kéo bà chủ quán ra sau quầy, và đỡ một nhát dao bằng chính vỏ kiếm.\nKhi quan binh tới nơi, kiếm khách trẻ kia chắp tay: “Kiếm của huynh không chém người. Nó giữ người. Tại hạ phục.”"),
+    ("thanh-kiem-go-cua-cha", 3, "Câu trả lời đầu tiên", "\nSáng hôm sau, bà chủ quán nhất quyết không lấy tiền trọ, còn gói thêm bánh cho cậu mang đi. “Kiếm khách tốt bụng,” bà nói, “đi đâu cũng có người thương.”\nCố Trường Ca đi dọc bờ sông, nghĩ về câu hỏi của cha. Có lẽ đáp án không nằm ở cuối con đường, mà ở từng người cậu giữ được dọc đường.\nCậu rút kiếm gỗ, vẽ một đường kiếm chậm rãi trong gió sớm. Lần đầu tiên, thanh kiếm gỗ nghe như có tiếng ngân rất khẽ."),
+];
+
+fn chapter_title_text(slug: &str, title: &str, number: i32) -> (String, String) {
+    if let Some((_, _, chapter_title, text)) = SPECIAL_CHAPTERS
+        .iter()
+        .find(|(s, n, _, _)| *s == slug && *n == number)
+    {
+        return ((*chapter_title).to_string(), (*text).to_string());
+    }
+    (
+        format!("Chương {number}: Khởi đầu mới"),
+        chapter_text(title, number),
     )
 }
 
@@ -255,7 +286,7 @@ async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i3
         for number in 1..=*chapters {
             let chapter_id = Uuid::now_v7();
             let revision_id = Uuid::now_v7();
-            let text = chapter_text(title, number);
+            let (chapter_title, text) = chapter_title_text(slug, title, number);
             let mut n = 0;
             let doc = BlockDocument::from_plain_text(&text, || {
                 n += 1;
@@ -269,7 +300,7 @@ async fn seed_stories(pool: &sqlx::PgPool, author_id: Uuid) -> anyhow::Result<i3
             .bind(chapter_id)
             .bind(story_id)
             .bind(number)
-            .bind(format!("Chương {number}: Khởi đầu mới"))
+            .bind(&chapter_title)
             .bind(revision_id)
             .bind(words)
             .execute(pool)
