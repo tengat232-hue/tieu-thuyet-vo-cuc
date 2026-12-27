@@ -31,9 +31,10 @@ mod wiring {
         let site = Site::new().await;
         let chi = author();
         let file = cover(60);
-        let large = upload(&chi, LARGEST + 1, &sha(&file), Body::from(file.clone()));
+        // The handler judges the length that the browser names, before anything reads.
+        let large = upload(&chi, LARGEST + 1, &sha(&file), untouchable());
         let answer = site.send(large).await;
-        answer.assert_is(413, "server.body_too_large", "PL-02 is first");
+        answer.assert_is(413, "media.too_large", "5 MB and one byte");
         assert_eq!(site.stored().await, (0, 0, Vec::new()));
 
         let id = site.accepted(&chi, &file).await;
