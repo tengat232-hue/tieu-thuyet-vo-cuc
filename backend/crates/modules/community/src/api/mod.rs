@@ -7,8 +7,8 @@ use crate::parts::{declared, deletion};
 pub mod events;
 
 pub use crate::parts::facades::{
-    CommentRef, CommentState, MyCommunityState, author_followers, comment_refs, my_state,
-    story_followers,
+    CommentForCase, CommentRef, CommentState, HiddenBy, MyCommunityState, author_followers,
+    comment_for_case, comment_refs, my_state, story_followers,
 };
 
 /// Doors for the acceptance tests.

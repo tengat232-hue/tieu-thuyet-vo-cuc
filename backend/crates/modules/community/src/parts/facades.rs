@@ -56,6 +56,14 @@ pub enum CommentState {
     Deleted,
 }
 
+fn state_of(state: &str) -> CommentState {
+    match state {
+        "visible" => CommentState::Visible,
+        "hidden" => CommentState::Hidden,
+        _ => CommentState::Deleted,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommentRef {
     pub id: CommentId,
@@ -92,11 +100,7 @@ pub async fn comment_refs(
     let refs: HashMap<Uuid, CommentRef> = rows
         .into_iter()
         .map(|(id, story, chapter, state, author, body)| {
-            let state = match state.as_str() {
-                "visible" => CommentState::Visible,
-                "hidden" => CommentState::Hidden,
-                _ => CommentState::Deleted,
-            };
+            let state = state_of(&state);
             let shown = state == CommentState::Visible;
             let comment = CommentRef {
                 id: CommentId::from_uuid(id),
@@ -113,6 +117,70 @@ pub async fn comment_refs(
         .iter()
         .filter_map(|id| refs.get(id).cloned())
         .collect())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HiddenBy {
+    Author,
+    Staff,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommentForCase {
+    pub id: CommentId,
+    pub story: StoryId,
+    pub chapter: Option<ChapterId>,
+    pub state: CommentState,
+    pub author: Option<UserId>,
+    pub body: Option<String>,
+    pub hidden_by: Option<HiddenBy>,
+    pub version: String,
+}
+
+type CaseRow = (
+    StoryId,
+    Option<ChapterId>,
+    String,
+    Option<UserId>,
+    String,
+    Option<String>,
+    String,
+);
+
+/// What a moderator reads about a comment, hidden text included. Only `moderation` calls
+/// this, and only behind `moderation.queue.view`; everybody else uses [`comment_refs`].
+pub async fn comment_for_case(
+    conn: &mut PgConnection,
+    id: CommentId,
+) -> Result<Option<CommentForCase>, AppError> {
+    let row: Option<CaseRow> = sqlx::query_as(
+        "select story_id, chapter_id, state, user_id, body, hidden_by,
+             md5(concat_ws('|', state, coalesce(hidden_by, ''),
+                 coalesce(extract(epoch from edited_at)::text, ''), body))
+         from community.comments where id = $1",
+    )
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(row.map(
+        |(story, chapter, state, author, body, hidden_by, version)| {
+            let state = state_of(&state);
+            CommentForCase {
+                id,
+                story,
+                chapter,
+                state,
+                author,
+                body: (state != CommentState::Deleted).then_some(body),
+                hidden_by: hidden_by.map(|by| match by.as_str() {
+                    "staff" => HiddenBy::Staff,
+                    _ => HiddenBy::Author,
+                }),
+                version,
+            }
+        },
+    ))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

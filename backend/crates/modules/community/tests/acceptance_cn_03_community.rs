@@ -16,7 +16,9 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use community::api::testing::forget_user;
-use community::api::{self, CommentRef, CommentState, MyCommunityState, events};
+use community::api::{
+    self, CommentForCase, CommentRef, CommentState, HiddenBy, MyCommunityState, events,
+};
 use kernel::{AppError, ChapterId, CommentId, Event, FixedClock, StoryId, Timestamp, UserId};
 use platform::jobs::{JobContext, JobError, JobHandlerDef};
 use platform::{ModuleDef, Registry, SubscriptionDef};
@@ -277,6 +279,116 @@ mod comment_refs {
     }
 }
 
+mod comment_for_case {
+    use super::*;
+
+    async fn read(conn: &mut PgConnection, id: CommentId) -> CommentForCase {
+        let found = api::comment_for_case(conn, id).await.unwrap();
+        found.unwrap_or_else(|| panic!("{id} was not found"))
+    }
+
+    #[tokio::test]
+    async fn text_and_version_of_every_state() {
+        let db = ProductionDb::new().await;
+        let mut conn = db.connect("vocuc_app").await;
+        let (binh, chi) = (UserId::new(), UserId::new());
+        let (story, chapter) = (StoryId::new(), ChapterId::new());
+        let row = |place, body| Row {
+            id: CommentId::new(),
+            story,
+            place,
+            parent: None,
+            writer: binh,
+            owner: chi,
+            state: "visible",
+            body,
+        };
+        let other = row(None, "another one");
+        let asked = row(Some((chapter, "p1")), "first");
+        write(&mut conn, &other).await;
+        write(&mut conn, &asked).await;
+        let id = asked.id;
+
+        let nobody = api::comment_for_case(&mut conn, CommentId::new()).await;
+        assert_eq!(nobody.unwrap(), None, "an unknown id");
+        assert_eq!(read(&mut conn, other.id).await.chapter, None);
+
+        // One change after the other, and what a moderator reads after it.
+        let (visible, hidden) = (CommentState::Visible, CommentState::Hidden);
+        let (author, staff) = (Some(HiddenBy::Author), Some(HiddenBy::Staff));
+        let mut before = read(&mut conn, id).await;
+        let first = CommentForCase {
+            id,
+            story,
+            chapter: Some(chapter),
+            state: visible,
+            author: Some(binh),
+            body: Some("first".to_owned()),
+            hidden_by: None,
+            version: before.version.clone(),
+        };
+        assert_eq!(before, first, "as it was written");
+        #[rustfmt::skip]
+        let steps = [
+            ("an edit", "body = 'second', edited_at = '2027-01-15 10:00:00.000001Z'",
+             visible, Some("second"), None),
+            ("an edit at the same time", "body = 'third'", visible, Some("third"), None),
+            ("an edit to the text of before",
+             "body = 'second', edited_at = '2027-01-15 10:00:00.000002Z'",
+             visible, Some("second"), None),
+            ("hidden by the author", "state = 'hidden', hidden_by = 'author'",
+             hidden, Some("second"), author),
+            ("restored", "state = 'visible', hidden_by = null", visible, Some("second"), None),
+            ("hidden by staff", "state = 'hidden', hidden_by = 'staff'",
+             hidden, Some("second"), staff),
+            ("restored again", "state = 'visible', hidden_by = null",
+             visible, Some("second"), None),
+            // The text may still be in the row; nobody gets it.
+            ("deleted", "state = 'deleted'", CommentState::Deleted, None, None),
+        ];
+        for (what, change, state, body, hidden_by) in steps {
+            let sql = format!("update community.comments set {change} where id = '{id}'");
+            run(&mut conn, &sql).await;
+            let now = read(&mut conn, id).await;
+            assert_ne!(now.version, before.version, "{what}: a new version");
+            let wanted = CommentForCase {
+                state,
+                body: body.map(str::to_owned),
+                hidden_by,
+                version: now.version.clone(),
+                ..first.clone()
+            };
+            assert_eq!(now, wanted, "{what}");
+
+            // Nothing else makes a new version: numbers, other comments, who reads and where.
+            let sql = format!(
+                "update community.comments set reply_count = reply_count + 1 where id = '{id}';
+                 update community.comments set body = body || '!', edited_at = now()
+                     where id = '{}'",
+                other.id
+            );
+            run(&mut conn, &sql).await;
+            let mut elsewhere = db.connect("vocuc_app").await;
+            run(&mut elsewhere, "set time zone 'Asia/Ho_Chi_Minh'").await;
+            assert_eq!(read(&mut elsewhere, id).await, now, "{what}: read again");
+            before = now;
+        }
+
+        // The writer has left: no text, no person.
+        let sql = format!(
+            "update community.comments set body = '', user_id = null where id = '{id}'"
+        );
+        run(&mut conn, &sql).await;
+        let gone = read(&mut conn, id).await;
+        assert_eq!(
+            (gone.state, gone.author, gone.body),
+            (CommentState::Deleted, None, None)
+        );
+        drop(conn);
+        db.drop().await;
+    }
+}
+
 mod my_state {
     use super::*;
 
@@ -379,6 +491,16 @@ mod user_deleted {
             .collect();
         events.sort();
         events
+    }
+
+    /// Each of these events was sent once, and no other one.
+    async fn heard(conn: &mut PgConnection, wanted: &[String]) {
+        let events = sent(conn).await;
+        for event in wanted {
+            let times = events.iter().filter(|e| *e == event).count();
+            assert_eq!(times, 1, "how often was it sent: {event}");
+        }
+        assert_eq!(events.len(), wanted.len(), "more than wanted: {events:?}");
     }
 
     async fn text(conn: &mut PgConnection, sql: &str) -> Vec<String> {
@@ -555,7 +677,7 @@ mod user_deleted {
         forget_user(&mut tx, &registry, &clock(), lan.lan)
             .await
             .unwrap();
-        assert_eq!(sent(&mut tx).await, lan.events);
+        heard(&mut tx, &lan.events).await;
         tx.rollback().await.unwrap();
         assert!(sent(&mut root).await.is_empty());
         assert_eq!(text(&mut root, OTHERS).await, before);
@@ -572,7 +694,7 @@ mod user_deleted {
                 .await
                 .unwrap();
             tx.commit().await.unwrap();
-            assert_eq!(sent(&mut root).await, lan.events);
+            heard(&mut root, &lan.events).await;
             check(&mut root, &lan).await;
             check(&mut root, &mai).await;
         }
