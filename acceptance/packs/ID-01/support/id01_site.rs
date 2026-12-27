@@ -519,7 +519,7 @@ pub fn base64url(bytes: &[u8]) -> String {
         let bits = chunk
             .iter()
             .enumerate()
-            .fold(0_u32, |all, (i, b)| all | u32::from(*b) << (16 - 8 * i));
+            .fold(0_u32, |all, (i, b)| all | (u32::from(*b) << (16 - 8 * i)));
         for i in 0..=chunk.len() {
             text.push(char::from(ALPHABET[(bits >> (18 - 6 * i)) as usize & 63]));
         }
@@ -533,11 +533,11 @@ pub fn token_bytes(cookie: &str) -> Vec<u8> {
     let (mut bits, mut have) = (0_u32, 0);
     for c in cookie.bytes() {
         let six = ALPHABET.iter().position(|a| *a == c).expect("base64url");
-        bits = bits << 6 | u32::try_from(six).expect("below 64");
+        bits = (bits << 6) | u32::try_from(six).expect("below 64");
         have += 6;
         if have >= 8 {
             have -= 8;
-            bytes.push(u8::try_from(bits >> have & 255).expect("a byte"));
+            bytes.push(u8::try_from((bits >> have) & 255).expect("a byte"));
         }
     }
     assert_eq!(bytes.len(), 32, "{} characters", cookie.len());
