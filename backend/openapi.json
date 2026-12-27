@@ -522,6 +522,50 @@
         }
       }
     },
+    "/api/v1/authors/{handle}": {
+      "get": {
+        "tags": [],
+        "operationId": "author",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/genres": {
+      "get": {
+        "tags": [],
+        "operationId": "genres",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenresDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "tags": [],
@@ -662,6 +706,161 @@
         }
       }
     },
+    "/api/v1/me/bookmarks": {
+      "get": {
+        "tags": [],
+        "operationId": "bookmarks",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "new_bookmark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkIdDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/bookmarks/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_bookmark",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/me/library": {
+      "get": {
+        "tags": [],
+        "operationId": "shelf",
+        "parameters": [
+          {
+            "name": "shelf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/library/recent": {
+      "get": {
+        "tags": [],
+        "operationId": "recent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/library/{storyId}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_shelf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_shelf",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
     "/api/v1/me/password": {
       "post": {
         "tags": [],
@@ -680,6 +879,52 @@
           "204": {
             "description": "Declared, not built"
           }
+        }
+      }
+    },
+    "/api/v1/me/progress/merge": {
+      "post": {
+        "tags": [],
+        "operationId": "merge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/progress/{storyId}": {
+      "put": {
+        "tags": [],
+        "operationId": "progress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
         }
       }
     },
@@ -804,6 +1049,56 @@
       "get": {
         "tags": [],
         "operationId": "list_stories",
+        "parameters": [
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "progress",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "length",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The public stories updated last, newest first",
@@ -853,6 +1148,33 @@
         }
       }
     },
+    "/api/v1/stories/{slug}/chapters": {
+      "get": {
+        "tags": [],
+        "operationId": "chapters",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterRowPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stories/{slug}/chapters/{number}": {
       "get": {
         "tags": [],
@@ -895,6 +1217,504 @@
           },
           "422": {
             "description": "Malformed slug or chapter number"
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/thread": {
+      "get": {
+        "tags": [],
+        "operationId": "thread",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/author-profile": {
+      "post": {
+        "tags": [],
+        "operationId": "profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorProfileDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/chapters/{id}": {
+      "get": {
+        "tags": [],
+        "operationId": "studio_chapter",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_chapter",
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "patch_chapter",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchChapterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/chapters/{id}/publish": {
+      "post": {
+        "tags": [],
+        "operationId": "publish",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/imports/{importId}": {
+      "get": {
+        "tags": [],
+        "operationId": "import_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories": {
+      "get": {
+        "tags": [],
+        "operationId": "studio_stories",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "new_story",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewStoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}": {
+      "get": {
+        "tags": [],
+        "operationId": "studio_story",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_story",
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "patch_story",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchStoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStoryDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/chapters": {
+      "get": {
+        "tags": [],
+        "operationId": "studio_chapters",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "new_chapter",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewChapterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioChapterDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/chapters/order": {
+      "put": {
+        "tags": [],
+        "operationId": "order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/export": {
+      "get": {
+        "tags": [],
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/import": {
+      "post": {
+        "tags": [],
+        "operationId": "import",
+        "parameters": [
+          {
+            "name": "preview",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDto"
+                }
+              }
+            }
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportIdDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/milestones": {
+      "put": {
+        "tags": [],
+        "operationId": "milestones",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MilestoneRequest"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/studio/stories/{id}/submit": {
+      "post": {
+        "tags": [],
+        "operationId": "submit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tags/popular": {
+      "get": {
+        "tags": [],
+        "operationId": "tags",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagsDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1118,12 +1938,120 @@
           "penName"
         ],
         "properties": {
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "penName": {
             "type": "string"
           },
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "AuthorPageDto": {
+        "type": "object",
+        "required": [
+          "userId",
+          "handle",
+          "penName",
+          "bio",
+          "totalReads",
+          "followerCount",
+          "stories"
+        ],
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "followerCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "handle": {
+            "type": "string"
+          },
+          "penName": {
+            "type": "string"
+          },
+          "stories": {
+            "$ref": "#/components/schemas/CardPage"
+          },
+          "totalReads": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AuthorProfileDto": {
+        "type": "object",
+        "required": [
+          "handle",
+          "penName",
+          "bio"
+        ],
+        "properties": {
+          "bio": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "penName": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthorProfileRequest": {
+        "type": "object",
+        "required": [
+          "penName"
+        ],
+        "properties": {
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "penName": {
+            "type": "string"
+          }
+        }
+      },
+      "Block": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "text",
+          "marks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarkSpan"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/BlockType"
           }
         }
       },
@@ -1137,12 +2065,168 @@
         "properties": {
           "blocks": {
             "type": "array",
-            "items": {}
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            }
           },
           "version": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "BlockType": {
+        "type": "string",
+        "enum": [
+          "paragraph",
+          "heading",
+          "quote",
+          "scene_break"
+        ]
+      },
+      "BookmarkDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "story",
+          "chapterNumber",
+          "chapterTitle",
+          "paragraphId",
+          "note",
+          "createdAt"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "chapterTitle": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "story": {
+            "$ref": "#/components/schemas/BookmarkStoryDto"
+          }
+        }
+      },
+      "BookmarkIdDto": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BookmarkPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookmarkDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BookmarkRequest": {
+        "type": "object",
+        "required": [
+          "chapterId"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BookmarkStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CardPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedStoryDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1249,6 +2333,95 @@
           }
         }
       },
+      "ChapterRowDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "title",
+          "publishedAt",
+          "wordCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChapterRowPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterRowDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CoverDto": {
+        "type": "object",
+        "required": [
+          "s",
+          "m",
+          "l",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "l": {
+            "type": "string"
+          },
+          "m": {
+            "type": "string"
+          },
+          "s": {
+            "type": "string"
+          }
+        }
+      },
+      "CreatedDto": {
+        "type": "object",
+        "required": [
+          "created"
+        ],
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "DeleteMeRequest": {
         "type": "object",
         "required": [
@@ -1290,6 +2463,151 @@
           }
         }
       },
+      "GenreChildDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "storyCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "GenreDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "storyCount",
+          "children"
+        ],
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenreChildDto"
+            }
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "GenresDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenreDto"
+            }
+          }
+        }
+      },
+      "ImportDto": {
+        "type": "object",
+        "required": [
+          "state",
+          "failure",
+          "sure",
+          "skippedImages",
+          "previews"
+        ],
+        "properties": {
+          "failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewDto"
+            }
+          },
+          "skippedImages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string"
+          },
+          "sure": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ImportIdDto": {
+        "type": "object",
+        "required": [
+          "importId"
+        ],
+        "properties": {
+          "importId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportRequest": {
+        "type": "object",
+        "required": [
+          "importId",
+          "encoding",
+          "chapters"
+        ],
+        "properties": {
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          "encoding": {
+            "type": "string"
+          },
+          "importId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "ListedStoryDto": {
         "type": "object",
         "required": [
@@ -1304,6 +2622,16 @@
         "properties": {
           "author": {
             "$ref": "#/components/schemas/AuthorDto"
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CoverDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "string",
@@ -1321,11 +2649,28 @@
             "format": "int32",
             "minimum": 0
           },
+          "ratingAvg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "slug": {
             "type": "string"
           },
           "title": {
             "type": "string"
+          },
+          "totalReads": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -1379,6 +2724,36 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "Mark": {
+        "type": "string",
+        "enum": [
+          "bold",
+          "italic"
+        ]
+      },
+      "MarkSpan": {
+        "type": "object",
+        "required": [
+          "mark",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "end": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -1495,6 +2870,63 @@
           }
         }
       },
+      "MergeItemRequest": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "chapterNumber",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "MergeRequest": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MergeItemRequest"
+            }
+          }
+        }
+      },
+      "MergedDto": {
+        "type": "object",
+        "required": [
+          "skipped"
+        ],
+        "properties": {
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "MfaDisableRequest": {
         "type": "object",
         "required": [
@@ -1561,6 +2993,112 @@
           }
         }
       },
+      "MilestoneDto": {
+        "type": "object",
+        "required": [
+          "number",
+          "title"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "MilestoneRequest": {
+        "type": "object",
+        "required": [
+          "chapterId",
+          "title"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "NameDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "NewChapterRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NewIdDto": {
+        "type": "object",
+        "required": [
+          "block",
+          "id"
+        ],
+        "properties": {
+          "block": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "NewStoryRequest": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderRequest": {
+        "type": "object",
+        "required": [
+          "chapterId"
+        ],
+        "properties": {
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "PasswordResetConfirmRequest": {
         "type": "object",
         "required": [
@@ -1591,6 +3129,27 @@
           }
         }
       },
+      "PatchChapterRequest": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BlockDocument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "PatchMeRequest": {
         "type": "object",
         "properties": {
@@ -1605,6 +3164,141 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "PatchStoryRequest": {
+        "type": "object",
+        "properties": {
+          "coverMediaId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "genreIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "progress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "synopsis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PreviewChapterDto": {
+        "type": "object",
+        "required": [
+          "title",
+          "wordCount",
+          "start"
+        ],
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "PreviewDto": {
+        "type": "object",
+        "required": [
+          "encoding",
+          "chapters"
+        ],
+        "properties": {
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewChapterDto"
+            }
+          },
+          "encoding": {
+            "type": "string"
+          }
+        }
+      },
+      "ProgressRequest": {
+        "type": "object",
+        "required": [
+          "chapterNumber",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PublishedDto": {
+        "type": "object",
+        "required": [
+          "number",
+          "visible",
+          "path"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visible": {
+            "type": "boolean"
           }
         }
       },
@@ -1748,6 +3442,32 @@
           }
         }
       },
+      "SavedDto": {
+        "type": "object",
+        "required": [
+          "version",
+          "wordCount",
+          "newIds"
+        ],
+        "properties": {
+          "newIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewIdDto"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "SettingDto": {
         "type": "object",
         "required": [
@@ -1768,6 +3488,128 @@
             "format": "date-time"
           },
           "value": {}
+        }
+      },
+      "ShelfDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShelfItemDto"
+            }
+          }
+        }
+      },
+      "ShelfItemDto": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "title",
+          "story",
+          "inReading",
+          "isFavorite",
+          "lastReadAt",
+          "chapterNumber",
+          "paragraphId",
+          "readCount",
+          "newChapters"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "lastReadAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newChapters": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "story": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ListedStoryDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ShelfPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShelfItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ShelfRequest": {
+        "type": "object",
+        "properties": {
+          "inReading": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isFavorite": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
         }
       },
       "StoryDto": {
@@ -1794,6 +3636,35 @@
               "$ref": "#/components/schemas/ChapterItemDto"
             }
           },
+          "commentCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CoverDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstPublishedAt": {
+            "type": "string"
+          },
+          "followerCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameDto"
+            }
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1810,14 +3681,43 @@
             "format": "int32",
             "minimum": 0
           },
+          "ratingAvg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "redirect": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "slug": {
             "type": "string"
           },
           "synopsis": {
             "type": "string"
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameDto"
+            }
+          },
           "title": {
             "type": "string"
+          },
+          "totalReads": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           },
           "wordCount": {
             "type": "integer",
@@ -1836,6 +3736,358 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListedStoryDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "StudioChapterDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyId",
+          "number",
+          "title",
+          "state",
+          "content",
+          "wordCount",
+          "hasDraft",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/BlockDocument"
+          },
+          "hasDraft": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "StudioChapterPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioChapterRowDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "StudioChapterRowDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyId",
+          "number",
+          "title",
+          "state",
+          "wordCount",
+          "hasDraft",
+          "version"
+        ],
+        "properties": {
+          "hasDraft": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "StudioMilestoneDto": {
+        "type": "object",
+        "required": [
+          "chapterId",
+          "number",
+          "title"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "StudioStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "synopsis",
+          "cover",
+          "progress",
+          "reviewState",
+          "reviewReason",
+          "genreIds",
+          "tags",
+          "milestones",
+          "publishedChapterCount",
+          "draftCount",
+          "wordCount",
+          "followerCount",
+          "authorFollowerCount",
+          "updatedAt",
+          "version"
+        ],
+        "properties": {
+          "authorFollowerCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CoverDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "draftCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "followerCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "genreIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioMilestoneDto"
+            }
+          },
+          "progress": {
+            "type": "string"
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reviewReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewState": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "synopsis": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "StudioStoryPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioStoryDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SubmitDto": {
+        "type": "object",
+        "required": [
+          "reviewState"
+        ],
+        "properties": {
+          "reviewState": {
+            "type": "string"
+          }
+        }
+      },
+      "TagDto": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "storyCount"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "TagsDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagDto"
+            }
+          }
+        }
+      },
+      "ThreadDto": {
+        "type": "object",
+        "required": [
+          "chapterCount",
+          "milestones"
+        ],
+        "properties": {
+          "chapterCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneDto"
             }
           }
         }

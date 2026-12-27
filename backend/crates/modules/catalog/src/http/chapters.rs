@@ -54,6 +54,7 @@ pub struct BlockSchema {
 
 #[derive(Serialize, ToSchema)]
 #[schema(as = BlockType)]
+#[allow(dead_code)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockTypeSchema {
     Paragraph,
@@ -72,6 +73,7 @@ pub struct MarkSpanSchema {
 
 #[derive(Serialize, ToSchema)]
 #[schema(as = Mark)]
+#[allow(dead_code)]
 #[serde(rename_all = "snake_case")]
 pub enum MarkSchema {
     Bold,

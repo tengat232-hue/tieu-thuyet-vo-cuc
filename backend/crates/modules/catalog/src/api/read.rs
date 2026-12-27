@@ -1,4 +1,5 @@
 //! Reference for the proof of the CN-02 pack. Never merged.
+#![allow(clippy::pedantic)]
 
 use std::collections::HashMap;
 
@@ -86,11 +87,11 @@ pub async fn story_cards(
         list.dedup();
         list
     };
-    let media = unique(rows.iter().filter_map(|r| r.cover_media_id).collect());
-    let media: Vec<MediaId> = media.into_iter().map(MediaId::from_uuid).collect();
+    let picture_ids = unique(rows.iter().filter_map(|r| r.cover_media_id).collect());
+    let picture_ids: Vec<MediaId> = picture_ids.into_iter().map(MediaId::from_uuid).collect();
     let mut covers = HashMap::new();
-    if !media.is_empty() {
-        for v in media::api::variants(conn, &media).await? {
+    if !picture_ids.is_empty() {
+        for v in media::api::variants(conn, &picture_ids).await? {
             if let (Some(s), Some(m), Some(l), Some(color)) = (v.s, v.m, v.l, v.dominant_color) {
                 covers.insert(v.id.as_uuid(), Cover { s, m, l, color });
             }
