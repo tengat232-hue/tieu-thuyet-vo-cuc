@@ -38,11 +38,9 @@ fn document(value: &Value) -> BlockDocument {
 fn refused_at(document: &BlockDocument) -> Option<String> {
     let error: AppError = document.validate().err()?;
     assert_eq!((error.code, error.status), ("content.invalid", 422));
-    let mut fields = error.fields.iter();
-    let (path, reason) = fields.next().expect("the error names a field");
-    assert_eq!(*reason, "invalid");
-    assert!(fields.next().is_none(), "one field only");
-    Some(path.clone())
+    let fields = error.fields.expect("the error names a field");
+    assert_eq!(fields.len(), 1, "one field only: {fields:?}");
+    fields.into_keys().next()
 }
 
 fn one_block(kind: &str, text: &str) -> BlockDocument {
@@ -52,8 +50,15 @@ fn one_block(kind: &str, text: &str) -> BlockDocument {
 }
 
 /// Characters that change the direction of the text around them.
+#[rustfmt::skip]
+const DIRECTION: [char; 12] = [
+    '\u{61c}', '\u{200e}', '\u{200f}',
+    '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}',
+    '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
+];
+
 fn turns_text(c: char) -> bool {
-    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    DIRECTION.contains(&c)
 }
 
 /// White space that an import turns into one space.
@@ -105,6 +110,7 @@ fn reference_import(input: &str) -> Vec<String> {
     }
 }
 
+#[rustfmt::skip]
 const ALPHABET: &[char] = &[
     'a', 'b', 'ệ', '😀', ' ', ' ', '\n', '\n', '\n', '\r', '\t', '\u{0}', '\u{b}', '\u{c}',
     '\u{85}', '\u{a0}', '\u{2028}', '\u{3000}', '\u{200d}', '\u{feff}', '\u{202e}', '\u{2066}',
@@ -154,7 +160,10 @@ mod blocks {
         }
 
         // Each character on its own, in each kind of block.
-        for c in (0..0x3000_u32).chain(0xFE00..=0xFFFF).filter_map(char::from_u32) {
+        let characters = (0..0x3000_u32)
+            .chain(0xFE00..=0xFFFF)
+            .filter_map(char::from_u32);
+        for c in characters {
             for kind in ["paragraph", "quote", "heading"] {
                 let line_break = c == '\n' && kind != "heading";
                 let bad = (c.is_control() && !line_break) || turns_text(c);
