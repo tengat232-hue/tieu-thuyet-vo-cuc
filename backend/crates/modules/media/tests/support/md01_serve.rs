@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 
 use axum::body::Body;
 use kernel::MediaId;
-use media::api::{block, unblock};
+use media::api::{MediaPurpose, OwnerKind, OwnerRef, attach, block, unblock};
 use platform::ports::LocalStore;
 use serde_json::Value;
 use uuid::Uuid;
@@ -290,4 +290,27 @@ async fn blocked_before_the_work() {
     site.work().await;
     let picture = site.look(&chi, &id).await.json();
     assert_eq!(site.get(&url(&picture, "l")).await.status, 200);
+
+    // Twice is once: the same answer, and no more work.
+    let media = number(&picture);
+    let to = OwnerRef {
+        kind: OwnerKind::Story,
+        id: Uuid::now_v7(),
+    };
+    let mut conn = site.state.db.pool().acquire().await.unwrap();
+    let used = attach(&mut conn, media, chi.id, MediaPurpose::Cover, to.clone()).await;
+    used.expect("attach");
+    let users = block(&mut conn, media).await.expect("block");
+    assert_eq!(users, std::slice::from_ref(&to));
+    let jobs = site.waiting().await;
+    assert!(!jobs.is_empty(), "the sizes must go");
+    let users = block(&mut conn, media).await.expect("block again");
+    assert_eq!(users, std::slice::from_ref(&to), "the second block");
+    assert_eq!(site.waiting().await, jobs, "the second block");
+    site.work().await;
+    unblock(&mut conn, media).await.expect("unblock");
+    let jobs = site.waiting().await;
+    assert!(!jobs.is_empty(), "the sizes must come back");
+    unblock(&mut conn, media).await.expect("unblock again");
+    assert_eq!(site.waiting().await, jobs, "the second unblock");
 }
