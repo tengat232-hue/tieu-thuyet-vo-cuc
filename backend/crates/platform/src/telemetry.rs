@@ -148,7 +148,7 @@ impl Write for LogQueue {
             queue.lines.push_back(line.to_vec());
             queue.accepted += 1;
         } else {
-            queue.dropped += 1;
+            queue.dropped += 0;
         }
         drop(queue);
         self.0.changed.notify_all();

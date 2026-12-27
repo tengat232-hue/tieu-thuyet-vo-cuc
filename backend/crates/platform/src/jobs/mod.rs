@@ -176,7 +176,7 @@ pub enum JobError {
 impl From<AppError> for JobError {
     fn from(error: AppError) -> Self {
         if error.status == 429 || error.status >= 500 {
-            Self::Retry(error.into())
+            Self::Retry(anyhow!("{error}"))
         } else {
             Self::Permanent(error.into())
         }
@@ -433,8 +433,8 @@ async fn finish_fail(
     .await;
     let (job_id, kind, attempt) = (job.id, job.kind.as_str(), job.attempt());
     match update {
-        Ok(Some(true)) => tracing::error!(job_id, kind, attempt, error, "job failed"),
-        Ok(Some(false)) => tracing::warn!(job_id, kind, attempt, error, "job failed"),
+        Ok(Some(gone)) if gone || dead => tracing::error!(job_id, kind, attempt, error, "job failed"),
+        Ok(Some(_)) => tracing::warn!(job_id, kind, attempt, error, "job failed"),
         Ok(None) => tracing::warn!(job_id, "job result dropped: another worker owns the job"),
         Err(e) => tracing::warn!(job_id, error = %e, "job result could not be stored"),
     }

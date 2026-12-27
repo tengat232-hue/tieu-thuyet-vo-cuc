@@ -18,7 +18,7 @@ async fn healthy(db: &Db) -> anyhow::Result<()> {
 
 /// The address is a secret: no error may name it.
 async fn signal(client: &reqwest::Client, url: &Secret<Url>) -> Result<(), String> {
-    let answer = client.get(url.expose().clone()).send().await;
+    let answer = client.get(url.expose().clone()).header("x-site", "a").send().await;
     let status = answer
         .map_err(|e| format!("{:#}", anyhow::Error::from(e.without_url())))?
         .status();
@@ -31,7 +31,7 @@ async fn signal(client: &reqwest::Client, url: &Secret<Url>) -> Result<(), Strin
 
 async fn signals(db: &Db, url: &Secret<Url>, every: Duration) {
     let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+        .redirect(reqwest::redirect::Policy::limited(3))
         .no_proxy()
         .timeout(Duration::from_secs(10))
         .build()

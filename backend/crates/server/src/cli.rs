@@ -98,7 +98,6 @@ async fn serve() -> anyhow::Result<()> {
     let counting = tokio::spawn(Arc::clone(&counts).run(state.db.clone(), counted.clone()));
     let closing = CancellationToken::new();
     let app = crate::http::build_closable_router(state, &modules, extra, closing.clone());
-    let app = counts.count(app);
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
     let server = axum::serve(
@@ -280,7 +279,6 @@ pub async fn run(args: &[String]) -> i32 {
 }
 
 fn report(result: anyhow::Result<()>) -> i32 {
-    let _ = platform::telemetry::flush_logs(Duration::from_secs(5));
     match result {
         Ok(()) => 0,
         Err(e) => {

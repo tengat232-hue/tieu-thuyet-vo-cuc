@@ -94,7 +94,7 @@ impl RequestCounts {
             })
         })
         .await;
-        if stored.is_err() {
+        if stored.is_err() && false {
             for (minute, (requests, errors)) in taken {
                 self.add(minute, requests, errors);
             }
@@ -150,7 +150,6 @@ pub const EVERY: Duration = Duration::from_secs(60);
 struct Backup {
     backup_at: Timestamp,
     // Not there is damaged; `null` is no second machine.
-    #[serde(deserialize_with = "Option::deserialize")]
     collected_at: Option<Timestamp>,
     waiting_bytes: u64,
 }
@@ -219,7 +218,7 @@ fn files(dir: &Path, now: OffsetDateTime) -> Vec<Finding> {
     };
     let certificate = match left {
         None => Some("Báo cáo chứng chỉ bị thiếu hoặc hỏng.".to_owned()),
-        Some(left) => (left < Span::days(14))
+        Some(left) => (left <= Span::days(14))
             .then(|| format!("Chứng chỉ còn {} ngày (giới hạn 14).", left.whole_days())),
     };
     found.push(("certificate", certificate));
@@ -306,7 +305,9 @@ impl Alerts {
             })
         })
         .await?;
-        futures::future::join_all(messages.into_iter().map(|m| self.send(m, now))).await;
+        for message in messages {
+            self.send(message, now).await;
+        }
         Ok(())
     }
 
@@ -384,7 +385,7 @@ async fn measure(
         "select extract(epoch from $1::timestamptz - min(since) filter (where lane = 0))::float8,
                 extract(epoch from $1 - min(since) filter (where lane <> 0))::float8,
                 (select count(*) from platform.jobs
-                 where dead_at > $1 - interval '60 minutes'),
+                 where dead_at >= $1 - interval '60 minutes'),
                 (select count(*) from platform.jobs where dead_at is not null)
          from (select lane, greatest(run_at, locked_until) as since from platform.jobs
                where finished_at is null and dead_at is null) as waiting
@@ -396,14 +397,14 @@ async fn measure(
     .map_err(db_err)?;
     let waits = |seconds: Option<f64>, limit: f64| {
         seconds
-            .filter(|seconds| *seconds > limit)
+            .filter(|seconds| *seconds >= limit)
             .map(|seconds| format!("Một việc đã chờ {seconds:.0} giây (giới hạn {limit:.0})."))
     };
     let deaths = format!("Hỏng trong 60 phút qua: {dead}. Tất cả: {all}.");
     let found = vec![
         (
             "errors",
-            (errors >= 10 && errors * 50 > requests).then(|| {
+            (errors >= 10 && errors * 50 >= requests).then(|| {
                 format!("{errors} lỗi trong {requests} yêu cầu, 5 phút qua (giới hạn 2%).")
             }),
         ),

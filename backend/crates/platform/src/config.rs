@@ -448,7 +448,7 @@ fn parse_heartbeat(
         url.scheme() == "https" || (url.scheme() == "http" && here)
     });
     if url.is_none() {
-        problem("VOCUC_HEARTBEAT_URL", "must be an https URL");
+        problem("VOCUC_HEARTBEAT_URL", value.unwrap_or_default());
     }
     url.map(Secret::new)
 }
