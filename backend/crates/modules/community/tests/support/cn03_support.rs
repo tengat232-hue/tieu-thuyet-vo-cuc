@@ -395,6 +395,10 @@ impl tracing::Subscriber for Listener {
 /// Counts the SQL statements of this thread while it lives. For tests with one thread.
 pub struct Statements {
     listener: Listener,
+    /// While there is only one subscriber in the program, `tracing` asks the thread that
+    /// comes first to an event whether anybody listens, and keeps the answer for all. That
+    /// may be the thread of another test, which says no. With two it asks the subscribers.
+    _second: tracing::Dispatch,
     _guard: tracing::subscriber::DefaultGuard,
 }
 
@@ -402,9 +406,11 @@ impl Statements {
     /// Proves on the way that it really counts.
     pub async fn count(conn: &mut PgConnection) -> Self {
         let listener = Listener::default();
+        let second = tracing::Dispatch::new(listener.clone());
         let guard = tracing::subscriber::set_default(listener.clone());
         let counter = Self {
             listener,
+            _second: second,
             _guard: guard,
         };
         for _ in 0..2 {
