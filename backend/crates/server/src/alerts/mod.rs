@@ -70,7 +70,8 @@ impl RequestCounts {
     }
 
     pub async fn flush(&self, db: &Db) -> Result<(), AppError> {
-        let taken = std::mem::take(&mut *self.counts.lock().unwrap_or_else(PoisonError::into_inner));
+        let taken =
+            std::mem::take(&mut *self.counts.lock().unwrap_or_else(PoisonError::into_inner));
         let rows: Vec<(i64, i64, i64)> = taken.iter().map(|(m, (r, e))| (*m, *r, *e)).collect();
         let stored = with_tx(db, |conn| {
             Box::pin(async move {
@@ -172,7 +173,10 @@ fn files(dir: &Path, now: OffsetDateTime) -> Vec<Finding> {
     let left = read::<Certificate>(dir, "certificate.json").map(|c| c.expires_at.as_offset() - now);
     let mut found = match backup {
         None => vec![
-            ("backup", Some("Báo cáo sao lưu bị thiếu hoặc hỏng.".to_owned())),
+            (
+                "backup",
+                Some("Báo cáo sao lưu bị thiếu hoặc hỏng.".to_owned()),
+            ),
             ("collection", None),
             ("wal", None),
         ],
@@ -180,15 +184,33 @@ fn files(dir: &Path, now: OffsetDateTime) -> Vec<Finding> {
             let old = age(backup.backup_at);
             let collected = backup.collected_at.map(age);
             vec![
-                ("backup", (old > Span::hours(26)).then(|| {
-                    format!("Bản sao lưu cuối đã {} giờ (giới hạn 26).", old.whole_hours())
-                })),
-                ("collection", collected.filter(|age| *age > Span::minutes(30)).map(|age| {
-                    format!("Máy thứ hai không lấy bản sao {} phút (giới hạn 30).", age.whole_minutes())
-                })),
-                ("wal", (backup.waiting_bytes >= 1 << 30).then(|| {
-                    format!("{} MiB WAL đang chờ (giới hạn 1024).", backup.waiting_bytes >> 20)
-                })),
+                (
+                    "backup",
+                    (old > Span::hours(26)).then(|| {
+                        format!(
+                            "Bản sao lưu cuối đã {} giờ (giới hạn 26).",
+                            old.whole_hours()
+                        )
+                    }),
+                ),
+                (
+                    "collection",
+                    collected.filter(|age| *age > Span::minutes(30)).map(|age| {
+                        format!(
+                            "Máy thứ hai không lấy bản sao {} phút (giới hạn 30).",
+                            age.whole_minutes()
+                        )
+                    }),
+                ),
+                (
+                    "wal",
+                    (backup.waiting_bytes >= 1 << 30).then(|| {
+                        format!(
+                            "{} MiB WAL đang chờ (giới hạn 1024).",
+                            backup.waiting_bytes >> 20
+                        )
+                    }),
+                ),
             ]
         }
     };
@@ -235,7 +257,10 @@ impl Alerts {
                 Ok(()) => down = false,
                 Err(e) if !down => {
                     down = true;
-                    tracing::warn!(error = format!("{:#}", anyhow::Error::from(e)), "alert checks failed");
+                    tracing::warn!(
+                        error = format!("{:#}", anyhow::Error::from(e)),
+                        "alert checks failed"
+                    );
                 }
                 Err(_) => {}
             }
@@ -258,11 +283,17 @@ impl Alerts {
                 let Some(checks) = take_minute(conn, now).await? else {
                     return Ok(Vec::new());
                 };
-                found.extend(measure(conn, now).await?);
+                let (measured, deaths) = measure(conn, now).await?;
+                found.extend(measured);
                 found.push(("disk", judge_disk(conn, now, disk, checks).await?));
                 let mut messages = Vec::new();
                 for finding in found {
                     messages.extend(step(conn, now, finding).await?);
+                }
+                for message in &mut messages {
+                    if message.over && message.kind == "jobs_dead" {
+                        message.text = format!("{}\n{deaths}", message.text);
+                    }
                 }
                 Ok(messages)
             })
@@ -323,7 +354,11 @@ async fn take_minute(
     .map_err(db_err)
 }
 
-async fn measure(conn: &mut PgConnection, now: OffsetDateTime) -> Result<Vec<Finding>, AppError> {
+/// What is wrong, and the sentence about dead jobs, which also ends their alarm.
+async fn measure(
+    conn: &mut PgConnection,
+    now: OffsetDateTime,
+) -> Result<(Vec<Finding>, String), AppError> {
     let minute = now.unix_timestamp().div_euclid(60);
     sqlx::query("delete from platform.request_counts where minute < $1 - 60")
         .bind(minute)
@@ -338,9 +373,11 @@ async fn measure(conn: &mut PgConnection, now: OffsetDateTime) -> Result<Vec<Fin
     .fetch_one(&mut *conn)
     .await
     .map_err(db_err)?;
-    let (urgent, normal, dead): (Option<f64>, Option<f64>, i64) = sqlx::query_as(
+    let (urgent, normal, dead, all): (Option<f64>, Option<f64>, i64, i64) = sqlx::query_as(
         "select extract(epoch from $1::timestamptz - min(since) filter (where lane = 0))::float8,
                 extract(epoch from $1 - min(since) filter (where lane <> 0))::float8,
+                (select count(*) from platform.jobs
+                 where dead_at > $1 - interval '60 minutes'),
                 (select count(*) from platform.jobs where dead_at is not null)
          from (select lane, greatest(run_at, locked_until) as since from platform.jobs
                where finished_at is null and dead_at is null) as waiting
@@ -351,18 +388,23 @@ async fn measure(conn: &mut PgConnection, now: OffsetDateTime) -> Result<Vec<Fin
     .await
     .map_err(db_err)?;
     let waits = |seconds: Option<f64>, limit: f64| {
-        seconds.filter(|seconds| *seconds > limit).map(|seconds| {
-            format!("Một việc đã chờ {seconds:.0} giây (giới hạn {limit:.0}).")
-        })
+        seconds
+            .filter(|seconds| *seconds > limit)
+            .map(|seconds| format!("Một việc đã chờ {seconds:.0} giây (giới hạn {limit:.0})."))
     };
-    Ok(vec![
-        ("errors", (errors >= 10 && errors * 50 > requests).then(|| {
-            format!("{errors} lỗi trong {requests} yêu cầu, 5 phút qua (giới hạn 2%).")
-        })),
+    let deaths = format!("Hỏng trong 60 phút qua: {dead}. Tất cả: {all}.");
+    let found = vec![
+        (
+            "errors",
+            (errors >= 10 && errors * 50 > requests).then(|| {
+                format!("{errors} lỗi trong {requests} yêu cầu, 5 phút qua (giới hạn 2%).")
+            }),
+        ),
         ("jobs_urgent", waits(urgent, 120.0)),
         ("jobs_normal", waits(normal, 1_800.0)),
-        ("jobs_dead", (dead > 0).then(|| format!("{dead} việc đã hỏng hẳn (giới hạn 0)."))),
-    ])
+        ("jobs_dead", (dead > 0).then(|| deaths.clone())),
+    ];
+    Ok((found, deaths))
 }
 
 async fn judge_disk(
@@ -404,7 +446,9 @@ async fn judge_disk(
         let percent = u128::from(disk.used) * 100 / u128::from(disk.capacity);
         return Ok(Some(format!("Đĩa đã đầy {percent}% (giới hạn 80%).")));
     }
-    let left = state.days_left(disk.capacity as f64).filter(|left| values >= 14 && *left < 30.0);
+    let left = state
+        .days_left(disk.capacity as f64)
+        .filter(|left| values >= 14 && *left < 30.0);
     Ok(left.map(|left| format!("Đĩa sẽ đầy trong {left:.0} ngày (giới hạn 30).")))
 }
 
@@ -424,7 +468,11 @@ async fn step(
     .fetch_one(conn)
     .await
     .map_err(db_err)?;
-    let count = if told || suppressed > 0 { format!(" +{suppressed}") } else { String::new() };
+    let count = if told || suppressed > 0 {
+        format!(" +{suppressed}")
+    } else {
+        String::new()
+    };
     let head = if told { "VẪN CÒN" } else { "BÁO ĐỘNG" };
     let due = last.is_none_or(|last| now - last >= Span::minutes(30));
     Ok(match wrong {

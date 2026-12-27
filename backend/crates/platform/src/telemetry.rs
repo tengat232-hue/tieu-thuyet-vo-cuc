@@ -10,10 +10,7 @@ use tracing_subscriber::{EnvFilter, fmt};
 
 /// Build the JSON subscriber: one object per line with `timestamp`
 /// (RFC 3339), `level`, `target`, `message`, event fields and `span`.
-pub fn json_subscriber<W>(
-    level: &str,
-    writer: W,
-) -> impl tracing::Subscriber + Send + Sync + use<W>
+pub fn json_subscriber<W>(level: &str, writer: W) -> impl tracing::Subscriber + Send + Sync + use<W>
 where
     W: for<'w> MakeWriter<'w> + Send + Sync + 'static,
 {
@@ -100,7 +97,11 @@ fn write_lines(shared: &Shared, mut out: impl Write, every: Duration) {
             queue = shared.lock();
             queue.written += 1;
         } else {
-            let wait = if lost > 0 { every.saturating_sub(last.elapsed()) } else { LOG_DROP_REPORT };
+            let wait = if lost > 0 {
+                every.saturating_sub(last.elapsed())
+            } else {
+                LOG_DROP_REPORT
+            };
             queue = shared
                 .changed
                 .wait_timeout(queue, wait)

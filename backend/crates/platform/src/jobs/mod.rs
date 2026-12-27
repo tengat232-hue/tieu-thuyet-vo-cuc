@@ -10,8 +10,8 @@
 //! disappears `MAX_LOST_RUNS` times goes dead (M0-05a).
 
 use std::any::Any;
-use std::collections::{HashMap, HashSet};
 use std::collections::hash_map::RandomState;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::{BuildHasher, Hasher};
 use std::panic::AssertUnwindSafe;
