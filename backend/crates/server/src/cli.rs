@@ -232,11 +232,9 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") if args.len() == 2 || args[2..] == ["--release"] => report(
-            check(args.len() == 3)
-                .await
-                .context("check failed"),
-        ),
+        Some("check") if args.len() == 2 || args[2..] == ["--release"] => {
+            report(check(args.len() == 3).await.context("check failed"))
+        }
         Some("admin") if matches!(args, [_, _, _, flag, _] if flag == "--email") => {
             match args[2].as_str() {
                 "bootstrap" => report(bootstrap(&args[4]).await),
@@ -264,7 +262,10 @@ fn hidden(question: &str) -> anyhow::Result<String> {
     use std::io::{IsTerminal, Write};
     anyhow::ensure!(std::io::stdin().is_terminal(), "a terminal is needed");
     let echo = |how: &str| std::process::Command::new("stty").arg(how).status();
-    anyhow::ensure!(echo("-echo")?.success(), "the terminal cannot hide a password");
+    anyhow::ensure!(
+        echo("-echo")?.success(),
+        "the terminal cannot hide a password"
+    );
     print!("{question}");
     std::io::stdout().flush()?;
     let mut line = String::new();
@@ -286,7 +287,9 @@ async fn bootstrap(email: &str) -> anyhow::Result<()> {
 
 async fn reset_2fa(email: &str) -> anyhow::Result<()> {
     let state = state_from_config(Config::from_env()?).await?;
-    identity::api::reset_2fa(&state, email).await.map_err(explain)
+    identity::api::reset_2fa(&state, email)
+        .await
+        .map_err(explain)
 }
 
 fn report(result: anyhow::Result<()>) -> i32 {

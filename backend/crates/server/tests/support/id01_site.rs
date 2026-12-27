@@ -2,7 +2,7 @@
 //! `docs/release-1/tests/README.md` as rows of the database, the whole application with the
 //! rights of `vocuc_app` and a fixed clock, and browsers that keep their cookies.
 //!
-//! The root of a test file needs `mod pl02` (`support/pl02_server.rs`) as well.
+//! The root of a test file needs `mod wire` (`support/id01_wire.rs`) as well.
 //!
 //! Written by the test author (ADR-048). PROTECTED: a module branch must not
 //! change this file. CI installs it from `acceptance/packs/ID-01/`.
@@ -32,7 +32,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
-use crate::pl02::{self, Answer, ORIGIN, PROXY, TOKEN};
+use crate::wire::{self, Answer, ORIGIN, PROXY, TOKEN};
 
 pub const SESSION: &str = "__Host-vc_session";
 pub const DEVICE: &str = "__Host-vc_dev2";
@@ -195,8 +195,8 @@ impl Site {
         ]);
         let config = Config::from_map(&settings).expect("valid test config");
         let mut modules = server::modules::modules();
-        modules.push(pl02::module(routes));
-        let clock = Arc::new(FixedClock::new(pl02::start()));
+        modules.push(wire::module(routes));
+        let clock = Arc::new(FixedClock::new(wire::start()));
         let state = AppState {
             db: Db::connect(&config).await.expect("connect as vocuc_app"),
             ports: Arc::new(Ports {
@@ -352,7 +352,7 @@ impl Site {
     }
 
     pub async fn send(&self, request: Request) -> Answer {
-        pl02::answer(self.router.clone(), request).await
+        wire::answer(self.router.clone(), request).await
     }
 }
 
@@ -365,7 +365,7 @@ pub struct Browser {
 
 impl Browser {
     pub fn new() -> Self {
-        Self::at(pl02::new_address())
+        Self::at(wire::new_address())
     }
 
     pub fn at(address: IpAddr) -> Self {

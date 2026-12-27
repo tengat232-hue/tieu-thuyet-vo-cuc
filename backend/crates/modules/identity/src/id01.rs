@@ -1,6 +1,11 @@
 //! Throwaway reference for the acceptance pack of ID-01 (never merged): the smallest code
 //! that does what the pack asks for. No cleanup job, no bound on the memory of the limits.
-#![allow(clippy::pedantic, clippy::result_large_err, clippy::type_complexity, dead_code)]
+#![allow(
+    clippy::pedantic,
+    clippy::result_large_err,
+    clippy::type_complexity,
+    dead_code
+)]
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -65,7 +70,7 @@ fn policy(password: &str) -> Result<String, AppError> {
     let reason = match password.chars().count() {
         0..=7 => "too_short",
         129.. => "too_long",
-        _ if COMMON.contains(&password.as_str()) => "not_allowed",
+        _ if COMMON.contains(&password.to_lowercase().as_str()) => "not_allowed",
         _ => return Ok(password),
     };
     Err(AppError::invalid(
@@ -99,11 +104,15 @@ async fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Re
 
 async fn verify(password: String, stored: Option<String>) -> Result<bool, AppError> {
     work(move || match stored {
-        Some(stored) => PasswordHash::new(&stored)
-            .is_ok_and(|hash| argon2id().verify_password(password.as_bytes(), &hash).is_ok()),
+        Some(stored) => PasswordHash::new(&stored).is_ok_and(|hash| {
+            argon2id()
+                .verify_password(password.as_bytes(), &hash)
+                .is_ok()
+        }),
         None => {
             let mut out = [0; 32];
-            let _ = argon2id().hash_password_into(password.as_bytes(), b"nobody has this", &mut out);
+            let _ =
+                argon2id().hash_password_into(password.as_bytes(), b"nobody has this", &mut out);
             false
         }
     })
@@ -176,7 +185,9 @@ impl Try {
     ) -> Result<(usize, Self), u64> {
         let mut accounts = ACCOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = accounts.entry(account.to_owned()).or_default();
-        entry.recent.retain(|t| at - *t < Duration::from_secs(3_600));
+        entry
+            .recent
+            .retain(|t| at - *t < Duration::from_secs(3_600));
         let left = |end: OffsetDateTime| u64::try_from((end - at).whole_seconds()).unwrap_or(0);
         let before = entry.prefixes.get(prefix).copied();
         if let Some((failures, last)) = before {
@@ -284,7 +295,11 @@ fn sign(state: &AppState, label: &str, text: &str) -> Result<String, AppError> {
 }
 
 fn same(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |all, (x, y)| all | (x ^ y)) == 0
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0, |all, (x, y)| all | (x ^ y))
+            == 0
 }
 
 fn ticket(state: &AppState, user: UserId, end: i64, ip: IpAddr) -> Result<String, AppError> {
@@ -552,7 +567,12 @@ pub async fn logout(state: &AppState, headers: &HeaderMap) -> Result<Response, A
         revoke(state, &SessionToken(token)).await?;
     }
     let mut answer = StatusCode::NO_CONTENT.into_response();
-    set(&mut answer, "__Host-vc_session", "", "; HttpOnly; Max-Age=0");
+    set(
+        &mut answer,
+        "__Host-vc_session",
+        "",
+        "; HttpOnly; Max-Age=0",
+    );
     set(&mut answer, "vc_li", "", "; Max-Age=0");
     Ok(answer)
 }
@@ -580,7 +600,11 @@ pub async fn login(
         Ok(answer) => answer,
         Err((error, seconds)) => {
             let mut answer = platform::http::error_response(&error, request_id);
-            let seconds = if error.code == "auth.busy" { Some(2) } else { seconds };
+            let seconds = if error.code == "auth.busy" {
+                Some(2)
+            } else {
+                seconds
+            };
             if let Some(seconds) = seconds {
                 answer
                     .headers_mut()
@@ -639,11 +663,23 @@ async fn try_login(
     });
     let (failures, _) = Try::admit(&account, &prefix, known, now, false).map_err(limited)?;
     if failures >= 3 && !known {
-        let mut conn = state.db.pool().acquire().await.map_err(|e| plain(down(e)))?;
+        let mut conn = state
+            .db
+            .pool()
+            .acquire()
+            .await
+            .map_err(|e| plain(down(e)))?;
         let on = enabled(&mut conn, Flag::Captcha).await.map_err(plain)?;
         drop(conn);
         let token = body.captcha.unwrap_or_default();
-        if on && !state.ports.captcha.verify(&token, ip).await.unwrap_or(false) {
+        if on
+            && !state
+                .ports
+                .captcha
+                .verify(&token, ip)
+                .await
+                .unwrap_or(false)
+        {
             return Err(plain(error("auth.captcha_required", 403)));
         }
     }
@@ -674,7 +710,21 @@ async fn enter(
         let details = serde_json::json!({ "reason": null });
         return Err(error("auth.banned", 403).with_details(details));
     }
-    if found.status == "suspended" && !may_enter("suspended", found.suspended_until, now) {
+    let suspended = !may_enter("suspended", found.suspended_until, now);
+    if found.status == "deleted" && found.suspended_until.is_some() && suspended {
+        sqlx::query(
+            "update identity.users set deleted_at = null, status = 'suspended' where id = $1",
+        )
+        .bind(found.id)
+        .execute(state.db.pool())
+        .await
+        .map_err(down)?;
+        forget_user(UserId::from_uuid(found.id));
+    }
+    if ["suspended", "deleted"].contains(&found.status.as_str())
+        && found.suspended_until.is_some()
+        && suspended
+    {
         let until = found.suspended_until.map(Timestamp::from_offset);
         let details = serde_json::json!({ "reason": null, "until": until });
         return Err(error("auth.suspended", 403).with_details(details));
@@ -747,7 +797,12 @@ async fn enter(
     set(&mut answer, "__Host-vc_session", &encode(&secret), own);
     set(&mut answer, "vc_li", "1", "; Max-Age=7776000");
     let device = device(state, Uuid::now_v7(), found.id, found.password_version)?;
-    set(&mut answer, "__Host-vc_dev2", &device, "; HttpOnly; Max-Age=31536000");
+    set(
+        &mut answer,
+        "__Host-vc_dev2",
+        &device,
+        "; HttpOnly; Max-Age=31536000",
+    );
     Ok(answer)
 }
 
