@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 use support::{ProductionDb, Random, Statements, delete_through_worker, orders, run, tables_with};
 use tokio::sync::Barrier;
+use tokio::task::JoinSet;
 
 const KEY: &str = "story";
 
@@ -186,24 +187,25 @@ mod upsert {
         let story = StoryId::new();
         let users: Vec<UserId> = (0..200).map(|_| UserId::new()).collect();
         let start = Arc::new(Barrier::new(2));
-        let mut jobs = Vec::new();
+        let mut jobs = JoinSet::new();
         for job in 0..2_u32 {
             let mut conn = db.connect("vocuc_app").await;
             let (start, mut users) = (start.clone(), users.clone());
             if job == 1 {
                 users.reverse();
             }
-            jobs.push(tokio::spawn(async move {
+            jobs.spawn(async move {
                 for round in 0..ROUNDS {
                     let number = 1 + round * 2 + job;
                     let key = format!("round {}", round % 10);
                     start.wait().await;
                     tell(&mut conn, &users, &key, &chapters(story, number, number)).await;
                 }
-            }));
+            });
         }
-        for job in jobs {
-            job.await.expect("no deadlock");
+        // The first one that fails ends the test; the others would wait for it forever.
+        while let Some(job) = jobs.join_next().await {
+            job.expect("no deadlock");
         }
         let mut conn = db.connect("vocuc_app").await;
         for round in 0..10 {
