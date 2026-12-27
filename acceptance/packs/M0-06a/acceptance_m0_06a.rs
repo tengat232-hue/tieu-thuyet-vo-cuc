@@ -336,6 +336,9 @@ mod envelopes {
             let request = Request::builder()
                 .method("DELETE")
                 .uri(uri)
+                .header("origin", "https://thuvienvocuc.example")
+                .header("cookie", "__Host-vc_csrf=acc-token")
+                .header("x-csrf-token", "acc-token")
                 .header("x-request-id", id);
             let response = call(&app, request, Body::empty()).await;
             let allow = response.headers().get("allow").cloned();
