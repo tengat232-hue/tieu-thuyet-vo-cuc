@@ -123,8 +123,11 @@ pub struct StoryDto {
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
     pub chapters: Vec<ChapterItemDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub genre_slug: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_url: Option<String>,
 }
 
@@ -168,8 +171,11 @@ pub struct ListedStoryDto {
     pub published_chapter_count: u32,
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub genre_slug: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_url: Option<String>,
 }
 
