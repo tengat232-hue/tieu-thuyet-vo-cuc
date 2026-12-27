@@ -39,6 +39,7 @@ jobs:
       - name: start the web app (sample data, no backend)
         working-directory: frontend
         run: |
+          cp -r public .next/standalone/public
           PORT=3000 HOSTNAME=127.0.0.1 node .next/standalone/server.js > /tmp/web.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS http://127.0.0.1:3000/ > /dev/null && exit 0

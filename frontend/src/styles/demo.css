@@ -24,7 +24,7 @@
 .vc .demo-mark {
   display: inline-flex; align-items: center; min-height: 28px; padding: 3px 12px;
   border: 1px dashed var(--gold-t); border-radius: 999px; color: var(--gold-t);
-  font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.18em; font-weight: 600;
+  font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.18em; font-weight: 600; white-space: nowrap; flex: none;
 }
 .vc .kicker { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: 0.3em; color: var(--gold-t); font-weight: 600; }
 
@@ -453,7 +453,12 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 @media (max-width: 980px) {
   .vc .wrap { padding: 0 20px; }
   .vc nav.main a:not(.cta) { display: none; }
-  .vc .logo b { font-size: 18px; }
+  .vc .hbar { gap: 10px; }
+  .vc .logo { gap: 8px; }
+  .vc .logo img { width: 38px; height: 38px; }
+  .vc .logo b { font-size: 16px; }
+  .vc nav.main a.cta { margin-left: 0; padding: 8px 14px; white-space: nowrap; }
+  .vc .meta-line { letter-spacing: 0.16em; font-size: 11px; gap: 10px; }
   .vc .cols { grid-template-columns: 1fr; }
   .vc .grid { grid-template-columns: repeat(3, 1fr); gap: 16px; }
   .vc .upd { grid-template-columns: 1fr; }
