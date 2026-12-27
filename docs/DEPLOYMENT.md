@@ -159,7 +159,7 @@ Longer term, production data should not share a host with experimental agents. I
 
 - **Since v0.1.0 (M0-36, owner decision 2026-12-25):** a daily dump, encrypted on the server with a public key, collected by a second machine of the owner. The server cannot delete what was collected. **M0-37** (owner, 2026-12-26) sends the same encrypted file to a private Telegram channel; what that protects against and what not: `work/specs/M0-37.md`. Release 1 adds hourly archives to the same second machine: `work/specs/OP-01.md`, which replaces the points about R2 below.
 - **Database:** continuous WAL archiving + daily base backup with WAL-G (S3 API) to **Cloudflare R2** (free tier 10 GB), encrypted; retention 7 daily + 4 weekly. Target RPO ≤ 1 hour initially (SECURITY.md T9), achievable with WAL archiving.
-- **Media volume:** daily sync to R2 (covers are small WebP files).
+- **Media volume:** not settled. The owner chose the second machine instead of R2, OP-01 leaves the covers out, and no module has the task yet: [RELEASE-1.md](RELEASE-1.md) §6.
 - **Configuration:** `compose.yml` comes from the repo; `.env` backed up encrypted to R2 separately.
 - **Machine level:** enable Oracle's block-volume backup policy for the boot volume (weekly) as a second, independent copy.
 - **Restore drill** before launch and weekly automated restore test (§10). A backup that has not been restored is not a backup.

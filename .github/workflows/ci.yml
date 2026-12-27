@@ -39,7 +39,7 @@ jobs:
       - name: shellcheck
         run: |
           shopt -s nullglob   # deploy/backup comes with M0-36
-          shellcheck deploy/agent/*.sh deploy/agent/vdocker deploy/backup/*.sh acceptance/packs/M0-36/*.sh acceptance/packs/M0-37/*.sh acceptance/packs/OP-01/*.sh \
+          shellcheck deploy/agent/*.sh deploy/agent/vdocker deploy/backup/*.sh acceptance/packs/M0-36/*.sh acceptance/packs/M0-37/*.sh acceptance/packs/OP-01/*.sh acceptance/packs/OP-04/*.sh \
             scripts/tests/test-deploy-agent.sh scripts/tests/ci-rootless-deploy.sh
       - name: actionlint (every workflow)
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
@@ -75,7 +75,7 @@ jobs:
   script-tests:
     name: script tests (run for real)
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
@@ -102,7 +102,10 @@ jobs:
           POSTGRES_DB: vocuc_test
         ports:
           - 55432:5432
+        # --restart: a pack may restart the Docker engine of this machine (OP-01 installs the
+        # rootless engine), and the packs after it still need this database.
         options: >-
+          --restart always
           --health-cmd "pg_isready -U vocuc -d vocuc_test"
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:

@@ -161,9 +161,10 @@ describe("error texts", () => {
     expect(errorText("constructor", "r1")).toBe("Đã có lỗi xảy ra. Mã yêu cầu: r1");
   });
 
-  it("codesOutsideRegistry names exactly the codes no module declares, and all have a text", () => {
-    const outside = Object.keys(errorMessages).filter((code) => !code.startsWith("catalog."));
-    expect(codesOutsideRegistry).toEqual(outside);
+  // `pnpm check:contracts` compares both lists with the codes the backend really declares.
+  it("codesOutsideRegistry names each code once, and every code has a text", () => {
+    expect(new Set(codesOutsideRegistry).size).toBe(codesOutsideRegistry.length);
+    expect(Object.keys(errorMessages)).toEqual(expect.arrayContaining([...codesOutsideRegistry]));
     for (const [code, text] of Object.entries(errorMessages)) expect(text, code).toMatch(/\p{L}+.*\.$/u);
   });
 });
