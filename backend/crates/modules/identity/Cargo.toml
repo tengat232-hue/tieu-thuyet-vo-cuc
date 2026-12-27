@@ -9,7 +9,13 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
+governance = { path = "../governance" }
+tokio = { workspace = true, features = ["sync"] }
+unicode-normalization.workspace = true
 anyhow.workspace = true
 axum = "0.8"
 kernel = { path = "../../kernel" }

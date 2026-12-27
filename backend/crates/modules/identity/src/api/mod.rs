@@ -261,11 +261,13 @@ pub struct SessionToken(pub String);
 
 /// Declared here, built by ID-01.
 pub async fn actor_from_session(
-    _state: &AppState,
-    _token: &SessionToken,
+    state: &AppState,
+    token: &SessionToken,
 ) -> Result<Option<Actor>, AppError> {
-    std::future::ready(Err(platform::not_built("identity.sessions"))).await
+    crate::id01::session_actor(state, token, false).await
 }
+
+pub use crate::id01::{bootstrap, cookie, reset_2fa, session_actor};
 
 /// Handles nobody may take.
 pub const RESERVED_HANDLES: &[&str] = &[

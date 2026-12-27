@@ -1186,6 +1186,7 @@ dependencies = [
  "anyhow",
  "argon2",
  "axum",
+ "governance",
  "hmac",
  "kernel",
  "platform",
@@ -1199,6 +1200,7 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
+ "unicode-normalization",
  "url",
  "utoipa",
  "uuid",
@@ -2320,6 +2322,8 @@ name = "server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argon2",
+ "async-trait",
  "axum",
  "catalog",
  "community",
@@ -2338,6 +2342,7 @@ dependencies = [
  "platform",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "stats",
  "tokio",

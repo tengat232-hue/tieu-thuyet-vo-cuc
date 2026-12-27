@@ -2,6 +2,11 @@
 export const identityErrors: Record<string, string> = {
   "auth.required": "Bạn cần đăng nhập để tiếp tục.",
   "auth.forbidden": "Bạn không có quyền thực hiện việc này.",
+  "auth.bad_credentials": "Email hoặc mật khẩu không đúng.",
+  "auth.suspended": "Tài khoản đang bị tạm khóa.",
+  "auth.banned": "Tài khoản đã bị cấm.",
+  "auth.captcha_required": "Bạn cần xác nhận mình không phải là máy.",
+  "auth.busy": "Máy chủ đang bận, vui lòng thử lại sau ít giây.",
   "auth.invalid_credentials": "Email hoặc mật khẩu không đúng.",
   "auth.email_taken": "Email này đã được dùng cho một tài khoản khác.",
   "auth.handle_taken": "Tên đăng nhập này đã có người dùng.",

@@ -1,22 +1,25 @@
 //! `login` part: routes declared only (CN-01); ID-01/02/03 build them.
 
-use axum::Router;
-use axum::extract::Extension;
+use axum::extract::{Extension, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post};
+use axum::{Json, Router};
 use kernel::RequestId;
-use platform::http::error_response;
+use platform::access::Session;
+use platform::http::{ClientIp, error_response};
 use platform::{AppState, ModuleDef};
 
 use crate::api::dto::{LoginRequest, LoginResponse};
+use crate::id01;
 
 #[utoipa::path(
     get,
     path = "/api/v1/auth/csrf",
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn csrf(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn csrf() -> Response {
+    id01::csrf()
 }
 
 #[utoipa::path(
@@ -25,8 +28,14 @@ pub async fn csrf(Extension(request_id): Extension<RequestId>) -> Response {
     request_body = LoginRequest,
     responses((status = 200, description = "Declared, not built", body = LoginResponse))
 )]
-pub async fn login(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn login(
+    State(state): State<AppState>,
+    client: Extension<ClientIp>,
+    Extension(request_id): Extension<RequestId>,
+    headers: HeaderMap,
+    Json(body): Json<LoginRequest>,
+) -> Response {
+    id01::login(&state, client.0.0, &headers, body, &request_id).await
 }
 
 #[utoipa::path(
@@ -34,8 +43,15 @@ pub async fn login(Extension(request_id): Extension<RequestId>) -> Response {
     path = "/api/v1/auth/logout",
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn logout(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn logout(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+    _session: Session,
+    headers: HeaderMap,
+) -> Response {
+    id01::logout(&state, &headers)
+        .await
+        .unwrap_or_else(|e| error_response(&e, &request_id))
 }
 
 #[derive(utoipa::OpenApi)]
@@ -66,7 +82,13 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &[
+            "auth.bad_credentials",
+            "auth.suspended",
+            "auth.banned",
+            "auth.captcha_required",
+            "auth.busy",
+        ],
         background: &[],
     }
 }

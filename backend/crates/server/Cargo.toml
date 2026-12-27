@@ -42,6 +42,10 @@ utoipa = "6"
 uuid.workspace = true
 
 [dev-dependencies]
+argon2.workspace = true
+async-trait = "0.1"
+identity = { path = "../modules/identity", features = ["testing"] }
+sha2.workspace = true
 axum = "0.8"
 kernel = { path = "../kernel" }
 sqlx.workspace = true
