@@ -23,8 +23,6 @@ use crate::api::dto::UploadResponse;
 use crate::api::{db_err, hex, is_blocked, lock, refusal};
 use crate::parts::process::{picture::kind, queue};
 
-const LARGEST: usize = 5 * 1_048_576;
-
 fn invalid() -> AppError {
     refusal(422, "media.upload_invalid")
 }
@@ -41,9 +39,6 @@ fn head(request: &Request) -> Result<(usize, String), AppError> {
         return Err(invalid());
     }
     let length = length.parse().unwrap_or(usize::MAX);
-    if length > LARGEST {
-        return Err(refusal(413, "media.too_large"));
-    }
     let hash = text("x-content-sha256").ok_or_else(invalid)?;
     let is_hash = hash.len() == 64 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
     if length == 0 || !is_hash {
@@ -75,7 +70,7 @@ async fn body(body: Body, length: usize) -> Result<Vec<u8>, AppError> {
     Ok(file)
 }
 
-/// The row comes first, so a crash never leaves a file that nobody knows.
+/// The row of a file that is stored.
 async fn reserve(
     state: &AppState,
     user: UserId,
@@ -94,7 +89,6 @@ async fn reserve(
     if is_blocked(&mut tx, sha256).await? {
         return Err(refusal(422, "media.blocked"));
     }
-    quota::room(&mut tx, user, length as i64).await?;
     sqlx::query(
         "insert into media.media
              (id, owner_id, purpose, state, sha256, original_key, bytes, created_at, updated_at)
@@ -118,20 +112,21 @@ async fn keep(state: &AppState, user: UserId, file: Vec<u8>, hash: &str) -> Resu
     if hex(&sha256) != hash {
         return Err(invalid());
     }
-    let id = reserve(state, user, &sha256, file.len()).await?;
+    let length = file.len();
+    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let largest: i64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax).await?;
+    drop(conn);
+    if length as i64 > largest {
+        return Err(refusal(413, "media.too_large"));
+    }
     let key = ObjectKey::parse(&format!("orig/{hash}"));
     let key = key.map_err(|e| AppError::internal(e.into()))?;
-    if let Err(error) = state.ports.store.put(&key, file.into()).await {
-        sqlx::query("delete from media.media where id = $1")
-            .bind(id)
-            .execute(state.db.pool())
-            .await
-            .map_err(db_err)?;
-        return Err(match error {
-            PortError::StorageFull => refusal(503, "media.storage_full"),
-            _ => refusal(503, "server.not_ready"),
-        });
-    }
+    let put = state.ports.store.put(&key, file.into()).await;
+    put.map_err(|error| match error {
+        PortError::StorageFull => refusal(503, "media.storage_full"),
+        _ => refusal(503, "server.not_ready"),
+    })?;
+    let id = reserve(state, user, &sha256, length).await?;
     let mut tx = state.db.pool().begin().await.map_err(db_err)?;
     let done = sqlx::query("update media.media set state = 'uploaded' where id = $1")
         .bind(id)
@@ -156,12 +151,6 @@ async fn admit(
     let conn = state.db.pool().acquire().await;
     let mut conn = conn.map_err(|e| plain(db_err(e)))?;
     let length = length as i64;
-    let largest: i64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax)
-        .await
-        .map_err(plain)?;
-    if length > largest {
-        return Err(plain(refusal(413, "media.too_large")));
-    }
     quota::room(&mut conn, user, length).await.map_err(plain)?;
     let day: i64 = setting(&mut conn, SettingKey::LimitsUploadDayBytesMax)
         .await

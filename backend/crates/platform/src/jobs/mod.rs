@@ -566,7 +566,7 @@ pub async fn run_worker_with_registry(
     shutdown: CancellationToken,
 ) {
     let handlers = registry.job_handlers();
-    run_loop(db, ports, registry, handlers, opts, shutdown).await;
+    run_worker_with_ports(db, ports, handlers, opts, shutdown).await;
 }
 
 async fn run_loop(

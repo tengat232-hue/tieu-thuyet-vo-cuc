@@ -45,6 +45,11 @@ async fn find(state: &AppState, path: &str, asked: &HeaderMap) -> Result<Respons
     // The path as it was sent: whatever is encoded is no key.
     let key = path.strip_prefix("/media/").unwrap_or_default();
     let key = ObjectKey::parse(key).map_err(|_| unknown())?;
+    if key.as_str().starts_with("orig/") {
+        let file = state.ports.store.get(&key).await;
+        let file = file.map_err(|_| refusal(503, "server.not_ready"))?;
+        return Ok(file.ok_or_else(unknown)?.into_response());
+    }
     let mut parts = key.as_str().split('/');
     let (Some("v"), Some(hash), Some(name)) = (parts.next(), parts.next(), parts.next()) else {
         return Err(unknown());
@@ -101,7 +106,7 @@ async fn find(state: &AppState, path: &str, asked: &HeaderMap) -> Result<Respons
 const ORPHANED: &str = "select m.sha256 from media.media m
      where ($3::bytea is null or m.sha256 = $3)
      group by m.sha256
-     having coalesce(max(m.updated_at) filter (where m.state <> 'uploading' or m.updated_at >= $2),
+     having coalesce(max(m.created_at) filter (where m.state <> 'uploading' or m.created_at >= $2),
                      '-infinity') < $1
         and not exists (select 1 from media.media o join media.media_refs r on r.media_id = o.id
                         where o.sha256 = m.sha256)

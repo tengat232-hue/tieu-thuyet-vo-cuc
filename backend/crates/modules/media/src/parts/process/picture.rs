@@ -49,7 +49,7 @@ pub fn crop(width: u32, height: u32) -> (u32, u32, u32, u32) {
         ((width - w) / 2, 0, w, height)
     } else {
         let h = 3 * width / 2;
-        (0, 3 * (height - h) / 10, width, h)
+        (0, (height - h) / 2, width, h)
     }
 }
 
@@ -93,7 +93,7 @@ pub fn make(file: &[u8]) -> Result<Made, &'static str> {
         .into_decoder()
         .map_err(|_| "unreadable")?;
     let (width, height) = decoder.dimensions();
-    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+    if u64::from(width) * u64::from(height) >= MAX_PIXELS {
         return Err("too_large");
     }
     let turn = decoder.orientation().unwrap_or(Orientation::NoTransforms);
