@@ -487,6 +487,24 @@ mod login {
         site.pass(1);
         assert!(!logged_in(&site, &son.email).await.is_guest(&site).await);
 
+        // A suspension without an end does not end.
+        let son = site.person("son").await;
+        site.run(
+            "update identity.users set suspended_until = null where id = $1",
+            son.id,
+        )
+        .await;
+        for seconds in [0, 7_200, 400 * DAY] {
+            site.pass(seconds);
+            let answer = refused(&site, &son, PASSWORD, "son, no end").await;
+            assert_eq!(answer.seen(), (403, "auth.suspended"));
+            let details = &answer.body["error"]["details"];
+            assert_eq!(details, &json!({ "reason": null, "until": null }));
+        }
+        let cookie = site.session(son.id, false).await;
+        let browser = Browser::new().with(SESSION, &cookie);
+        assert!(browser.is_guest(&site).await, "a session from before");
+
         let tu = site.person("tu").await;
         let answer = refused(&site, &tu, PASSWORD, "tu").await;
         assert_eq!(answer.seen(), (403, "auth.banned"));
