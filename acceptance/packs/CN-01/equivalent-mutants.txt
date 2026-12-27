@@ -1,0 +1,7 @@
+crates/modules/governance/src/api/mod.rs:387:29: replace < with <= in cache_get
+crates/modules/identity/src/parts/bootstrap/mod.rs:12:5: replace openapi -> utoipa::openapi::OpenApi with Default::default()
+crates/modules/identity/src/parts/sanctions/mod.rs:12:5: replace openapi -> utoipa::openapi::OpenApi with Default::default()
+crates/modules/identity/src/parts/sessions/mod.rs:12:5: replace openapi -> utoipa::openapi::OpenApi with Default::default()
+crates/modules/media/src/parts/import_book/mod.rs:12:5: replace openapi -> utoipa::openapi::OpenApi with Default::default()
+crates/modules/media/src/parts/import_text/mod.rs:12:5: replace openapi -> utoipa::openapi::OpenApi with Default::default()
+crates/modules/media/src/parts/serve/mod.rs:12:5: replace openapi -> utoipa::openapi::OpenApi with Default::default()

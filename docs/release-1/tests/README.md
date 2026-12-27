@@ -2,7 +2,7 @@
 
 Status: proposed (2026-12-25). The owner approves it by merging the pull request.
 
-The specs name 184 acceptance tests. This folder says for each one what it sets up, what it does, which result is right, and which mistakes it must catch. Test authors turn it into packs; coders do not need to read it.
+The specs name 186 acceptance tests. This folder says for each one what it sets up, what it does, which result is right, and which mistakes it must catch. Test authors turn it into packs; coders do not need to read it.
 
 | File | Modules | Tests |
 |---|---|---|
@@ -11,7 +11,7 @@ The specs name 184 acceptance tests. This folder says for each one what it sets 
 | [3-writing.md](3-writing.md) | CT-01 to CT-05, MD-02 | 30 |
 | [4-readers.md](4-readers.md) | LB-01, CM-01, CM-02, ST-01, ST-02, NT-01, MO-01 | 36 |
 | [5-pages.md](5-pages.md) | FE-01, FE-02, UI-01 to UI-10 | 41 |
-| [6-whole-site.md](6-whole-site.md) | OP-01 to OP-03, IC-5, and the visual check | 11 |
+| [6-whole-site.md](6-whole-site.md) | OP-01 to OP-04, IC-5, and the visual check | 13 |
 
 PL-01 and FE-01 have their packs on `main` already. They are listed only for completeness. Texts for handing a module to another AI: [HAND-OVER.md](../HAND-OVER.md).
 
@@ -67,7 +67,7 @@ Packs are written in the order of the waves in [RELEASE-1.md](../../RELEASE-1.md
 | Wave | Order | Why |
 |---|---|---|
 | 0 | OP-01 | PL-01 and FE-01 are done |
-| 1 | CN-01, PL-02, PL-03 | CN-02 waits for CN-01 |
+| 1 | CN-01, PL-02, PL-03, OP-04 | CN-02 waits for CN-01 |
 | 2 | CN-02, ID-01, MD-01, OP-02 | CN-03 waits for CN-02 |
 | 3 | CN-03, CT-01, CT-04, ID-03, ID-02 | CN-03 opens most of the later work |
 | 4 | FE-02, CM-02, CM-01, UI-04, LB-01, CT-05, NT-01, ST-02 | FE-02 opens nine page modules |
@@ -78,7 +78,7 @@ Packs are written in the order of the waves in [RELEASE-1.md](../../RELEASE-1.md
 
 All of these, each with a link to its proof:
 
-1. 184 of 184 tests are green on `main` (178 without MD-02, if it moves to a later release).
+1. 186 of 186 tests are green on `main` (180 without MD-02, if it moves to a later release).
 2. Mutation score: 100% for critical parts, 85% for the rest.
 3. Every planted fault of this folder was caught.
 4. `scripts/check-release.py` finds no `server.not_built`.
