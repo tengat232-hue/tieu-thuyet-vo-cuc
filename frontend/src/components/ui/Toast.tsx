@@ -18,10 +18,12 @@ export function showToast(options: ToastOptions): void {
   listener?.({ ...options, id: nextId++ });
 }
 
+const LASTS_MS = 4_000;
+const LASTS_WITH_ACTION_MS = 10_000;
+
 /** Mount once. `role="status"`, errors `role="alert"`; pauses on hover/focus. */
 export function Toaster() {
   const [toast, setToast] = useState<ToastState | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     listener = setToast;
@@ -31,40 +33,50 @@ export function Toaster() {
   }, []);
 
   const dismiss = useCallback(() => setToast(null), []);
-  const arm = useCallback(
-    (current: ToastState) => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(dismiss, current.action ? 8000 : 4000);
-    },
-    [dismiss],
-  );
+
+  return toast ? <Message key={toast.id} toast={toast} dismiss={dismiss} /> : null;
+}
+
+function Message({ toast, dismiss }: { toast: ToastState; dismiss: () => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const until = useRef(0);
+  const inside = useRef({ pointer: false, focus: false });
+
+  /** Runs only while pointer and focus are away: to the end of its time, at least 4 s from now. */
+  const run = useCallback(() => {
+    clearTimeout(timer.current);
+    if (inside.current.pointer || inside.current.focus) return;
+    timer.current = setTimeout(dismiss, Math.max(until.current - Date.now(), LASTS_MS));
+  }, [dismiss]);
 
   useEffect(() => {
-    if (!toast) return;
-    arm(toast);
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, [toast, arm]);
+    until.current = Date.now() + (toast.action ? LASTS_WITH_ACTION_MS : LASTS_MS);
+    run();
+    return () => clearTimeout(timer.current);
+  }, [toast, run]);
 
-  if (!toast) return null;
+  const set = (what: "pointer" | "focus", value: boolean) => {
+    inside.current[what] = value;
+    run();
+  };
+
   return (
     <div
-      key={toast.id}
       className={`ui-toast${toast.tone === "danger" ? " ui-toast-danger" : ""}`}
       role={toast.tone === "danger" ? "alert" : "status"}
-      onMouseEnter={() => timer.current && clearTimeout(timer.current)}
-      onMouseLeave={() => arm(toast)}
-      onFocus={() => timer.current && clearTimeout(timer.current)}
-      onBlur={() => arm(toast)}
+      onMouseEnter={() => set("pointer", true)}
+      onMouseLeave={() => set("pointer", false)}
+      onFocus={() => set("focus", true)}
+      onBlur={(event) => set("focus", event.currentTarget.contains(event.relatedTarget))}
     >
       <span className="ui-toast-text">{toast.text}</span>
       {toast.action ? (
         <button
           type="button"
           onClick={() => {
-            toast.action?.run();
+            // First close: `run` may show the next message.
             dismiss();
+            toast.action?.run();
           }}
         >
           {toast.action.label}
