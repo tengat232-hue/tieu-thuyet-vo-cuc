@@ -132,6 +132,12 @@ mod login {
                 logins.spawn(attempt(site.router.clone(), email));
             }
         };
+        // Somebody with 4 failures. The fifth is the last one without a delay.
+        let mut fifth = Browser::new();
+        for _ in 0..4 {
+            let answer = fifth.login(site, &unknown(300), WRONG).await;
+            assert_eq!(answer.status, 401);
+        }
         let (first, running) = occupy();
         running.await.unwrap();
         let mut logins = JoinSet::new();
@@ -146,6 +152,8 @@ mod login {
         answer.assert_envelope("busy");
         let more = timeout(Duration::from_millis(300), logins.join_next()).await;
         assert!(more.is_err(), "24 logins have a place");
+        let answer = fifth.login(site, &unknown(300), WRONG).await;
+        assert_eq!(answer.seen(), (503, "auth.busy"));
         // Whoever waits for a hash holds no connection.
         let connection = timeout(Duration::from_secs(2), site.state.db.pool().acquire()).await;
         drop(connection.expect("a free connection").unwrap());
@@ -164,6 +172,12 @@ mod login {
         for _ in 0..20 {
             let answer = timeout(LONG, logins.join_next()).await.expect("in time");
             assert_eq!(answer.unwrap().unwrap().status, 401);
+        }
+
+        // The 503 was no failure, and it did not wipe out the four before it.
+        for expected in [401, 429] {
+            let answer = fifth.login(site, &unknown(300), WRONG).await;
+            assert_eq!(answer.status, expected, "after a 503");
         }
 
         // People who close the page give their places back.
