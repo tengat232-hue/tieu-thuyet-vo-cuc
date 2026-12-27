@@ -110,6 +110,7 @@
     "alert::errors_are_answers_of_the_last_five_minutes",
     "alert::counts_survive_an_outage_and_are_added_once",
     "alert::waiting_and_dead_jobs",
+    "alert::a_dead_job_is_an_alarm_for_one_hour",
     "alert::reports_of_the_host",
     "alert::a_missing_or_damaged_report_is_a_problem",
     "alert::throttled_with_count",
