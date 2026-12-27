@@ -10,22 +10,22 @@
 //! Needs `VOCUC_TEST_DATABASE_URL` (via `platform::testing::TestDb`).
 #![allow(clippy::pedantic)]
 
-#[path = "support/pl02_server.rs"]
-mod pl02;
 #[path = "support/id01_site.rs"]
 mod site;
+#[path = "support/id01_wire.rs"]
+mod wire;
 
 mod login {
     use std::collections::BTreeMap;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
-    use pl02::Answer;
     use serde_json::{Value, json};
     use site::{Browser, Site, Statements, WRONG, argon2id};
     use tokio::sync::oneshot;
     use tokio::task::JoinSet;
     use tokio::time::timeout;
+    use wire::Answer;
 
     use super::*;
 
@@ -61,7 +61,7 @@ mod login {
     async fn attempt(router: axum::Router, email: String) -> Answer {
         let body = json!({ "email": email, "password": WRONG });
         let request = Browser::new().request("POST", "/auth/login", Some(&body));
-        pl02::answer(router, request).await
+        wire::answer(router, request).await
     }
 
     fn unknown(number: usize) -> String {

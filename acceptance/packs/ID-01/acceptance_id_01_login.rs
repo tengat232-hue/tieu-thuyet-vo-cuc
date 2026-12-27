@@ -7,13 +7,13 @@
 //! Needs `VOCUC_TEST_DATABASE_URL` (via `platform::testing::TestDb`).
 #![allow(clippy::pedantic)]
 
-#[path = "support/pl02_server.rs"]
-mod pl02;
 #[path = "support/id01_site.rs"]
 mod site;
+#[path = "support/id01_wire.rs"]
+mod wire;
 
-use pl02::Answer;
 use site::{Browser, DAY, DEVICE, PASSWORD, SESSION, Site, WRONG, logged_in, set_cookies};
+use wire::Answer;
 
 const BAD: (u16, &str) = (401, "auth.bad_credentials");
 const LATER: (u16, &str) = (429, "request.rate_limited");
@@ -362,6 +362,8 @@ mod password {
             ("123456789".to_owned(), "not_allowed"),
             ("1234567890".to_owned(), "not_allowed"),
             ("iloveyou".to_owned(), "not_allowed"),
+            ("PassWord".to_owned(), "not_allowed"),
+            ("ILOVEYOU".to_owned(), "not_allowed"),
             ("11111111".to_owned(), "not_allowed"),
         ] {
             let before = site.picture(binh.id).await;
@@ -389,13 +391,12 @@ mod password {
         }
         // Typed on another keyboard.
         logged_in(&site, &binh.email).await;
-        let stored: String = sqlx::query_scalar(
-            "select password_hash from identity.credentials where user_id = $1",
-        )
-        .bind(binh.id.as_uuid())
-        .fetch_one(&site.look)
-        .await
-        .unwrap();
+        let stored: String =
+            sqlx::query_scalar("select password_hash from identity.credentials where user_id = $1")
+                .bind(binh.id.as_uuid())
+                .fetch_one(&site.look)
+                .await
+                .unwrap();
         assert!(
             stored.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"),
             "{stored}"
@@ -532,7 +533,72 @@ mod login {
             assert_eq!(back, (status.to_owned(), true));
         }
 
+        sanctions_outlive_a_deletion(&site, &unknown).await;
         tickets(&site).await;
+    }
+
+    async fn leave(site: &Site, person: &site::Account, set: &str) {
+        let sql = format!("update identity.users set {set}, deleted_at = $2 where id = $1");
+        sqlx::query(&sql)
+            .bind(person.id.as_uuid())
+            .bind(site.now().as_offset())
+            .execute(&site.look)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+
+    async fn state_of(site: &Site, person: &site::Account) -> (String, bool, bool) {
+        sqlx::query_as(
+            "select status, deleted_at is null, suspended_until is null
+             from identity.users where id = $1",
+        )
+        .bind(person.id.as_uuid())
+        .fetch_one(&site.look)
+        .await
+        .unwrap()
+    }
+
+    /// Nobody gets rid of a suspension or a ban by leaving and coming back.
+    async fn sanctions_outlive_a_deletion(site: &Site, unknown: &Answer) {
+        // Suspended for 2 more hours, and deleted.
+        let son = site.person("son").await;
+        leave(site, &son, "status = 'deleted'").await;
+        let answer = refused(site, &son, WRONG, "son has left").await;
+        assert_eq!(without_id(&answer), without_id(unknown));
+        for (seconds, what) in [(0, "comes back"), (7_199, "a second before the end")] {
+            site.pass(seconds);
+            let mut browser = Browser::new();
+            let answer = browser.login(site, &son.email, PASSWORD).await;
+            assert_eq!(answer.seen(), (403, "auth.suspended"), "{what}");
+            assert!(!answer.body["error"]["details"]["until"].is_null());
+            assert!(set_cookies(&answer).is_empty(), "{what}");
+            assert_eq!(site.sessions_of(son.id).await, 0, "{what}");
+            let now = state_of(site, &son).await;
+            assert_eq!(now, ("suspended".to_owned(), true, false), "{what}");
+        }
+        site.pass(1);
+        assert!(!logged_in(site, &son.email).await.is_guest(site).await);
+
+        // The suspension ended while the account was deleted.
+        let son = site.person("son").await;
+        leave(site, &son, "status = 'deleted'").await;
+        site.pass(7_200);
+        assert!(!logged_in(site, &son.email).await.is_guest(site).await);
+        let (status, back, _) = state_of(site, &son).await;
+        assert_eq!((status.as_str(), back), ("active", true));
+
+        // Banned: the state stays, the time of the deletion stands beside it.
+        let tu = site.person("tu").await;
+        leave(site, &tu, "status = 'banned'").await;
+        for seconds in [0, 30 * DAY] {
+            site.pass(seconds);
+            let answer = refused(site, &tu, PASSWORD, "tu has left").await;
+            assert_eq!(answer.seen(), (403, "auth.banned"));
+        }
+        site.pass(1);
+        let answer = refused(site, &tu, PASSWORD, "tu, too late").await;
+        assert_eq!(without_id(&answer), without_id(unknown));
+        assert_eq!(state_of(site, &tu).await.0, "banned");
     }
 
     /// With 2FA the password alone gives a ticket, and the ticket alone gives nothing.
@@ -554,7 +620,7 @@ mod login {
         }
 
         let user = |ticket: &str, address| testing::ticket_user(&site.state, ticket, address);
-        let elsewhere = pl02::new_address();
+        let elsewhere = wire::new_address();
         assert_eq!(user(ticket, browser.address), Some(ha.id));
         assert_eq!(user(ticket, elsewhere), None);
         // Neither another user nor another time can be written into it.
@@ -573,7 +639,7 @@ mod login {
 
     #[tokio::test]
     async fn cookies_and_logout() {
-        let _ = pl02::log();
+        let _ = wire::log();
         let site = Site::new(false).await;
         let binh = site.person("binh").await;
 
@@ -655,7 +721,7 @@ mod login {
             assert!(set_cookies(&answer).is_empty());
             assert!(!answer.body.to_string().contains(&binh.email));
         }
-        let log = pl02::log_text();
+        let log = wire::log_text();
         assert!(log.contains("/auth/login") || log.contains("sqlx::query"));
         for secret in [
             PASSWORD,
@@ -850,7 +916,7 @@ mod sessions {
         Actor::User {
             id: user,
             roles: vec![RoleKey("reader".to_owned())],
-            capabilities: pl02::capabilities("library.manage").into_iter().collect(),
+            capabilities: wire::capabilities("library.manage").into_iter().collect(),
             verified: true,
             mfa_at: None,
             is_owner: false,
@@ -943,7 +1009,7 @@ mod sessions {
                     .await
                     .unwrap();
                 let request = browser.request("GET", "/acc/who", None);
-                let late = tokio::spawn(pl02::answer(site.router.clone(), request));
+                let late = tokio::spawn(wire::answer(site.router.clone(), request));
                 until_waiting(&site, 1).await;
                 apply(&site, &browser, user, change).await;
                 sqlx::query("select pg_advisory_unlock(4711)")
@@ -1023,10 +1089,7 @@ mod sessions {
         assert_eq!(staff.change(&site).await.0, 204);
         site.run("delete from identity.sessions where user_id = $1", ha.id)
             .await;
-        assert_eq!(
-            staff.change(&site).await,
-            (401, "auth.required".to_owned())
-        );
+        assert_eq!(staff.change(&site).await, (401, "auth.required".to_owned()));
 
         // Suspended or banned: a guest, although the session is still there.
         for name in ["son", "tu"] {

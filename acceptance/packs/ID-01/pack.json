@@ -8,6 +8,10 @@
       "dest": "backend/crates/server/tests/support/id01_site.rs"
     },
     {
+      "src": "support/id01_wire.rs",
+      "dest": "backend/crates/server/tests/support/id01_wire.rs"
+    },
+    {
       "src": "acceptance_id_01_login.rs",
       "dest": "backend/crates/server/tests/acceptance_id_01_login.rs"
     },
