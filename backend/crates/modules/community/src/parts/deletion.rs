@@ -89,7 +89,7 @@ pub async fn forget_user(
              returning 1
          )
          select id, story_id, chapter_id, paragraph_id from mine
-         where state = 'visible' order by id",
+         where state <> 'deleted' order by id",
     )
     .bind(user)
     .fetch_all(&mut *conn)

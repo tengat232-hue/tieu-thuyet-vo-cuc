@@ -9,5 +9,4 @@ create table notify.notifications (
     created_at timestamptz not null default now()
 );
 create index notifications_user_idx on notify.notifications (user_id, created_at desc);
-create unique index notifications_unread_idx on notify.notifications (user_id, group_key)
-    where read_at is null;
+create unique index notifications_unread_idx on notify.notifications (user_id, group_key);

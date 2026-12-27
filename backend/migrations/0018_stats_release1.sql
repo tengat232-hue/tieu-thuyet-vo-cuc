@@ -43,7 +43,7 @@ begin
     -- The API at start and the daily job may call this at the same moment.
     perform pg_advisory_xact_lock(hashtextextended('stats.ensure_read_partitions', 0));
 
-    for parent, days in values ('read_dedupe', 2), ('prefix_reads', 3) loop
+    for parent, days in values ('read_dedupe', 2), ('prefix_reads', 2) loop
         for ahead in 0..days loop
             first_day := today + ahead;
             execute format(

@@ -49,7 +49,7 @@ pub async fn daily_story_stats(
     let rows: Vec<(StoryId, Date, i32, i32, i32, i32, f64)> = sqlx::query_as(
         "select story_id, day, reads, new_follows, new_comments, new_ratings, trusted_reads
          from stats.story_stats_daily
-         where story_id = any($1) and day between $2 and $3 order by story_id, day",
+         where story_id = any($1) and day > $2 and day < $3 order by story_id, day",
     )
     .bind(&ids)
     .bind(range.from)

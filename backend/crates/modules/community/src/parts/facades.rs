@@ -156,7 +156,7 @@ pub async fn comment_for_case(
     let row: Option<CaseRow> = sqlx::query_as(
         "select story_id, chapter_id, state, user_id, body, hidden_by,
              md5(concat_ws('|', state, coalesce(hidden_by, ''),
-                 coalesce(extract(epoch from edited_at)::text, ''), body))
+                 coalesce(edited_at::text, ''), body))
          from community.comments where id = $1",
     )
     .bind(id)

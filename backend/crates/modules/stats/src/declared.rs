@@ -40,7 +40,7 @@ pub struct StatsGetStudioStatsAnswerSeriesItem {
 #[derive(ToSchema)]
 #[schema(rename_all = "camelCase")]
 pub struct StatsNumbers {
-    pub reads: i32,
+    pub reads: String,
     pub follows: i32,
     pub comments: i32,
     pub ratings: i32,
