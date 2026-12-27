@@ -162,7 +162,10 @@ describe("error texts", () => {
   });
 
   it("codesOutsideRegistry names exactly the codes no module declares, and all have a text", () => {
-    const outside = Object.keys(errorMessages).filter((code) => !code.startsWith("catalog."));
+    const declared = ["catalog.", "governance.", "auth.", "media."];
+    const outside = Object.keys(errorMessages).filter(
+      (code) => !declared.some((prefix) => code.startsWith(prefix)),
+    );
     expect(codesOutsideRegistry).toEqual(outside);
     for (const [code, text] of Object.entries(errorMessages)) expect(text, code).toMatch(/\p{L}+.*\.$/u);
   });
