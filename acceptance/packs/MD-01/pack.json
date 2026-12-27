@@ -28,28 +28,28 @@
       "dest": "backend/crates/server/tests/support/md01_site.rs"
     },
     {
-      "src": "acceptance_md_01_upload.rs",
-      "dest": "backend/crates/modules/media/tests/acceptance_md_01_upload.rs"
+      "src": "support/md01_upload.rs",
+      "dest": "backend/crates/modules/media/tests/support/md01_upload.rs"
     },
     {
-      "src": "acceptance_md_01_quota.rs",
-      "dest": "backend/crates/modules/media/tests/acceptance_md_01_quota.rs"
+      "src": "support/md01_cover.rs",
+      "dest": "backend/crates/modules/media/tests/support/md01_cover.rs"
     },
     {
-      "src": "acceptance_md_01_cover.rs",
-      "dest": "backend/crates/modules/media/tests/acceptance_md_01_cover.rs"
+      "src": "support/md01_serve.rs",
+      "dest": "backend/crates/modules/media/tests/support/md01_serve.rs"
     },
     {
-      "src": "acceptance_md_01_load.rs",
-      "dest": "backend/crates/modules/media/tests/acceptance_md_01_load.rs"
+      "src": "support/md01_gc.rs",
+      "dest": "backend/crates/modules/media/tests/support/md01_gc.rs"
     },
     {
-      "src": "acceptance_md_01_serve.rs",
-      "dest": "backend/crates/modules/media/tests/acceptance_md_01_serve.rs"
+      "src": "acceptance_md_01.rs",
+      "dest": "backend/crates/modules/media/tests/acceptance_md_01.rs"
     },
     {
-      "src": "acceptance_md_01_gc.rs",
-      "dest": "backend/crates/modules/media/tests/acceptance_md_01_gc.rs"
+      "src": "acceptance_md_01_alone.rs",
+      "dest": "backend/crates/modules/media/tests/acceptance_md_01_alone.rs"
     },
     {
       "src": "acceptance_md_01_server.rs",
@@ -64,32 +64,12 @@
     {
       "runner": "cargo",
       "package": "media",
-      "test_target": "acceptance_md_01_upload"
+      "test_target": "acceptance_md_01"
     },
     {
       "runner": "cargo",
       "package": "media",
-      "test_target": "acceptance_md_01_quota"
-    },
-    {
-      "runner": "cargo",
-      "package": "media",
-      "test_target": "acceptance_md_01_cover"
-    },
-    {
-      "runner": "cargo",
-      "package": "media",
-      "test_target": "acceptance_md_01_load"
-    },
-    {
-      "runner": "cargo",
-      "package": "media",
-      "test_target": "acceptance_md_01_serve"
-    },
-    {
-      "runner": "cargo",
-      "package": "media",
-      "test_target": "acceptance_md_01_gc"
+      "test_target": "acceptance_md_01_alone"
     },
     {
       "runner": "cargo",
@@ -109,6 +89,7 @@
     "upload::two_equal_at_the_same_moment",
     "upload::state_only_for_its_owner",
     "quota::counts_bytes",
+    "quota::exact_to_the_byte_and_the_second",
     "quota::total_of_one_person",
     "quota::two_for_the_last_place",
     "quota::settings_decide",
@@ -119,6 +100,7 @@
     "cover::never_enlarged",
     "cover::picture_for_links",
     "cover::failed_is_final",
+    "cover::jpeg_ends_at_its_mark",
     "cover::too_slow_and_no_store",
     "wiring::jobs_run_in_the_worker",
     "cover::header_limit_before_decode",
