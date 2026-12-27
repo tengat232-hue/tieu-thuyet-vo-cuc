@@ -28,8 +28,11 @@ A module branch (module/<id>-...) may NOT:
 It must also have an acceptance pack on main (the module is READY), and every
 module in its spec's "Depends on" must be done on main (work/done/<ID>.md).
 Its only status change is adding its own work/done/<ID>.md.
-Exceptions per module are listed in its pack.json `allowed_protected_paths`,
-written by the chief engineer.
+Exceptions per module are listed in its pack.json, written by the chief
+engineer: `allowed_protected_paths` for rule 1, and for rule 3
+`changed_test_lines`: {"<source file>": ["<line>", ...]}. Each entry excuses one
+removed line with exactly that text in that file, for inline tests that describe
+what this module replaces.
 """
 from __future__ import annotations
 
@@ -374,7 +377,13 @@ def judge(base: str, head: str, branch: str) -> int:
             if cur.endswith(".rs") and not match(cur, TEST_PATH):
                 gone.append((cur, "\n".join(removed)))
         else:
-            v += [f"{cur}: removes a test line: {body.strip()[:100]}" for body in removed if REMOVED_TEST_LINE.search(body)]
+            excused = Counter(pack.get("changed_test_lines", {}).get(cur, []))
+            for line in (body.strip() for body in removed if REMOVED_TEST_LINE.search(body)):
+                if excused[line] > 0:
+                    excused[line] -= 1
+                    print(f"guard: {printable(cur)}: removes a test line that the pack lists: {printable(line)[:100]}")
+                else:
+                    v.append(f"{cur}: removes a test line: {line[:100]}")
     for cur, text in gone:
         lost = lost_tests(text, "\n".join(added_rust))
         if lost:

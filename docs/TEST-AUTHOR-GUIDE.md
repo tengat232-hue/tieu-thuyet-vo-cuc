@@ -44,6 +44,7 @@ acceptance/packs/<ID>/
 | `tests` | **every** test name exactly as the runner reports it; for cargo that is `module::test_name`. CI fails if any listed test is missing, ignored or failed |
 | `coder_must_add` | what the coder must add for your tests to compile: dev-dependencies, root re-exports, `publish = false`, and so on |
 | `allowed_protected_paths` | protected paths this module legitimately creates or edits, e.g. `"justfile"` or `"frontend/vitest.config.*"`. Keep it minimal. Never list `.github/**`, `acceptance/**` or `testdata/**`. A test the spec asks for is never listed here: ship it in `files` |
+| `changed_test_lines` | only if the module replaces what inline tests of finished code describe: `{"<source file>": ["<line>", …]}`. The guard lets the coder remove each listed line once, in that file, and no other test line. Copy the lines exactly |
 
 **Where test files go**
 - **Rust:** `backend/crates/<crate>/tests/acceptance_<id>.rs`, e.g. `acceptance_m0_05.rs`. One file per module; group tests in `mod` blocks named after the spec's test names (`blocks::golden_roundtrip`). Start the file with `#![allow(clippy::pedantic)]`. It must be `rustfmt --edition 2024` clean and pass `clippy -D warnings` (default lints).
