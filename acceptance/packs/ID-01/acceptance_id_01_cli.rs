@@ -243,7 +243,7 @@ mod bootstrap {
             ("an@example.com", "12345678", "12345678"),
             ("an@example.com", PASSWORD, "Kiếm Tôn Vô Cực 2027"),
             ("an.example.com", PASSWORD, PASSWORD),
-            (&taken.email, PASSWORD, PASSWORD),
+            (taken.email.as_str(), PASSWORD, PASSWORD),
         ] {
             let (code, output) = bootstrap(name, email, first, second).await;
             assert_eq!(code, 1, "{email} {first}: {output}");
