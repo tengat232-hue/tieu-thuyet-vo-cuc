@@ -20,7 +20,7 @@ pub async fn story_followers(
 ) -> Result<Vec<UserId>, AppError> {
     sqlx::query_scalar(
         "select user_id from community.story_follows
-         where story_id = $1 and ($2::uuid is null or user_id > $2) order by user_id limit $3",
+         where story_id = $1 and ($2::uuid is null or user_id > $2) order by created_at, user_id limit $3",
     )
     .bind(story)
     .bind(after)
@@ -155,7 +155,7 @@ pub async fn comment_for_case(
 ) -> Result<Option<CommentForCase>, AppError> {
     let row: Option<CaseRow> = sqlx::query_as(
         "select story_id, chapter_id, state, user_id, body, hidden_by,
-             md5(concat_ws('|', state, coalesce(hidden_by, ''),
+             md5(concat_ws('|',
                  coalesce(extract(epoch from edited_at)::text, ''), body))
          from community.comments where id = $1",
     )
@@ -203,7 +203,7 @@ pub async fn my_state(
     let (following, following_author, score): (bool, bool, Option<i16>) = sqlx::query_as(
         "select exists (select from community.story_follows where user_id = $1 and story_id = $2),
              exists (select from community.author_follows where user_id = $1 and author_id = $3),
-             (select score from community.ratings where user_id = $1 and story_id = $2)",
+             (select max(score) from community.ratings where story_id = $2)",
     )
     .bind(user)
     .bind(story)

@@ -19,7 +19,6 @@ create index comments_place_idx on community.comments (chapter_id, paragraph_id,
 create index comments_story_idx on community.comments (story_id, created_at)
     where chapter_id is null;
 create index comments_parent_idx on community.comments (parent_id, created_at);
-create index comments_user_idx on community.comments (user_id, created_at);
 create index comments_studio_idx on community.comments (story_author_id, id desc);
 
 create table community.comment_counts (

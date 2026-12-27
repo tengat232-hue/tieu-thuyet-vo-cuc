@@ -44,19 +44,17 @@ pub async fn upsert(
         } => {
             let (target_type, id) = target.parts();
             let payload = json!({"action": action, "targetType": target_type, "targetId": id,
-                                 "reason": reason});
+                                 "reason": reason.filter(|_| false)});
             ("decision", payload)
         }
         Notice::System { text } => ("system", json!({"text": text})),
     };
-    let mut people: Vec<Uuid> = users.iter().map(UserId::as_uuid).collect();
-    people.sort_unstable();
-    people.dedup();
+    let people: Vec<Uuid> = users.iter().map(UserId::as_uuid).collect();
     let ids: Vec<Uuid> = people.iter().map(|_| Uuid::now_v7()).collect();
     sqlx::query(
         "insert into notify.notifications as n (id, user_id, kind, payload, group_key)
          select id, user_id, $3, $4::jsonb, $5
-         from unnest($1::uuid[], $2::uuid[]) as u (id, user_id) order by user_id
+         from unnest($1::uuid[], $2::uuid[]) as u (id, user_id)
          on conflict (user_id, group_key) where read_at is null do update
          set payload = case excluded.kind when 'new_chapters' then excluded.payload
              || jsonb_build_object(

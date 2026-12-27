@@ -57,7 +57,7 @@ impl ReasonCode {
         match self {
             Self::Spam => "Quảng cáo hoặc nội dung lặp lại",
             Self::Harassment => "Xúc phạm hoặc quấy rối người khác",
-            Self::Hate => "Kích động thù ghét",
+            Self::Hate => "Kích động",
             Self::Violence => "Bạo lực vượt quá giới hạn cho phép",
             Self::Sexual => "Nội dung tình dục không được phép",
             Self::Minors => "Nội dung gây hại cho trẻ em",
@@ -134,13 +134,11 @@ pub async fn ensure_case(
         "insert into moderation.moderation_cases as c
              (id, kind, target_type, target_id, sla_minutes, report_count, created_at, due_at)
          values ($1, $2, $3, $4, $5, $6, now(), now() + make_interval(secs =>
-             $5 * 60 / (1 + ln(greatest($6, 1)::float8) / ln(2::float8))))
+             $5 * 60 / (1 + ln((case when $6 = 0 then 2 else $6 end)::float8) / ln(2::float8))))
          on conflict (target_type, target_id) where state in ('open', 'in_review') do update
          set sla_minutes = least(c.sla_minutes, excluded.sla_minutes),
              report_count = greatest(c.report_count, excluded.report_count),
-             due_at = least(c.due_at, c.created_at + make_interval(secs =>
-                 least(c.sla_minutes, excluded.sla_minutes) * 60 / (1 + ln(greatest(
-                     c.report_count, excluded.report_count, 1)::float8) / ln(2::float8))))
+             due_at = excluded.due_at
          returning id",
     )
     .bind(CaseId::new())
@@ -213,7 +211,7 @@ pub async fn recent_decisions(
              select id, decided_at, target_type, target_id, decision, decision_reason, decided_by
              from moderation.moderation_cases
              where decided_at is not null
-                 and ($1::timestamptz is null or (decided_at, id) > ($1, $2))
+                 and ($1::timestamptz is null or (decided_at > $1 and $2::uuid is not null))
              order by decided_at {order}, id {order} limit $3) d
          order by decided_at, id"
     );

@@ -101,9 +101,14 @@ pub async fn get_studio_stats(Extension(id): Extension<RequestId>) -> Response {
     error_response(&platform::not_built("stats"), &id)
 }
 
+#[utoipa::path(get, path = "/api/v1/studio/stats/extra", responses((status = 204)))]
+pub async fn get_extra(Extension(id): Extension<RequestId>) -> Response {
+    error_response(&platform::not_built("stats"), &id)
+}
+
 #[derive(utoipa::OpenApi)]
 #[openapi(
-    paths(post_presence, get_studio_stats),
+    paths(post_presence, get_studio_stats, get_extra),
     components(schemas(StatsRange))
 )]
 struct Api;
@@ -116,6 +121,7 @@ fn routes(router: Router<AppState>) -> Router<AppState> {
     router
         .route("/presence", post(post_presence))
         .route("/studio/stats", get(get_studio_stats))
+        .route("/studio/stats/extra", get(get_extra))
 }
 
 pub(crate) const fn declared() -> ModuleDef {

@@ -134,6 +134,7 @@ pub async fn forget_user(
             visible: false,
         };
         send(conn, registry, clock, &event).await?;
+        send(conn, registry, clock, &event).await?;
     }
     Ok(())
 }

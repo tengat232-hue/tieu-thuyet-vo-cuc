@@ -61,6 +61,5 @@ begin
             execute format('drop table %s', expired);
         end loop;
     end loop;
-    delete from stats.day_keys where day < today - 2;
 end
 $$;
