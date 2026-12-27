@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { accountApi, getBookmarks, loggedInHint } from "../../lib/api/account";
 
 type Theme = "" | "sepia" | "night";
 const THEMES: { value: Theme; label: string }[] = [
@@ -11,13 +12,28 @@ const THEMES: { value: Theme; label: string }[] = [
 
 /**
  * Reader toolbar + infinity-thread progress rail (prototypes/reader.html).
- * Theme uses the FE-01 tokens (html[data-theme]); font size and bookmark are
- * local until the account API lands.
+ * Theme uses the FE-01 tokens (html[data-theme]). With a real story/chapter
+ * id and a logged-in reader, opening the chapter saves reading progress and
+ * the bookmark button writes to the account API (Release 0.9 step 3);
+ * guests keep the local-only behaviour and are sent to log in for bookmarks.
  */
-export function ReaderTools({ children }: { children: ReactNode }) {
+export function ReaderTools({
+  children,
+  storyId,
+  chapterId,
+  chapterNumber,
+  slug,
+}: {
+  children: ReactNode;
+  storyId?: string;
+  chapterId?: string;
+  chapterNumber?: number;
+  slug?: string;
+}) {
   const [theme, setTheme] = useState<Theme>("");
   const [fontSize, setFontSize] = useState(19);
   const [saved, setSaved] = useState(false);
+  const [bookmarkId, setBookmarkId] = useState<string | null>(null);
   const [pct, setPct] = useState(0);
   const dotRef = useRef<HTMLDivElement>(null);
 
@@ -33,6 +49,54 @@ export function ReaderTools({ children }: { children: ReactNode }) {
       document.documentElement.removeAttribute("data-theme");
     };
   }, []);
+
+  // Save where the reader stopped, so the bookshelf can continue here.
+  useEffect(() => {
+    if (!storyId || !chapterNumber || !loggedInHint()) return;
+    void accountApi("PUT", `/me/progress/${encodeURIComponent(storyId)}`, {
+      chapterNumber,
+    });
+  }, [storyId, chapterNumber]);
+
+  useEffect(() => {
+    if (!chapterId || !loggedInHint()) return;
+    let alive = true;
+    getBookmarks().then((result) => {
+      if (!alive || !result.ok) return;
+      const found = result.data.items.find((b) => b.chapterId === chapterId);
+      if (found) {
+        setSaved(true);
+        setBookmarkId(found.id);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [chapterId]);
+
+  async function toggleBookmark() {
+    if (!chapterId || !loggedInHint()) {
+      const back = slug && chapterNumber ? `/truyen/${slug}/chuong-${chapterNumber}` : "/";
+      window.location.assign(`/dang-nhap?tiep=${encodeURIComponent(back)}`);
+      return;
+    }
+    if (saved && bookmarkId) {
+      const result = await accountApi(
+        "DELETE",
+        `/me/bookmarks/${encodeURIComponent(bookmarkId)}`,
+      );
+      if (result.ok) {
+        setSaved(false);
+        setBookmarkId(null);
+      }
+      return;
+    }
+    const result = await accountApi<{ id: string }>("POST", "/me/bookmarks", { chapterId });
+    if (result.ok) {
+      setSaved(true);
+      setBookmarkId(result.data.id);
+    }
+  }
 
   useEffect(() => {
     let ticking = false;
@@ -106,7 +170,7 @@ export function ReaderTools({ children }: { children: ReactNode }) {
           </button>
         ))}
         <span className="sep" aria-hidden="true" />
-        <button type="button" aria-pressed={saved} onClick={() => setSaved(!saved)}>
+        <button type="button" aria-pressed={saved} onClick={() => void toggleBookmark()}>
           {saved ? "♥ Đã lưu dấu" : "♡ Lưu dấu"}
         </button>
       </div>

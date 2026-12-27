@@ -341,7 +341,7 @@
         "operationId": "csrf",
         "responses": {
           "204": {
-            "description": "Declared, not built"
+            "description": "Sets the CSRF cookie"
           }
         }
       }
@@ -362,7 +362,7 @@
         },
         "responses": {
           "200": {
-            "description": "Declared, not built",
+            "description": "Logged in; session cookie set",
             "content": {
               "application/json": {
                 "schema": {
@@ -401,7 +401,7 @@
         "operationId": "logout",
         "responses": {
           "204": {
-            "description": "Declared, not built"
+            "description": "Session deleted; cookies cleared"
           }
         }
       }
@@ -485,7 +485,7 @@
         },
         "responses": {
           "201": {
-            "description": "Declared, not built"
+            "description": "Account created and logged in"
           }
         }
       }
@@ -506,7 +506,7 @@
         },
         "responses": {
           "204": {
-            "description": "Declared, not built"
+            "description": "Declared, not built (left out in 0.9)"
           }
         }
       }
@@ -517,7 +517,7 @@
         "operationId": "resend_verify_email",
         "responses": {
           "204": {
-            "description": "Declared, not built"
+            "description": "Declared, not built (left out in 0.9)"
           }
         }
       }
@@ -528,7 +528,7 @@
         "operationId": "get_me",
         "responses": {
           "200": {
-            "description": "Declared, not built",
+            "description": "My account",
             "content": {
               "application/json": {
                 "schema": {
@@ -573,7 +573,7 @@
         },
         "responses": {
           "200": {
-            "description": "Declared, not built",
+            "description": "My account, changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -662,6 +662,171 @@
         }
       }
     },
+    "/api/v1/me/bookmarks": {
+      "get": {
+        "tags": [],
+        "operationId": "list_bookmarks",
+        "responses": {
+          "200": {
+            "description": "My bookmarks, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_bookmark",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Bookmark saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/bookmarks/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_bookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Bookmark id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Bookmark removed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/library": {
+      "get": {
+        "tags": [],
+        "operationId": "get_library",
+        "parameters": [
+          {
+            "name": "shelf",
+            "in": "query",
+            "description": "reading | favorite | following | history",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "My bookshelf",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/library/recent": {
+      "get": {
+        "tags": [],
+        "operationId": "get_recent",
+        "responses": {
+          "200": {
+            "description": "The 5 most recently read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryListDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/library/{storyId}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_library",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutLibraryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Shelf flags saved"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_library",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed from the shelf; history stays"
+          }
+        }
+      }
+    },
     "/api/v1/me/password": {
       "post": {
         "tags": [],
@@ -679,6 +844,74 @@
         "responses": {
           "204": {
             "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/me/progress/{storyId}": {
+      "put": {
+        "tags": [],
+        "operationId": "put_progress",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutProgressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Progress saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/story-state/{storyId}": {
+      "get": {
+        "tags": [],
+        "operationId": "story_state",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Everything personal on a story page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStateDto"
+                }
+              }
+            }
           }
         }
       }
@@ -895,6 +1128,48 @@
           },
           "422": {
             "description": "Malformed slug or chapter number"
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{storyId}/follow": {
+      "put": {
+        "tags": [],
+        "operationId": "follow",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Following the story"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "unfollow",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No longer following"
           }
         }
       }
@@ -1146,6 +1421,71 @@
           }
         }
       },
+      "BookmarkDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "storyId",
+          "slug",
+          "title",
+          "chapterId",
+          "chapterNumber",
+          "note",
+          "createdAt"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "BookmarkListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookmarkDto"
+            }
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "required": [
@@ -1249,6 +1589,30 @@
           }
         }
       },
+      "CreateBookmarkRequest": {
+        "type": "object",
+        "required": [
+          "chapterId"
+        ],
+        "properties": {
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "DeleteMeRequest": {
         "type": "object",
         "required": [
@@ -1287,6 +1651,93 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "LibraryItemDto": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "slug",
+          "title",
+          "author",
+          "publishedChapterCount",
+          "visible",
+          "inReading",
+          "isFavorite",
+          "following",
+          "newChapters",
+          "updatedAt"
+        ],
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "newChapters": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Published chapters minus the highest chapter read, never below 0.",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedChapterCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "slug": {
+            "type": "string"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "False when the story is hidden: the shelf says \"không còn khả dụng\"."
+          }
+        }
+      },
+      "LibraryListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryItemDto"
+            }
           }
         }
       },
@@ -1608,6 +2059,35 @@
           }
         }
       },
+      "ProgressDto": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "chapterNumber",
+          "updatedAt"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PutAnnouncementRequest": {
         "type": "object",
         "required": [
@@ -1647,6 +2127,48 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "PutLibraryRequest": {
+        "type": "object",
+        "properties": {
+          "following": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "inReading": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isFavorite": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "PutProgressRequest": {
+        "type": "object",
+        "required": [
+          "chapterNumber"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1836,6 +2358,61 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ListedStoryDto"
+            }
+          }
+        }
+      },
+      "StoryStateDto": {
+        "type": "object",
+        "description": "The one personal call per story page (CN-03 shape; 0.9 sends the read\nchapter numbers as a list instead of the bitmap, and rating/follow-author\nbelong to community, still to come).",
+        "required": [
+          "inReading",
+          "isFavorite",
+          "following",
+          "followingAuthor",
+          "readChapters"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "followingAuthor": {
+            "type": "boolean"
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "myRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readChapters": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
             }
           }
         }

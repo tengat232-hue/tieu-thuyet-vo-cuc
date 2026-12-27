@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { Bookshelf } from "../../components/demo/Bookshelf";
-import { DemoMark } from "../../components/domain/StoryCard";
 
 export const metadata: Metadata = { title: "Tủ sách — Tiểu Thuyết Vô Cực" };
 
-/** Bookshelf = prototype bookshelf.html, only the 5 most recently read. */
+/** Bookshelf = prototype bookshelf.html on the real account API: only the 5 most recently read. */
 export default function BookshelfPage() {
   return (
     <main>
@@ -15,7 +14,7 @@ export default function BookshelfPage() {
             Kệ sách <em>của riêng bạn</em>
           </h1>
           <p>
-            Gáy sách vàng dần theo tiến độ đọc. Rê chuột để rút một cuốn ra. <DemoMark />
+            Gáy sách vàng dần theo tiến độ đọc của chính bạn. Rê chuột để rút một cuốn ra.
           </p>
         </div>
         <Bookshelf />

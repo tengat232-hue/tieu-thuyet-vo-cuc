@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 const NAV = [
   { href: "/", label: "Trang chủ", icon: "⌂" },
@@ -24,6 +24,14 @@ function isOn(pathname: string, href: string) {
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const [gone, setGone] = useState(false);
+  // vc_li is only a hint (ADR-006); the API decides who is really in.
+  // Re-read on every navigation (pathname change re-renders the shell).
+  void pathname;
+  const loggedIn = useSyncExternalStore(
+    () => () => {},
+    () => document.cookie.split(";").some((pair) => pair.trim() === "vc_li=1"),
+    () => false,
+  );
   const progressRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -94,6 +102,12 @@ export function Shell({ children }: { children: ReactNode }) {
                 {n.label}
               </Link>
             ))}
+            <Link
+              href={loggedIn ? "/tai-khoan" : "/dang-nhap"}
+              className={isOn(pathname, "/tai-khoan") || isOn(pathname, "/dang-nhap") ? "on" : undefined}
+            >
+              {loggedIn ? "Tài khoản" : "Đăng nhập"}
+            </Link>
             <Link className="cta" href="/truyen/vong-xoay-tren-co-tay">
               Đọc ngay <i aria-hidden="true">↗</i>
             </Link>

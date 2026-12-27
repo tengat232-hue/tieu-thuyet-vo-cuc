@@ -19,6 +19,7 @@ serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
 tracing = "0.1"
+tokio = { workspace = true, features = ["sync"] }
 utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 argon2.workspace = true

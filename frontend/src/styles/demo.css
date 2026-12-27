@@ -503,3 +503,34 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
   .vc .reveal, .vc .card, .vc .rrow, .vc .urow, .vc .chrow, .vc .kpi { opacity: 1; transform: none; }
   .vc .curtain { display: none; }
 }
+
+/* Accounts (Release 0.9 step 3): simple FE-01 forms in the .vc language. */
+.vc .auth-wrap { max-width: 720px; }
+.vc .auth-card {
+  background: #fbf8f1; border: 1px solid var(--line); border-radius: 18px;
+  padding: 28px; margin: 8px 0 72px; box-shadow: 0 18px 40px rgb(11 34 48 / 0.08);
+}
+.vc .auth-submit { width: 100%; margin-top: 4px; }
+.vc .auth-alt { margin-top: 18px; color: var(--mut); }
+.vc .auth-alt a { color: var(--sea); font-weight: 600; text-decoration: underline; }
+.vc .auth-error {
+  margin: 0 0 16px; padding: 12px 14px; border-radius: 10px;
+  background: rgb(180 35 24 / 0.08); color: #8f1d12; font-weight: 600;
+}
+.vc .auth-note { margin: 0 0 16px; color: var(--sea); font-weight: 600; }
+.vc .auth-consent { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 18px; min-height: 44px; }
+.vc .auth-consent input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--sea); }
+.vc .auth-handle { font-family: var(--f-display); font-size: 30px; }
+.vc .auth-roles { color: var(--mut); margin: 4px 0 22px; }
+.vc .auth-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+@media (max-width: 640px) {
+  .vc .auth-card { padding: 20px 16px; border-radius: 14px; margin-bottom: 96px; }
+  .vc .auth-actions > * { flex: 1 1 auto; text-align: center; justify-content: center; }
+}
+.vc .auth-list { display: grid; gap: 10px; margin-bottom: 40px; }
+.vc .auth-list li {
+  display: flex; gap: 14px; align-items: center; justify-content: space-between;
+  background: #fbf8f1; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
+}
+.vc .auth-list a { display: grid; gap: 2px; min-height: 44px; align-content: center; }
+.vc .auth-list span { color: var(--mut); font-size: 14px; }

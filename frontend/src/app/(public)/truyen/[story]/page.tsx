@@ -45,6 +45,7 @@ async function load(params: Props["params"]) {
     author: api?.author.penName ?? demo!.author,
     synopsis: (api?.synopsis ?? demo!.synopsis).replace(/^\[[^\]]+\]\s*/, ""),
     chapterCount: api?.publishedChapterCount ?? demo!.chapters,
+    storyId: api?.id,
     chapters,
     fromApi: Boolean(api),
   };
@@ -60,7 +61,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // No loading.tsx or <Suspense> above this: once streaming starts, a missing story answers 200.
 export default async function StoryPage({ params }: Props) {
-  const { slug, demo, title, author, synopsis, chapterCount, chapters } = await load(params);
+  const { slug, demo, title, author, synopsis, chapterCount, chapters, storyId } =
+    await load(params);
   const coverStory = demo ?? demoStories[0];
   const related = demoStories.filter((s) => s.slug !== slug && s.genre === demo?.genre);
   const shownRelated = (related.length ? related : demoStories.filter((s) => s.slug !== slug)).slice(0, 4);
@@ -122,7 +124,7 @@ export default async function StoryPage({ params }: Props) {
                   Đọc chương mới nhất ({last.number})
                 </Link>
               )}
-              <FollowButton />
+              <FollowButton storyId={storyId} slug={slug} />
             </div>
           </div>
         </div>

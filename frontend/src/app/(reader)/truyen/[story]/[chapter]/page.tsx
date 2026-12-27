@@ -75,7 +75,7 @@ export default async function ChapterPage({ params }: Props) {
           {api ? `${api.wordCount.toLocaleString("vi-VN")} chữ` : "Truyện mẫu"}{" "}
           {!fromApi && <DemoMark />}
         </div>
-        <ReaderTools>
+        <ReaderTools storyId={api?.storyId} chapterId={api?.id} chapterNumber={number} slug={slug}>
           {api ? (
             <ChapterContent doc={api.content} />
           ) : (

@@ -81,6 +81,62 @@ pub struct StoryRef {
     pub visible: bool,
 }
 
+/// One bookshelf card (LB-01 `story_cards`): what the library shows for a
+/// story without reading catalog tables itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoryCard {
+    pub id: StoryId,
+    pub slug: String,
+    pub title: String,
+    pub author: AuthorRef,
+    pub published_chapter_count: u32,
+    pub visible: bool,
+}
+
+/// Cards for these ids, one query. Hidden stories come back with
+/// `visible: false` so a shelf can say "không còn khả dụng" (LB-01).
+pub async fn story_cards(
+    conn: &mut PgConnection,
+    ids: &[StoryId],
+) -> Result<Vec<StoryCard>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: Uuid,
+        slug: String,
+        title: String,
+        author_id: Uuid,
+        pen_name: String,
+        published_chapter_count: i32,
+        visible: bool,
+    }
+    check_ids(ids.len())?;
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let uuids: Vec<Uuid> = ids.iter().map(StoryId::as_uuid).collect();
+    let rows: Vec<Row> = sqlx::query_as(
+        "select s.id, s.slug::text as slug, s.title, s.author_id,          a.pen_name::text as pen_name, s.published_chapter_count,          (s.review_state = 'approved' and s.published_chapter_count > 0           and s.deleted_at is null) as visible          from catalog.stories s          join catalog.author_profiles a on a.user_id = s.author_id          where s.id = any($1)",
+    )
+    .bind(&uuids)
+    .fetch_all(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| StoryCard {
+            id: StoryId::from_uuid(r.id),
+            slug: r.slug,
+            title: r.title,
+            author: AuthorRef {
+                user_id: UserId::from_uuid(r.author_id),
+                pen_name: r.pen_name,
+            },
+            published_chapter_count: u32::try_from(r.published_chapter_count).unwrap_or(0),
+            visible: r.visible,
+        })
+        .collect())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChapterRef {
     pub id: ChapterId,

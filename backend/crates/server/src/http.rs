@@ -503,7 +503,10 @@ pub fn build_closable_router(
         ))
         .layer(csrf_layer(state.config.public_origin.as_str()))
         .layer(middleware::from_fn(no_store_middleware))
-        .layer(middleware::from_fn(crate::session::layer));
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            crate::session::layer,
+        ));
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))

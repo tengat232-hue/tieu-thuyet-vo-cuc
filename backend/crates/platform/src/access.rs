@@ -26,6 +26,9 @@ use crate::state::AppState;
 /// How long an accepted code counts as fresh.
 const FRESH: Duration = Duration::minutes(10);
 const CSRF_COOKIE: &[u8] = b"__Host-vc_csrf=";
+/// Plain-http local origin (Release 0.9 demo): browsers refuse `__Host-`
+/// cookies there, so identity sets this name instead. Https keeps `__Host-`.
+const CSRF_COOKIE_LOCAL: &[u8] = b"vc_csrf=";
 const CSRF_HEADER: &str = "x-csrf-token";
 /// Beacons have no token, because `sendBeacon` cannot send a header. They check the origin
 /// on their own.
@@ -299,7 +302,11 @@ fn has_token(headers: &HeaderMap) -> bool {
         .get_all(header::COOKIE)
         .iter()
         .flat_map(|value| value.as_bytes().split(|byte| *byte == b';'))
-        .filter_map(|pair| pair.trim_ascii().strip_prefix(CSRF_COOKIE));
+        .filter_map(|pair| {
+            let pair = pair.trim_ascii();
+            pair.strip_prefix(CSRF_COOKIE)
+                .or_else(|| pair.strip_prefix(CSRF_COOKIE_LOCAL))
+        });
     match (only(cookies), only(headers.get_all(CSRF_HEADER).iter())) {
         (Some(cookie), Some(header)) => !cookie.is_empty() && same(cookie, header.as_bytes()),
         _ => false,

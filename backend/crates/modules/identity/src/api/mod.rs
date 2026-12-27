@@ -6,13 +6,16 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use kernel::{Actor, AppError, Capability, CapabilitySet, Ctx, MediaId, Timestamp, UserId};
-use platform::{AppState, ModuleDef};
+use kernel::{AppError, Capability, CapabilitySet, Ctx, MediaId, Timestamp, UserId};
+use platform::ModuleDef;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+pub mod accounts;
 pub mod dto;
+
+pub use accounts::actor_from_session;
 
 /// Event types of this crate.
 pub mod events {
@@ -259,14 +262,6 @@ pub async fn lift_sanction(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionToken(pub String);
 
-/// Declared here, built by ID-01.
-pub async fn actor_from_session(
-    _state: &AppState,
-    _token: &SessionToken,
-) -> Result<Option<Actor>, AppError> {
-    std::future::ready(Err(platform::not_built("identity.sessions"))).await
-}
-
 /// Handles nobody may take.
 pub const RESERVED_HANDLES: &[&str] = &[
     "admin",
@@ -351,6 +346,9 @@ pub const fn module() -> ModuleDef {
             "auth.role_not_found",
             "auth.owner_protected",
             "auth.sanction_invalid",
+            "auth.consent_required",
+            "auth.display_name_invalid",
+            "auth.bio_invalid",
         ],
         background: &[],
     }

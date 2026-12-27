@@ -24,4 +24,7 @@ export const identityErrors: Record<string, string> = {
   "auth.role_not_found": "Không tìm thấy vai trò này.",
   "auth.owner_protected": "Không thể thay đổi tài khoản chủ sở hữu.",
   "auth.sanction_invalid": "Hình thức xử lý không hợp lệ.",
+  "auth.consent_required": "Bạn cần đồng ý điều khoản để tạo tài khoản.",
+  "auth.display_name_invalid": "Tên hiển thị cần 1-40 ký tự, không chứa ký tự ẩn.",
+  "auth.bio_invalid": "Giới thiệu tối đa 500 ký tự.",
 };
