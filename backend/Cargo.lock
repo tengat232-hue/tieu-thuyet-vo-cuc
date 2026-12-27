@@ -1182,14 +1182,24 @@ dependencies = [
 name = "identity"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "argon2",
+ "axum",
  "hmac",
  "kernel",
  "platform",
  "rand 0.8.8",
+ "serde",
+ "serde_json",
  "sha1",
  "sha2",
+ "sqlx",
+ "time",
+ "tokio",
+ "tracing",
+ "url",
  "utoipa",
+ "uuid",
 ]
 
 [[package]]
