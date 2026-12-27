@@ -37,6 +37,7 @@ export function SearchStories({ initial }: { initial: string }) {
   const [loadedKey, setLoadedKey] = useState("");
   const [numbers, setNumbers] = useState<Map<string, StoryNumber>>(new Map());
   const [genres, setGenres] = useState<Genre[]>([]);
+  const [floatingStories, setFloatingStories] = useState<CatalogStory[]>([]);
   const [genre, setGenre] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("all");
   const [rated, setRated] = useState(false);
@@ -58,6 +59,9 @@ export function SearchStories({ initial }: { initial: string }) {
       if (r.ok) setNumbers(new Map(r.data.items.map((n) => [n.slug, n])));
     });
     void getGenres().then((r) => { if (r.ok) setGenres(r.data.items); });
+    void getCatalog(null, 1).then((r) => {
+      if (r.ok) setFloatingStories(r.data.items.slice(0, 4));
+    });
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.key === "/" && el && !["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) {
@@ -129,7 +133,7 @@ export function SearchStories({ initial }: { initial: string }) {
 
   const loading = loadedKey !== `${sent}|${page}|${genre ?? ""}`;
   const pages = Math.max(1, Math.ceil(total / 12));
-  const floating = stories.slice(0, 4);
+  const floating = floatingStories.length ? floatingStories : stories.slice(0, 4);
   return (
     <>
       <section className="sr-hero" ref={heroRef} onPointerMove={parallax}>

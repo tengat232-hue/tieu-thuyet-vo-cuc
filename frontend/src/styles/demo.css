@@ -774,7 +774,7 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 .vc .sr-shade { position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgba(6,24,36,.58), rgba(6,24,36,.30) 46%, transparent 72%),
     linear-gradient(0deg, rgba(6,24,36,.38), transparent 42%); }
-.vc .sr-thread { position: absolute; inset: auto -4% -30% -4%; width: 108%; height: 88%; z-index: 1;
+.vc .sr-thread { position: absolute; inset: auto -4% -48% -4%; width: 108%; height: 88%; z-index: 1;
   pointer-events: none; opacity: .95; filter: drop-shadow(0 0 10px rgba(217,180,92,.45)); }
 .vc .sr-thread path { fill: none; stroke: url(#srHeroGrad); stroke-width: 2.2;
   stroke-dasharray: 5 8; stroke-linecap: round; animation: sr-flow 30s linear infinite; }
@@ -879,6 +879,7 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 /* rankings page */
 .vc .sr-rankpage { padding-bottom: 80px; }
 .vc .sr-rankhero { text-align: center; padding: 42px 16px 6px; }
+.vc .sr-rankhero .sr-logo { display: block; margin: 0 auto; }
 .vc .sr-rankhero h1 { font-family: var(--f-serif); font-weight: 500; color: #0b2230;
   font-size: clamp(2rem, 4.6vw, 3rem); margin: 6px 0 6px; line-height: 1.14; }
 .vc .sr-rankhero h1 em { font-style: italic; color: var(--sea); }
@@ -909,9 +910,9 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
 .vc .sr-podium.second .sr-seal, .vc .sr-podium.third .sr-seal { width: 2.25rem; height: 2.25rem;
   font-size: 1.05rem; background: linear-gradient(145deg, #3e7c8a, var(--sea));
   box-shadow: 0 8px 18px rgba(11,90,104,.4); }
-.vc .sr-podium h3 { font-family: var(--f-serif); font-weight: 600; color: #0b2230;
+.vc .sr-podium > h3 { font-family: var(--f-serif); font-weight: 600; color: #0b2230;
   font-size: 1.13rem; line-height: 1.32; margin: 22px 0 3px; }
-.vc .sr-podium.leader h3 { font-size: 1.32rem; }
+.vc .sr-podium.leader > h3 { font-size: 1.32rem; }
 .vc .sr-pauthor { color: var(--mut); font-size: .88rem; }
 .vc .sr-preads { margin-top: 6px; font-weight: 800; color: var(--sea); font-size: 1.02rem; }
 .vc .sr-podium.leader .sr-preads { color: var(--gold-t); font-size: 1.14rem; }
@@ -950,19 +951,22 @@ html[data-theme="night"] .vc .bottomnav { background: rgba(16, 22, 26, 0.95); }
   .vc .sr-grid { grid-template-columns: 1fr; }
   .vc .sr-card { padding: 15px; gap: 14px; }
   .vc .sr-card > .cover { width: 5.6rem; }
+  .vc .sr-card .cover .ct { left: 9px; right: 7px; bottom: 9px; }
+  .vc .sr-card .cover .ct small { letter-spacing: .12em; font-size: 8.5px; }
+  .vc .sr-card .cover .ct h3 { font-size: 14px; }
   .vc .sr-sort { margin-left: 0; width: 100%; }
   .vc .sr-sort select { flex: 1; }
   .vc .sr-period button { padding: 9px 18px; }
-  .vc .sr-orbit { height: 28.8rem; }
+  .vc .sr-orbit { height: 31.5rem; }
   .vc .sr-orbit-svg { height: 64%; top: 3rem; }
   .vc .sr-podium { width: 44%; }
   .vc .sr-podium.leader { width: 62%; }
-  .vc .sr-podium.second { left: 25%; top: 16.1rem; }
-  .vc .sr-podium.third { left: 75%; top: 16.1rem; }
+  .vc .sr-podium.second { left: 25%; top: 17.4rem; }
+  .vc .sr-podium.third { left: 75%; top: 17.4rem; }
   .vc .sr-podium .cover { width: 4.9rem; }
   .vc .sr-podium.leader .cover { width: 6.9rem; }
-  .vc .sr-podium h3 { font-size: .98rem; }
-  .vc .sr-podium.leader h3 { font-size: 1.12rem; }
+  .vc .sr-podium > h3 { font-size: .98rem; }
+  .vc .sr-podium.leader > h3 { font-size: 1.12rem; }
   .vc .sr-rrow { gap: 12px; padding: 12px 14px; }
   .vc .sr-rno { width: 1.7rem; font-size: 1.3rem; }
   .vc .sr-rrow > .cover { width: 2.9rem; }
