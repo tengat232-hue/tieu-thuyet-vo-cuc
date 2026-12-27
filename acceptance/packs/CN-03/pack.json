@@ -112,7 +112,7 @@
   ],
   "coder_must_add": [
     "dev-dependencies of community, stats, notify and moderation: sqlx, serde, serde_json, time, uuid from the workspace, tokio from the workspace with the feature time, tokio-util 0.7, tracing 0.1, url 2, platform with the feature testing; community and stats also utoipa (a normal dependency already)",
-    "community, notify and moderation: [features] testing = [], and the crate itself as a dev-dependency with this feature, e.g. notify = { path = \".\", features = [\"testing\"] }; notify needs moderation as a normal dependency",
+    "community, notify and moderation: [features] testing = [], and the crate itself as a dev-dependency with this feature, e.g. notify = { path = \".\", features = [\"testing\"] }; community and notify need identity, notify needs moderation, community and discovery need catalog as normal dependencies",
     "kernel::vietnam_day; in community::api, stats::api, notify::api, moderation::api and platform::jobs the names that the spec's section 'Pinned by the acceptance pack' lists",
     "run `python3 scripts/acceptance/packs.py install CN-03` first and commit what it copies"
   ],
