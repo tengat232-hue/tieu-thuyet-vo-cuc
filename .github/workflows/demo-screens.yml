@@ -1,0 +1,96 @@
+# Release 0.9 (issue #364): pictures of every designed screen at 390px and
+# 1440px, kept as a build artifact for the owner to look at. The sandbox has
+# no browser, so the pictures are taken here. No secrets; read-only token.
+name: demo screens
+
+on:
+  pull_request:
+    branches: [release-0.9]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: screenshots (390px + 1440px)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - name: start the web app (sample data, no backend)
+        working-directory: frontend
+        run: |
+          PORT=3000 HOSTNAME=127.0.0.1 node .next/standalone/server.js > /tmp/web.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3000/ > /dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/web.log
+          exit 1
+      - name: take the pictures
+        working-directory: frontend
+        run: |
+          cat > screenshots.mjs <<'JS'
+          import { chromium } from "@playwright/test";
+          import { mkdir } from "node:fs/promises";
+
+          const screens = [
+            ["home", "/"],
+            ["genres", "/the-loai"],
+            ["story", "/truyen/vong-xoay-tren-co-tay"],
+            ["reader", "/truyen/vong-xoay-tren-co-tay/chuong-1"],
+            ["bookshelf", "/tu-sach"],
+            ["studio", "/studio"],
+            ["admin", "/quan-tri"],
+          ];
+          const widths = [
+            [390, 844],
+            [1440, 900],
+          ];
+          await mkdir("demo-screens", { recursive: true });
+          const browser = await chromium.launch();
+          for (const [width, height] of widths) {
+            const page = await browser.newPage({ viewport: { width, height } });
+            for (const [name, path] of screens) {
+              await page.goto(`http://127.0.0.1:3000${path}`, { waitUntil: "networkidle" });
+              await page.waitForTimeout(1800); // intro curtain + reveals
+              await page.evaluate(async () => {
+                for (let y = 0; y < document.body.scrollHeight; y += 600) {
+                  scrollTo(0, y);
+                  await new Promise((r) => setTimeout(r, 120));
+                }
+                scrollTo(0, 0);
+              });
+              await page.waitForTimeout(600);
+              await page.screenshot({ path: `demo-screens/${name}-${width}.png`, fullPage: true });
+              console.log(`shot ${name} at ${width}px`);
+            }
+            await page.close();
+          }
+          await browser.close();
+          JS
+          node screenshots.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-screens
+          path: frontend/demo-screens/
+          if-no-files-found: error
