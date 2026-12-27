@@ -1,10 +1,12 @@
 //! A person leaves (reference).
+#![allow(clippy::pedantic, clippy::nursery)]
 
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
-use kernel::UserId;
+use identity::api::events::UserDeletedV1;
+use kernel::{Event, UserId};
 use platform::jobs::{JobContext, JobError, JobHandlerDef};
 use platform::{ModuleDef, SubscriptionDef};
 use serde_json::Value;
@@ -25,20 +27,24 @@ fn handler(
     })
 }
 
+const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
+    kind: "notify.user_deleted",
+    handler,
+    timeout: Duration::from_secs(60),
+}];
+
+const SUBSCRIPTIONS: &[SubscriptionDef] = &[SubscriptionDef {
+    event_kind: UserDeletedV1::KIND,
+    handler_kind: "notify.user_deleted",
+}];
+
 pub const fn part() -> ModuleDef {
     ModuleDef {
         name: "notify",
         routes: |r| r,
         openapi: utoipa::openapi::OpenApi::default,
-        jobs: &[JobHandlerDef {
-            kind: "notify.user_deleted",
-            handler,
-            timeout: Duration::from_secs(60),
-        }],
-        subscriptions: &[SubscriptionDef {
-            event_kind: "identity.user_deleted.v1",
-            handler_kind: "notify.user_deleted",
-        }],
+        jobs: JOBS,
+        subscriptions: SUBSCRIPTIONS,
         schedules: &[],
         error_codes: &[],
         background: &[],

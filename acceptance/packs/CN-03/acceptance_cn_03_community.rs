@@ -145,7 +145,10 @@ mod followers {
                         }
                     }
                 }
-                assert!(seen.windows(2).all(|two| two[0].as_uuid() < two[1].as_uuid()));
+                assert!(
+                    seen.windows(2)
+                        .all(|two| two[0].as_uuid() < two[1].as_uuid())
+                );
                 let told: BTreeSet<Uuid> = seen.iter().map(UserId::as_uuid).collect();
                 assert!(always.is_subset(&told), "{of:?}: somebody was left out");
 
@@ -182,7 +185,11 @@ async fn write(conn: &mut PgConnection, row: &Row) {
     .bind(row.id)
     .bind(row.story)
     .bind(row.place.map(|(chapter, _)| chapter))
-    .bind(row.place.map(|(_, paragraph)| paragraph).filter(|p| !p.is_empty()))
+    .bind(
+        row.place
+            .map(|(_, paragraph)| paragraph)
+            .filter(|p| !p.is_empty()),
+    )
     .bind(row.parent)
     .bind(row.writer)
     .bind(row.owner)
@@ -412,8 +419,20 @@ mod user_deleted {
             row(there, Some(shell.id), binh, "visible", "binh: a reply"),
             row(there, None, lan, "visible", "LAN: without a reply"),
             row(there, Some(others.id), lan, "visible", "LAN: a reply"),
-            row(there, Some(others.id), binh, "visible", "binh: another reply"),
-            row(Some((chapter, "")), None, lan, "visible", "LAN: on the chapter"),
+            row(
+                there,
+                Some(others.id),
+                binh,
+                "visible",
+                "binh: another reply",
+            ),
+            row(
+                Some((chapter, "")),
+                None,
+                lan,
+                "visible",
+                "LAN: on the chapter",
+            ),
             row(None, None, lan, "visible", "LAN: on the story"),
             row(there, None, lan, "hidden", "LAN: hidden by staff"),
             row(there, None, lan, "deleted", "LAN: deleted before"),
@@ -533,7 +552,9 @@ mod user_deleted {
         let mut conn = db.connect("vocuc_app").await;
         let registry = Registry::build(&[LISTENER]).unwrap();
         let mut tx = conn.begin().await.unwrap();
-        forget_user(&mut tx, &registry, &clock(), lan.lan).await.unwrap();
+        forget_user(&mut tx, &registry, &clock(), lan.lan)
+            .await
+            .unwrap();
         assert_eq!(sent(&mut tx).await, lan.events);
         tx.rollback().await.unwrap();
         assert!(sent(&mut root).await.is_empty());
@@ -547,7 +568,9 @@ mod user_deleted {
         delete_through_worker(&app, &parts, mai.lan).await;
         for _ in 0..2 {
             let mut tx = conn.begin().await.unwrap();
-            forget_user(&mut tx, &registry, &clock(), lan.lan).await.unwrap();
+            forget_user(&mut tx, &registry, &clock(), lan.lan)
+                .await
+                .unwrap();
             tx.commit().await.unwrap();
             assert_eq!(sent(&mut root).await, lan.events);
             check(&mut root, &lan).await;
@@ -557,7 +580,11 @@ mod user_deleted {
         for gone in [lan.lan, mai.lan] {
             after.retain(|row| !row.contains(&gone.to_string()));
         }
-        assert_eq!(text(&mut root, OTHERS).await, after, "nobody else loses a thing");
+        assert_eq!(
+            text(&mut root, OTHERS).await,
+            after,
+            "nobody else loses a thing"
+        );
 
         app.pool().close().await;
         drop((root, conn));
@@ -578,8 +605,8 @@ mod event_types {
     fn golden<E: Event>(kind: &str, wanted: &Value, optional: &[&str]) {
         assert_eq!(E::KIND, kind);
         let path = support::repo_root().join(format!("backend/contracts/events/{kind}.json"));
-        let file = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let file =
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let file: Value = serde_json::from_str(&file).expect("JSON");
         assert_eq!(&file, wanted, "{kind}.json");
         let fields: BTreeMap<String, Value> = serde_json::from_value(file.clone()).unwrap();
@@ -590,16 +617,28 @@ mod event_types {
             let mut empty = wanted.clone();
             empty[name] = Value::Null;
             let read = serde_json::from_value::<E>(empty.clone());
-            assert_eq!(read.is_ok(), optional.contains(&name.as_str()), "{kind} {name}");
+            assert_eq!(
+                read.is_ok(),
+                optional.contains(&name.as_str()),
+                "{kind} {name}"
+            );
             if let Ok(event) = read {
-                assert_eq!(serde_json::to_value(&event).unwrap(), empty, "{kind} {name}");
+                assert_eq!(
+                    serde_json::to_value(&event).unwrap(),
+                    empty,
+                    "{kind} {name}"
+                );
             }
         }
     }
 
     #[test]
     fn golden_files() {
-        assert!(support::repo_root().join("backend/contracts/events").is_dir());
+        assert!(
+            support::repo_root()
+                .join("backend/contracts/events")
+                .is_dir()
+        );
         golden::<events::CommentCreatedV1>(
             "community.comment_created.v1",
             &json!({"commentId": COMMENT, "storyId": STORY, "chapterId": CHAPTER,

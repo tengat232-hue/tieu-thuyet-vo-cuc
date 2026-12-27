@@ -18,9 +18,12 @@ pub struct StatsPostPresenceRequest {}
 #[derive(Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum StatsRange {
-    7d,
-    30d,
-    90d,
+    #[serde(rename = "7d")]
+    Days7,
+    #[serde(rename = "30d")]
+    Days30,
+    #[serde(rename = "90d")]
+    Days90,
 }
 
 #[derive(ToSchema)]

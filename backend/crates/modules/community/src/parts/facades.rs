@@ -1,4 +1,5 @@
 //! What other modules read (reference).
+#![allow(clippy::pedantic, clippy::nursery)]
 
 use std::collections::HashMap;
 
@@ -65,7 +66,14 @@ pub struct CommentRef {
     pub body: Option<String>,
 }
 
-type CommentRow = (Uuid, StoryId, Option<ChapterId>, String, Option<UserId>, String);
+type CommentRow = (
+    Uuid,
+    StoryId,
+    Option<ChapterId>,
+    String,
+    Option<UserId>,
+    String,
+);
 
 /// These comments, in the order asked.
 pub async fn comment_refs(
@@ -101,7 +109,10 @@ pub async fn comment_refs(
             (id, comment)
         })
         .collect();
-    Ok(asked.iter().filter_map(|id| refs.get(id).cloned()).collect())
+    Ok(asked
+        .iter()
+        .filter_map(|id| refs.get(id).cloned())
+        .collect())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -107,13 +107,6 @@ pub struct ModerationGetModCasesAnswer {
 
 #[derive(ToSchema)]
 #[schema(rename_all = "camelCase")]
-pub struct ModerationCaseClaimedBy {
-    pub display_name: String,
-    pub until: String,
-}
-
-#[derive(ToSchema)]
-#[schema(rename_all = "camelCase")]
 pub struct ModerationPerson {
     pub id: String,
     pub handle: String,
@@ -398,7 +391,10 @@ fn routes(router: Router<AppState>) -> Router<AppState> {
         .route("/mod/cases/{id}/release", post(post_mod_cases_id_release))
         .route("/mod/cases/{id}/decide", post(post_mod_cases_id_decide))
         .route("/admin/takedowns", post(post_admin_takedowns))
-        .route("/admin/users/{id}/sanctions", get(get_admin_users_id_sanctions).post(post_admin_users_id_sanctions))
+        .route(
+            "/admin/users/{id}/sanctions",
+            get(get_admin_users_id_sanctions).post(post_admin_users_id_sanctions),
+        )
         .route("/admin/sanctions/{id}", delete(delete_admin_sanctions_id))
 }
 

@@ -16,6 +16,7 @@ testing = []
 anyhow.workspace = true
 axum = "0.8"
 catalog = { path = "../catalog" }
+identity = { path = "../identity" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
 serde.workspace = true

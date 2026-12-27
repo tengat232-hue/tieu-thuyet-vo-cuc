@@ -1,9 +1,11 @@
 //! A person leaves (reference).
+#![allow(clippy::pedantic, clippy::nursery)]
 
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
 
+use identity::api::events::UserDeletedV1;
 use kernel::{AppError, ChapterId, Clock, CommentId, Event, StoryId, UserId};
 use platform::jobs::{JobContext, JobError, JobHandlerDef};
 use platform::{ModuleDef, Registry, SubscriptionDef};
@@ -106,8 +108,14 @@ pub async fn forget_user(
             "update community.comments set story_author_id = null where story_author_id = $1",
             false,
         ),
-        ("delete from community.first_votes where user_id = $1", false),
-        ("delete from community.author_follows where author_id = $1", false),
+        (
+            "delete from community.first_votes where user_id = $1",
+            false,
+        ),
+        (
+            "delete from community.author_follows where author_id = $1",
+            false,
+        ),
     ] {
         let query = sqlx::query(sql);
         let query = if by_ids {
@@ -150,29 +158,33 @@ fn handler(
         let user: UserId = serde_json::from_value(payload["data"]["userId"].clone())
             .map_err(|e| JobError::Permanent(e.into()))?;
         platform::with_tx(&ctx.db, |conn| {
-            Box::pin(async move {
-                forget_user(conn, &ctx.registry, ctx.clock.as_ref(), user).await
-            })
+            Box::pin(
+                async move { forget_user(conn, &ctx.registry, ctx.clock.as_ref(), user).await },
+            )
         })
         .await
         .map_err(|e| JobError::Retry(anyhow::anyhow!("{e}")))
     })
 }
 
+const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
+    kind: "community.user_deleted",
+    handler,
+    timeout: Duration::from_secs(60),
+}];
+
+const SUBSCRIPTIONS: &[SubscriptionDef] = &[SubscriptionDef {
+    event_kind: UserDeletedV1::KIND,
+    handler_kind: "community.user_deleted",
+}];
+
 pub const fn part() -> ModuleDef {
     ModuleDef {
         name: "community",
         routes: |r| r,
         openapi: utoipa::openapi::OpenApi::default,
-        jobs: &[JobHandlerDef {
-            kind: "community.user_deleted",
-            handler,
-            timeout: Duration::from_secs(60),
-        }],
-        subscriptions: &[SubscriptionDef {
-            event_kind: "identity.user_deleted.v1",
-            handler_kind: "community.user_deleted",
-        }],
+        jobs: JOBS,
+        subscriptions: SUBSCRIPTIONS,
         schedules: &[],
         error_codes: &[],
         background: &[],

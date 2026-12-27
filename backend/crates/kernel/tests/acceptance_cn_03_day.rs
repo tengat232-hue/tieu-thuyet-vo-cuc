@@ -22,7 +22,10 @@ mod day {
     #[test]
     fn changes_at_17_utc() {
         for (at, day) in [
-            (datetime!(2027-01-15 16:59:59.999_999_999 UTC), date!(2027 - 01 - 15)),
+            (
+                datetime!(2027-01-15 16:59:59.999_999_999 UTC),
+                date!(2027 - 01 - 15),
+            ),
             (datetime!(2027-01-15 17:00 UTC), date!(2027 - 01 - 16)),
             (datetime!(2027-01-15 00:00 UTC), date!(2027 - 01 - 15)),
             (datetime!(2026-12-31 16:59:59 UTC), date!(2026 - 12 - 31)),

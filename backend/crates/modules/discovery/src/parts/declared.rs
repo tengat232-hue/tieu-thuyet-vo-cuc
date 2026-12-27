@@ -129,11 +129,7 @@ pub async fn get_search_suggest(Extension(id): Extension<RequestId>) -> Response
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(
-    get_rankings_kind,
-    get_search,
-    get_search_suggest,
-))]
+#[openapi(paths(get_rankings_kind, get_search, get_search_suggest,))]
 struct Api;
 
 fn openapi() -> utoipa::openapi::OpenApi {

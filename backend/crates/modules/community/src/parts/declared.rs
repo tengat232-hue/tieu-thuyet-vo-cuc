@@ -371,15 +371,32 @@ fn routes(router: Router<AppState>) -> Router<AppState> {
         .route("/stories/{slug}/comments", get(get_stories_slug_comments))
         .route("/chapters/{id}/comments", get(get_chapters_id_comments))
         .route("/comments/{id}/replies", get(get_comments_id_replies))
-        .route("/chapters/{id}/comment-counts", get(get_chapters_id_comment_counts))
+        .route(
+            "/chapters/{id}/comment-counts",
+            get(get_chapters_id_comment_counts),
+        )
         .route("/comments", post(post_comments))
-        .route("/comments/{id}", patch(patch_comments_id).delete(delete_comments_id))
+        .route(
+            "/comments/{id}",
+            patch(patch_comments_id).delete(delete_comments_id),
+        )
         .route("/comments/{id}/hide", post(post_comments_id_hide))
         .route("/comments/{id}/restore", post(post_comments_id_restore))
         .route("/studio/comments", get(get_studio_comments))
-        .route("/stories/{id}/rating", put(put_stories_id_rating).delete(delete_stories_id_rating))
-        .route("/stories/{id}/follow", put(put_stories_id_follow).delete(delete_stories_id_follow))
-        .route("/authors/{id}/follow", put(put_authors_id_follow).delete(delete_authors_id_follow).get(get_authors_id_follow))
+        .route(
+            "/stories/{id}/rating",
+            put(put_stories_id_rating).delete(delete_stories_id_rating),
+        )
+        .route(
+            "/stories/{id}/follow",
+            put(put_stories_id_follow).delete(delete_stories_id_follow),
+        )
+        .route(
+            "/authors/{id}/follow",
+            put(put_authors_id_follow)
+                .delete(delete_authors_id_follow)
+                .get(get_authors_id_follow),
+        )
 }
 
 pub(crate) const fn declared() -> ModuleDef {

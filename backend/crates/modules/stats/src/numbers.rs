@@ -1,4 +1,5 @@
 //! What other modules read about days (reference).
+#![allow(clippy::pedantic, clippy::nursery)]
 
 use kernel::{AppError, StoryId, Timestamp};
 use sqlx::PgConnection;

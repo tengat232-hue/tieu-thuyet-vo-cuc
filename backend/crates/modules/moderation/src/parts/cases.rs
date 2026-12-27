@@ -1,4 +1,5 @@
 //! One case per problem, with a deadline (reference).
+#![allow(clippy::pedantic, clippy::nursery)]
 #![allow(dead_code)] // MO-01 uses it
 
 use kernel::{AppError, CaseId, ChapterId, CommentId, StoryId, Timestamp, UserId};
@@ -17,11 +18,37 @@ macro_rules! words {
 }
 
 words!(ReasonCode {
-    Spam, Harassment, Hate, Violence, Sexual, Minors, Copyright, NotReady, WrongInfo, Other,
+    Spam,
+    Harassment,
+    Hate,
+    Violence,
+    Sexual,
+    Minors,
+    Copyright,
+    NotReady,
+    WrongInfo,
+    Other,
 });
-words!(DecisionAction { Approve, Reject, Hide, Restore, Dismiss, Takedown, });
-words!(TargetType { Story, Chapter, Comment, User, });
-words!(CaseKind { StoryReview, ContentReport, UserReport, Copyright, });
+words!(DecisionAction {
+    Approve,
+    Reject,
+    Hide,
+    Restore,
+    Dismiss,
+    Takedown,
+});
+words!(TargetType {
+    Story,
+    Chapter,
+    Comment,
+    User,
+});
+words!(CaseKind {
+    StoryReview,
+    ContentReport,
+    UserReport,
+    Copyright,
+});
 
 impl ReasonCode {
     /// What the author reads.
@@ -198,15 +225,17 @@ pub async fn recent_decisions(
         .await
         .map_err(db_err)?;
     rows.into_iter()
-        .map(|(case_id, at, target_type, target_id, action, reason, by)| {
-            Ok(DecisionSummary {
-                case_id,
-                at: Timestamp::from_offset(at),
-                target: TargetRef::new(read(target_type)?, target_id),
-                action: read(action)?,
-                reason: reason.map(read).transpose()?,
-                decided_by: by,
-            })
-        })
+        .map(
+            |(case_id, at, target_type, target_id, action, reason, by)| {
+                Ok(DecisionSummary {
+                    case_id,
+                    at: Timestamp::from_offset(at),
+                    target: TargetRef::new(read(target_type)?, target_id),
+                    action: read(action)?,
+                    reason: reason.map(read).transpose()?,
+                    decided_by: by,
+                })
+            },
+        )
         .collect()
 }

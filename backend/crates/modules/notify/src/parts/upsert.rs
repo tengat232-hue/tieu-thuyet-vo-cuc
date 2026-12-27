@@ -1,4 +1,5 @@
 //! One notice for many chapters (reference).
+#![allow(clippy::pedantic, clippy::nursery)]
 #![allow(dead_code)] // NT-01 uses it
 
 use kernel::{AppError, StoryId, UserId};

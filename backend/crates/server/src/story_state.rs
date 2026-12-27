@@ -36,9 +36,7 @@ pub async fn get_me_story_state_story_id(Extension(id): Extension<RequestId>) ->
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(
-    get_me_story_state_story_id,
-))]
+#[openapi(paths(get_me_story_state_story_id,))]
 struct Api;
 
 fn openapi() -> utoipa::openapi::OpenApi {
@@ -46,8 +44,10 @@ fn openapi() -> utoipa::openapi::OpenApi {
 }
 
 fn routes(router: Router<AppState>) -> Router<AppState> {
-    router
-        .route("/me/story-state/{storyId}", get(get_me_story_state_story_id))
+    router.route(
+        "/me/story-state/{storyId}",
+        get(get_me_story_state_story_id),
+    )
 }
 
 pub const fn module() -> ModuleDef {

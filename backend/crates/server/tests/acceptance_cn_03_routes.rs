@@ -362,7 +362,10 @@ fn resolve(doc: &Value, schema: &Value) -> (Value, bool) {
         for part in all {
             let (part, _) = resolve(doc, part);
             for (name, field) in part["properties"].as_object().expect("an object") {
-                assert!(fields.insert(name.clone(), field.clone()).is_none(), "{name}");
+                assert!(
+                    fields.insert(name.clone(), field.clone()).is_none(),
+                    "{name}"
+                );
             }
             required.extend(names(&part["required"]));
         }
@@ -449,7 +452,10 @@ impl Check<'_> {
         assert_eq!(field_names(schema, place), listed, "{place}: fields");
         if self.request {
             // A field that nobody knows is refused, not ignored.
-            assert_eq!(schema["additionalProperties"], false, "{place}: other fields");
+            assert_eq!(
+                schema["additionalProperties"], false,
+                "{place}: other fields"
+            );
         }
         let required = names(&schema["required"]);
         for field in fields {
@@ -514,7 +520,11 @@ fn check_document(doc: &Value, route: &Route) {
     if route.request == "-" {
         assert!(body.is_null(), "{name} has no body: {body}");
     } else {
-        let kinds: Vec<&String> = body.as_object().into_iter().flat_map(|k| k.keys()).collect();
+        let kinds: Vec<&String> = body
+            .as_object()
+            .into_iter()
+            .flat_map(|k| k.keys())
+            .collect();
         assert_eq!(kinds, ["application/json"], "{name}: the body");
         let schema = &body["application/json"]["schema"];
         check.compare(schema, &whole(route.request), &format!("{name}: request"));
@@ -613,10 +623,7 @@ mod openapi {
 
         let modules = server::modules::modules();
         let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for part in modules
-            .iter()
-            .filter(|m| CRATES.contains(&m.name))
-        {
+        for part in modules.iter().filter(|m| CRATES.contains(&m.name)) {
             let document = serde_json::to_value((part.openapi)()).unwrap();
             for (path, item) in document["paths"].as_object().into_iter().flatten() {
                 let methods = [
@@ -630,7 +637,10 @@ mod openapi {
             }
         }
         let mut expected = BTreeMap::from([("/api/v1/reads".to_owned(), words("post"))]);
-        for route in ROUTES.iter().filter(|r| r.path != "/me/story-state/{storyId}") {
+        for route in ROUTES
+            .iter()
+            .filter(|r| r.path != "/me/story-state/{storyId}")
+        {
             expected
                 .entry(format!("/api/v1{}", route.path))
                 .or_default()

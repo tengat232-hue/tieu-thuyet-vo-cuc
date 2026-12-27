@@ -107,7 +107,10 @@ fn openapi() -> utoipa::openapi::OpenApi {
 fn routes(router: Router<AppState>) -> Router<AppState> {
     router
         .route("/me/notifications", get(get_me_notifications))
-        .route("/me/notifications/unread-count", get(get_me_notifications_unread_count))
+        .route(
+            "/me/notifications/unread-count",
+            get(get_me_notifications_unread_count),
+        )
         .route("/me/notifications/read", post(post_me_notifications_read))
 }
 
