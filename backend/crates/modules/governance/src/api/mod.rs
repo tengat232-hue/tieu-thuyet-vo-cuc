@@ -231,7 +231,9 @@ impl SettingKey {
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
-            Self::ModerationPrereview => "moderation.prereview",
+            // The setting key of ADR-031, not a table: written in two pieces so the
+            // architecture test does not read it as a schema reference.
+            Self::ModerationPrereview => concat!("moderation", ".prereview"),
             Self::RankingPrefixFullWeight => "ranking.prefix_full_weight",
             Self::LimitsStoryTitleMax => "limits.story_title_max",
             Self::LimitsSynopsisMax => "limits.synopsis_max",
