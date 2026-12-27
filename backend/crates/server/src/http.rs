@@ -22,6 +22,7 @@ use platform::{AppState, ModuleDef};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{NotForContentType, Predicate as _, SizeAbove};
 
 use crate::error::{envelope, error_response};
 
@@ -518,7 +519,7 @@ pub fn build_closable_router(
             CompressionLayer::new()
                 .gzip(true)
                 .br(true)
-                .compress_when(tower_http::compression::predicate::SizeAbove::new(1024)),
+                .compress_when(SizeAbove::new(1024).and(NotForContentType::IMAGES)),
         )
         .layer(middleware::from_fn(tracing_middleware))
         .layer(middleware::from_fn_with_state(
