@@ -3,7 +3,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::common::{Gate, Proxy, listen, until};
+use server::alerts::EVERY;
+use tokio_util::sync::CancellationToken;
+
+use crate::common::{Gate, Proxy, listen, password, until};
 use crate::site::{Answer, DAY, HOUR, Site, answers, ask};
 
 fn begins(kind: &str) -> Vec<String> {
@@ -259,6 +262,7 @@ async fn throttled_with_count() {
     site.job_done().await;
     process.round().await.unwrap();
     assert_eq!(site.phone.take(), is_over("jobs_urgent"));
+    assert_eq!(site.phone.detail(), "", "the end is one line");
     for _ in 0..40 {
         site.wait(60);
         site.reports();
@@ -412,6 +416,43 @@ async fn disk_above_eighty_percent() {
         site.set_disk(disk);
         assert_eq!(site.round().await, first(want), "{disk:?}");
     }
+    // The owner reads this number: rounded down.
+    for (used, capacity, percent) in [(876, 1_000, 87), (2_399, 2_400, 99)] {
+        let site = Site::new().await;
+        site.set_disk(Some((used, capacity)));
+        assert_eq!(site.round().await, begins("disk"));
+        let detail = format!("Đĩa đã đầy {percent}% (giới hạn 80%).");
+        assert_eq!(site.phone.detail(), detail);
+    }
+}
+
+#[tokio::test]
+async fn checks_that_fail_are_one_line_for_an_outage() {
+    assert_eq!(EVERY, Duration::from_secs(60));
+    let (lines, _guard) = listen();
+    let site = Site::new().await;
+    let proxy = Proxy::start().await;
+    let db = proxy.db(site.test.name(), 1).await;
+    let stop = CancellationToken::new();
+    let every = Duration::from_millis(20);
+    let running = tokio::spawn(site.alerts_with(db).run(every, stop.clone()));
+    for outage in 1..=2 {
+        proxy.set(Gate::Shut);
+        proxy.tried(6).await;
+        let failed = lines.with("alert checks failed");
+        assert_eq!(failed.len(), outage, "one line, not one for each round");
+        let line = failed.last().unwrap();
+        assert_eq!(line["level"], "WARN");
+        assert!(!line["error"].as_str().unwrap().is_empty(), "the reason");
+        proxy.set(Gate::Open);
+        until("the checks work again", async || {
+            lines.with("alert checks work again").len() == outage
+        })
+        .await;
+    }
+    stop.cancel();
+    running.await.unwrap();
+    assert!(!lines.text().contains(&password()));
 }
 
 #[tokio::test]

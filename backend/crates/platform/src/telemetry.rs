@@ -97,16 +97,18 @@ fn write_lines(shared: &Shared, mut out: impl Write, every: Duration) {
             queue = shared.lock();
             queue.written += 1;
         } else {
-            let wait = if lost > 0 {
-                every.saturating_sub(since.elapsed())
+            queue = if lost == 0 {
+                shared
+                    .changed
+                    .wait(queue)
+                    .unwrap_or_else(PoisonError::into_inner)
             } else {
-                LOG_DROP_REPORT
+                shared
+                    .changed
+                    .wait_timeout(queue, every.saturating_sub(since.elapsed()))
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0
             };
-            queue = shared
-                .changed
-                .wait_timeout(queue, wait)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
             continue;
         }
         shared.changed.notify_all();

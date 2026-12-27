@@ -143,6 +143,9 @@ impl Sources {
     }
 }
 
+/// Time between two rounds.
+pub const EVERY: Duration = Duration::from_secs(60);
+
 #[derive(Deserialize)]
 struct Backup {
     backup_at: Timestamp,
@@ -246,7 +249,7 @@ impl Alerts {
         }
     }
 
-    pub async fn run(self, shutdown: CancellationToken) {
+    pub async fn run(self, every: Duration, shutdown: CancellationToken) {
         let mut down = false;
         loop {
             let round = tokio::select! {
@@ -254,7 +257,11 @@ impl Alerts {
                 round = self.round() => round,
             };
             match round {
-                Ok(()) => down = false,
+                Ok(()) => {
+                    if std::mem::take(&mut down) {
+                        tracing::info!("alert checks work again");
+                    }
+                }
                 Err(e) if !down => {
                     down = true;
                     tracing::warn!(
@@ -266,7 +273,7 @@ impl Alerts {
             }
             tokio::select! {
                 () = shutdown.cancelled() => return,
-                () = tokio::time::sleep(Duration::from_secs(60)) => {}
+                () = tokio::time::sleep(every) => {}
             }
         }
     }

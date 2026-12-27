@@ -45,7 +45,13 @@ jobs:
           for file in "${files[@]}"; do args+=(-f "$file"); done
           mkdir -p out
           cd backend
-          cargo mutants "${args[@]}" --output ../out -j 2 --timeout-multiplier 3
+          code=0
+          cargo mutants "${args[@]}" --output ../out -j 2 --timeout-multiplier 3 || code=$?
+          # 0 all caught, 2 survivors, 3 time-outs; anything else proves nothing.
+          if [ "$code" != 0 ] && [ "$code" != 2 ] && [ "$code" != 3 ]; then
+            mv ../out/mutants.out/missed.txt ../out/mutants.out/not-finished.txt
+          fi
+          exit "$code"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

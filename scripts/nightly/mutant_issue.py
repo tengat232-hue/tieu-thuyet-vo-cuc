@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """One issue for every mutant that survived the night."""
+import hashlib
 import json
 import re
 import subprocess
@@ -20,6 +21,10 @@ def name(line):
     return re.sub(r":\d+:\d+:", ":", line, count=1)
 
 
+def home(line):
+    return str(int(hashlib.sha256(line.split(":")[0].encode()).hexdigest(), 16) % PARTS)
+
+
 def main():
     survivors, missing = {}, []
     for part in range(PARTS):
@@ -32,7 +37,8 @@ def main():
     issue = next(iter(json.loads(listing)), None)
     if missing and issue:
         for line in re.findall(r"^    (.+)$", issue["body"], re.M):
-            survivors.setdefault(name(line), line)
+            if home(line) in missing:
+                survivors.setdefault(name(line), line)
     if survivors or missing:
         body = f"{len(survivors)} mutants survived.\n"
         if missing:
