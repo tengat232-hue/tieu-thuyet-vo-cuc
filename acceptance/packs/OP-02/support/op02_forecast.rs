@@ -28,8 +28,8 @@ fn near(left: f64, right: f64) -> bool {
 }
 
 fn fed(values: &[f64]) -> Holt {
-    let mut state = Holt::first(values[0]);
-    for value in &values[1..] {
+    let mut state = Holt::new(values[0], values[1]);
+    for value in &values[2..] {
         state = state.next(*value);
     }
     state
@@ -78,9 +78,11 @@ fn same_as_the_formula() {
 
 #[test]
 fn no_growth_is_no_forecast() {
-    assert_eq!(fed(&[500.0]).days_left(1_000.0), None);
     assert_eq!(fed(&[500.0, 500.0]).days_left(1_000.0), None);
     assert_eq!(fed(&[500.0, 400.0]).days_left(1_000.0), None);
     assert_eq!(fed(&[500.0, 510.0]).days_left(1_000.0), Some(39.0));
     assert_eq!(fed(&[890.0, 950.0]).days_left(1_000.0), Some(0.0));
+    // Days without growth are values like others: one jump is no trend yet.
+    let state = fed(&[500.0, 500.0, 600.0]);
+    assert!(near(state.level, 530.0) && near(state.trend, 3.0), "{state:?}");
 }
