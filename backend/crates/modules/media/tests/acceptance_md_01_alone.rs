@@ -1,5 +1,6 @@
-//! Acceptance tests for MD-01: how many bytes one person may send in a day and may have in
-//! all. A test binary of its own, because the settings are cached for the whole process.
+//! Acceptance tests for MD-01 that share something with the whole process, so nothing else
+//! may run beside them: the memory, the settings (cached for 30 s), and the bytes of the day
+//! (one table, which forgets by the clock of whoever sends). One after the other.
 //!
 //! Written by the test author (ADR-048). PROTECTED: a module branch must not
 //! change this file. CI installs it from `acceptance/packs/MD-01/` and checks
@@ -10,24 +11,127 @@
 
 #[path = "support/md01_app.rs"]
 mod app;
+#[path = "support/md01_picture.rs"]
+mod picture;
 #[path = "support/md01_site.rs"]
 mod site;
 
+use tokio::sync::Mutex;
+
+static TURN: Mutex<()> = Mutex::const_new(());
+
+mod cover {
+    use std::fs;
+    use std::time::{Duration, Instant};
+
+    use super::TURN;
+    use super::picture::*;
+    use super::site::*;
+
+    const MB: u64 = 1_000_000;
+
+    /// The largest memory of this process since the last [`forget_peak`], in bytes.
+    fn peak() -> u64 {
+        let status = fs::read_to_string("/proc/self/status").expect("Linux");
+        let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"));
+        let kilobytes = line.expect("VmHWM").trim().trim_end_matches(" kB");
+        kilobytes.parse::<u64>().expect("a number") * 1_024
+    }
+
+    fn forget_peak() {
+        fs::write("/proc/self/clear_refs", "5").expect("reset VmHWM");
+    }
+
+    /// A JPEG whose head claims to be as large as the format allows.
+    fn jpeg_claims_all() -> Vec<u8> {
+        let mut file = jpeg(&flat(600, 900, RED));
+        let at = file
+            .windows(2)
+            .position(|m| m == [0xFF, 0xC0])
+            .expect("the frame header");
+        file[at + 5..at + 9].fill(0xFF);
+        file
+    }
+
+    #[tokio::test]
+    async fn header_limit_before_decode() {
+        let _turn = TURN.lock().await;
+        let site = Site::new().await;
+        let chi = author();
+        // The ground is warm: what the first picture needs once does not count.
+        let first = site.processed(&chi, &cover(7)).await;
+        assert_eq!(first["state"], "ready", "{first}");
+
+        #[rustfmt::skip]
+        let refused = [
+            ("100,000 × 100,000", png_claims(100_000, 100_000), "too_large"),
+            ("6,001 × 4,000", png_claims(6_001, 4_000), "too_large"),
+            ("4,000 × 6,001", png_claims(4_000, 6_001), "too_large"),
+            ("65,536 × 65,536", png_claims(65_536, 65_536), "too_large"),
+            ("24,000,001 × 1", png_claims(24_000_001, 1), "too_large"),
+            ("a JPEG of 65,535 × 65,535", jpeg_claims_all(), "too_large"),
+            ("6,000 × 4,000, but empty", png_claims(6_000, 4_000), "unreadable"),
+            ("599 × 900", png(&flat(599, 900, RED)), "too_small"),
+            ("600 × 899", png(&flat(600, 899, RED)), "too_small"),
+            ("1 × 1", png(&flat(1, 1, RED)), "too_small"),
+        ];
+        for (name, file, reason) in refused {
+            let id = site.accepted(&chi, &file).await;
+            let (_, kind, payload) = site.waiting().await.remove(0);
+            forget_peak();
+            let (before, begin) = (peak(), Instant::now());
+            assert_eq!(site.job(&kind, payload).await, Ok(()), "{name}");
+            let (taken, memory) = (begin.elapsed(), peak() - before);
+            site.work().await;
+            let state = site.look(&chi, &id).await.json();
+            assert_eq!(state["state"], "failed", "{name}");
+            assert_eq!(state["failure"], reason, "{name}");
+            // An empty one of 24 megapixels is allowed to try.
+            if reason != "unreadable" {
+                assert!(taken < Duration::from_secs(1), "{name}: {taken:?}");
+                assert!(memory < 20 * MB, "{name}: {memory} bytes");
+            }
+            assert_eq!(site.shelf.files_of(&sha(&file)).await.len(), 1, "{name}");
+        }
+
+        // Exactly 24 megapixels, also when the picture must be turned.
+        let paint = |x: u32, y: u32| [(x / 24) as u8, (y / 16) as u8, 120];
+        let file = jpeg(&painted(6_000, 4_000, paint));
+        assert!(file.len() < LARGEST);
+        for (name, file) in [("turned", jpeg_turned(&file, 6)), ("lying", file)] {
+            let id = site.accepted(&chi, &file).await;
+            let (_, kind, payload) = site.waiting().await.remove(0);
+            forget_peak();
+            let before = peak();
+            assert_eq!(site.job(&kind, payload).await, Ok(()), "{name}");
+            let memory = peak() - before;
+            println!("24 megapixels, {name}: {} MB", memory / MB);
+            assert!(memory < 200 * MB, "{name}: {memory} bytes");
+            site.work().await;
+            let state = site.look(&chi, &id).await.json();
+            assert_eq!(state["state"], "ready", "{name}: {state}");
+            let l = decoded(&site.size(&state, "l").await);
+            assert_eq!(l.dimensions(), (640, 960), "{name}");
+        }
+    }
+}
+
 mod quota {
+    use std::panic::{AssertUnwindSafe, resume_unwind};
     use std::sync::Arc;
     use std::time::Duration;
 
     use axum::body::{Body, Bytes};
+    use futures::FutureExt;
     use governance::api::{SettingKey, set_setting};
     use serde_json::json;
     use sqlx::types::Uuid;
-    use tokio::sync::{Barrier, Mutex};
+    use tokio::sync::Barrier;
 
+    use super::TURN;
     use super::site::*;
 
     const MB: usize = 1024 * 1024;
-    /// One after the other: the last test changes the settings.
-    static TURN: Mutex<()> = Mutex::const_new(());
 
     /// Says that it sends a picture of this length, and sends the start of a GIF. The length
     /// counts for the day, so the test need not send 100 MB. Status 422 if it was let in.
@@ -37,15 +141,45 @@ mod quota {
         site.send(request).await
     }
 
-    async fn let_in(site: &Site, person: &Person, length: usize) -> bool {
+    /// The seconds to wait for the day; none if it was let in.
+    async fn wait(site: &Site, person: &Person, length: usize) -> Option<u64> {
         let answer = claim(site, person, length).await;
         if answer.status == 422 {
-            return true;
+            return None;
         }
         answer.assert_is(429, "request.rate_limited", "the day");
         let wait: u64 = answer.header("retry-after").unwrap().parse().unwrap();
         assert!((1..=DAY).contains(&wait), "{wait}");
-        false
+        Some(wait)
+    }
+
+    async fn let_in(site: &Site, person: &Person, length: usize) -> bool {
+        wait(site, person, length).await.is_none()
+    }
+
+    /// Exactly the day and not one byte more. `Retry-After` is the first second that helps.
+    #[tokio::test]
+    async fn exact_to_the_byte_and_the_second() {
+        let _turn = TURN.lock().await;
+        let site = Site::new().await;
+        let chi = author();
+        for number in 0..20 {
+            assert!(let_in(&site, &chi, LARGEST).await, "5 MB, number {number}");
+        }
+        // 5 MB come back in 4,320 s, 8,192 bytes in 6.75 s, one byte in less than 1 ms.
+        assert_eq!(wait(&site, &chi, 1).await, Some(1), "one byte more");
+        assert_eq!(wait(&site, &chi, LARGEST).await, Some(4_320), "5 MB more");
+        assert_eq!(wait(&site, &chi, 8_192).await, Some(7), "8 KB more");
+        site.pass(6);
+        assert_eq!(wait(&site, &chi, 8_192).await, Some(1), "after 6 s");
+        site.pass(1);
+        assert_eq!(wait(&site, &chi, 8_192).await, None, "after 7 s");
+        // A quarter of a second was left over, so 4,319.75 s are missing.
+        assert_eq!(wait(&site, &chi, LARGEST).await, Some(4_320), "5 MB again");
+        site.pass(4_319);
+        assert_eq!(wait(&site, &chi, LARGEST).await, Some(1), "after 4,319 s");
+        site.pass(1);
+        assert_eq!(wait(&site, &chi, LARGEST).await, None, "after 4,320 s");
     }
 
     #[tokio::test]
@@ -237,22 +371,31 @@ mod quota {
             let done = set_setting(&mut conn, key, &json!(small), None).await;
             done.expect("a smaller limit");
         }
+        // The usual limits come back in any case: the next test finds them in the cache.
+        let done = AssertUnwindSafe(small_limits(&site)).catch_unwind().await;
+        for (key, _, usual) in settings {
+            let done = set_setting(&mut conn, key, &json!(usual), None).await;
+            done.expect("the usual limit");
+        }
+        if let Err(panic) = done {
+            resume_unwind(panic);
+        }
+    }
+
+    /// One picture 1 MB, the day 3 MB, the total 2 MB.
+    async fn small_limits(site: &Site) {
         let (chi, dung) = (author(), author());
         let large = upload(&chi, MB + 1, &sha(b"x"), untouchable());
         let answer = site.send(large).await;
         answer.assert_is(413, "media.too_large", "one picture");
         for _ in 0..2 {
-            assert!(let_in(&site, &chi, MB).await, "within the day");
+            assert!(let_in(site, &chi, MB).await, "within the day");
         }
-        assert!(let_in(&site, &chi, MB - 4_096).await, "within the day");
-        assert!(!let_in(&site, &chi, 8_192).await, "more than the day");
-        has(&site, &dung, "ready", MB, 0).await;
-        assert!(let_in(&site, &dung, MB).await, "within the total");
-        has(&site, &dung, "ready", 1, 0).await;
-        assert_full(&claim(&site, &dung, MB).await, "more than the total");
-        for (key, _, usual) in settings {
-            let done = set_setting(&mut conn, key, &json!(usual), None).await;
-            done.expect("the usual limit");
-        }
+        assert!(let_in(site, &chi, MB - 4_096).await, "within the day");
+        assert!(!let_in(site, &chi, 8_192).await, "more than the day");
+        has(site, &dung, "ready", MB, 0).await;
+        assert!(let_in(site, &dung, MB).await, "within the total");
+        has(site, &dung, "ready", 1, 0).await;
+        assert_full(&claim(site, &dung, MB).await, "more than the total");
     }
 }
