@@ -42,7 +42,7 @@ const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
 
 pub const fn def() -> ModuleDef {
     ModuleDef {
-        name: "catalog.genres",
+        name: "catalog",
         routes: |r| r,
         openapi: utoipa::openapi::OpenApi::default,
         jobs: &[],

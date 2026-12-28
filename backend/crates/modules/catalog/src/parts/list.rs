@@ -29,7 +29,7 @@ const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
 
 pub const fn def() -> ModuleDef {
     ModuleDef {
-        name: "catalog.list",
+        name: "catalog",
         routes: |r| r,
         openapi: utoipa::openapi::OpenApi::default,
         jobs: JOBS,
