@@ -31,7 +31,7 @@ use crate::support::{
 const REASON: &str = "Vi phạm quy định đăng truyện";
 const LEGAL: &str = "Khiếu nại bản quyền số 12";
 
-fn refused(result: Result<(), AppError>, status: u16, code: &str, what: &str) {
+fn refused<T: std::fmt::Debug>(result: Result<T, AppError>, status: u16, code: &str, what: &str) {
     let e = result.expect_err(what);
     assert_eq!((e.status, e.code), (status, code), "{what}");
 }
@@ -46,7 +46,10 @@ enum Step {
 async fn step(conn: &mut PgConnection, step: Step, target: ContentRef) -> Result<(), AppError> {
     match step {
         Step::Hide => hide(conn, &ha(), target, REASON).await,
-        Step::TakeDown => takedown(conn, &an(), target, LEGAL).await,
+        // No story here has a cover, so no other story can lose one.
+        Step::TakeDown => takedown(conn, &an(), target, LEGAL)
+            .await
+            .map(|lost| assert_eq!(lost, [], "{target:?}")),
     }
 }
 
@@ -277,17 +280,22 @@ async fn takedown_blocks_the_cover() {
     hide(&mut conn, &ha(), first, REASON).await.expect("hide");
     assert_eq!(blocked(&mut conn).await, [0; 0], "hide leaves the cover");
     let chapter = ContentRef::Chapter(two.chapters[0]);
-    takedown(&mut conn, &an(), chapter, LEGAL)
-        .await
-        .expect("chapter");
+    let lost = takedown(&mut conn, &an(), chapter, LEGAL).await;
+    assert_eq!(lost.unwrap(), [], "a chapter has no cover");
     assert_eq!(blocked(&mut conn).await, [0; 0], "the text of a chapter");
     restore(&mut conn, &an(), chapter).await.expect("restore");
     world.work().await;
     world.site.runs();
 
-    takedown(&mut conn, &an(), first, LEGAL)
-        .await
-        .expect("down");
+    // The answer names the other stories that lose their cover, and only them.
+    let lost = takedown(&mut conn, &an(), first, LEGAL).await;
+    let mut lost = lost.expect("down");
+    lost.sort_by_key(StoryId::as_uuid);
+    let mut others = [two.id, three.id];
+    others.sort_by_key(StoryId::as_uuid);
+    assert_eq!(lost, others, "not the story itself, not four");
+    let again = takedown(&mut conn, &an(), first, LEGAL).await;
+    assert_eq!(again.unwrap(), [], "nothing changes, nobody loses a cover");
     assert_eq!(blocked(&mut conn).await, [7]);
     world.work().await;
     let runs = world.site.runs();
@@ -311,9 +319,8 @@ async fn takedown_blocks_the_cover() {
     refused(result, 403, "auth.forbidden", "ha restores");
     assert_eq!(blocked(&mut conn).await, [7]);
     // As long as one story with this picture is taken down, it stays blocked.
-    takedown(&mut conn, &an(), second, LEGAL)
-        .await
-        .expect("two");
+    let lost = takedown(&mut conn, &an(), second, LEGAL).await;
+    assert_eq!(lost.unwrap(), [], "the picture was blocked already");
     restore(&mut conn, &an(), first).await.expect("restore one");
     assert_eq!(blocked(&mut conn).await, [7], "two is still taken down");
     world.work().await;
@@ -328,6 +335,10 @@ async fn takedown_blocks_the_cover() {
     let back = format!("story:{}", three.id);
     let found = runs.iter().any(|run| run.tags.contains(&back));
     assert!(found, "the cover of three is back: {runs:?}");
+    let alone = ContentRef::Story(four.id);
+    let lost = takedown(&mut conn, &an(), alone, LEGAL).await;
+    assert_eq!(lost.unwrap(), [], "nobody else has this picture");
+    assert_eq!(blocked(&mut conn).await, [8]);
 }
 
 #[tokio::test]

@@ -32,6 +32,7 @@
     "refresh::cover_is_processed",
     "refresh::nothing_to_refresh",
     "refresh::long_story_in_three_jobs",
+    "refresh::repeated_job_plans_the_rest_once",
     "refresh::second_refresh_is_planned_first",
     "refresh::failed_page_is_tried_again",
     "refresh::slow_build_is_replaced",
@@ -46,7 +47,7 @@
     "visibility::absent_everywhere"
   ],
   "coder_must_add": [
-    "catalog::api: ContentRef, hide, restore, takedown with the signatures of CN-02; ContentRef derives Debug, Clone, Copy, PartialEq, Eq",
+    "catalog::api: ContentRef, hide, restore, takedown with the signatures of CN-02 (takedown answers Vec<StoryId>); ContentRef derives Debug, Clone, Copy, PartialEq, Eq",
     "catalog: identity and media as normal dependencies (CN-02 brings them); tokio in the dev-dependencies with the features sync and time",
     "the migration 0024_catalog_visibility.sql, the parts visibility and refresh in catalog::api::PARTS, the line (\"catalog.refresh\", Lane::Urgent) in LANES",
     "run `python3 scripts/acceptance/packs.py install CT-04` first and commit what it copies"
