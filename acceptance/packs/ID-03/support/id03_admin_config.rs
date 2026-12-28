@@ -137,7 +137,7 @@ async fn audit_before_after() {
     assert_eq!(names, all);
     flags(&desk).await;
     reasons_and_codes(&desk).await;
-    a_reader_before_the_commit(&desk).await;
+    a_reader_before_the_commit(&mut desk).await;
     rollback(&mut desk).await;
     wrong_in_the_database(&desk).await;
 }
@@ -241,7 +241,9 @@ async fn reasons_and_codes(desk: &Desk) {
 
 /// Somebody reads the old value after it was written and before the commit. After the commit
 /// everybody gets the new one, and not that old one from the cache.
-async fn a_reader_before_the_commit(desk: &Desk) {
+async fn a_reader_before_the_commit(desk: &mut Desk) {
+    desk.code_at = desk.now();
+    let desk = &*desk;
     let (key, flag) = (SettingKey::LimitsSynopsisMax, Flag::Comments);
     let old = stored(desk, key).await;
     let new = json!(old.as_i64().expect("a number") - 1);
@@ -267,11 +269,14 @@ async fn a_reader_before_the_commit(desk: &Desk) {
             enabled(&mut conn, flag).await.expect("the flag");
             holder.commit().await.expect("let the change go on");
         };
-        let both = async { tokio::join!(desk.send("PUT", &path, body), read) };
-        let (answer, ()) = tokio::time::timeout(LIMIT, both)
+        let change = async {
+            let answer = desk.send("PUT", &path, body).await;
+            assert_eq!(answer.seen(), DONE, "{path}: {}", answer.body);
+        };
+        let both = async { tokio::join!(change, read) };
+        tokio::time::timeout(LIMIT, both)
             .await
             .expect("the change ends");
-        assert_eq!(answer.seen(), DONE, "{path}: {}", answer.body);
     }
     assert_eq!(stored(desk, key).await, new);
     let mut conn = desk.look.acquire().await.expect("a connection");
