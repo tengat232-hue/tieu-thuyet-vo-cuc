@@ -76,3 +76,24 @@ pub const fn module() -> ModuleDef {
         background: &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use platform::testing::TestDb;
+
+    use super::*;
+
+    /// Declared in CN-02, built by LB-01: the facades answer
+    /// `server.not_built`, never a made-up value.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn declared_facades_answer_not_built() {
+        let t = TestDb::new().await;
+        let mut conn = t.db.pool().acquire().await.expect("a connection");
+        let err = mark_read(&mut conn, &[]).await.expect_err("not built yet");
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
+        let err = story_state(&mut conn, UserId::new(), StoryId::new())
+            .await
+            .expect_err("not built yet");
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
+    }
+}

@@ -139,3 +139,65 @@ pub const fn module() -> ModuleDef {
         background: &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use kernel::{
+        Actor, ChapterId, Ctx, PageRequest, ParagraphId, RequestId, StoryId, Timestamp, UserId,
+    };
+    use platform::testing::TestDb;
+
+    use super::*;
+
+    /// Declared in CN-02, built by later modules: every facade that is
+    /// not built yet answers `server.not_built`, never a made-up value.
+    /// A later module replaces only its own lines here.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn declared_facades_answer_not_built() {
+        let t = TestDb::new().await;
+        let mut conn = t.db.pool().acquire().await.expect("a connection");
+        let ctx = Ctx {
+            actor: Actor::Guest { device: None },
+            request_id: RequestId("cn02-test".to_owned()),
+            now: Timestamp::now(),
+        };
+        let story = StoryId::new();
+        let user = UserId::new();
+        let paragraph = ParagraphId::new("p1");
+        macro_rules! not_built {
+            ($call:expr) => {{
+                let err = $call.await.expect_err("not built yet");
+                assert_eq!((err.status, err.code), (501, "server.not_built"));
+            }};
+        }
+        not_built!(paragraph_exists(&mut conn, ChapterId::new(), &paragraph));
+        not_built!(stories_of_author(&mut conn, user, PageRequest::default()));
+        not_built!(published_since(&mut conn, Timestamp::now()));
+        not_built!(search::search(
+            &mut conn,
+            SearchQuery {
+                text: String::new(),
+                genre_slug: None,
+                tag_slug: None,
+                progress: None,
+                length: None,
+                sort: SortOrder::Updated,
+                page: PageRequest::default(),
+            }
+        ));
+        not_built!(suggest_entries(&mut conn, None, 10));
+        not_built!(apply_counter_deltas(&mut conn, &[]));
+        not_built!(hot_inputs(&mut conn));
+        not_built!(change_author_followers(&mut conn, &[]));
+        not_built!(approve_story(&mut conn, &ctx, story));
+        not_built!(reject_story(&mut conn, &ctx, story, "reason"));
+        not_built!(hide(&mut conn, &ctx, ContentRef::Story(story), "reason"));
+        not_built!(restore(&mut conn, &ctx, ContentRef::Story(story)));
+        not_built!(takedown(
+            &mut conn,
+            &ctx,
+            ContentRef::Chapter(ChapterId::new()),
+            "legal"
+        ));
+    }
+}
