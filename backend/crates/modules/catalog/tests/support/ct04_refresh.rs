@@ -12,8 +12,8 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::support::{
-    REFRESH, Run, Story, StoryChanged, World, a_run, an, author, cover, genres, ha, picture,
-    story, tag, tags,
+    REFRESH, Run, Story, StoryChanged, World, a_run, an, author, cover, genres, ha, picture, story,
+    tag, tags,
 };
 
 const REASON: &str = "Vi phạm quy định đăng truyện";
@@ -194,15 +194,18 @@ async fn affected_table() {
         let target = ContentRef::Chapter(id);
         hide(&mut conn, &ha(), target, REASON).await.expect("hide");
         drop(conn);
-        shop.refreshes(&format!("{number} is hidden"), vec![run.clone()]).await;
+        shop.refreshes(&format!("{number} is hidden"), vec![run.clone()])
+            .await;
         let mut conn = world.conn().await;
         restore(&mut conn, &ha(), target).await.expect("restore");
         drop(conn);
-        shop.refreshes(&format!("{number} is back"), vec![run]).await;
+        shop.refreshes(&format!("{number} is back"), vec![run])
+            .await;
     }
 
     // Cover, synopsis, progress, milestones.
-    shop.event("card", &shop.changed("card"), vec![shop.story()]).await;
+    shop.event("card", &shop.changed("card"), vec![shop.story()])
+        .await;
 
     // Title, address, visibility and review state.
     for change in ["title", "slug", "visibility"] {
@@ -331,11 +334,7 @@ async fn long_story(conn: &mut PgConnection, title: &str, count: i32) -> Story {
 async fn long_story_in_three_jobs() {
     let world = World::new().await;
     // The page of the story itself is a path too.
-    for (chapters, sizes) in [
-        (199, &[200][..]),
-        (200, &[200, 1]),
-        (449, &[200, 200, 50]),
-    ] {
+    for (chapters, sizes) in [(199, &[200][..]), (200, &[200, 1]), (449, &[200, 200, 50])] {
         let mut conn = world.conn().await;
         let made = long_story(&mut conn, &format!("Truyện dài {chapters}"), chapters).await;
         drop(conn);
@@ -443,7 +442,9 @@ async fn failed_page_is_tried_again() {
     // A page that readers may see has to come; 404 and 410 are errors too.
     for status in [0, 404, 410, 500, 503] {
         world.site.answer(&page, Some(status));
-        world.emit(&edited(shop.story.id, shop.story.chapters[1])).await;
+        world
+            .emit(&edited(shop.story.id, shop.story.chapters[1]))
+            .await;
         world.work().await;
         assert_eq!(world.number(&open).await, 1, "{status}: tried again");
         world.site.answer(&page, None);
@@ -461,7 +462,9 @@ async fn failed_page_is_tried_again() {
     world.work().await;
     assert_eq!(world.number(&open).await, 1, "500 is not gone");
     world.site.answer(&page, Some(404));
-    world.run("update platform.jobs set run_at = now() where finished_at is null").await;
+    world
+        .run("update platform.jobs set run_at = now() where finished_at is null")
+        .await;
     world.work().await;
     assert_eq!(world.number(&open).await, 0, "404 is gone");
 }
@@ -531,7 +534,11 @@ async fn slow_build_is_replaced() {
     world.work().await;
     world.site.release(&page);
     let shown = |text: &str| Some(Some(text.to_owned()));
-    assert_eq!(world.site.page(&page), shown("Bản một"), "the old build won");
+    assert_eq!(
+        world.site.page(&page),
+        shown("Bản một"),
+        "the old build won"
+    );
     world.seconds_are_due(1).await;
     world.work().await;
     assert_eq!(world.site.page(&page), shown("Bản hai"));
@@ -571,7 +578,9 @@ async fn hundred_changes_in_a_minute() {
         assert!(waiting.len() <= 17, "change {change}: {waiting:?}");
         most = most.max(waiting.len());
         // Whole seconds of 0.6 s each.
-        world.time_goes_by(change * 3 / 5 - (change - 1) * 3 / 5).await;
+        world
+            .time_goes_by(change * 3 / 5 - (change - 1) * 3 / 5)
+            .await;
     }
     assert!(most >= 5, "a change in each second has its own: {most}");
     let last = world.site.page(&page);

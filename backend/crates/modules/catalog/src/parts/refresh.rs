@@ -117,10 +117,7 @@ impl FromStr for Scope {
     }
 }
 
-pub(crate) async fn request_refresh(
-    conn: &mut PgConnection,
-    scope: Scope,
-) -> Result<(), AppError> {
+pub(crate) async fn request_refresh(conn: &mut PgConnection, scope: Scope) -> Result<(), AppError> {
     let key = scope.to_string();
     enqueue_merged(conn, REFRESH, &key, json!({"scope": key}), Timestamp::now())
         .await
@@ -291,7 +288,12 @@ async fn refresh(ctx: JobContext, payload: Value) -> Result<(), JobError> {
     }
     let next = work.from + AT_ONCE;
     let more = pages.paths.len() > next;
-    let part: Vec<Page> = pages.paths.into_iter().skip(work.from).take(AT_ONCE).collect();
+    let part: Vec<Page> = pages
+        .paths
+        .into_iter()
+        .skip(work.from)
+        .take(AT_ONCE)
+        .collect();
     let paths: Vec<String> = part.iter().map(|page| page.path.clone()).collect();
     let report = port.warm(&paths).await.map_err(retry)?;
     for (path, status) in &report.failed {
@@ -318,10 +320,7 @@ async fn refresh(ctx: JobContext, payload: Value) -> Result<(), JobError> {
     Ok(())
 }
 
-async fn author_page(
-    conn: &mut PgConnection,
-    author: UserId,
-) -> Result<Option<Page>, AppError> {
+async fn author_page(conn: &mut PgConnection, author: UserId) -> Result<Option<Page>, AppError> {
     let user = identity::api::users_public(conn, &[author]).await?.pop();
     Ok(user.map(|user| open(format!("/tac-gia/{}", user.handle))))
 }
@@ -339,7 +338,9 @@ async fn pages(conn: &mut PgConnection, scope: Scope) -> Result<Pages, AppError>
                     gone: !story.visible,
                     old: false,
                 });
-                pages.paths.extend(author_page(conn, story.author_id).await?);
+                pages
+                    .paths
+                    .extend(author_page(conn, story.author_id).await?);
             }
         }
         Scope::Author(id) => pages.paths.extend(author_page(conn, id).await?),
@@ -351,7 +352,9 @@ async fn pages(conn: &mut PgConnection, scope: Scope) -> Result<Pages, AppError>
                     .fetch_optional(conn)
                     .await
                     .map_err(db_err)?;
-            pages.paths.extend(slug.map(|slug| open(format!("/the-loai/{slug}"))));
+            pages
+                .paths
+                .extend(slug.map(|slug| open(format!("/the-loai/{slug}"))));
         }
         Scope::Tag(id) => {
             pages.tags.push(CacheTag::Tag(id));
@@ -361,7 +364,9 @@ async fn pages(conn: &mut PgConnection, scope: Scope) -> Result<Pages, AppError>
                     .fetch_optional(conn)
                     .await
                     .map_err(db_err)?;
-            pages.paths.extend(slug.map(|slug| open(format!("/tag/{slug}"))));
+            pages
+                .paths
+                .extend(slug.map(|slug| open(format!("/tag/{slug}"))));
         }
     }
     Ok(pages)
@@ -430,7 +435,9 @@ async fn all_pages(conn: &mut PgConnection, id: StoryId) -> Result<Pages, AppErr
         };
         pages.paths.push(page(format!("/truyen/{slug}")));
         for number in &numbers {
-            pages.paths.push(page(format!("/truyen/{slug}/chuong-{number}")));
+            pages
+                .paths
+                .push(page(format!("/truyen/{slug}/chuong-{number}")));
         }
     }
     Ok(pages)
