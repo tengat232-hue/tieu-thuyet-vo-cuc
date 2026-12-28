@@ -121,5 +121,13 @@
     "server/Cargo.toml, dev-dependencies: image and sha2 from the workspace, async-trait 0.1",
     "in media::api: files and the module testing (process_within, crop); in platform::jobs: JobContext.registry and run_worker_with_registry; as the spec's section 'Pinned by the acceptance pack' lists them"
   ],
-  "allowed_protected_paths": []
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/media/src/parts/process/mod.rs": [
+      "assert_eq!("
+    ],
+    "backend/crates/modules/media/src/parts/upload/mod.rs": [
+      "assert_eq!("
+    ]
+  }
 }
