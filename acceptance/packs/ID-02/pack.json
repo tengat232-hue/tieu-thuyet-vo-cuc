@@ -1,0 +1,93 @@
+{
+  "module": "ID-02",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_id_02.rs",
+      "dest": "backend/crates/modules/identity/tests/acceptance_id_02.rs"
+    },
+    {
+      "src": "support/id02_site.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_site.rs"
+    },
+    {
+      "src": "support/id02_ears.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_ears.rs"
+    },
+    {
+      "src": "support/id02_register.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_register.rs"
+    },
+    {
+      "src": "support/id02_mail.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_mail.rs"
+    },
+    {
+      "src": "support/id02_reset.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_reset.rs"
+    },
+    {
+      "src": "support/id02_me.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_me.rs"
+    },
+    {
+      "src": "support/id02_deletion.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id02_deletion.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "identity",
+      "test_target": "acceptance_id_02"
+    }
+  ],
+  "tests": [
+    "register::happy_path",
+    "register::an_account_and_its_mail_come_together",
+    "register::token_once_in_parallel",
+    "register::prepared_account_is_useless",
+    "mail::budget_of_one_person",
+    "mail::budget_of_the_day",
+    "mail::a_failed_mail_costs_nothing",
+    "mail::every_purpose_has_its_mail",
+    "reset::no_enumeration",
+    "reset::revokes_everything",
+    "reset::token_once_in_parallel",
+    "reset::change_keeps_this_session",
+    "me::shape",
+    "me::a_change_is_visible_at_once",
+    "deletion::return_window",
+    "deletion::who_may_leave",
+    "deletion::nothing_left_in_schema",
+    "deletion::all_or_nothing"
+  ],
+  "coder_must_add": [
+    "identity::api::TERMS_VERSION, governance::api::SettingKey::LimitsMailsPerDay, platform::Ports::public_origin, and platform::jobs::JobContext::registry (unless MD-01 or CN-03 brought it), as the spec's section 'Pinned by the acceptance pack' describes them",
+    "the job handlers identity.email_send and identity.finish_deletions in the jobs of their parts, and a schedule for the second",
+    "nothing in identity/Cargo.toml: async-trait, aes-gcm, argon2, hmac, sha1, sha2, time, tower, url and utoipa come with CN-01, ID-01 and ID-03"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/identity/src/parts/register/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/identity/src/parts/reset/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/identity/src/parts/password/mod.rs": [
+      "assert_eq!("
+    ],
+    "backend/crates/modules/identity/src/parts/me/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/identity/src/parts/deletion/mod.rs": [
+      "assert_eq!("
+    ]
+  }
+}
