@@ -665,6 +665,7 @@ pub async fn run_worker_with_registry(
     shutdown: CancellationToken,
 ) {
     let handlers = registry.job_handlers();
+    let registry = Arc::new(Registry::build(&[]).expect("nothing contradicts nothing"));
     work(db, ports, handlers, registry, opts, shutdown).await;
 }
 
