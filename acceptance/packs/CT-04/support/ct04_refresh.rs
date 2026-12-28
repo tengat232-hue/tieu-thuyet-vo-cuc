@@ -102,7 +102,7 @@ impl Shop {
         a_run(&[tag], &paths)
     }
 
-    /// Row `StoryAll`: the address of today and every old one.
+    /// Row `StoryAll`: the home page, the address of today and every old one.
     fn story_all(&self) -> Run {
         let id = self.story.id;
         let names = [
@@ -111,7 +111,7 @@ impl Shop {
             "home".to_owned(),
             "latest".to_owned(),
         ];
-        let mut paths = Vec::new();
+        let mut paths = vec!["/".to_owned()];
         for slug in [SLUG, OLD_SLUGS[0], OLD_SLUGS[1]] {
             paths.push(format!("/truyen/{slug}"));
             for number in [1, 2, 4] {
@@ -217,7 +217,9 @@ async fn affected_table() {
         let mut conn = world.conn().await;
         let done = match down {
             "hide" => hide(&mut conn, &ha(), target, REASON).await,
-            _ => takedown(&mut conn, &an(), target, REASON).await,
+            _ => takedown(&mut conn, &an(), target, REASON)
+                .await
+                .map(|_| ()),
         };
         done.unwrap_or_else(|e| panic!("{down}: {e:?}"));
         drop(conn);
@@ -333,12 +335,12 @@ async fn long_story(conn: &mut PgConnection, title: &str, count: i32) -> Story {
 #[tokio::test]
 async fn long_story_in_three_jobs() {
     let world = World::new().await;
-    // The page of the story itself is a path too.
-    for (chapters, sizes) in [(199, &[200][..]), (200, &[200, 1]), (449, &[200, 200, 50])] {
+    // The home page and the page of the story itself are paths too.
+    for (chapters, sizes) in [(198, &[200][..]), (199, &[200, 1]), (448, &[200, 200, 50])] {
         let mut conn = world.conn().await;
         let made = long_story(&mut conn, &format!("Truyện dài {chapters}"), chapters).await;
         drop(conn);
-        let mut expected = vec![format!("/truyen/{}", made.slug)];
+        let mut expected = vec!["/".to_owned(), format!("/truyen/{}", made.slug)];
         expected.extend((1..=chapters).map(|n| format!("/truyen/{}/chuong-{n}", made.slug)));
         expected.sort();
         let event = StoryChanged {
@@ -370,6 +372,58 @@ async fn long_story_in_three_jobs() {
     }
 }
 
+/// A worker is lost after its run, before it could report the end. The job runs again, and
+/// the rest of the paths, which still waits, is not planned a second time.
+#[tokio::test]
+async fn repeated_job_plans_the_rest_once() {
+    const REST: &str = "select count(*) from platform.jobs
+        where dedupe_key like 'next:%' and finished_at is null";
+    let world = World::new().await;
+    let mut conn = world.conn().await;
+    let made = long_story(&mut conn, "Truyện dài", 448).await;
+    drop(conn);
+    // The rest of the paths waits, so the first job can run twice before it.
+    world
+        .run(
+            "create function platform.later() returns trigger language plpgsql as
+             $$ begin new.run_at = now() + interval '1 day'; return new; end $$;
+             create trigger later before insert on platform.jobs for each row
+             when (new.dedupe_key like 'next:%') execute function platform.later()",
+        )
+        .await;
+    let event = StoryChanged {
+        story_id: made.id.as_uuid(),
+        change: "title".to_owned(),
+        ..StoryChanged::default()
+    };
+    world.emit(&event).await;
+    world.work().await;
+    assert_eq!(world.number(REST).await, 1, "the rest waits");
+    let lost = format!(
+        "update platform.jobs set finished_at = null, locked_by = null, locked_until = null,
+             run_at = now() where kind = '{REFRESH}' and dedupe_key like '%story-all:%'
+             and dedupe_key like 'merged:%'"
+    );
+    world.run(&lost).await;
+    world.work().await;
+    assert_eq!(world.number(REST).await, 1, "the rest waits once");
+    let first = world.site.runs();
+    let twice = first.iter().filter(|run| run.paths.len() == 200).count();
+    assert_eq!(twice, 2, "the first job ran twice: {}", first.len());
+
+    world.run("drop trigger later on platform.jobs").await;
+    // Seconds later the rest runs. It belongs to the same refresh and plans no other one.
+    world.time_goes_by(5).await;
+    let planned = world.seconds().await;
+    let rest = "update platform.jobs set run_at = now()
+                where dedupe_key like 'next:%' and finished_at is null";
+    world.run(rest).await;
+    world.work().await;
+    let sizes: Vec<usize> = world.site.runs().iter().map(|run| run.paths.len()).collect();
+    assert_eq!(sizes.iter().sum::<usize>(), 250, "the rest, once: {sizes:?}");
+    assert_eq!(world.seconds().await, planned, "no more second refreshes");
+}
+
 fn now() -> OffsetDateTime {
     Timestamp::now().as_offset()
 }
@@ -395,11 +449,11 @@ async fn second_refresh_is_planned_first() {
     drop(conn);
     let scope = format!("chapter:{}", made.chapters[0]);
     world.emit(&edited(made.id, made.chapters[0])).await;
-    world.site.down(usize::MAX);
+    world.site.down(true);
     let before = now();
     world.work().await;
     let after = now();
-    world.site.down(0);
+    world.site.down(false);
     let planned = world.site.planned();
     assert_eq!(planned[0], 1, "planned before the first call");
     assert_eq!(world.site.runs(), [], "the website was down");
@@ -430,43 +484,89 @@ async fn second_refresh_is_planned_first() {
     assert!(idle.len() >= 5 && idle.iter().all(|idle| *idle), "{idle:?}");
 }
 
+/// The answer of the website that each page may give.
 #[tokio::test]
 async fn failed_page_is_tried_again() {
     let shop = Shop::new().await;
     let world = &shop.world;
-    let page = format!("/truyen/{SLUG}/chuong-2");
-    let open = format!(
-        "select count(*) from platform.jobs where kind = '{REFRESH}' and attempts > 0
-         and finished_at is null and dedupe_key like 'merged:%'"
-    );
-    // A page that readers may see has to come; 404 and 410 are errors too.
-    for status in [0, 404, 410, 500, 503] {
-        world.site.answer(&page, Some(status));
-        world
-            .emit(&edited(shop.story.id, shop.story.chapters[1]))
-            .await;
-        world.work().await;
-        assert_eq!(world.number(&open).await, 1, "{status}: tried again");
-        world.site.answer(&page, None);
-        let due = "update platform.jobs set run_at = now() where finished_at is null";
-        world.run(due).await;
-        world.work().await;
-        assert_eq!(world.number(&open).await, 0, "{status}: now it is done");
+    let story = format!("/truyen/{SLUG}");
+    let chapter = format!("/truyen/{SLUG}/chuong-2");
+    let old = format!("/truyen/{}", OLD_SLUGS[0]);
+    let (home, author) = ("/".to_owned(), "/tac-gia/chi".to_owned());
+    let genre = "/the-loai/loai-1".to_owned();
+    let second = edited(shop.story.id, shop.story.chapters[1]);
+    let (card, title) = (shop.changed("card"), shop.changed("title"));
+
+    // A page that readers may see has to come: 404 and 410 are errors too, and only an old
+    // address may lead somewhere else.
+    for (event, page, bad) in [
+        (&second, &chapter, &[0, 308, 404, 410, 500, 503][..]),
+        (&card, &story, &[301, 308, 404, 410, 500]),
+        (&title, &story, &[301, 308, 404, 410, 500]),
+        (&title, &old, &[404, 410, 500]),
+        (&title, &home, &[404, 500]),
+        (&title, &author, &[404, 500]),
+        (&title, &genre, &[404, 500]),
+    ] {
+        for status in bad {
+            let what = format!("{} is changed, {page}", event.change);
+            tried_again(world, event, page, *status, &what).await;
+        }
     }
-    // A hidden page has to be gone: another status than 404 or 410 is an error.
+    for status in [301, 308] {
+        fine(world, &title, &old, status, "an old address").await;
+    }
+
+    // A page that has to be gone may say 404 or 410, and nothing else.
     let mut conn = world.conn().await;
-    let target = ContentRef::Chapter(shop.story.chapters[1]);
+    let target = ContentRef::Story(shop.story.id);
     hide(&mut conn, &ha(), target, REASON).await.expect("hide");
     drop(conn);
-    world.site.answer(&page, Some(500));
     world.work().await;
-    assert_eq!(world.number(&open).await, 1, "500 is not gone");
-    world.site.answer(&page, Some(404));
-    world
-        .run("update platform.jobs set run_at = now() where finished_at is null")
-        .await;
+    assert_eq!(world.number(FAILED).await, 0, "hidden: 410 everywhere");
+    for (event, page) in [
+        (&second, &chapter),
+        (&card, &story),
+        (&title, &story),
+        (&title, &chapter),
+        (&title, &old),
+    ] {
+        let what = format!("hidden, {} is changed, {page}", event.change);
+        for status in [404, 410] {
+            fine(world, event, page, status, &what).await;
+        }
+        tried_again(world, event, page, 500, &what).await;
+    }
+    tried_again(world, &title, &home, 404, "the home page stays").await;
+}
+
+/// First refreshes that the worker has tried without success.
+const FAILED: &str = "select count(*) from platform.jobs where attempts > 0
+    and finished_at is null and dedupe_key like 'merged:%'";
+
+async fn fine(world: &World, event: &StoryChanged, page: &str, status: u16, what: &str) {
+    world.site.answer(page, Some(status));
+    world.emit(event).await;
     world.work().await;
-    assert_eq!(world.number(&open).await, 0, "404 is gone");
+    assert_eq!(world.number(FAILED).await, 0, "{what}: {status} is fine");
+    world.site.answer(page, None);
+    everything_is_due(world).await;
+}
+
+async fn tried_again(world: &World, event: &StoryChanged, page: &str, status: u16, what: &str) {
+    world.site.answer(page, Some(status));
+    world.emit(event).await;
+    world.work().await;
+    assert_eq!(world.number(FAILED).await, 1, "{what}: {status} is an error");
+    world.site.answer(page, None);
+    everything_is_due(world).await;
+    assert_eq!(world.number(FAILED).await, 0, "{what}: now it is done");
+}
+
+async fn everything_is_due(world: &World) {
+    let due = "update platform.jobs set run_at = now() where finished_at is null";
+    world.run(due).await;
+    world.work().await;
 }
 
 async fn new_title(world: &World, chapter: ChapterId, title: &str) {
