@@ -46,7 +46,7 @@ async fn refresh(context: JobContext) -> Result<(), JobError> {
                  k.rating_sq_sum::float8 as q
              from catalog.story_counters k join catalog.stories s on s.id = k.story_id
              where k.rating_count > 0 and {VISIBLE}),
-         a as (select sum(t) / sum(n) as mean, sum(q - t * t / n) / nullif(sum(n - 1), 0) as w
+         a as (select avg(t / n) as mean, sum(q - t * t / n) / nullif(sum(n - 1), 0) as w
              from r),
          b as (select count(*) as big, var_samp(t / n) as spread, avg(1 / n) as part
              from r where n >= 5)

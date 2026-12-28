@@ -84,7 +84,7 @@ pub fn clear_caches() {
 }
 
 fn window(state: &AppState) -> i64 {
-    state.clock.now().as_offset().unix_timestamp() / 300
+    state.clock.now().as_offset().unix_timestamp() / 600
 }
 
 fn cached(state: &AppState, key: &str) -> Option<Value> {
