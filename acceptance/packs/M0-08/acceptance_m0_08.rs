@@ -46,6 +46,14 @@ fn repo_root() -> PathBuf {
     )
 }
 
+/// CT-01 replaces the three routes of M0: its pack lies beside this file from its first
+/// commit on. Before that the answers of M0 hold, after it those of CT-01.
+fn ct_01() -> bool {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/acceptance_ct_01.rs")
+        .exists()
+}
+
 fn admin_url() -> String {
     std::env::var("VOCUC_TEST_DATABASE_URL").expect("VOCUC_TEST_DATABASE_URL must be set")
 }
@@ -265,7 +273,7 @@ mod http {
                 "expected application/json, got {ct}"
             );
 
-            let expected = json!({
+            let mut expected = json!({
                 "id": "01930000-0000-7000-8000-000000000002",
                 "slug": "kiem-ton-vo-cuc",
                 "title": "Kiếm Tôn Vô Cực",
@@ -291,6 +299,20 @@ mod http {
                     }
                 ]
             });
+            if ct_01() {
+                expected["author"]["handle"] = Value::Null;
+                // The story has no time of its own here, so the first chapter says it.
+                expected["firstPublishedAt"] = json!("2023-11-14T22:13:20Z");
+                for field in ["cover", "ratingAvg"] {
+                    expected[field] = Value::Null;
+                }
+                for field in ["genres", "tags"] {
+                    expected[field] = json!([]);
+                }
+                for field in ["totalReads", "followerCount", "commentCount", "ratingCount"] {
+                    expected[field] = json!(0);
+                }
+            }
             assert_eq!(body, expected);
 
             // Check ongoing and hiatus progress variants serialize in snake_case.
