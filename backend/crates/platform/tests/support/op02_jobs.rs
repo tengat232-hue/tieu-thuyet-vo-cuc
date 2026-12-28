@@ -293,8 +293,7 @@ fn one_conversion_keeps_the_cause() {
     let refused = |status| AppError {
         code: "probe.refused",
         status,
-        fields: None,
-        source: Some(nested()),
+        ..AppError::internal(nested())
     };
     let table = [
         (AppError::internal(nested()), true),
