@@ -110,13 +110,16 @@ async fn rfc6238_vectors() {
         site.pass(time - now);
         assert_eq!(code_at(&binh.secret, time / 30), code, "the test itself");
         let mut browser = site.browser(&binh, false).await;
+        // Without its zero in front it is another text, and no code. This comes first: later
+        // the step is used up, and every text would be refused.
+        let short = code.trim_start_matches('0');
+        if short != code {
+            let answer = reauth(&site, &mut browser, short).await;
+            assert_eq!(answer.seen(), INVALID, "{short} at {time}");
+        }
         let answer = reauth(&site, &mut browser, code).await;
         assert_eq!(answer.seen(), OK, "{code} at {time}");
         assert_eq!(browser.who(&site).await["mfa"], true, "{code}");
-        // Without its zero in front it is another text, and no code.
-        let mut browser = site.browser(&binh, false).await;
-        let short = code.trim_start_matches('0');
-        assert_eq!(reauth(&site, &mut browser, short).await.seen(), INVALID);
         site.run(OPEN, &binh).await;
     }
 }
