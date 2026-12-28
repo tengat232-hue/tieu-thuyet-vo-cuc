@@ -58,12 +58,17 @@ async fn return_window() {
     let mut there = site.browser(&binh, false).await;
     assert!(!there.is_guest(&site).await);
     let old = here.clone();
+    for purpose in ["verify_email", "reset_password"] {
+        site.plant_token(&binh, purpose, HOUR).await;
+    }
     let answer = leave(&site, &mut here, PASSWORD, None).await;
     assert_eq!(answer.seen(), LEFT, "{}", answer.text);
     assert!(!here.cookies.contains_key(SESSION), "the cookie is gone");
     for browser in [&mut there, &mut old.clone()] {
         assert!(browser.is_guest(&site).await, "all sessions end at once");
     }
+    let links = "select count(*) from identity.email_tokens where user_id = $1";
+    assert_eq!(site.count(links, &binh).await, 0, "all links end at once");
     let deleted = ("deleted".to_owned(), true, true);
     assert_eq!(site.state_of(&binh).await, deleted);
 
@@ -248,6 +253,7 @@ async fn nothing_left_in_schema() {
     let answer = browser.send(&site, "PATCH", "/me", body).await;
     assert_eq!(answer.seen(), (200, ""), "{}", answer.text);
     let reset = site.reset_token(&binh).await;
+    let verify = site.plant_token(&binh, "verify_email", HOUR).await;
     for person in [&binh, &mai] {
         site.second_factor(person).await;
         site.run(
@@ -272,6 +278,7 @@ async fn nothing_left_in_schema() {
         bio.to_owned(),
         binh.handle.clone(),
         hex(&stored_hash(&reset)),
+        hex(&stored_hash(&verify)),
     ];
     for trace in &traces {
         assert!(!found(&site, trace).await.is_empty(), "{trace}");
