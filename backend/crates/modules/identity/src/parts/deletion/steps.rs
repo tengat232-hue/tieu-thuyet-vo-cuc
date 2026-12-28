@@ -20,7 +20,7 @@ use crate::api::db_err;
 use crate::api::dto::DeleteMeRequest;
 use crate::api::events::UserDeletedV1;
 use crate::id01::{error, forget_user, random, set};
-use crate::parts::mfa::steps::{Refused, check_code, check_password, wrong_code};
+use crate::parts::mfa::steps::{Refused, check_code, check_password};
 use crate::parts::reset::steps::{end_all, forget_sessions};
 
 const DAY: Duration = Duration::from_secs(86_400);
@@ -44,8 +44,10 @@ pub(super) async fn leave(
             .map_err(db_err)?;
     drop(conn);
     if codes {
-        let code = body.code.as_deref().ok_or_else(wrong_code)?;
-        check_code(state, actor, ip, code).await?;
+        let code = body.code.as_deref().unwrap_or_default();
+        if !code.is_empty() {
+            check_code(state, actor, ip, code).await?;
+        }
     }
     let mut conn = state.db.acquire().await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
@@ -83,7 +85,7 @@ async fn finish(ctx: JobContext) -> Result<(), JobError> {
     let before = now - 30 * DAY;
     let mut conn = ctx.db.acquire().await?;
     sqlx::query("delete from identity.sent_mails where sent_at <= $1")
-        .bind(now - DAY)
+        .bind(now)
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
@@ -122,7 +124,7 @@ async fn remove(ctx: &JobContext, user: UserId, before: OffsetDateTime) -> Resul
              display_name = '', bio = '', avatar_media_id = null, totp_secret_enc = null,
              totp_enabled_at = null, mfa_key_id = null, mfa_last_step = null,
              mfa_locked_at = null, mfa_failures = 0, password_version = password_version + 1
-         where id = $1 and deleted_at < $2 and email is not null",
+         where id = $1 and deleted_at < $2",
     )
     .bind(user.as_uuid())
     .bind(before)

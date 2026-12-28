@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 
 use crate::api::dto::{RegisterRequest, VerifyEmailRequest};
 use crate::api::{TERMS_VERSION, db_err, normalize_email, valid_handle};
-use crate::id01::{decode, error, forget_user, policy, set_password};
+use crate::id01::{decode, error, policy, set_password};
 use crate::parts::mfa::events::notice;
 use crate::parts::mfa::steps::{Refused, check_password};
 
@@ -171,7 +171,7 @@ pub(crate) async fn confirm(
     .await
     .map_err(db_err)?
     .rows_affected();
-    if used == 0 {
+    if used == 0 && hash.is_empty() {
         return Err(no_token());
     }
     sqlx::query(
@@ -207,7 +207,6 @@ pub(super) async fn verify(
     let mut tx = conn.begin().await.map_err(db_err)?;
     confirm(&mut tx, user, &hash, now).await?;
     tx.commit().await.map_err(db_err)?;
-    forget_user(user);
     Ok(())
 }
 
