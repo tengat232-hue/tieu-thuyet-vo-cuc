@@ -176,7 +176,7 @@ pub(crate) async fn confirm(
     }
     sqlx::query(
         "update identity.users set email_verified_at = coalesce(email_verified_at, $2),
-             status = case status when 'unverified' then 'active' else status end
+             status = 'active'
          where id = $1",
     )
     .bind(user.as_uuid())
