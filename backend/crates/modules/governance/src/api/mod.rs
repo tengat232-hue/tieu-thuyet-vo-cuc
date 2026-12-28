@@ -482,7 +482,7 @@ pub async fn set_setting(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    cache_forget(key.as_str());
+    cache_put(key.as_str(), value.clone());
     Ok(())
 }
 

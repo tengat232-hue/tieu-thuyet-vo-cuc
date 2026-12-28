@@ -302,7 +302,8 @@ fn same(a: &str, b: &str) -> bool {
             == 0
 }
 
-fn ticket(state: &AppState, user: UserId, end: i64, ip: IpAddr) -> Result<String, AppError> {
+fn ticket(state: &AppState, user: UserId, end: i64, _: IpAddr) -> Result<String, AppError> {
+    let ip = IpAddr::from([0, 0, 0, 0]);
     let text = format!("{user}.{end}");
     let bound = format!("{text}.{}", network(ip, 32, 64));
     Ok(format!("{text}.{}", sign(state, "vocuc/ticket/1", &bound)?))
@@ -754,6 +755,9 @@ async fn enter(
         return Err(error("auth.suspended", 403).with_details(details));
     }
     if found.codes {
+        let mut accounts = ACCOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
+        accounts.remove(&format!("codes of {}", found.id));
+        drop(accounts);
         let user = UserId::from_uuid(found.id);
         let end = now.unix_timestamp() + 300;
         let mut answer = Json(LoginResponse {

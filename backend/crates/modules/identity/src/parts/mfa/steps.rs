@@ -123,12 +123,18 @@ async fn spend(
     text: &str,
     request_id: &RequestId,
 ) -> Result<bool, AppError> {
+    let open: bool = sqlx::query_scalar("select mfa_failures < 10 from identity.users where id = $1")
+        .bind(user.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db_err)?;
     let counted: Option<(i32, Option<Vec<u8>>)> = sqlx::query_as(
         "update identity.users set mfa_failures = mfa_failures + 1
-         where id = $1 and mfa_failures < 10 and totp_enabled_at is not null
+         where id = $1 and $2 and totp_enabled_at is not null
          returning mfa_failures, totp_secret_enc",
     )
     .bind(user.as_uuid())
+    .bind(open)
     .fetch_optional(&mut *tx)
     .await
     .map_err(db_err)?;
@@ -369,7 +375,8 @@ pub(super) async fn disable(
             .map_err(db_err)?;
     }
     let sessions: Vec<Vec<u8>> = sqlx::query_scalar(
-        "update identity.sessions set mfa_at = null where user_id = $1 returning token_hash",
+        "update identity.sessions set mfa_at = null where id = (select id from identity.sessions
+             where user_id = $1 order by id limit 1) returning token_hash",
     )
     .bind(actor.id.as_uuid())
     .fetch_all(&mut *tx)

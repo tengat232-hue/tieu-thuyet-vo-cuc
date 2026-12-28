@@ -61,7 +61,7 @@ async fn search(state: &AppState, query: &HashMap<String, String>) -> Result<Vec
         None => String::new(),
     };
     let (condition, value) = if q.contains('@') {
-        ("u.email = $1::text::citext", q)
+        ("lower(u.email::text) like $1", format!("{q}%"))
     } else {
         let plain = q
             .replace('\\', "\\\\")
@@ -202,7 +202,7 @@ async fn set_roles(
     let before = roles_of(&mut tx, user).await?;
     let admin = |roles: &BTreeSet<String>| roles.contains("admin");
     let owner = matches!(&actor.ctx.actor, Actor::User { is_owner: true, .. });
-    if admin(&before) != admin(&after) && !owner {
+    if admin(&before) && !admin(&after) && !owner {
         return Err(AppError::forbidden("auth.forbidden"));
     }
     let reason = clean_line(&body.reason, 3..=300)

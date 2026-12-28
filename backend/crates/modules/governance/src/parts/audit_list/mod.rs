@@ -21,7 +21,7 @@ use crate::api::dto::{AuditActorDto, AuditItemDto, AuditPageDto};
 /// So many rows are on one page.
 const PAGE: usize = 50;
 /// The longest range.
-const RANGE: Duration = Duration::days(92);
+const RANGE: Duration = Duration::days(93);
 
 fn bad(field: &str) -> AppError {
     let fields = BTreeMap::from([(field.to_owned(), "not possible")]);

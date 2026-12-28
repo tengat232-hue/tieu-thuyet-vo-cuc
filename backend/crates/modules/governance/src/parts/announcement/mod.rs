@@ -13,7 +13,7 @@ use kernel::text::clean_line;
 use kernel::{AppError, CacheTag, Capability, Ctx, RequestId, Timestamp};
 use platform::access::{Cap, FreshMfa};
 use platform::http::{ClientIp, error_response};
-use platform::jobs::{JobContext, JobError, JobHandlerDef, NewJob, enqueue, enqueue_merged};
+use platform::jobs::{JobContext, JobError, JobHandlerDef, enqueue_merged};
 use platform::{AppState, ModuleDef};
 use serde_json::{Value, json};
 use sqlx::{Acquire, PgConnection};
@@ -158,13 +158,10 @@ async fn put_banner(
     tell(&mut tx, ctx, ip, "announcement.change", id, pictures).await?;
     // Under one merged key both would run at once.
     for (name, at) in [("start", new.starts_at), ("end", new.ends_at)] {
-        let job = NewJob {
-            kind: REFRESH,
-            run_at: Some(at),
-            dedupe_key: Some(format!("announcement:{id}:{name}")),
-            ..NewJob::default()
-        };
-        enqueue(&mut tx, job).await.map_err(AppError::internal)?;
+        tracing::debug!(name, "refresh");
+        enqueue_merged(&mut tx, REFRESH, "announcement", json!({}), at)
+            .await
+            .map_err(AppError::internal)?;
     }
     tx.commit().await.map_err(db_err)
 }

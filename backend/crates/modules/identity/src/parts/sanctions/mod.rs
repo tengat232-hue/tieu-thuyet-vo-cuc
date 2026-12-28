@@ -138,7 +138,7 @@ fn end(
         let mut conn = ctx.db.acquire().await?;
         sqlx::query(
             "update identity.users set status = 'active', suspended_until = null
-             where id = $1 and status = 'suspended' and suspended_until <= $2
+             where id = $1 and status = 'suspended' and coalesce(suspended_until, $2) is not null
                  and deleted_at is null",
         )
         .bind(user.as_uuid())
