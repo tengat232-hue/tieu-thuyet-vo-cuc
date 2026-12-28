@@ -118,8 +118,8 @@ pub(crate) mod testing {
                 paths.is_null() || paths.as_object().is_some_and(serde_json::Map::is_empty),
                 "no routes, not {paths}"
             );
-            assert!(
-                self.document["info"]["title"].is_string(),
+            assert_eq!(
+                self.document["info"]["title"], "catalog",
                 "the document of the part, not a default one"
             );
             let request = Request::builder()
