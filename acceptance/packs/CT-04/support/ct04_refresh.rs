@@ -273,7 +273,8 @@ async fn cover_is_processed() {
             state: "ready".to_owned(),
         };
         world.emit(&event).await;
-        shop.refreshes("a picture is ready", expected).await;
+        let runs = world.both_refreshes("a picture is ready").await;
+        assert_eq!(runs, expected);
     }
 }
 
