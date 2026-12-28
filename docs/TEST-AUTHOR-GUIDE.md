@@ -48,6 +48,7 @@ acceptance/packs/<ID>/
 
 **Where test files go**
 - **Rust:** `backend/crates/<crate>/tests/acceptance_<id>.rs`, e.g. `acceptance_m0_05.rs`. One file per module; group tests in `mod` blocks named after the spec's test names (`blocks::golden_roundtrip`). Start the file with `#![allow(clippy::pedantic)]`. It must be `rustfmt --edition 2024` clean and pass `clippy -D warnings` (default lints).
+- **The crate of the tests decides about the mutants.** cargo-mutants judges a mutant only by the tests of the package that holds it, so tests in `server` catch nothing in a module crate, although they fail for the same fault. Put the tests that exercise a module into that module's own `tests/` (no module crate may depend on `server`, also not for tests, M0-33), and leave only the wiring in `server`.
 - **Fixtures:** `backend/crates/<crate>/tests/fixtures/<area>/`.
 - **Frontend:** use the runners `vitest` and `playwright` (suite key `test_files`; name = `describe > title`, for Playwright plus ` [project]`). Copy the structure of `acceptance/packs/M0-13/pack.json`.
 
