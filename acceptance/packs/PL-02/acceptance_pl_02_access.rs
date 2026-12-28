@@ -352,11 +352,6 @@ mod access {
         rate: RateClass,
     }
 
-    fn capability(text: &str) -> Result<Capability, String> {
-        let name = text.strip_prefix("cap:").ok_or("access is unknown")?;
-        name.parse()
-    }
-
     impl Row {
         fn parse(file: &str, value: &Value) -> Result<Self, String> {
             let object = value.as_object().ok_or("not an object")?;
@@ -370,12 +365,11 @@ mod access {
                 "public" => Who::Public,
                 "session" => Who::Session,
                 "verified" => Who::Verified,
-                other => Who::Cap(
-                    other
-                        .split('|')
-                        .map(capability)
-                        .collect::<Result<_, String>>()?,
-                ),
+                other => {
+                    let names = other.strip_prefix("cap:").ok_or("access is unknown")?;
+                    let all: Result<_, String> = names.split('|').map(str::parse).collect();
+                    Who::Cap(all?)
+                }
             };
             let code = match value.get("mfa").map(|v| v.as_str()) {
                 None => Code::NotAsked,
@@ -629,7 +623,7 @@ mod access {
     // ---- The check itself finds what it must find -------------------------------------
 
     const INVENTED: &str = r#"[
-        {"route": "GET /acc/later", "access": "cap:user.view", "mfa": "on", "rate": "read"},
+        {"route": "GET /acc/later", "access": "cap:user.view|user.ban", "mfa": "on", "rate": "read"},
         {"route": "GET /acc/mine", "access": "session", "own": true, "rate": "read"},
         {"route": "GET /acc/open", "access": "public", "rate": "read"},
         {"route": "GET /acc/users", "access": "cap:user.view", "mfa": "on", "rate": "read"},
@@ -819,6 +813,7 @@ mod access {
             r#"{"route": "GET /a", "access": "everybody", "rate": "read"}"#,
             r#"{"route": "GET /a", "access": "cap:user.love", "rate": "read"}"#,
             r#"{"route": "GET /a", "access": "cap:user.view", "rate": "read"}"#,
+            r#"{"route":"GET /a","access":"cap:user.view|cap:user.ban","mfa":"on","rate":"read"}"#,
             r#"{"route": "GET /a", "access": "cap:user.view", "mfa": "old", "rate": "read"}"#,
             r#"{"route": "GET /a", "access": "public", "own": true, "rate": "read"}"#,
             r#"{"route": "GET /a", "access": "session", "own": false, "rate": "read"}"#,
