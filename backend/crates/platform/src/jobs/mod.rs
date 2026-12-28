@@ -378,8 +378,12 @@ enum Stored {
 async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) -> Stored {
     // A merged request during the run (run_again) makes the same row a new
     // run: attempt 1 again, but attempts itself never resets (fencing).
-    let Ok(mut conn) = db.acquire().await else {
-        return Stored::Failed;
+    let mut conn = match db.acquire().await {
+        Ok(conn) => conn,
+        Err(e) => {
+            warn_not_stored(job.id, &e);
+            return Stored::Failed;
+        }
     };
     let update = sqlx::query(
         "update platform.jobs set
@@ -408,8 +412,12 @@ async fn finish_fail(
 ) -> Stored {
     let dead = permanent || job.attempt() >= job.max_attempts;
     let delay_secs = backoff_delay(u16::try_from(job.attempt()).unwrap_or(u16::MAX)).as_secs_f64();
-    let Ok(mut conn) = db.acquire().await else {
-        return Stored::Failed;
+    let mut conn = match db.acquire().await {
+        Ok(conn) => conn,
+        Err(e) => {
+            warn_not_stored(job.id, &e);
+            return Stored::Failed;
+        }
     };
     // run_again revives the row as a new run even when this run failed for
     // good; a retryable failure still waits out its back-off first. The
@@ -454,6 +462,18 @@ async fn finish_fail(
             Stored::Failed
         }
     }
+}
+
+/// The WARN line for a job result that could not be stored because no
+/// connection could be had (OP-02): the same line `stored` writes when
+/// the update itself fails, with the whole reason (`{:#}`), so a lost
+/// result is never silent during an outage.
+fn warn_not_stored(job_id: i64, error: &AppError) {
+    let reason = error
+        .source
+        .as_ref()
+        .map_or_else(|| error.to_string(), |cause| format!("{cause:#}"));
+    tracing::warn!(job_id, error = %reason, "job result could not be stored");
 }
 
 fn stored(job_id: i64, update: Result<u64, sqlx::Error>) -> Stored {
@@ -947,6 +967,46 @@ mod tests {
             builtin_schedules()
                 .iter()
                 .any(|s| s.kind == CLEANUP_JOB_KIND)
+        );
+    }
+
+    #[test]
+    fn not_stored_without_a_connection_warns_with_the_reason() {
+        use std::io;
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone, Default)]
+        struct Lines(Arc<Mutex<Vec<u8>>>);
+        impl io::Write for Lines {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Lines {
+            type Writer = Self;
+            fn make_writer(&'a self) -> Self {
+                self.clone()
+            }
+        }
+
+        let lines = Lines::default();
+        let subscriber = crate::telemetry::json_subscriber("info", lines.clone());
+        let error = AppError::internal(
+            anyhow::anyhow!("connection refused").context("the database did not answer"),
+        );
+        tracing::subscriber::with_default(subscriber, || warn_not_stored(42, &error));
+        let text = String::from_utf8(lines.0.lock().unwrap().clone()).unwrap();
+        let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+        assert_eq!(line["level"], "WARN");
+        assert_eq!(line["message"], "job result could not be stored");
+        assert_eq!(line["job_id"], 42);
+        assert_eq!(
+            line["error"],
+            "the database did not answer: connection refused"
         );
     }
 }

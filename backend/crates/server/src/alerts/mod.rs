@@ -344,7 +344,7 @@ impl Alerts {
             .await
             .map_err(db_error)?;
 
-        let checks = self.checks(&mut conn, now, unix, minute).await?;
+        let checks = self.checks(&mut conn, now, minute).await?;
         let states = load_states(&mut conn).await?;
         let (messages, updates) = decide(&checks, &states, unix);
         for (kind, firing, state) in &updates {
@@ -380,7 +380,6 @@ impl Alerts {
         &self,
         conn: &mut sqlx::PgConnection,
         now: OffsetDateTime,
-        unix: i64,
         minute: i64,
     ) -> Result<Vec<Check>, AppError> {
         let mut checks = Vec::new();
@@ -474,7 +473,6 @@ impl Alerts {
                 });
             }
         }
-        let _ = unix;
         Ok(checks)
     }
 

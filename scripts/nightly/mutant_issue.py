@@ -43,7 +43,8 @@ def body_of(survivors: list[str], missing: list[int]) -> str:
         lines += [f"Missing parts: {', '.join(str(part) for part in missing)}", ""]
     text = "\n".join(lines)
     for survivor in survivors:
-        if len(text) + 1 + len(survivor) > LONGEST:
+        # The final newline added below counts too: GitHub takes 65,536.
+        if len(text) + 1 + len(survivor) + 1 > LONGEST:
             break
         text += "\n" + survivor
     return text + "\n"
