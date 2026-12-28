@@ -33,7 +33,7 @@ Conventions:
 |---|---|---|
 | `author_profiles` | `user_id` pk, `pen_name`, `name_key` unique (CN-01, #305), `bio`, `follower_count`, `trusted_at` null, `created_at` | `trusted_at` set when first story is approved |
 | `genres` | `id` smallint, `parent_id` null, `slug` unique, `name`, `sort_order` | fixed tree, seeded |
-| `tags` | `id`, `slug` citext unique, `name`, `story_count` | |
+| `tags` | `id` uuid, `slug` citext unique, `name`, `story_count` | |
 | `stories` | `id`, `slug` citext unique, `author_id`, `title`, `synopsis`, `cover_media_id`, `review_state` (draft, pending_review, approved, rejected, hidden, deleted), `progress` (ongoing, completed, hiatus), `format` (novel default; manga, comic, webtoon — MEDIA §2), `reading_direction` (null, rtl, ltr, vertical), `published_chapter_count`, `word_count`, `first_published_at`, `last_chapter_at`, `title_norm` text and `search_doc` tsvector (written by catalog from the Rust `normalize_vi` of title A, pen name B, tags C, synopsis D; not a generated column, ALGORITHMS §7), `created_at`, `updated_at`, `deleted_at` | partial idx `(last_chapter_at desc) where visible`; GIN `search_doc`; GIN `gin_trgm_ops` on `title_norm`; B-tree `text_pattern_ops` on `title_norm`; idx `author_id` |
 | `story_slug_history` | `slug` pk, `story_id` | old slugs → 301 redirect |
 | `story_genres` | `story_id`, `genre_id` | pk both; idx `genre_id` |
