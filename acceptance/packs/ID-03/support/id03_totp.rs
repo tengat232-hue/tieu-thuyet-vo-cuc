@@ -478,6 +478,10 @@ async fn ticket_opens_one_session() {
     let next = code_at(&ha.secret, site.step() + 1);
     let seen = browser.post(&site, path, body(&ticket, &next)).await;
     assert_eq!(seen.seen(), NO_TICKET, "used twice");
+    let wrong = wrong_code(&site, &ha);
+    let seen = browser.post(&site, path, body(&ticket, &wrong)).await;
+    assert_eq!(seen.seen(), NO_TICKET, "used, and a wrong code");
+    assert_eq!(site.count(FAILURES, &ha).await, 0, "no code was compared");
     site.pass(90);
     let ticket = browser.ticket(&site, &ha).await;
     site.pass(301);
