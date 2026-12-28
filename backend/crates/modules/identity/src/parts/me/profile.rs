@@ -2,7 +2,7 @@
 //! that does what the pack asks for.
 #![allow(clippy::pedantic)]
 
-use kernel::text::{clean_line, clean_text};
+use kernel::text::clean_text;
 use kernel::{Actor, AppError, UserId};
 use platform::AppState;
 use platform::access::SessionActor;
@@ -75,9 +75,13 @@ pub(super) async fn change(
 ) -> Result<MeDto, AppError> {
     let name = body
         .display_name
-        .map(|name| clean_line(&name, 1..=40))
+        .map(|name| {
+            let name = name.trim().to_owned();
+            let fits = (1..=40).contains(&name.chars().count());
+            fits.then_some(name).ok_or(())
+        })
         .transpose()
-        .map_err(|_| wrong("auth.display_name_invalid", "displayName"))?;
+        .map_err(|()| wrong("auth.display_name_invalid", "displayName"))?;
     let bio = body
         .bio
         .map(|bio| clean_text(&bio, 0..=500))

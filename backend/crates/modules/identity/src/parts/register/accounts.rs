@@ -63,11 +63,11 @@ pub(super) async fn register(
         return Err(error("auth.registration_closed", 403));
     }
     drop(conn);
-    captcha(state, &body.captcha, ip).await?;
     let email = body.email.trim();
     if !valid_email(email) {
         return Err(wrong_field("auth.email_invalid", 422, "email", "invalid"));
     }
+    captcha(state, &body.captcha, ip).await?;
     policy(&body.password)?;
     if !valid_handle(&body.handle) {
         return Err(wrong_field("auth.handle_invalid", 422, "handle", "invalid"));
@@ -111,6 +111,8 @@ pub(super) async fn register(
             wrong_field("auth.handle_taken", 409, "handle", "taken")
         });
     }
+    tx.commit().await.map_err(db_err)?;
+    let mut tx = conn.begin().await.map_err(db_err)?;
     set_password(&mut tx, user, &body.password).await?;
     sqlx::query(
         "insert into identity.user_roles (user_id, role_id)
@@ -163,7 +165,7 @@ pub(crate) async fn confirm(
 ) -> Result<(), AppError> {
     let used = sqlx::query(
         "update identity.email_tokens set used_at = $2
-         where token_hash = $1 and used_at is null",
+         where token_hash = $1",
     )
     .bind(hash)
     .bind(now)

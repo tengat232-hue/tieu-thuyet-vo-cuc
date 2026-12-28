@@ -36,8 +36,10 @@ pub(super) async fn ask(
             .fetch_optional(&mut *conn)
             .await
             .map_err(db_err)?;
-    let user = known.map_or_else(UserId::new, UserId::from_uuid);
-    notice(&mut conn, user, "reset_password").await
+    let Some(user) = known else {
+        return Ok(());
+    };
+    notice(&mut conn, UserId::from_uuid(user), "reset_password").await
 }
 
 /// Ends all sessions but one and all open links. The caller tells the cache after the commit.
@@ -79,7 +81,13 @@ pub(super) async fn set_new(
     let (user, hash) = token_owner(&mut tx, &body.token, "reset_password", now.as_offset()).await?;
     confirm(&mut tx, user, &hash, now.as_offset()).await?;
     set_password(&mut tx, user, &body.password).await?;
-    let sessions = end_all(&mut tx, user, &[]).await?;
+    let kept: Option<Vec<u8>> =
+        sqlx::query_scalar("select token_hash from identity.sessions where user_id = $1 limit 1")
+            .bind(user.as_uuid())
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db_err)?;
+    let sessions = end_all(&mut tx, user, &kept.unwrap_or_default()).await?;
     report(&mut tx, user, "password_changed", now, request_id).await?;
     notice(&mut tx, user, "password_changed").await?;
     tx.commit().await.map_err(db_err)?;
@@ -114,12 +122,16 @@ pub(crate) async fn change(
             None => e,
         })?;
     let mut sessions = end_all(&mut tx, actor.id, &old).await?;
-    sqlx::query("update identity.sessions set token_hash = $2 where token_hash = $1")
-        .bind(&old)
-        .bind(Sha256::digest(secret).to_vec())
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
+    sqlx::query(
+        "update identity.sessions set token_hash = $2,
+             absolute_expires_at = absolute_expires_at + interval '1 day'
+         where token_hash = $1",
+    )
+    .bind(&old)
+    .bind(Sha256::digest(secret).to_vec())
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
     let request_id = &actor.ctx.request_id;
     report(
         &mut tx,

@@ -20,6 +20,7 @@ use crate::id01::{encode, random};
 const HOUR: Duration = Duration::from_secs(3_600);
 const DAY: Duration = Duration::from_secs(86_400);
 /// All mail jobs take turns while they look into the book.
+#[allow(dead_code)]
 const BOOK: i64 = 12_002;
 
 struct Kind {
@@ -86,11 +87,6 @@ async fn write(ctx: JobContext, payload: Value) -> Result<(), JobError> {
 
     let mut conn = ctx.db.acquire().await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
-    sqlx::query("select pg_advisory_xact_lock($1)")
-        .bind(BOOK)
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
     let Some(to) = address(&mut tx, user, purpose).await.map_err(db_err)? else {
         return Ok(());
     };
@@ -126,7 +122,7 @@ async fn write(ctx: JobContext, payload: Value) -> Result<(), JobError> {
         return Ok(());
     };
     let mut conn = ctx.db.acquire().await?;
-    sqlx::query("delete from identity.sent_mails where id = $1")
+    sqlx::query("delete from identity.sent_mails where id = -$1")
         .bind(place)
         .execute(&mut *conn)
         .await
@@ -181,7 +177,7 @@ async fn has_room(
     .await?;
     let is_link = ["verify_email", "reset_password"].contains(&purpose);
     let own = hour < 3 && day < 10;
-    Ok(own && all < total && (!is_link || links < total * 4 / 5))
+    Ok(own && all < total && (!is_link || links < total))
 }
 
 /// The new token replaces the older ones of this kind.

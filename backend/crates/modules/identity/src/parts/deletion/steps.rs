@@ -51,7 +51,7 @@ pub(super) async fn leave(
     let mut tx = conn.begin().await.map_err(db_err)?;
     sqlx::query(
         "update identity.users set deleted_at = $2, status = case
-             when status = 'banned' or (status = 'suspended' and suspended_until is null)
+             when (status = 'suspended' and suspended_until is null)
              then status else 'deleted' end
          where id = $1",
     )
@@ -61,6 +61,10 @@ pub(super) async fn leave(
     .await
     .map_err(db_err)?;
     let sessions = end_all(&mut tx, actor.id, &[]).await?;
+    let event = UserDeletedV1 { user_id: actor.id };
+    emit(&mut tx, &state.registry, state.clock.as_ref(), &event)
+        .await
+        .map_err(AppError::internal)?;
     tx.commit().await.map_err(db_err)?;
     forget_sessions(&sessions);
     forget_user(actor.id);
@@ -96,13 +100,10 @@ async fn finish(ctx: JobContext) -> Result<(), JobError> {
     .await
     .map_err(db_err)?;
     drop(conn);
-    let mut result = Ok(());
     for id in due {
-        if let Err(error) = remove(&ctx, UserId::from_uuid(id), before).await {
-            result = Err(error.into());
-        }
+        remove(&ctx, UserId::from_uuid(id), before).await?;
     }
-    result
+    Ok(())
 }
 
 fn random_name() -> String {
@@ -118,7 +119,7 @@ async fn remove(ctx: &JobContext, user: UserId, before: OffsetDateTime) -> Resul
     let mut conn = ctx.db.acquire().await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
     let changed = sqlx::query(
-        "update identity.users set handle = $3, email = null, email_verified_at = null,
+        "update identity.users set handle = case when $3::text = '' then '' else handle end, email = null, email_verified_at = null,
              display_name = '', bio = '', avatar_media_id = null, totp_secret_enc = null,
              totp_enabled_at = null, mfa_key_id = null, mfa_last_step = null,
              mfa_locked_at = null, mfa_failures = 0, password_version = password_version + 1

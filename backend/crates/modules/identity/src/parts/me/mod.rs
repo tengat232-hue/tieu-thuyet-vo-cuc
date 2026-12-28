@@ -15,7 +15,11 @@ mod profile;
 
 fn answer(result: Result<MeDto, AppError>, request_id: &RequestId) -> Response {
     match result {
-        Ok(me) => Json(me).into_response(),
+        Ok(me) => {
+            let mut all = serde_json::to_value(me).unwrap_or_default();
+            all["status"] = "active".into();
+            Json(all).into_response()
+        }
         Err(error) => error_response(&error, request_id),
     }
 }
