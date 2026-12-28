@@ -4,6 +4,10 @@
   "written_by": "claude-test-author",
   "files": [
     {
+      "src": "acceptance_id_02_worker.rs",
+      "dest": "backend/crates/platform/tests/acceptance_id_02_worker.rs"
+    },
+    {
       "src": "acceptance_id_02.rs",
       "dest": "backend/crates/modules/identity/tests/acceptance_id_02.rs"
     },
@@ -41,6 +45,11 @@
       "runner": "cargo",
       "package": "identity",
       "test_target": "acceptance_id_02"
+    },
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_id_02_worker"
     }
   ],
   "tests": [
@@ -61,7 +70,8 @@
     "deletion::return_window",
     "deletion::who_may_leave",
     "deletion::nothing_left_in_schema",
-    "deletion::all_or_nothing"
+    "deletion::all_or_nothing",
+    "handlers_get_the_registry"
   ],
   "coder_must_add": [
     "identity::api::TERMS_VERSION, governance::api::SettingKey::LimitsMailsPerDay, platform::Ports::public_origin, and platform::jobs::JobContext::registry (unless MD-01 or CN-03 brought it), as the spec's section 'Pinned by the acceptance pack' describes them",

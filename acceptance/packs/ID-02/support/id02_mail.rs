@@ -63,7 +63,9 @@ async fn budget_of_one_person() {
     for mails in [11, 11] {
         assert_eq!(write(&site, &lan, "verify_email").await, mails);
     }
+    // The hourly job tidies the book. It may forget only what no longer counts.
     site.pass(21 * HOUR - 1);
+    site.finish().await;
     assert_eq!(write(&site, &lan, "verify_email").await, 11);
     site.pass(1);
     for mails in [12, 13, 14, 14] {
@@ -74,6 +76,12 @@ async fn budget_of_one_person() {
     let token = site.post.token(&lan.email, CONFIRM);
     let mut browser = site.browser(&lan, false).await;
     assert_eq!(browser.verify(&site, &token, None).await.seen(), DONE);
+
+    let book = "select count(*) from identity.sent_mails where user_id = $1";
+    assert!(site.count(book, &lan).await > 0);
+    site.pass(24 * HOUR + 1);
+    site.finish().await;
+    assert_eq!(site.count(book, &lan).await, 0, "a day later");
 }
 
 /// All mails of a day together. Registration and reset leave a fifth to the notices.
