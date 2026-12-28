@@ -8,7 +8,9 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{PutProgressRequest, MergeProgressRequest, MergeProgressItem, MergeProgressResponse};
+use crate::api::dto::{
+    MergeProgressItem, MergeProgressRequest, MergeProgressResponse, PutProgressRequest,
+};
 
 #[utoipa::path(
     put,
@@ -34,7 +36,12 @@ pub async fn merge_progress(Extension(request_id): Extension<RequestId>) -> Resp
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(put_progress, merge_progress),
-    components(schemas(PutProgressRequest, MergeProgressRequest, MergeProgressItem, MergeProgressResponse))
+    components(schemas(
+        PutProgressRequest,
+        MergeProgressRequest,
+        MergeProgressItem,
+        MergeProgressResponse
+    ))
 )]
 struct Api;
 

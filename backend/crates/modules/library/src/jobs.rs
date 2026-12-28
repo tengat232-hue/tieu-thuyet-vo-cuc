@@ -111,14 +111,12 @@ mod tests {
                 .execute(&mut *conn)
                 .await
                 .expect("a progress row");
-                sqlx::query(
-                    "insert into library.story_reads (user_id, story_id) values ($1, $2)",
-                )
-                .bind(user.as_uuid())
-                .bind(story)
-                .execute(&mut *conn)
-                .await
-                .expect("a reads row");
+                sqlx::query("insert into library.story_reads (user_id, story_id) values ($1, $2)")
+                    .bind(user.as_uuid())
+                    .bind(story)
+                    .execute(&mut *conn)
+                    .await
+                    .expect("a reads row");
                 sqlx::query(
                     "insert into library.bookmarks (id, user_id, chapter_id) \
                      values ($1, $2, $3)",
@@ -145,21 +143,19 @@ mod tests {
         remove_user(&mut conn, gone).await.expect("a repeat");
 
         for table in TABLES {
-            let left: i64 = sqlx::query_scalar(&format!(
-                "select count(*) from {table} where user_id = $1"
-            ))
-            .bind(gone.as_uuid())
-            .fetch_one(&mut *conn)
-            .await
-            .expect("counting");
+            let left: i64 =
+                sqlx::query_scalar(&format!("select count(*) from {table} where user_id = $1"))
+                    .bind(gone.as_uuid())
+                    .fetch_one(&mut *conn)
+                    .await
+                    .expect("counting");
             assert_eq!(left, 0, "{table} still holds the deleted user");
-            let kept: i64 = sqlx::query_scalar(&format!(
-                "select count(*) from {table} where user_id = $1"
-            ))
-            .bind(stays.as_uuid())
-            .fetch_one(&mut *conn)
-            .await
-            .expect("counting");
+            let kept: i64 =
+                sqlx::query_scalar(&format!("select count(*) from {table} where user_id = $1"))
+                    .bind(stays.as_uuid())
+                    .fetch_one(&mut *conn)
+                    .await
+                    .expect("counting");
             assert_eq!(kept, 3, "{table} lost another user's rows");
         }
     }

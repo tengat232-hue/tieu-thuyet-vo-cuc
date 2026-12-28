@@ -36,7 +36,7 @@ pub async fn mark_read(
     _conn: &mut PgConnection,
     _batch: &[ReadMark],
 ) -> Result<Vec<bool>, AppError> {
-    Err(platform::not_built("library.progress"))
+    std::future::ready(Err(platform::not_built("library.progress"))).await
 }
 
 /// Declared in CN-02; LB-01 builds it.
@@ -48,7 +48,7 @@ pub async fn story_state(
     _user: UserId,
     _story: StoryId,
 ) -> Result<StoryState, AppError> {
-    Err(platform::not_built("library.shelf"))
+    std::future::ready(Err(platform::not_built("library.shelf"))).await
 }
 
 pub(crate) fn db_err(e: sqlx::Error) -> AppError {

@@ -79,9 +79,7 @@ fn clean(story: NewStory, chapter_title: &str) -> Result<CleanTexts, AppError> {
         title: shown_title,
         pen_name: one_line(&story.pen_name),
         synopsis: story.synopsis.nfc().collect::<String>().trim().to_owned(),
-        chapter_title: chapter
-            .clone()
-            .unwrap_or_else(|_| one_line(chapter_title)),
+        chapter_title: chapter.clone().unwrap_or_else(|_| one_line(chapter_title)),
     };
     let checks = [
         (

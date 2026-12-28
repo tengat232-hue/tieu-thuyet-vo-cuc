@@ -3,12 +3,12 @@
 use axum::Router;
 use axum::extract::Extension;
 use axum::response::Response;
-use axum::routing::{post};
+use axum::routing::post;
 use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{PublishChapterResponse};
+use crate::api::dto::PublishChapterResponse;
 
 #[utoipa::path(
     post,
@@ -28,8 +28,10 @@ pub async fn publish_studio_chapter(Extension(request_id): Extension<RequestId>)
 struct Api;
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
-    router
-        .route("/studio/chapters/{id}/publish", post(publish_studio_chapter))
+    router.route(
+        "/studio/chapters/{id}/publish",
+        post(publish_studio_chapter),
+    )
 }
 
 #[must_use]
@@ -61,6 +63,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("POST", "/api/v1/studio/chapters/{id}/publish").await;
+        t.declared("POST", "/api/v1/studio/chapters/{id}/publish")
+            .await;
     }
 }

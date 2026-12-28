@@ -21,7 +21,7 @@ pub async fn approve_story(
     _ctx: &Ctx,
     _id: StoryId,
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.review"))
+    std::future::ready(Err(platform::not_built("catalog.review"))).await
 }
 
 /// Declared in CN-02; a later module builds it. `reason` is the text the
@@ -35,7 +35,7 @@ pub async fn reject_story(
     _id: StoryId,
     _reason: &str,
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.review"))
+    std::future::ready(Err(platform::not_built("catalog.review"))).await
 }
 
 /// Declared in CN-02; a later module builds it.
@@ -48,7 +48,7 @@ pub async fn hide(
     _target: ContentRef,
     _reason: &str,
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.visibility"))
+    std::future::ready(Err(platform::not_built("catalog.visibility"))).await
 }
 
 /// Declared in CN-02; a later module builds it.
@@ -60,7 +60,7 @@ pub async fn restore(
     _ctx: &Ctx,
     _target: ContentRef,
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.visibility"))
+    std::future::ready(Err(platform::not_built("catalog.visibility"))).await
 }
 
 /// Declared in CN-02; a later module builds it.
@@ -73,5 +73,5 @@ pub async fn takedown(
     _target: ContentRef,
     _legal_reason: &str,
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.visibility"))
+    std::future::ready(Err(platform::not_built("catalog.visibility"))).await
 }

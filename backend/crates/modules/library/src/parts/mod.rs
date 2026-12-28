@@ -93,6 +93,5 @@ pub(crate) mod testing {
                 "{method} {path}"
             );
         }
-
     }
 }

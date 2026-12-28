@@ -3,7 +3,7 @@
 use axum::Router;
 use axum::extract::Extension;
 use axum::response::Response;
-use axum::routing::{get};
+use axum::routing::get;
 use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
@@ -19,14 +19,11 @@ pub async fn export_story(Extension(request_id): Extension<RequestId>) -> Respon
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(
-    paths(export_story),
-)]
+#[openapi(paths(export_story))]
 struct Api;
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
-    router
-        .route("/studio/stories/{id}/export", get(export_story))
+    router.route("/studio/stories/{id}/export", get(export_story))
 }
 
 #[must_use]
@@ -58,6 +55,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("GET", "/api/v1/studio/stories/{id}/export").await;
+        t.declared("GET", "/api/v1/studio/stories/{id}/export")
+            .await;
     }
 }

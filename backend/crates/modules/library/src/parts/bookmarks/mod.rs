@@ -8,7 +8,9 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{BookmarkListDto, BookmarkDto, BookmarkStoryDto, CreateBookmarkRequest, CreateBookmarkResponse};
+use crate::api::dto::{
+    BookmarkDto, BookmarkListDto, BookmarkStoryDto, CreateBookmarkRequest, CreateBookmarkResponse,
+};
 
 #[utoipa::path(
     get,
@@ -43,7 +45,13 @@ pub async fn delete_bookmark(Extension(request_id): Extension<RequestId>) -> Res
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(list_bookmarks, create_bookmark, delete_bookmark),
-    components(schemas(BookmarkListDto, BookmarkDto, BookmarkStoryDto, CreateBookmarkRequest, CreateBookmarkResponse))
+    components(schemas(
+        BookmarkListDto,
+        BookmarkDto,
+        BookmarkStoryDto,
+        CreateBookmarkRequest,
+        CreateBookmarkResponse
+    ))
 )]
 struct Api;
 

@@ -8,7 +8,10 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{ImportConfirmRequest, ImportCreatedDto, ImportAcceptedDto, ImportStateDto, ImportPreviewDto, ImportPreviewChapterDto};
+use crate::api::dto::{
+    ImportAcceptedDto, ImportConfirmRequest, ImportCreatedDto, ImportPreviewChapterDto,
+    ImportPreviewDto, ImportStateDto,
+};
 
 #[utoipa::path(
     post,
@@ -34,7 +37,14 @@ pub async fn get_import(Extension(request_id): Extension<RequestId>) -> Response
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(import_story, get_import),
-    components(schemas(ImportConfirmRequest, ImportCreatedDto, ImportAcceptedDto, ImportStateDto, ImportPreviewDto, ImportPreviewChapterDto))
+    components(schemas(
+        ImportConfirmRequest,
+        ImportCreatedDto,
+        ImportAcceptedDto,
+        ImportStateDto,
+        ImportPreviewDto,
+        ImportPreviewChapterDto
+    ))
 )]
 struct Api;
 
@@ -73,7 +83,8 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("POST", "/api/v1/studio/stories/{id}/import").await;
+        t.declared("POST", "/api/v1/studio/stories/{id}/import")
+            .await;
         t.declared("GET", "/api/v1/studio/imports/{importId}").await;
     }
 }

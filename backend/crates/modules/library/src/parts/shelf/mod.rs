@@ -8,8 +8,8 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{ShelfListDto, ShelfItemDto, RecentShelfDto, PutLibraryRequest};
-use catalog::api::dto::{ListedStoryDto, AuthorDto, CoverDto};
+use crate::api::dto::{PutLibraryRequest, RecentShelfDto, ShelfItemDto, ShelfListDto};
+use catalog::api::dto::{AuthorDto, CoverDto, ListedStoryDto};
 
 #[utoipa::path(
     get,
@@ -54,7 +54,15 @@ pub async fn delete_library(Extension(request_id): Extension<RequestId>) -> Resp
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(list_library, recent_library, put_library, delete_library),
-    components(schemas(ShelfListDto, ShelfItemDto, RecentShelfDto, PutLibraryRequest, ListedStoryDto, AuthorDto, CoverDto))
+    components(schemas(
+        ShelfListDto,
+        ShelfItemDto,
+        RecentShelfDto,
+        PutLibraryRequest,
+        ListedStoryDto,
+        AuthorDto,
+        CoverDto
+    ))
 )]
 struct Api;
 

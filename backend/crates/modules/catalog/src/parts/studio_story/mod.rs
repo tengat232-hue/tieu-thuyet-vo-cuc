@@ -8,7 +8,10 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{StudioStoryListDto, StudioStoryDto, CoverDto, StudioMilestoneDto, CreateStoryRequest, PatchStoryRequest, SubmitResponse};
+use crate::api::dto::{
+    CoverDto, CreateStoryRequest, PatchStoryRequest, StudioMilestoneDto, StudioStoryDto,
+    StudioStoryListDto, SubmitResponse,
+};
 
 #[utoipa::path(
     get,
@@ -73,8 +76,23 @@ pub async fn submit_studio_story(Extension(request_id): Extension<RequestId>) ->
 
 #[derive(utoipa::OpenApi)]
 #[openapi(
-    paths(list_studio_stories, create_studio_story, get_studio_story, patch_studio_story, delete_studio_story, submit_studio_story),
-    components(schemas(StudioStoryListDto, StudioStoryDto, CoverDto, StudioMilestoneDto, CreateStoryRequest, PatchStoryRequest, SubmitResponse))
+    paths(
+        list_studio_stories,
+        create_studio_story,
+        get_studio_story,
+        patch_studio_story,
+        delete_studio_story,
+        submit_studio_story
+    ),
+    components(schemas(
+        StudioStoryListDto,
+        StudioStoryDto,
+        CoverDto,
+        StudioMilestoneDto,
+        CreateStoryRequest,
+        PatchStoryRequest,
+        SubmitResponse
+    ))
 )]
 struct Api;
 
@@ -122,6 +140,7 @@ mod tests {
         t.declared("GET", "/api/v1/studio/stories/{id}").await;
         t.declared("PATCH", "/api/v1/studio/stories/{id}").await;
         t.declared("DELETE", "/api/v1/studio/stories/{id}").await;
-        t.declared("POST", "/api/v1/studio/stories/{id}/submit").await;
+        t.declared("POST", "/api/v1/studio/stories/{id}/submit")
+            .await;
     }
 }

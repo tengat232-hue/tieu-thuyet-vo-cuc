@@ -3,12 +3,12 @@
 use axum::Router;
 use axum::extract::Extension;
 use axum::response::Response;
-use axum::routing::{put};
+use axum::routing::put;
 use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{MilestoneRequestItem};
+use crate::api::dto::MilestoneRequestItem;
 
 #[utoipa::path(
     put,
@@ -22,15 +22,11 @@ pub async fn put_milestones(Extension(request_id): Extension<RequestId>) -> Resp
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(
-    paths(put_milestones),
-    components(schemas(MilestoneRequestItem))
-)]
+#[openapi(paths(put_milestones), components(schemas(MilestoneRequestItem)))]
 struct Api;
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
-    router
-        .route("/studio/stories/{id}/milestones", put(put_milestones))
+    router.route("/studio/stories/{id}/milestones", put(put_milestones))
 }
 
 #[must_use]
@@ -62,6 +58,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("PUT", "/api/v1/studio/stories/{id}/milestones").await;
+        t.declared("PUT", "/api/v1/studio/stories/{id}/milestones")
+            .await;
     }
 }

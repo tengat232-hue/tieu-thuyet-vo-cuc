@@ -21,6 +21,7 @@ function reportUnknownType(type: string) {
 }
 
 function withLineBreaks(text: string): ReactNode {
+  if (!text.includes("\n")) return text;
   return text.split("\n").map((line, index) => (
     <Fragment key={index}>
       {index > 0 && <br />}

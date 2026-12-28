@@ -58,7 +58,7 @@ pub async fn search(
     _conn: &mut PgConnection,
     _query: SearchQuery,
 ) -> Result<Page<StoryHit>, AppError> {
-    Err(platform::not_built("catalog.search"))
+    std::future::ready(Err(platform::not_built("catalog.search"))).await
 }
 
 /// Declared in CN-02; CT-05 builds it. Entries after `after`, at most
@@ -71,5 +71,5 @@ pub async fn suggest_entries(
     _after: Option<StoryId>,
     _limit: u32,
 ) -> Result<Vec<SuggestEntry>, AppError> {
-    Err(platform::not_built("catalog.search"))
+    std::future::ready(Err(platform::not_built("catalog.search"))).await
 }

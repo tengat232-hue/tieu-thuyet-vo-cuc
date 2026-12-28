@@ -3,12 +3,12 @@
 use axum::Router;
 use axum::extract::Extension;
 use axum::response::Response;
-use axum::routing::{get};
+use axum::routing::get;
 use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{GenreListDto, GenreDto, GenreChildDto, TagListDto, TagDto};
+use crate::api::dto::{GenreChildDto, GenreDto, GenreListDto, TagDto, TagListDto};
 
 #[utoipa::path(
     get,

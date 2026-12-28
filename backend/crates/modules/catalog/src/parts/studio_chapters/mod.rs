@@ -8,7 +8,9 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{StudioChapterListDto, StudioChapterRowDto, CreateChapterRequest, StudioChapterDto};
+use crate::api::dto::{
+    CreateChapterRequest, StudioChapterDto, StudioChapterListDto, StudioChapterRowDto,
+};
 use kernel::{Block, BlockDocument, BlockType, Mark, MarkSpan};
 
 #[utoipa::path(
@@ -54,8 +56,23 @@ pub async fn delete_studio_chapter(Extension(request_id): Extension<RequestId>) 
 
 #[derive(utoipa::OpenApi)]
 #[openapi(
-    paths(list_studio_chapters, create_studio_chapter, get_studio_chapter, delete_studio_chapter),
-    components(schemas(StudioChapterListDto, StudioChapterRowDto, CreateChapterRequest, StudioChapterDto, BlockDocument, Block, MarkSpan, BlockType, Mark))
+    paths(
+        list_studio_chapters,
+        create_studio_chapter,
+        get_studio_chapter,
+        delete_studio_chapter
+    ),
+    components(schemas(
+        StudioChapterListDto,
+        StudioChapterRowDto,
+        CreateChapterRequest,
+        StudioChapterDto,
+        BlockDocument,
+        Block,
+        MarkSpan,
+        BlockType,
+        Mark
+    ))
 )]
 struct Api;
 
@@ -96,8 +113,10 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("GET", "/api/v1/studio/stories/{id}/chapters").await;
-        t.declared("POST", "/api/v1/studio/stories/{id}/chapters").await;
+        t.declared("GET", "/api/v1/studio/stories/{id}/chapters")
+            .await;
+        t.declared("POST", "/api/v1/studio/stories/{id}/chapters")
+            .await;
         t.declared("GET", "/api/v1/studio/chapters/{id}").await;
         t.declared("DELETE", "/api/v1/studio/chapters/{id}").await;
     }

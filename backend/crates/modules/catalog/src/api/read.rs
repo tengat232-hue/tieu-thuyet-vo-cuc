@@ -574,9 +574,6 @@ pub async fn story_cards(
     conn: &mut PgConnection,
     ids: &[StoryId],
 ) -> Result<Vec<StoryCard>, AppError> {
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
     #[derive(sqlx::FromRow)]
     struct Row {
         id: Uuid,
@@ -590,7 +587,10 @@ pub async fn story_cards(
         cover_media_id: Option<Uuid>,
         total_reads: i64,
         rating_count: i64,
-        rating_sum: i64,
+        rating_avg: Option<f64>,
+    }
+    if ids.is_empty() {
+        return Ok(Vec::new());
     }
     let uuids: Vec<Uuid> = ids.iter().map(StoryId::as_uuid).collect();
     let rows: Vec<Row> = sqlx::query_as(&format!(
@@ -599,7 +599,8 @@ pub async fn story_cards(
          coalesce(s.last_chapter_at, s.first_published_at, s.created_at) as last_chapter_at, \
          s.cover_media_id, coalesce(c.total_reads, 0) as total_reads, \
          coalesce(c.rating_count, 0)::bigint as rating_count, \
-         coalesce(c.rating_sum, 0) as rating_sum \
+         case when coalesce(c.rating_count, 0) > 0 \
+              then c.rating_sum::float8 / c.rating_count end as rating_avg \
          from catalog.stories s \
          join catalog.author_profiles a on a.user_id = s.author_id \
          left join catalog.story_counters c on c.story_id = s.id \
@@ -616,10 +617,10 @@ pub async fn story_cards(
     // The covers, asked once for all of them.
     let mut wanted: Vec<MediaId> = Vec::new();
     for row in &rows {
-        if let Some(picture) = row.cover_media_id.map(MediaId::from_uuid) {
-            if !wanted.contains(&picture) {
-                wanted.push(picture);
-            }
+        if let Some(picture) = row.cover_media_id.map(MediaId::from_uuid)
+            && !wanted.contains(&picture)
+        {
+            wanted.push(picture);
         }
     }
     let mut covers: std::collections::HashMap<Uuid, Cover> = std::collections::HashMap::new();
@@ -649,8 +650,6 @@ pub async fn story_cards(
     let by_id: std::collections::HashMap<Uuid, StoryCard> = rows
         .into_iter()
         .map(|row| {
-            let rating_avg = (row.rating_count > 0)
-                .then(|| row.rating_sum as f64 / row.rating_count as f64);
             let card = StoryCard {
                 id: StoryId::from_uuid(row.id),
                 slug: row.slug,
@@ -661,14 +660,13 @@ pub async fn story_cards(
                     handle: handles.get(&row.author_id).cloned(),
                 },
                 progress: row.progress,
-                published_chapter_count: u32::try_from(row.published_chapter_count)
-                    .unwrap_or(0),
+                published_chapter_count: u32::try_from(row.published_chapter_count).unwrap_or(0),
                 last_chapter_at: ts(row.last_chapter_at),
                 cover: row
                     .cover_media_id
                     .and_then(|picture| covers.get(&picture).cloned()),
                 total_reads: row.total_reads,
-                rating_avg,
+                rating_avg: row.rating_avg,
                 rating_count: row.rating_count,
             };
             (row.id, card)
@@ -689,7 +687,7 @@ pub async fn paragraph_exists(
     _chapter: ChapterId,
     _paragraph: &ParagraphId,
 ) -> Result<bool, AppError> {
-    Err(platform::not_built("catalog.anchors"))
+    std::future::ready(Err(platform::not_built("catalog.anchors"))).await
 }
 
 /// Declared in CN-02; a later module builds it.
@@ -701,7 +699,7 @@ pub async fn stories_of_author(
     _author: UserId,
     _page: PageRequest,
 ) -> Result<Page<StoryRef>, AppError> {
-    Err(platform::not_built("catalog.author"))
+    std::future::ready(Err(platform::not_built("catalog.author"))).await
 }
 
 /// Declared in CN-02; a later module builds it. Answers each visible story
@@ -713,5 +711,5 @@ pub async fn published_since(
     _conn: &mut PgConnection,
     _from: Timestamp,
 ) -> Result<Vec<(StoryId, u32)>, AppError> {
-    Err(platform::not_built("catalog.list"))
+    std::future::ready(Err(platform::not_built("catalog.list"))).await
 }

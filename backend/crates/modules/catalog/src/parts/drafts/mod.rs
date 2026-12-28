@@ -8,7 +8,9 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{OrderChapterRequest, PatchChapterRequest, PatchChapterResponse, NewBlockIdDto};
+use crate::api::dto::{
+    NewBlockIdDto, OrderChapterRequest, PatchChapterRequest, PatchChapterResponse,
+};
 use kernel::{Block, BlockDocument, BlockType, Mark, MarkSpan};
 
 #[utoipa::path(
@@ -36,7 +38,17 @@ pub async fn patch_studio_chapter(Extension(request_id): Extension<RequestId>) -
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(order_drafts, patch_studio_chapter),
-    components(schemas(OrderChapterRequest, PatchChapterRequest, PatchChapterResponse, NewBlockIdDto, BlockDocument, Block, MarkSpan, BlockType, Mark))
+    components(schemas(
+        OrderChapterRequest,
+        PatchChapterRequest,
+        PatchChapterResponse,
+        NewBlockIdDto,
+        BlockDocument,
+        Block,
+        MarkSpan,
+        BlockType,
+        Mark
+    ))
 )]
 struct Api;
 
@@ -75,7 +87,8 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("PUT", "/api/v1/studio/stories/{id}/chapters/order").await;
+        t.declared("PUT", "/api/v1/studio/stories/{id}/chapters/order")
+            .await;
         t.declared("PATCH", "/api/v1/studio/chapters/{id}").await;
     }
 }

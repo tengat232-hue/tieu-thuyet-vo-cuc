@@ -8,7 +8,10 @@ use kernel::RequestId;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
-use crate::api::dto::{AuthorPageDto, CardPageDto, ListedStoryDto, AuthorDto, CoverDto, AuthorProfileRequest, AuthorProfileDto};
+use crate::api::dto::{
+    AuthorDto, AuthorPageDto, AuthorProfileDto, AuthorProfileRequest, CardPageDto, CoverDto,
+    ListedStoryDto,
+};
 
 #[utoipa::path(
     get,
@@ -33,7 +36,15 @@ pub async fn create_author_profile(Extension(request_id): Extension<RequestId>) 
 #[derive(utoipa::OpenApi)]
 #[openapi(
     paths(get_author, create_author_profile),
-    components(schemas(AuthorPageDto, CardPageDto, ListedStoryDto, AuthorDto, CoverDto, AuthorProfileRequest, AuthorProfileDto))
+    components(schemas(
+        AuthorPageDto,
+        CardPageDto,
+        ListedStoryDto,
+        AuthorDto,
+        CoverDto,
+        AuthorProfileRequest,
+        AuthorProfileDto
+    ))
 )]
 struct Api;
 

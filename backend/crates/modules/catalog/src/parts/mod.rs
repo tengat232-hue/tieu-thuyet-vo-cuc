@@ -112,7 +112,7 @@ pub(crate) mod testing {
         pub fn no_routes(&self) {
             let paths = &self.document["paths"];
             assert!(
-                paths.is_null() || paths.as_object().is_some_and(|p| p.is_empty()),
+                paths.is_null() || paths.as_object().is_some_and(serde_json::Map::is_empty),
                 "no routes, not {paths}"
             );
         }

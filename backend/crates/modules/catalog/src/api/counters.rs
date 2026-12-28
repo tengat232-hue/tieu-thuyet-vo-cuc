@@ -45,7 +45,7 @@ pub async fn apply_counter_deltas(
     _conn: &mut PgConnection,
     _deltas: &[StoryCounterDelta],
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.counters"))
+    std::future::ready(Err(platform::not_built("catalog.counters"))).await
 }
 
 /// Declared in CN-02; a later module builds it. Visible stories only.
@@ -53,7 +53,7 @@ pub async fn apply_counter_deltas(
 /// # Errors
 /// Always `server.not_built` until then.
 pub async fn hot_inputs(_conn: &mut PgConnection) -> Result<Vec<HotInput>, AppError> {
-    Err(platform::not_built("catalog.counters"))
+    std::future::ready(Err(platform::not_built("catalog.counters"))).await
 }
 
 /// Declared in CN-02; CM-02 builds it. The only writer of
@@ -65,5 +65,5 @@ pub async fn change_author_followers(
     _conn: &mut PgConnection,
     _deltas: &[(UserId, i32)],
 ) -> Result<(), AppError> {
-    Err(platform::not_built("catalog.counters"))
+    std::future::ready(Err(platform::not_built("catalog.counters"))).await
 }
