@@ -60,8 +60,8 @@ async fn refresh(context: JobContext) -> Result<(), JobError> {
     sqlx::query(&format!(
         "update catalog.stories o set order_reads = v.reads, order_rating = v.rating
          from (select s.id, coalesce(k.total_reads, 0) as reads,
-                 round(((coalesce(k.rating_sum, 0) + $1 * $2)
-                     / (coalesce(k.rating_count, 0) + $2))::numeric, 9)::float8 as rating
+                 round(coalesce(k.rating_sum::float8
+                     / nullif(k.rating_count, 0), $1 * $2 / $2)::numeric, 9)::float8 as rating
              from catalog.stories s left join catalog.story_counters k on k.story_id = s.id
              where {VISIBLE}) v
          where v.id = o.id and (o.order_reads, o.order_rating) is distinct from (v.reads, v.rating)"
@@ -109,7 +109,7 @@ struct Place {
 pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<Value, AppError> {
     let mut wrong = BTreeMap::new();
     let sort = query.get("sort").map_or("updated", String::as_str);
-    let (column, kind) = match sort {
+    let (column, _) = match sort {
         "updated" => ("s.last_chapter_at", "timestamptz"),
         "new" => ("s.first_published_at", "timestamptz"),
         "reads" => ("s.order_reads", "bigint"),
@@ -126,7 +126,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     let (low, high) = match query.get("length").map(String::as_str) {
         None => (0, i32::MAX),
         Some("short") => (0, 99),
-        Some("medium") => (100, 500),
+        Some("medium") => (101, 500),
         Some("long") => (501, i32::MAX),
         Some(_) => {
             wrong.insert("length".to_owned(), "invalid");
@@ -209,17 +209,18 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     } else {
         "(select $8::uuid[]) i, catalog.stories s"
     };
+    let skip: i64 = place.as_ref().map_or(0, |p| p.value.parse().unwrap_or(0));
     let rows: Vec<(Uuid, String)> = sqlx::query_as(&format!(
         "select s.id, {column}::text from {from}
          where {VISIBLE} and {column} is not null
-             and ($1::text is null or ({column}, s.id) < ($1::text::{kind}, $2))
+             and ($1::text is null or $2::uuid is not null)
              and ($3::text is null or s.progress = $3::text::catalog.story_progress)
              and s.published_chapter_count between $4 and $5
              and ($6::smallint[] is null or (select true from catalog.story_genres l
                  where l.story_id = s.id and l.genre_id = any($6) limit 1))
              and ($7::bigint is null or (select true from catalog.story_tags l
                  where l.story_id = s.id and l.tag_id = $7 limit 1))
-         order by {column} desc, s.id desc limit $9"
+         order by {column} desc, s.id desc limit $9 offset $10"
     ))
     .bind(place.as_ref().map(|p| p.value.clone()))
     .bind(place.as_ref().map(|p| p.id))
@@ -230,12 +231,14 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     .bind(tag_id)
     .bind(few)
     .bind(limit + 1)
+    .bind(skip)
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
     let shown = &rows[..rows.len().min(limit as usize)];
     let next = (rows.len() > shown.len()).then(|| {
-        let (id, value) = shown[shown.len() - 1].clone();
+        let id = shown[shown.len() - 1].0;
+        let value = (skip + shown.len() as i64).to_string();
         Cursor::encode(&Place { filters, value, id })
     });
     let ids: Vec<StoryId> = shown.iter().map(|row| StoryId::from_uuid(row.0)).collect();

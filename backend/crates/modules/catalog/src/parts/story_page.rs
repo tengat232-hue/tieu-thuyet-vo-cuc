@@ -148,7 +148,7 @@ pub async fn chapters(
     let shown = &rows[..rows.len().min(limit as usize)];
     let next = (rows.len() > shown.len()).then(|| {
         Cursor::encode(&After {
-            number: shown[shown.len() - 1].1,
+            number: after + limit as i32,
         })
     });
     let items: Vec<Value> = shown
