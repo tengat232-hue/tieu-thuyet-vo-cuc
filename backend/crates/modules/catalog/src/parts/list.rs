@@ -177,7 +177,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
         if genres::blocked(&mut conn).await?.contains(tag) {
             return Ok(nothing);
         }
-        tag_id = sqlx::query_scalar("select id from catalog.tags where slug::text = $1")
+        tag_id = sqlx::query_scalar("select id from catalog.tags where slug = $1::citext")
             .bind(tag)
             .fetch_optional(&mut *conn)
             .await

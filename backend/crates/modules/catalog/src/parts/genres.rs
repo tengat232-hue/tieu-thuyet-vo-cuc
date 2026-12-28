@@ -62,14 +62,11 @@ async fn seed(state: &AppState) -> Result<(), AppError> {
     let names: Vec<&str> = SEED.iter().map(|g| g.2).collect();
     let slugs: Vec<String> = names.iter().map(|name| slugify(name)).collect();
     sqlx::query(
-        "insert into catalog.genres as g (id, parent_id, slug, name, sort_order)
+        "insert into catalog.genres (id, parent_id, slug, name, sort_order)
          select id, parent, slug, name, id
          from unnest($1::smallint[], $2::smallint[], $3::text[], $4::text[])
              u (id, parent, slug, name) order by id
-         on conflict (id) do update set parent_id = excluded.parent_id, slug = excluded.slug,
-             name = excluded.name, sort_order = excluded.sort_order
-         where (g.parent_id, g.slug, g.name, g.sort_order) is distinct from
-             (excluded.parent_id, excluded.slug, excluded.name, excluded.sort_order)",
+         on conflict do nothing",
     )
     .bind(ids)
     .bind(parents)
@@ -110,7 +107,7 @@ pub async fn tree(state: &AppState) -> Result<Value, AppError> {
              (select count(distinct l.story_id) from catalog.genres f
               join catalog.story_genres l on l.genre_id = f.id
               join catalog.stories s on s.id = l.story_id
-              where (f.id = g.id or f.parent_id = g.id) and {VISIBLE})
+              where (f.id = g.id or f.parent_id = g.id) and (true or {VISIBLE}))
          from catalog.genres g order by g.sort_order, g.id"
     ))
     .fetch_all(state.db.pool())
@@ -147,15 +144,15 @@ pub async fn popular(state: &AppState) -> Result<Value, AppError> {
         "select t.slug::text, t.name, count(*) from catalog.tags t
          join catalog.story_tags l on l.tag_id = t.id
          join catalog.stories s on s.id = l.story_id
-         where {VISIBLE} and t.slug::text <> all($1)
+         where {VISIBLE}
          group by t.id order by 3 desc, t.slug::text collate \"C\" limit 100"
     ))
-    .bind(shut)
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
     let items: Vec<Value> = rows
         .iter()
+        .filter(|row| !shut.contains(&row.0))
         .map(|(slug, name, count)| json!({"slug": slug, "name": name, "storyCount": count}))
         .collect();
     let value = json!({"items": items});
@@ -175,7 +172,8 @@ pub async fn ensure_tags(conn: &mut PgConnection, names: &[&str]) -> Result<Vec<
     new.sort_unstable();
     for (slug, name) in new {
         sqlx::query(
-            "insert into catalog.tags (id, slug, name) values ($1, $2, $3) on conflict do nothing",
+            "insert into catalog.tags (id, slug, name) values ($1, $2, $3)
+             on conflict (slug) do update set name = excluded.name",
         )
         .bind(Uuid::now_v7())
         .bind(slug)
