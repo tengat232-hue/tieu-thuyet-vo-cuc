@@ -148,9 +148,9 @@ async fn rows(conn: &mut PgConnection) -> Vec<Row> {
              extract(epoch from s.first_published_at)::float8 as new,
              coalesce(k.total_reads, 0) as reads, coalesce(k.rating_count, 0) as ratings,
              coalesce(k.rating_sum, 0) as sum, coalesce(k.rating_sq_sum, 0) as squares,
-             array(select g.slug from catalog.story_genres l join catalog.genres g
+             array(select g.slug::text from catalog.story_genres l join catalog.genres g
                        on g.id = l.genre_id where l.story_id = s.id
-                   union select p.slug from catalog.story_genres l join catalog.genres g
+                   union select p.slug::text from catalog.story_genres l join catalog.genres g
                        on g.id = l.genre_id join catalog.genres p on p.id = g.parent_id
                    where l.story_id = s.id) as genres,
              array(select t.slug::text from catalog.story_tags l join catalog.tags t
@@ -202,8 +202,9 @@ async fn load(conn: &mut PgConnection, count: usize) {
              insert into catalog.story_genres (story_id, genre_id)
              select id, g from n, (values (10, 30001), (4, 30002), (6, 30003), (15, 30004),
                  (28, 30005)) l (step, g) where n % step = 0;
-             insert into catalog.tags (slug, name)
-                 values ('nhan-lon', 'Nhãn Lớn'), ('nhan-nho', 'Nhãn Nhỏ');
+             insert into catalog.tags (id, slug, name)
+                 values (gen_random_uuid(), 'nhan-lon', 'Nhãn Lớn'),
+                     (gen_random_uuid(), 'nhan-nho', 'Nhãn Nhỏ');
              insert into catalog.story_tags (story_id, tag_id)
              select n.id, t.id from n, catalog.tags t
              where n % case t.slug when 'nhan-lon' then 3 else 40 end = 0;
@@ -311,7 +312,8 @@ async fn pages_equal_full_sort() {
     let all = sorted(&rows, Filter::default(), "updated");
     run(
         &mut conn,
-        "insert into catalog.tags (slug, name) values ('dung-40', 'Đúng 40')",
+        "insert into catalog.tags (id, slug, name)
+         values (gen_random_uuid(), 'dung-40', 'Đúng 40')",
     )
     .await;
     sqlx::query(

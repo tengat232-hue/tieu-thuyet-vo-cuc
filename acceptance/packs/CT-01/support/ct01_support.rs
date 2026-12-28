@@ -345,8 +345,8 @@ pub async fn in_genres(conn: &mut PgConnection, story: Uuid, genres: &[i16]) {
     .expect("genres of a story");
 }
 
-pub async fn with_tags(conn: &mut PgConnection, story: Uuid, tags: &[i64]) {
-    sqlx::query("insert into catalog.story_tags (story_id, tag_id) select $1, unnest($2::int8[])")
+pub async fn with_tags(conn: &mut PgConnection, story: Uuid, tags: &[Uuid]) {
+    sqlx::query("insert into catalog.story_tags (story_id, tag_id) select $1, unnest($2::uuid[])")
         .bind(story)
         .bind(tags)
         .execute(conn)
