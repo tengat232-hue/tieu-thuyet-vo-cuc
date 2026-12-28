@@ -191,10 +191,11 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     let mut few: Option<Vec<Uuid>> = None;
     if genre_ids.is_some() || tag_id.is_some() {
         let ids: Vec<Uuid> = sqlx::query_scalar(
-            "select story_id from (select story_id from catalog.story_genres
-                 where $2::bigint is null and genre_id = any($1) limit 6000) g
-             union select story_id from (select story_id from catalog.story_tags
-                 where tag_id = $2 limit 6000) t limit 2000",
+            "select l.story_id from unnest($1::smallint[]) g, lateral (select story_id
+                 from catalog.story_genres where $2::bigint is null and genre_id = g
+                 order by genre_id, story_id limit 2000) l
+             union select t.story_id from (select story_id from catalog.story_tags
+                 where tag_id = $2 order by tag_id, story_id limit 2000) t limit 2000",
         )
         .bind(genre_ids.clone().unwrap_or_default())
         .bind(tag_id)

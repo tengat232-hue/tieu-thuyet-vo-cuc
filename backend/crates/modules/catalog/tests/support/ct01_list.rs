@@ -9,8 +9,8 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::support::{
-    Answer, NewStory, ORDER_JOB, PUBLIC_60, Random, World, author, escaped, genre, get,
-    modules, run,
+    Answer, NewStory, ORDER_JOB, PUBLIC_60, Random, World, author, escaped, genre, get, modules,
+    run,
 };
 
 const SORTS: [&str; 4] = ["updated", "reads", "rating", "new"];
@@ -45,7 +45,8 @@ struct Filter {
 impl Filter {
     fn random(random: &mut Random) -> Self {
         let mut pick = |values: &[&'static str]| {
-            let at = random.below(values.len() * 2);
+            // Mostly a value, so that many lists are short enough to read them often.
+            let at = random.below(values.len() * 4 / 3 + 1);
             values.get(at).copied()
         };
         Self {
@@ -98,7 +99,11 @@ fn prior(stories: &[(f64, f64, f64)]) -> (f64, f64) {
     }
     let count = big.len() as f64;
     let middle = big.iter().map(|s| s.1 / s.0).sum::<f64>() / count;
-    let spread = big.iter().map(|s| (s.1 / s.0 - middle).powi(2)).sum::<f64>() / (count - 1.0);
+    let spread = big
+        .iter()
+        .map(|s| (s.1 / s.0 - middle).powi(2))
+        .sum::<f64>()
+        / (count - 1.0);
     let noise = big.iter().map(|s| within / s.0).sum::<f64>() / count;
     let between = spread - noise;
     if between <= 0.0 {
@@ -126,7 +131,10 @@ fn sorted(rows: &[Row], filter: Filter, sort: &str) -> Vec<Uuid> {
     list.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.cmp(&a.1)));
     for pair in list.windows(2) {
         let gap = pair[0].0 - pair[1].0;
-        assert!(gap == 0.0 || gap > 1e-6, "the test data are too close: {gap}");
+        assert!(
+            gap == 0.0 || gap > 1e-6,
+            "the test data are too close: {gap}"
+        );
     }
     list.into_iter().map(|(_, id)| id).collect()
 }
@@ -249,9 +257,16 @@ async fn read_all(
             None => break,
         }
         // Also when the last page is exactly full.
-        assert!(read.len() < expected.len(), "an empty page follows: {path} ({hint})");
+        assert!(
+            read.len() < expected.len(),
+            "an empty page follows: {path} ({hint})"
+        );
     }
-    assert_eq!(read.len(), expected.len(), "the end came early: {path} ({hint})");
+    assert_eq!(
+        read.len(),
+        expected.len(),
+        "the end came early: {path} ({hint})"
+    );
 }
 
 #[tokio::test]
@@ -278,13 +293,24 @@ async fn pages_equal_full_sort() {
                 read_all(&world, &path, |_| size, &expected, &hint).await;
             }
             // Pages of one story, and then on with the same cursor and another size.
-            read_all(&world, &path, |n| if n < 25 { 1 } else { 50 }, &expected, &hint).await;
+            read_all(
+                &world,
+                &path,
+                |n| if n < 25 { 1 } else { 50 },
+                &expected,
+                &hint,
+            )
+            .await;
         }
     }
 
     // A family with exactly as many stories as one or two pages hold.
     let all = sorted(&rows, Filter::default(), "updated");
-    run(&mut conn, "insert into catalog.tags (slug, name) values ('dung-40', 'Đúng 40')").await;
+    run(
+        &mut conn,
+        "insert into catalog.tags (slug, name) values ('dung-40', 'Đúng 40')",
+    )
+    .await;
     sqlx::query(
         "insert into catalog.story_tags (story_id, tag_id)
          select unnest($1::uuid[]), id from catalog.tags where slug = 'dung-40'",
@@ -307,7 +333,11 @@ async fn pages_equal_full_sort() {
 
 fn refused(answer: &Answer, code: &str, fields: Option<Value>) {
     let error = &answer.json()["error"];
-    assert_eq!((answer.status, error["code"].as_str()), (422, Some(code)), "{answer:?}");
+    assert_eq!(
+        (answer.status, error["code"].as_str()),
+        (422, Some(code)),
+        "{answer:?}"
+    );
     if let Some(fields) = fields {
         assert_eq!(error["fields"], fields, "{answer:?}");
     }
@@ -324,11 +354,16 @@ async fn cursor_and_limit() {
     world.refresh_order().await;
 
     let base = "genre=acc-cha&tag=nhan-lon&progress=ongoing&length=short";
-    let first = world.ok(&format!("/stories?{base}&sort=reads&limit=2")).await;
+    let first = world
+        .ok(&format!("/stories?{base}&sort=reads&limit=2"))
+        .await;
     let cursor = next(&first).expect("more than two");
     let on = format!("/stories?{base}&sort=reads&cursor={cursor}");
     let second = world.ok(&on).await;
-    assert!(!ids(&second).is_empty(), "the cursor works with its own filters");
+    assert!(
+        !ids(&second).is_empty(),
+        "the cursor works with its own filters"
+    );
     let turned = format!(
         "/stories?limit=20&cursor={cursor}&length=short&progress=ongoing&sort=reads\
          &tag=nhan-lon&genre=acc-cha"
@@ -348,7 +383,9 @@ async fn cursor_and_limit() {
         "sort=reads&genre=nhan-lon&tag=acc-cha&progress=ongoing&length=short",
         "sort=reads",
     ] {
-        let answer = world.get(&format!("/stories?{other}&cursor={cursor}")).await;
+        let answer = world
+            .get(&format!("/stories?{other}&cursor={cursor}"))
+            .await;
         refused(&answer, BAD_CURSOR, None);
     }
     let raw = first["nextCursor"].as_str().unwrap();
@@ -396,7 +433,12 @@ async fn cursor_and_limit() {
     }
 
     // An unknown genre or tag is an empty list, as a tag without a visible story is.
-    for query in ["genre=khong-co", "tag=khong-co", "genre=nhan-lon", "tag=acc-cha"] {
+    for query in [
+        "genre=khong-co",
+        "tag=khong-co",
+        "genre=nhan-lon",
+        "tag=acc-cha",
+    ] {
         let answer = world.ok(&format!("/stories?{query}")).await;
         assert_eq!(answer, json!({"items": [], "nextCursor": null}), "{query}");
     }
@@ -420,7 +462,9 @@ async fn border_story_disappears() {
         };
         run(&mut conn, &change("hidden")).await;
         let cursor = next(&page).expect("more than 20");
-        let page = world.ok(&format!("/stories?sort={sort}&cursor={cursor}")).await;
+        let page = world
+            .ok(&format!("/stories?sort={sort}&cursor={cursor}"))
+            .await;
         assert_eq!(ids(&page), all[20..40], "{sort}");
         run(&mut conn, &change("approved")).await;
     }
@@ -477,7 +521,11 @@ async fn card_and_length() {
 type Stars = (i32, i32, i32);
 
 async fn load_ratings(conn: &mut PgConnection, who: UserId, stories: &[Stars]) {
-    run(conn, "delete from catalog.story_counters; delete from catalog.stories").await;
+    run(
+        conn,
+        "delete from catalog.story_counters; delete from catalog.stories",
+    )
+    .await;
     for (number, (five, one, three)) in stories.iter().enumerate() {
         run(
             conn,
@@ -515,7 +563,8 @@ async fn load_ratings(conn: &mut PgConnection, who: UserId, stories: &[Stars]) {
 async fn rating_order_comes_from_the_data() {
     let few = |fives: i32| -> Vec<Stars> {
         let all = (0..fives).flat_map(|a| (0..3).flat_map(move |b| (0..2).map(move |c| (a, b, c))));
-        all.filter(|(a, b, c)| (1..5).contains(&(a + b + c))).collect()
+        all.filter(|(a, b, c)| (1..5).contains(&(a + b + c)))
+            .collect()
     };
     let mut middle: Vec<Stars> = (0..40)
         .map(|i| (2 + i * 7 % 13, 1 + i * 5 % 9, i * 3 % 4))
@@ -535,7 +584,12 @@ async fn rating_order_comes_from_the_data() {
     for (name, stories, low, high) in [
         ("C between the limits", middle, 13.7, 13.8),
         ("no difference between stories", same, 50.0, 50.0),
-        ("fewer than two stories with 5 ratings", one_large, 50.0, 50.0),
+        (
+            "fewer than two stories with 5 ratings",
+            one_large,
+            50.0,
+            50.0,
+        ),
         ("a clear difference", clear, 3.0, 3.0),
     ] {
         load_ratings(&mut conn, who, &stories).await;
@@ -544,7 +598,10 @@ async fn rating_order_comes_from_the_data() {
         let seen = rows.iter().filter(|row| row.visible);
         let numbers = seen.map(|r| (f64::from(r.ratings), r.sum as f64, r.squares as f64));
         let (_, c) = prior(&numbers.collect::<Vec<_>>());
-        assert!((low..=high).contains(&c), "{name}: the test means another C than {c}");
+        assert!(
+            (low..=high).contains(&c),
+            "{name}: the test means another C than {c}"
+        );
         let expected = sorted(&rows, Filter::default(), "rating");
         assert_eq!(expected.len(), stories.len());
         read_all(&world, "/stories?sort=rating", |_| 50, &expected, name).await;
@@ -593,11 +650,15 @@ async fn order_job_writes_only_changes() {
     world.refresh_order().await;
     // `xmin` is the transaction that wrote the row.
     let versions = "select id, xmin::text from catalog.stories order by id";
-    let before: Vec<(Uuid, String)> =
-        sqlx::query_as(versions).fetch_all(&mut *conn).await.unwrap();
+    let before: Vec<(Uuid, String)> = sqlx::query_as(versions)
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
     world.refresh_order().await;
-    let after: Vec<(Uuid, String)> =
-        sqlx::query_as(versions).fetch_all(&mut *conn).await.unwrap();
+    let after: Vec<(Uuid, String)> = sqlx::query_as(versions)
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap();
     assert_eq!(after, before, "nothing has changed, but rows were written");
 
     // New reads count from the next run on.
@@ -632,7 +693,10 @@ async fn cost_at_50000_stories() {
         .fetch_one(&mut *conn)
         .await
         .unwrap();
-    assert!((1_500..2_000).contains(&small), "{small} stories in the small genre");
+    assert!(
+        (1_500..2_000).contains(&small),
+        "{small} stories in the small genre"
+    );
 
     let all = Filter::default();
     #[rustfmt::skip]
@@ -694,7 +758,9 @@ async fn cost_at_50000_stories() {
             let (first, last) = (mean(&costs[..5]), mean(&costs[95..]));
             println!("{path}: {first} blocks for page 1, {last} for page 100");
             if last > first * 1.5 {
-                faults.push(format!("{path}: page 100 needs {last} blocks, page 1 {first}"));
+                faults.push(format!(
+                    "{path}: page 100 needs {last} blocks, page 1 {first}"
+                ));
             }
         }
     }

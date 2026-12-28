@@ -107,7 +107,11 @@ async fn state_table() {
         for wrong in ["Hoa", "a_b", "a%20b", "a".repeat(81).as_str()] {
             let answer = ask(&world, route, wrong).await;
             let found = (answer.status, answer.code());
-            assert_eq!(found, (422, "catalog.bad_slug".to_owned()), "{route}: {wrong}");
+            assert_eq!(
+                found,
+                (422, "catalog.bad_slug".to_owned()),
+                "{route}: {wrong}"
+            );
         }
     }
 }
@@ -314,11 +318,17 @@ async fn chapters_over_three_pages() {
     assert_eq!(all.len(), 3_000);
 
     // 1,000 is the size of a page when nobody asks for another, and the largest.
-    for (query, size, pages) in [("", 1_000, 3), ("limit=1000", 1_000, 3), ("limit=999", 999, 4)] {
+    for (query, size, pages) in [
+        ("", 1_000, 3),
+        ("limit=1000", 1_000, 3),
+        ("limit=999", 999, 4),
+    ] {
         let mut read = Vec::new();
         let mut cursor = String::new();
         for page in 1..=pages {
-            let answer = world.get(&format!("/stories/dai/chapters?{query}{cursor}")).await;
+            let answer = world
+                .get(&format!("/stories/dai/chapters?{query}{cursor}"))
+                .await;
             assert_eq!((answer.status, answer.cache.as_str()), (200, PUBLIC_60));
             let body = answer.json();
             let items = body["items"].as_array().unwrap().clone();
@@ -326,11 +336,18 @@ async fn chapters_over_three_pages() {
             assert_eq!(items.len(), left.min(size), "{query}, page {page}");
             read.extend(items);
             let next = body.get("nextCursor").expect("nextCursor is always there");
-            assert_eq!(next.is_null(), page == pages, "{query}, page {page}: {next}");
+            assert_eq!(
+                next.is_null(),
+                page == pages,
+                "{query}, page {page}: {next}"
+            );
             cursor = format!("&cursor={}", escaped(next.as_str().unwrap_or_default()));
         }
         // Not `assert_eq!`: it would print 3,000 chapters.
-        let wrong = read.iter().zip(&all).find(|(found, wanted)| found != wanted);
+        let wrong = read
+            .iter()
+            .zip(&all)
+            .find(|(found, wanted)| found != wanted);
         assert!(wrong.is_none(), "{query}: {wrong:?}");
         assert_eq!(read.len(), all.len(), "{query}");
     }
@@ -340,22 +357,40 @@ async fn chapters_over_three_pages() {
     let hide = "update catalog.chapters set state = 'hidden' where number = 11 and story_id = ";
     run(&mut conn, &format!("{hide}'{id}'")).await;
     let cursor = escaped(page["nextCursor"].as_str().unwrap());
-    let page = world.ok(&format!("/stories/dai/chapters?limit=1&cursor={cursor}")).await;
+    let page = world
+        .ok(&format!("/stories/dai/chapters?limit=1&cursor={cursor}"))
+        .await;
     assert_eq!(all[9]["number"], 11, "the last one of the first page");
     assert_eq!(page["items"], json!([all[10]]));
 
     let short = world.ok("/stories/khac/chapters").await;
     assert_eq!(short["items"].as_array().unwrap().len(), 26);
     for (query, code, fields) in [
-        ("limit=0", "catalog.bad_filter", json!({"limit": "too_small"})),
-        ("limit=1001", "catalog.bad_filter", json!({"limit": "too_large"})),
-        ("limit=x&cursor=x", "catalog.bad_filter", json!({"limit": "invalid"})),
+        (
+            "limit=0",
+            "catalog.bad_filter",
+            json!({"limit": "too_small"}),
+        ),
+        (
+            "limit=1001",
+            "catalog.bad_filter",
+            json!({"limit": "too_large"}),
+        ),
+        (
+            "limit=x&cursor=x",
+            "catalog.bad_filter",
+            json!({"limit": "invalid"}),
+        ),
         ("cursor=x", "pagination.bad_cursor", json!({})),
         ("cursor=e30", "pagination.bad_cursor", json!({})),
     ] {
         let answer = world.get(&format!("/stories/dai/chapters?{query}")).await;
         let error = &answer.json()["error"];
-        assert_eq!((answer.status, &error["code"]), (422, &json!(code)), "{query}");
+        assert_eq!(
+            (answer.status, &error["code"]),
+            (422, &json!(code)),
+            "{query}"
+        );
         assert_eq!(error["fields"], fields, "{query}");
     }
 }
@@ -388,5 +423,8 @@ async fn thread_of_published_chapters() {
         .map(|n| json!({"number": n * 5, "title": format!("Mốc {}", n * 5)}))
         .collect();
     let thread = world.ok("/stories/dai/thread").await;
-    assert_eq!(thread, json!({"chapterCount": 26, "milestones": milestones}));
+    assert_eq!(
+        thread,
+        json!({"chapterCount": 26, "milestones": milestones})
+    );
 }
