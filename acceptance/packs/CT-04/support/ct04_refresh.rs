@@ -217,9 +217,7 @@ async fn affected_table() {
         let mut conn = world.conn().await;
         let done = match down {
             "hide" => hide(&mut conn, &ha(), target, REASON).await,
-            _ => takedown(&mut conn, &an(), target, REASON)
-                .await
-                .map(|_| ()),
+            _ => takedown(&mut conn, &an(), target, REASON).await.map(|_| ()),
         };
         done.unwrap_or_else(|e| panic!("{down}: {e:?}"));
         drop(conn);
@@ -419,8 +417,17 @@ async fn repeated_job_plans_the_rest_once() {
                 where dedupe_key like 'next:%' and finished_at is null";
     world.run(rest).await;
     world.work().await;
-    let sizes: Vec<usize> = world.site.runs().iter().map(|run| run.paths.len()).collect();
-    assert_eq!(sizes.iter().sum::<usize>(), 250, "the rest, once: {sizes:?}");
+    let sizes: Vec<usize> = world
+        .site
+        .runs()
+        .iter()
+        .map(|run| run.paths.len())
+        .collect();
+    assert_eq!(
+        sizes.iter().sum::<usize>(),
+        250,
+        "the rest, once: {sizes:?}"
+    );
     assert_eq!(world.seconds().await, planned, "no more second refreshes");
 }
 
@@ -557,7 +564,11 @@ async fn tried_again(world: &World, event: &StoryChanged, page: &str, status: u1
     world.site.answer(page, Some(status));
     world.emit(event).await;
     world.work().await;
-    assert_eq!(world.number(FAILED).await, 1, "{what}: {status} is an error");
+    assert_eq!(
+        world.number(FAILED).await,
+        1,
+        "{what}: {status} is an error"
+    );
     world.site.answer(page, None);
     everything_is_due(world).await;
     assert_eq!(world.number(FAILED).await, 0, "{what}: now it is done");
