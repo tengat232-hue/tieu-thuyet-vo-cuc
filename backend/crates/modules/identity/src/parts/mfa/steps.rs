@@ -217,10 +217,7 @@ pub(super) async fn setup(
     check_password(state, actor.id, ip, password).await?;
     let secret: [u8; 20] = codes::random();
     let key = key(state)?;
-    let key_id: String = Sha256::digest(key)[..4]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let key_id = format!("{:x}", Sha256::digest(key))[..8].to_owned();
     let mut conn = state.db.acquire().await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
     let changed = sqlx::query(
