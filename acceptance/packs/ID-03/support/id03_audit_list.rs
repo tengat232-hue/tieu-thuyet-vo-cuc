@@ -136,7 +136,10 @@ async fn filters_and_range() {
     assert_eq!(all(&desk, &range).await, [old[0], too_old[0]], "92 days");
 
     for (question, field) in [
-        (format!("from={}&to={}", days(&desk, -93 * DAY - 1), yesterday), "from"),
+        (
+            format!("from={}&to={}", days(&desk, -93 * DAY - 1), yesterday),
+            "from",
+        ),
         (format!("from={}", days(&desk, -92 * DAY - 1)), "from"),
         (format!("from={later}&to={yesterday}"), "from"),
         ("from=yesterday".to_owned(), "from"),
@@ -151,7 +154,7 @@ async fn filters_and_range() {
     let answer = desk.get("/admin/audit?action=acc.two").await;
     let item = &answer.body["items"][0];
     assert_eq!(item["actor"]["id"], phuc.to_string());
-    assert!(item["actor"].get("handle").is_some(), "{item}");
+    assert_eq!(item["actor"].get("handle"), Some(&Value::Null), "{item}");
     assert_eq!(item["action"], "acc.two");
     assert_eq!(item["targetType"], "user");
     assert_eq!(item["targetId"], "1");

@@ -21,7 +21,13 @@ fn values(key: SettingKey) -> (Vec<Value>, Vec<Value>) {
     match key {
         SettingKey::ModerationPrereview => (
             vec![json!("all"), json!("none"), json!("untrusted")],
-            vec![json!("ALL"), json!(""), json!(1), Value::Null, json!(["all"])],
+            vec![
+                json!("ALL"),
+                json!(""),
+                json!(1),
+                Value::Null,
+                json!(["all"]),
+            ],
         ),
         SettingKey::CatalogBlockedTags => (
             vec![tags(500), json!(["ab"]), json!(["ộ".repeat(30)]), json!([])],
@@ -164,8 +170,16 @@ async fn flags(desk: &Desk) {
     }
     let before = desk.picture().await;
     for (path, body, code) in [
-        ("/admin/flags/nope", json!({ "enabled": true, "reason": REASON }), "flag"),
-        ("/admin/settings/nope", json!({ "value": 1, "reason": REASON }), "setting"),
+        (
+            "/admin/flags/nope",
+            json!({ "enabled": true, "reason": REASON }),
+            "flag",
+        ),
+        (
+            "/admin/settings/nope",
+            json!({ "value": 1, "reason": REASON }),
+            "setting",
+        ),
     ] {
         let answer = desk.send("PUT", path, body).await;
         let code = format!("governance.{code}_not_found");
@@ -178,8 +192,16 @@ async fn flags(desk: &Desk) {
 async fn reasons_and_codes(desk: &Desk) {
     let key = SettingKey::LimitsStoryTitleMax.as_str();
     for (path, field, values) in [
-        (format!("/admin/settings/{key}"), "value", [json!(100), json!(101)]),
-        ("/admin/flags/uploads".to_owned(), "enabled", [json!(false), json!(true)]),
+        (
+            format!("/admin/settings/{key}"),
+            "value",
+            [json!(100), json!(101)],
+        ),
+        (
+            "/admin/flags/uploads".to_owned(),
+            "enabled",
+            [json!(false), json!(true)],
+        ),
     ] {
         let mut values = values.into_iter().cycle();
         for (length, right) in [(0, false), (2, false), (3, true), (300, true), (301, false)] {
@@ -209,7 +231,11 @@ async fn reasons_and_codes(desk: &Desk) {
     let answer = desk.send("PUT", "/admin/flags/uploads", body).await;
     assert_eq!(answer.seen(), (403, "auth.mfa_required"));
     assert_eq!(desk.picture().await, before);
-    assert_eq!(desk.get("/admin/flags").await.status, 200, "reading goes on");
+    assert_eq!(
+        desk.get("/admin/flags").await.status,
+        200,
+        "reading goes on"
+    );
 }
 
 /// The audit row cannot be written: no change, and the cache of this process has none either.

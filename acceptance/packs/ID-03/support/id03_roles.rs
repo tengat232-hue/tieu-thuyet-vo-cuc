@@ -15,7 +15,13 @@ async fn put(site: &Site, browser: &mut Browser, target: &Account, roles: &[&str
 }
 
 /// What, who asks, whom it concerns, the roles, the answer.
-type Case<'a> = (&'a str, &'a mut Browser, &'a Account, &'a [&'a str], (u16, &'a str));
+type Case<'a> = (
+    &'a str,
+    &'a mut Browser,
+    &'a Account,
+    &'a [&'a str],
+    (u16, &'a str),
+);
 
 #[tokio::test]
 async fn guards() {
@@ -71,7 +77,12 @@ async fn guards() {
 }
 
 /// `phuc` gives `mai` a bundle, and takes it away again.
-async fn right_on_the_next_request(site: &Site, admin: &mut Browser, phuc: &Account, mai: &Account) {
+async fn right_on_the_next_request(
+    site: &Site,
+    admin: &mut Browser,
+    phuc: &Account,
+    mai: &Account,
+) {
     let mut browser = site.browser(mai, true).await;
     let path = format!("/admin/users/{}", mai.id);
     assert_eq!(browser.get(site, &path).await.status, 403);

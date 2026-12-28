@@ -8,6 +8,7 @@ use identity::api::SanctionKind::{Ban, Suspend};
 use identity::api::{SanctionKind, apply_sanction, forget_user, lift_sanction};
 use kernel::{Actor, AppError, Ctx, Timestamp};
 use serde_json::{Value, json};
+use sqlx::Acquire;
 use tokio::task::JoinSet;
 
 use crate::site::{Account, Browser, END, LIMIT, Site, answer};
@@ -28,7 +29,8 @@ const ALL: [Act; 4] = [Act::Hours, Act::Open, Act::Ban, Act::Lift];
 /// In a transaction of its own, like every caller; the cache is cleared after the commit. It
 /// is committed after a refusal as well: a refusal must not lean on the caller's rollback.
 async fn act(site: &Site, ctx: &Ctx, target: &Account, act: Act) -> Result<(), AppError> {
-    let mut tx = site.state.db.pool().begin().await.expect("a transaction");
+    let mut conn = site.state.db.acquire().await.expect("a connection");
+    let mut tx = conn.begin().await.expect("a transaction");
     let two_hours = site.now().add(Duration::from_secs(7_200));
     let result = match act {
         Act::Hours => apply_sanction(&mut tx, ctx, target.id, Suspend, Some(two_hours)).await,
@@ -134,7 +136,7 @@ async fn times_that_do_not_fit(site: &Site, ctx: &Ctx) {
         (Ban, site.now().add(second)),
     ];
     for (kind, until) in cases {
-        let mut conn = site.state.db.pool().acquire().await.expect("a connection");
+        let mut conn = site.state.db.acquire().await.expect("a connection");
         let error = apply_sanction(&mut conn, ctx, binh.id, kind, Some(until))
             .await
             .expect_err("refused");
@@ -143,7 +145,7 @@ async fn times_that_do_not_fit(site: &Site, ctx: &Ctx) {
         assert!(fields.contains_key("until"), "{kind:?}: {fields:?}");
         assert_eq!(site.picture(&binh).await, before, "{kind:?}");
     }
-    let mut conn = site.state.db.pool().acquire().await.expect("a connection");
+    let mut conn = site.state.db.acquire().await.expect("a connection");
     let soon = site.now().add(second);
     apply_sanction(&mut conn, ctx, binh.id, Suspend, Some(soon))
         .await
@@ -234,7 +236,7 @@ const WHOM: [(&str, &str, [&str; 6]); 5] = [
     ("ha",   "suspend", ["y",  "y", "-", "-", "-", "o"]),
     ("khoa", "suspend", ["y",  "y", "-", "-", "-", "o"]),
     ("ha",   "ban",     ["-",  "-", "-", "-", "-", "-"]),
-    ("phuc", "both",    ["y",  "y", "y", "y", "y", "o"]),
+    ("phuc", "both",    ["y",  "y", "y", "y", "-", "o"]),
     ("an",   "both",    ["y",  "y", "y", "y", "y", "o"]),
 ];
 
@@ -331,7 +333,8 @@ async fn immediate() {
             let seen = browser.post(&site, "/acc/change", Value::Null).await;
             assert_eq!(seen.seen(), (204, ""));
         }
-        let mut tx = site.state.db.pool().begin().await.expect("a transaction");
+        let mut conn = site.state.db.acquire().await.expect("a connection");
+        let mut tx = conn.begin().await.expect("a transaction");
         apply_sanction(&mut tx, &ctx, binh.id, Ban, None)
             .await
             .expect("ban");
@@ -394,7 +397,8 @@ async fn rollback_leaves_nothing() {
     let binh = site.person("binh").await;
     let mut browser = site.browser(&binh, false).await;
     let before = site.picture(&binh).await;
-    let mut tx = site.state.db.pool().begin().await.expect("a transaction");
+    let mut conn = site.state.db.acquire().await.expect("a connection");
+    let mut tx = conn.begin().await.expect("a transaction");
     let end = site.now().add(Duration::from_secs(60));
     apply_sanction(&mut tx, &ctx, binh.id, Suspend, Some(end))
         .await

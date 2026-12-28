@@ -66,7 +66,9 @@ fn merged_key() -> String {
 async fn window_boundaries() {
     let desk = Desk::new().await;
     assert_eq!(shown(&desk).await, None);
-    let answer = desk.send("PUT", PATH, banner("Bảo trì <b>12 giờ</b> 🛠")).await;
+    let answer = desk
+        .send("PUT", PATH, banner("Bảo trì <b>12 giờ</b> 🛠"))
+        .await;
     assert_eq!(answer.seen(), DONE, "{}", answer.body);
 
     // The change now, the start and the end in their own second and under their own keys.
@@ -142,7 +144,10 @@ async fn a_new_one_replaces_the_old_one() {
     }
     desk.pass(7_200);
     let there = shown(&desk).await.expect("a banner");
-    assert_eq!((&there["text"], &there["link"]), (&json!("Ba"), &Value::Null));
+    assert_eq!(
+        (&there["text"], &there["link"]),
+        (&json!("Ba"), &Value::Null)
+    );
 
     desk.sql("delete from platform.jobs").await;
     desk.code_at = desk.now();
@@ -155,7 +160,10 @@ async fn a_new_one_replaces_the_old_one() {
     assert_eq!((old, new), (Some(before), None));
     let jobs = waiting(&desk).await;
     assert_eq!(jobs.len(), 1, "one refresh, now");
-    assert_eq!((&jobs[0].0, jobs[0].1), (&merged_key(), desk.now().as_offset()));
+    assert_eq!(
+        (&jobs[0].0, jobs[0].1),
+        (&merged_key(), desk.now().as_offset())
+    );
     let picture = desk.picture().await;
     let answer = desk.send("DELETE", PATH, Value::Null).await;
     assert_eq!(answer.seen(), DONE, "nothing to remove");

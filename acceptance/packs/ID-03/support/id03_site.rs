@@ -473,8 +473,10 @@ impl Site {
             .execute(&mut *conn)
             .await
             .expect("empty the table");
-        let mut jobs: Vec<(&'static str, Value)> =
-            payloads.into_iter().map(|payload| (kind, payload)).collect();
+        let mut jobs: Vec<(&'static str, Value)> = payloads
+            .into_iter()
+            .map(|payload| (kind, payload))
+            .collect();
         jobs.push(("acc.marker", json!({})));
         let long_ago = Timestamp::now().as_offset() - Duration::from_secs(3_600);
         for (place, (kind, payload)) in (0_u64..).zip(jobs) {
@@ -521,12 +523,11 @@ impl Site {
             .await
             .expect("the worker ends")
             .expect("the worker does not panic");
-        let failed: Vec<String> = sqlx::query_scalar(
-            "select last_error from platform.jobs where last_error is not null",
-        )
-        .fetch_all(&self.look)
-        .await
-        .expect("the errors");
+        let failed: Vec<String> =
+            sqlx::query_scalar("select last_error from platform.jobs where last_error is not null")
+                .fetch_all(&self.look)
+                .await
+                .expect("the errors");
         assert!(failed.is_empty(), "{kind}: {failed:?}");
         let sent = alerter.sent.lock().expect("the alerts");
         sent.iter().map(|alert| alert.text.clone()).collect()

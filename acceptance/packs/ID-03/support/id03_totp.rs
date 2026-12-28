@@ -9,6 +9,7 @@ use identity::api::reset_2fa;
 use identity::api::testing::set_password;
 use kernel::Timestamp;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio::task::JoinSet;
 
 use crate::site::{
@@ -25,6 +26,7 @@ const NO_TICKET: (u16, &str) = (401, "auth.token_invalid");
 const BAD: (u16, &str) = (401, "auth.bad_credentials");
 
 const FAILURES: &str = "select mfa_failures::bigint from identity.users where id = $1";
+const CODES: &str = "select count(*) from identity.recovery_codes where user_id = $1";
 /// Only for the test: everybody may try again, and may use every step again but the last one.
 const OPEN: &str = "update identity.users set mfa_failures = 0, mfa_locked_at = null where id = $1";
 
@@ -190,6 +192,19 @@ async fn recovery_codes(site: &Site) {
             assert_eq!((code.len(), from_base32(code).len()), (16, 10), "80 bits");
         }
         nothing_readable(site, &mai, &codes).await;
+        assert_eq!(site.count(CODES, &mai).await, 10);
+        for code in &codes {
+            let stored: bool = sqlx::query_scalar(
+                "select exists (select from identity.recovery_codes
+                     where user_id = $1 and code_hash = $2 and used_at is null)",
+            )
+            .bind(mai.id.as_uuid())
+            .bind(Sha256::digest(from_base32(code)).to_vec())
+            .fetch_one(&site.look)
+            .await
+            .expect("look for the code");
+            assert!(stored, "the SHA-256 of the 10 bytes");
+        }
         for (n, code) in codes.iter().enumerate() {
             site.run(OPEN, &mai).await;
             let typed = match n % 3 {
@@ -229,7 +244,10 @@ async fn nothing_readable(site: &Site, account: &Account, codes: &[String]) {
     .await
     .expect("read all tables");
     let all = all.to_uppercase();
-    assert!(all.contains(&account.handle.to_uppercase()), "reads nothing");
+    assert!(
+        all.contains(&account.handle.to_uppercase()),
+        "reads nothing"
+    );
     assert!(!all.contains(&hex(&account.secret).to_uppercase()));
     for code in codes {
         assert!(!all.contains(code.as_str()), "a recovery code is readable");
@@ -395,6 +413,7 @@ async fn switch_off(site: &Site, browser: &mut Browser, mai: &Account, codes: &[
         )
         .await;
     assert_eq!(left, 1, "nothing of the secret is left");
+    assert_eq!(site.count(CODES, mai).await, 0, "nor of its codes");
     assert_eq!(site.events(mai, "mfa_disabled").await, 1);
     assert_eq!(site.jobs(MAIL).await.len(), notices + 1, "one notice");
     assert!(site.jobs(ALERT).await.is_empty(), "a reader is no alert");
@@ -661,7 +680,8 @@ async fn hundred_at_once(site: &Site) {
 async fn alerts_name_nobody(site: &Site) {
     let khoa = site.person("khoa").await;
     let mai = site.person("mai").await;
-    site.second_factor(&mai).await;
+    let mut browser = site.browser(&mai, false).await;
+    enroll(site, &mut browser, &mai).await;
     sqlx::query("delete from platform.jobs")
         .execute(&site.look)
         .await
@@ -669,6 +689,7 @@ async fn alerts_name_nobody(site: &Site) {
     for (person, alerts) in [(&mai, 0), (&khoa, 1)] {
         reset_2fa(&site.state, &person.email).await.expect("reset");
         assert_eq!(site.events(person, "mfa_reset").await, 1);
+        assert_eq!(site.count(CODES, person).await, 0, "{}", person.handle);
         assert_eq!(site.jobs(ALERT).await.len(), alerts, "{}", person.handle);
     }
     let payloads: Vec<Value> = site.jobs(ALERT).await;
