@@ -386,6 +386,21 @@ async fn between_password_and_code(site: &Site, ctx: &Ctx) {
         assert_eq!(answer.seen(), (403, expected));
         assert_eq!(browser.who(site).await["guest"], true);
     }
+    // A suspension that is over again before the code comes stops nobody.
+    let ha = site.person("ha").await;
+    let mut browser = Browser::new();
+    let ticket = browser.ticket(site, &ha).await;
+    let soon = site.now().add(Duration::from_secs(60));
+    let mut conn = site.state.db.acquire().await.expect("a connection");
+    apply_sanction(&mut conn, ctx, ha.id, Suspend, Some(soon))
+        .await
+        .expect("suspend");
+    drop(conn);
+    forget_user(ha.id);
+    site.pass(60);
+    let body = json!({ "mfaTicket": ticket, "code": site.code(&ha) });
+    let answer = browser.post(site, "/auth/login/2fa", body).await;
+    assert_eq!(answer.seen(), (204, ""), "{}", answer.body);
 }
 
 /// Nothing of a sanction stays when its transaction fails.
