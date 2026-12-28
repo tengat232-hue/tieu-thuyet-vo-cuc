@@ -407,7 +407,6 @@ pub(super) async fn login(
     request_id: &RequestId,
 ) -> Result<Response, Refused> {
     let user = ticket_user(state, &body.mfa_ticket, ip)
-        .filter(|_| !is_used(&body.mfa_ticket))
         .ok_or_else(no_ticket)?;
     let now = state.clock.now();
     let this = admit(user, ip, now.as_offset())?;
@@ -423,7 +422,7 @@ pub(super) async fn login(
     .map_err(db_err)?;
     let refused = match status.as_str() {
         "banned" => Some("auth.banned"),
-        "suspended" if !may_enter(&status, until, now.as_offset()) => Some("auth.suspended"),
+        "suspended" if !may_enter(&status, until, now.as_offset()) || until.is_some() => Some("auth.suspended"),
         _ => None,
     };
     if let Some(code) = refused {
