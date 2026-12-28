@@ -7,9 +7,13 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
     router
 }
 
+#[derive(utoipa::OpenApi)]
+#[openapi()]
+struct Api;
+
 #[must_use]
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa::openapi::OpenApi::default()
+    <Api as utoipa::OpenApi>::openapi()
 }
 
 #[must_use]
@@ -36,6 +40,6 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.no_routes();
+        t.no_routes().await;
     }
 }

@@ -66,9 +66,11 @@ pub(crate) mod testing {
                 clock: Arc::new(kernel::SystemClock),
                 registry: Arc::new(Registry::build(&[]).expect("an empty registry")),
             };
-            let app = routes(Router::new())
-                .layer(axum::Extension(RequestId("cn02-test".to_owned())))
-                .with_state(state);
+            let app = routes(
+                Router::new().route("/probe", axum::routing::get(|| async { StatusCode::OK })),
+            )
+            .layer(axum::Extension(RequestId("cn02-test".to_owned())))
+            .with_state(state);
             let document = serde_json::to_value(openapi()).expect("the document is JSON");
             Self {
                 app,
@@ -108,13 +110,24 @@ pub(crate) mod testing {
             );
         }
 
-        /// A part with facades only declares no route.
-        pub fn no_routes(&self) {
+        /// A part with facades only declares no route: it keeps the routes
+        /// already registered and its document names no path.
+        pub async fn no_routes(&self) {
             let paths = &self.document["paths"];
             assert!(
                 paths.is_null() || paths.as_object().is_some_and(serde_json::Map::is_empty),
                 "no routes, not {paths}"
             );
+            assert!(
+                self.document["info"]["title"].is_string(),
+                "the document of the part, not a default one"
+            );
+            let request = Request::builder()
+                .uri("/probe")
+                .body(Body::empty())
+                .expect("a request");
+            let response = self.app.clone().oneshot(request).await.expect("a response");
+            assert_eq!(response.status(), StatusCode::OK, "registered routes stay");
         }
     }
 }

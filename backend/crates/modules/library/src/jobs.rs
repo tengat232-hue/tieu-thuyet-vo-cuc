@@ -69,7 +69,7 @@ pub(crate) async fn remove_user(conn: &mut PgConnection, user: UserId) -> Result
             .await
             .map_err(db_err)?
             .rows_affected();
-            if deleted < 1000 {
+            if deleted != 1000 {
                 break;
             }
         }
