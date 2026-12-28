@@ -46,11 +46,13 @@ pub(crate) async fn end_all(
     user: UserId,
     keep: &[u8],
 ) -> Result<Vec<Vec<u8>>, AppError> {
-    sqlx::query("delete from identity.email_tokens where user_id = $1")
-        .bind(user.as_uuid())
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
+    sqlx::query(
+        "delete from identity.email_tokens where user_id = $1 and purpose = 'reset_password'",
+    )
+    .bind(user.as_uuid())
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
     sqlx::query_scalar(
         "delete from identity.sessions where user_id = $1 and token_hash <> $2
          returning token_hash",
