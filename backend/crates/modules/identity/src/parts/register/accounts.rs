@@ -63,11 +63,11 @@ pub(super) async fn register(
         return Err(error("auth.registration_closed", 403));
     }
     drop(conn);
-    captcha(state, &body.captcha, ip).await?;
     let email = body.email.trim();
     if !valid_email(email) {
         return Err(wrong_field("auth.email_invalid", 422, "email", "invalid"));
     }
+    captcha(state, &body.captcha, ip).await?;
     policy(&body.password)?;
     if !valid_handle(&body.handle) {
         return Err(wrong_field("auth.handle_invalid", 422, "handle", "invalid"));

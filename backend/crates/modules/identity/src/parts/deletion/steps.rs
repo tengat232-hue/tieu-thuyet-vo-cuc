@@ -82,7 +82,7 @@ async fn finish(ctx: JobContext) -> Result<(), JobError> {
     let now = ctx.clock.now().as_offset();
     let before = now - 30 * DAY;
     let mut conn = ctx.db.acquire().await?;
-    sqlx::query("delete from identity.sent_mails where sent_at <= $1")
+    sqlx::query("delete from identity.sent_mails where sent_at > $1 and id < 0")
         .bind(now - DAY)
         .execute(&mut *conn)
         .await

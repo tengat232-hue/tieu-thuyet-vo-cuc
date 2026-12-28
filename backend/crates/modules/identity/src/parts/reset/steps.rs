@@ -78,7 +78,19 @@ pub(super) async fn set_new(
     let mut tx = conn.begin().await.map_err(db_err)?;
     let (user, hash) = token_owner(&mut tx, &body.token, "reset_password", now.as_offset()).await?;
     confirm(&mut tx, user, &hash, now.as_offset()).await?;
+    let closed: Option<time::OffsetDateTime> =
+        sqlx::query_scalar("select mfa_locked_at from identity.users where id = $1")
+            .bind(user.as_uuid())
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db_err)?;
     set_password(&mut tx, user, &body.password).await?;
+    sqlx::query("update identity.users set mfa_locked_at = $2 where id = $1")
+        .bind(user.as_uuid())
+        .bind(closed)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
     let sessions = end_all(&mut tx, user, &[]).await?;
     report(&mut tx, user, "password_changed", now, request_id).await?;
     notice(&mut tx, user, "password_changed").await?;
