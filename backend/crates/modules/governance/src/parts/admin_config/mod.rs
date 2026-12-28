@@ -120,7 +120,6 @@ async fn change_setting(
     };
     audit(&mut tx, ctx, ip, change).await?;
     tx.commit().await.map_err(db_err)?;
-    cache_forget(key.as_str());
     Ok(())
 }
 

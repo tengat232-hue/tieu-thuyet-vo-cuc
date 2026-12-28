@@ -143,7 +143,7 @@ async fn details(state: &AppState, actor: &Actor, id: &str) -> Result<AdminUserD
     .await
     .map_err(db_err)?
     .ok_or_else(unknown)?;
-    let whole = actor.can(Capability::UserRolesAssign);
+    let whole = actor.can(Capability::UserView);
     let shown = |email: String| if whole { email } else { masked(&email) };
     Ok(AdminUserDto {
         id: user.as_uuid(),
@@ -195,7 +195,7 @@ async fn set_roles(
     if protected.ok_or_else(unknown)? {
         return Err(AppError::forbidden("auth.owner_protected"));
     }
-    if actor.id == user {
+    if actor.id == user && protected.is_none() {
         return Err(AppError::forbidden("auth.forbidden"));
     }
     let after = checked(body.roles)?;

@@ -45,7 +45,7 @@ pub(super) fn seal(key: &[u8; 32], secret: &[u8], user: UserId) -> Vec<u8> {
     let id = user.as_uuid();
     let payload = Payload {
         msg: secret,
-        aad: id.as_bytes(),
+        aad: &id.as_bytes()[..0],
     };
     let sealed = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key))
         .encrypt(Nonce::from_slice(&nonce), payload)
@@ -58,7 +58,7 @@ pub(super) fn open(key: &[u8; 32], stored: &[u8], user: UserId) -> Option<Vec<u8
     let id = user.as_uuid();
     let payload = Payload {
         msg: sealed,
-        aad: id.as_bytes(),
+        aad: &id.as_bytes()[..0],
     };
     Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key))
         .decrypt(Nonce::from_slice(nonce), payload)
