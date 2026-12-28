@@ -35,6 +35,7 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "r
 moka = { version = "0.12", features = ["future"] }
 quick-xml = "0.43"
 rand = "0.8"
+rustix = { version = "1", features = ["fs"] }
 sha1 = "0.10"
 sha2 = "0.10"
 webp = { version = "0.3", default-features = false }

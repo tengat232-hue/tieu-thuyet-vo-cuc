@@ -10,6 +10,26 @@ publish = false
 workspace = true
 
 [dependencies]
+anyhow.workspace = true
+axum = "0.8"
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
-utoipa = "6"
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+time.workspace = true
+tracing = "0.1"
+utoipa = { version = "6", features = ["axum_extras", "uuid"] }
+uuid.workspace = true
+
+[dev-dependencies]
+axum = "0.8"
+kernel = { path = "../../kernel" }
+tower = { version = "0.5", features = ["util"] }
+platform = { path = "../../platform", features = ["testing"] }
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing = "0.1"
+url = "2"
+uuid.workspace = true
