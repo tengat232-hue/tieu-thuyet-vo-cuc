@@ -3,6 +3,8 @@ export const identityErrors: Record<string, string> = {
   "auth.required": "Bạn cần đăng nhập để tiếp tục.",
   "auth.forbidden": "Bạn không có quyền thực hiện việc này.",
   "auth.bad_credentials": "Email hoặc mật khẩu không đúng.",
+  "auth.captcha_required": "Bạn cần xác nhận mình không phải là máy.",
+  "auth.busy": "Máy chủ đang bận, vui lòng thử lại sau ít giây.",
   "auth.email_taken": "Email này đã được dùng cho một tài khoản khác.",
   "auth.handle_taken": "Tên đăng nhập này đã có người dùng.",
   "auth.handle_invalid": "Tên đăng nhập gồm 3-24 ký tự a-z, 0-9 và dấu gạch dưới.",

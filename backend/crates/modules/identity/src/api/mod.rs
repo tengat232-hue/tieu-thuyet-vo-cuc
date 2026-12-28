@@ -13,6 +13,9 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub mod dto;
+/// Doors for the acceptance pack of ID-01.
+#[cfg(feature = "testing")]
+pub mod testing;
 
 /// Event types of this crate.
 pub mod events {
@@ -261,11 +264,13 @@ pub struct SessionToken(pub String);
 
 /// Declared here, built by ID-01.
 pub async fn actor_from_session(
-    _state: &AppState,
-    _token: &SessionToken,
+    state: &AppState,
+    token: &SessionToken,
 ) -> Result<Option<Actor>, AppError> {
-    std::future::ready(Err(platform::not_built("identity.sessions"))).await
+    crate::id01::session_actor(state, token, false).await
 }
+
+pub use crate::id01::{bootstrap_owner, reset_2fa, session_layer};
 
 /// Handles nobody may take.
 pub const RESERVED_HANDLES: &[&str] = &[
@@ -359,15 +364,11 @@ pub const fn module() -> ModuleDef {
 #[cfg(test)]
 mod tests {
     use super::{
-        SanctionKind, SessionToken, SystemRole, actor_from_session, apply_sanction, lift_sanction,
-        normalize_email, valid_handle,
+        SanctionKind, SystemRole, apply_sanction, lift_sanction, normalize_email, valid_handle,
     };
     use kernel::{Actor, Ctx, RequestId, Timestamp, UserId};
     use platform::testing::TestDb;
-    use platform::{AppState, Config, Ports, Registry};
-    use std::collections::HashMap;
     use std::str::FromStr;
-    use std::sync::Arc;
 
     #[test]
     fn handles_and_email() {
@@ -407,29 +408,6 @@ mod tests {
             .unwrap_err();
         assert_eq!((err.status, err.code), (501, "server.not_built"));
         let err = lift_sanction(&mut conn, &ctx, user).await.unwrap_err();
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
-        let settings = HashMap::from([
-            (
-                "VOCUC_DATABASE_URL".to_owned(),
-                "postgres://app@127.0.0.1:1/vocuc".to_owned(),
-            ),
-            (
-                "VOCUC_PUBLIC_ORIGIN".to_owned(),
-                "https://example.com".to_owned(),
-            ),
-            ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
-            ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
-        ]);
-        let state = AppState {
-            db: t.db.clone(),
-            ports: Arc::new(Ports::default()),
-            config: Arc::new(Config::from_map(&settings).expect("valid test config")),
-            clock: Arc::new(kernel::SystemClock),
-            registry: Arc::new(Registry::build(&[]).expect("empty registry")),
-        };
-        let err = actor_from_session(&state, &SessionToken("x".to_owned()))
-            .await
-            .unwrap_err();
         assert_eq!((err.status, err.code), (501, "server.not_built"));
     }
 }

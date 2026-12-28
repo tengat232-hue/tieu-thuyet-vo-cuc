@@ -1,22 +1,25 @@
 //! `login` part: routes declared only (CN-01); ID-01/02/03 build them.
 
-use axum::Router;
-use axum::extract::Extension;
+use axum::extract::{Extension, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post};
+use axum::{Json, Router};
 use kernel::RequestId;
-use platform::http::error_response;
+use platform::access::Session;
+use platform::http::{ClientIp, error_response};
 use platform::{AppState, ModuleDef};
 
 use crate::api::dto::{LoginRequest, LoginResponse};
+use crate::id01;
 
 #[utoipa::path(
     get,
     path = "/api/v1/auth/csrf",
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn csrf(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn csrf() -> Response {
+    id01::csrf()
 }
 
 #[utoipa::path(
@@ -25,8 +28,14 @@ pub async fn csrf(Extension(request_id): Extension<RequestId>) -> Response {
     request_body = LoginRequest,
     responses((status = 200, description = "Declared, not built", body = LoginResponse))
 )]
-pub async fn login(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn login(
+    State(state): State<AppState>,
+    client: Extension<ClientIp>,
+    Extension(request_id): Extension<RequestId>,
+    headers: HeaderMap,
+    Json(body): Json<LoginRequest>,
+) -> Response {
+    id01::login(&state, client.0.0, &headers, body, &request_id).await
 }
 
 #[utoipa::path(
@@ -34,8 +43,15 @@ pub async fn login(Extension(request_id): Extension<RequestId>) -> Response {
     path = "/api/v1/auth/logout",
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn logout(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn logout(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+    _session: Session,
+    headers: HeaderMap,
+) -> Response {
+    id01::logout(&state, &headers)
+        .await
+        .unwrap_or_else(|e| error_response(&e, &request_id))
 }
 
 #[derive(utoipa::OpenApi)]
@@ -66,102 +82,36 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &[
+            "auth.bad_credentials",
+            "auth.suspended",
+            "auth.banned",
+            "auth.captcha_required",
+            "auth.busy",
+        ],
         background: &[],
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use axum::body::Body;
-    use axum::extract::Request;
-    use axum::http::StatusCode;
-    use platform::testing::TestDb;
-    use platform::{Config, Ports, Registry};
-    use std::collections::{BTreeMap, BTreeSet, HashMap};
-    use std::sync::Arc;
-    use tower::ServiceExt;
-
-    async fn status(app: &Router, method: &str, path: &str) -> StatusCode {
-        let uri = path
-            .replace("{id}", "00000000-0000-4000-8000-000000000001")
-            .replace("{key}", "comments");
-        let request = Request::builder()
-            .method(method)
-            .uri(uri)
-            .body(Body::empty())
-            .unwrap();
-        app.clone().oneshot(request).await.unwrap().status()
-    }
-
-    /// CN-01 declared routes of this part answer 501 until built; a later
-    /// module replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_routes_answer_not_built() {
-        let t = TestDb::new().await;
-        let settings = HashMap::from([
-            (
-                "VOCUC_DATABASE_URL".to_owned(),
-                "postgres://app@127.0.0.1:1/vocuc".to_owned(),
-            ),
-            (
-                "VOCUC_PUBLIC_ORIGIN".to_owned(),
-                "https://example.com".to_owned(),
-            ),
-            ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
-            ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
-        ]);
-        let state = AppState {
-            db: t.db.clone(),
-            ports: Arc::new(Ports::default()),
-            config: Arc::new(Config::from_map(&settings).expect("valid test config")),
-            clock: Arc::new(kernel::SystemClock),
-            registry: Arc::new(Registry::build(&[def()]).expect("the part fits")),
-        };
-        let app = routes(Router::new())
-            .layer(axum::Extension(RequestId("cn01-test".to_owned())))
-            .with_state(state);
-        assert_eq!(
-            status(&app, "GET", "/auth/csrf").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "GET /api/v1/auth/csrf"
-        );
-        assert_eq!(
-            status(&app, "POST", "/auth/login").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/auth/login"
-        );
-        assert_eq!(
-            status(&app, "POST", "/auth/logout").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/auth/logout"
-        );
-        let document = serde_json::to_value(openapi()).unwrap();
-        let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (path, item) in document["paths"].as_object().into_iter().flatten() {
-            for method in ["get", "put", "post", "delete", "patch"] {
-                if item[method].is_object() {
-                    declared
-                        .entry(path.clone())
-                        .or_default()
-                        .insert(method.to_owned());
-                }
+    /// The routes of this part in the document.
+    #[test]
+    fn declares_its_routes() {
+        let document = serde_json::to_value(super::openapi()).unwrap();
+        let mut declared = Vec::new();
+        for (path, item) in document["paths"].as_object().unwrap() {
+            for method in item.as_object().unwrap().keys() {
+                declared.push((path.as_str(), method.as_str()));
             }
         }
-        let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        expected
-            .entry("/api/v1/auth/csrf".to_owned())
-            .or_default()
-            .insert("get".to_owned());
-        expected
-            .entry("/api/v1/auth/login".to_owned())
-            .or_default()
-            .insert("post".to_owned());
-        expected
-            .entry("/api/v1/auth/logout".to_owned())
-            .or_default()
-            .insert("post".to_owned());
+        declared.sort_unstable();
+        let mut expected = [
+            ("/api/v1/auth/csrf", "get"),
+            ("/api/v1/auth/login", "post"),
+            ("/api/v1/auth/logout", "post"),
+        ];
+        expected.sort_unstable();
         assert_eq!(declared, expected);
     }
 }
