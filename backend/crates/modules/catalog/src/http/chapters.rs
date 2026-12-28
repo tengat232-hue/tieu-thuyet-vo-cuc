@@ -108,11 +108,9 @@ pub async fn get_chapter(
             &request_id,
         );
     };
-    let mut conn = match state.db.pool().acquire().await {
+    let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
-        Err(e) => {
-            return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
-        }
+        Err(e) => return error_response(&e, &request_id),
     };
     let story_id = match crate::api::story_id_by_slug(&mut conn, &slug).await {
         Ok(Some(id)) => id,

@@ -237,9 +237,10 @@ pub async fn flush(
 /// Creates the read partitions of `today` and the next two days and drops the expired
 /// ones. A database function does the work: the application role has no DDL rights.
 pub async fn ensure_partitions(db: &Db, today: Date) -> Result<(), AppError> {
+    let mut conn = db.acquire().await?;
     sqlx::query("select stats.ensure_read_partitions($1)")
         .bind(today)
-        .execute(db.pool())
+        .execute(&mut *conn)
         .await
         .map_err(db_err)?;
     Ok(())
@@ -253,7 +254,7 @@ fn partition_handler(
         let today = vietnam_day(ctx.clock.now());
         ensure_partitions(&ctx.db, today)
             .await
-            .map_err(|e| JobError::Retry(anyhow::anyhow!("{e}")))
+            .map_err(JobError::from)
     })
 }
 
