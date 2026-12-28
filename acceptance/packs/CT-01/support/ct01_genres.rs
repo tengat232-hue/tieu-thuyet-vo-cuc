@@ -166,11 +166,10 @@ async fn distinct_count() {
         json!({"items": []}),
         "only invisible stories use a tag"
     );
-    let story: Uuid =
-        sqlx::query_scalar("select id from catalog.stories where slug = 'chi-cha'")
-            .fetch_one(&mut *conn)
-            .await
-            .unwrap();
+    let story: Uuid = sqlx::query_scalar("select id from catalog.stories where slug = 'chi-cha'")
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
     with_tags(&mut conn, story, &ids[..1]).await;
     world.later(300);
     let popular = world.ok("/tags/popular").await;
