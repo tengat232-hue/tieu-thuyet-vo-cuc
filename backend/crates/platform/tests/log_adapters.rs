@@ -4,6 +4,7 @@
 //! This file holds exactly one test function and is its own process, so the
 //! global subscriber below cannot be disturbed by other tests.
 
+use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 use platform::ports::{
@@ -12,7 +13,8 @@ use platform::ports::{
 use tracing::field::{Field, Visit};
 use tracing::{Event, Id, Metadata, Subscriber};
 
-/// Collects the message of every event into a shared buffer, one per line.
+/// Collects every event with all its fields into a shared buffer, one per line
+/// (OP-02): an address in a field of its own is a leak like one in the message.
 struct BufferSubscriber {
     lines: Arc<Mutex<Vec<String>>>,
 }
@@ -21,9 +23,7 @@ struct MessageVisitor(String);
 
 impl Visit for MessageVisitor {
     fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-        if field.name() == "message" {
-            self.0 = format!("{value:?}");
-        }
+        let _ = write!(self.0, "{}={value:?} ", field.name());
     }
 }
 
@@ -61,6 +61,19 @@ async fn unconfigured_adapters_log_one_line_without_content() {
         lines: Arc::clone(&lines),
     })
     .expect("global subscriber is set once in this process");
+
+    // The recorder keeps text, numbers and `Debug` values of any field.
+    tracing::info!(to = "a-text", size = 4711, address = ?Some("a-value"), "probe");
+    {
+        let mut lines = lines
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        for part in ["a-text", "4711", "a-value", "probe"] {
+            assert!(lines[0].contains(part), "{part} is lost: {lines:?}");
+        }
+        lines.clear();
+    }
 
     LogMailer
         .send(Mail {
