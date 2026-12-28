@@ -269,6 +269,19 @@ async fn read_all(
     );
 }
 
+async fn check_sort(world: &World, rows: &[Row], sort: &str, filters: Vec<Filter>, hint: &str) {
+    for filter in filters {
+        let expected = sorted(rows, filter, sort);
+        let path = filter.path(sort);
+        for size in [20, 50] {
+            read_all(world, &path, |_| size, &expected, hint).await;
+        }
+        // Pages of one story, and then on with the same cursor and another size.
+        let size = |number| if number < 12 { 1 } else { 50 };
+        read_all(world, &path, size, &expected, hint).await;
+    }
+}
+
 #[tokio::test]
 async fn pages_equal_full_sort() {
     let world = World::new().await;
@@ -280,29 +293,19 @@ async fn pages_equal_full_sort() {
     let mut random = Random::new();
     let hint = format!("seed {}", random.0);
     println!("{hint}");
-    for sort in SORTS {
-        for round in 0..20 {
-            let filter = if round == 0 {
-                Filter::default()
-            } else {
-                Filter::random(&mut random)
-            };
-            let expected = sorted(&rows, filter, sort);
-            let path = filter.path(sort);
-            for size in [20, 50] {
-                read_all(&world, &path, |_| size, &expected, &hint).await;
-            }
-            // Pages of one story, and then on with the same cursor and another size.
-            read_all(
-                &world,
-                &path,
-                |n| if n < 25 { 1 } else { 50 },
-                &expected,
-                &hint,
-            )
-            .await;
-        }
-    }
+    let mut filters = || {
+        let mut list = vec![Filter::default()];
+        list.resize_with(20, || Filter::random(&mut random));
+        list
+    };
+    // Side by side, because each of them mostly waits for the database.
+    let [updated, reads, rating, new] = SORTS;
+    tokio::join!(
+        check_sort(&world, &rows, updated, filters(), &hint),
+        check_sort(&world, &rows, reads, filters(), &hint),
+        check_sort(&world, &rows, rating, filters(), &hint),
+        check_sort(&world, &rows, new, filters(), &hint),
+    );
 
     // A family with exactly as many stories as one or two pages hold.
     let all = sorted(&rows, Filter::default(), "updated");

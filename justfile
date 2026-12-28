@@ -35,7 +35,7 @@ test-be:
     #!/usr/bin/env bash
     set -euo pipefail
     export VOCUC_TEST_DATABASE_URL="${VOCUC_TEST_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@127.0.0.1:55432/postgres}"
-    if [ -f backend/Cargo.toml ]; then (cd backend && cargo test --workspace); else echo "skip: backend not present"; fi
+    if [ -f backend/Cargo.toml ]; then (cd backend && cargo test --workspace --no-fail-fast); else echo "skip: backend not present"; fi
 
 test-fe:
     #!/usr/bin/env bash

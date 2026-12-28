@@ -15,12 +15,16 @@ use super::{VISIBLE, genres, list};
 use crate::api::{db_err, public_story_by_slug, story_cards};
 use crate::http::stories::valid_slug;
 
+fn check(slug: &str) -> Result<(), AppError> {
+    if valid_slug(slug) {
+        return Ok(());
+    }
+    let fields = BTreeMap::from([("slug".to_owned(), "must match ^[a-z0-9-]{1,80}$")]);
+    Err(AppError::invalid("catalog.bad_slug", fields))
+}
+
 /// A story that readers may see, by its current or an old address.
 pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, String), AppError> {
-    if !valid_slug(slug) {
-        let fields = BTreeMap::from([("slug".to_owned(), "must match ^[a-z0-9-]{1,80}$")]);
-        return Err(AppError::invalid("catalog.bad_slug", fields));
-    }
     let row: Option<(Uuid, String, bool, bool)> = sqlx::query_as(&format!(
         "select s.id, s.slug::text, {VISIBLE}, s.review_state = 'hidden' and s.deleted_at is null
              and s.first_published_at is not null
@@ -43,6 +47,7 @@ pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, Strin
 }
 
 pub async fn story(state: &AppState, asked: &str) -> Result<Value, AppError> {
+    check(asked)?;
     let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
     let (id, slug) = find(&mut conn, asked).await?;
     if slug != asked {
@@ -118,6 +123,7 @@ pub async fn chapters(
     slug: &str,
     query: &HashMap<String, String>,
 ) -> Result<Value, AppError> {
+    check(slug)?;
     let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
     let (id, _) = find(&mut conn, slug).await?;
     let mut wrong = BTreeMap::new();
@@ -156,6 +162,7 @@ pub async fn chapters(
 }
 
 pub async fn thread(state: &AppState, slug: &str) -> Result<Value, AppError> {
+    check(slug)?;
     let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
     let (id, _) = find(&mut conn, slug).await?;
     let count: i64 = sqlx::query_scalar(
