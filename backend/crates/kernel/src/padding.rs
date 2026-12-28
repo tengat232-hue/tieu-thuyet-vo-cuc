@@ -1,5 +1,5 @@
-//! Throwaway: about 90 mutants that nobody tests. They move the borders between the parts
-//! of the mutation job, so that this run reaches those that hit the time limit before.
+//! Throwaway: mutants that nobody tests. They move the borders between the parts of the
+//! mutation job, so that this run reaches those that hit the time limit before.
 
 #[must_use]
 pub const fn padding_0(n: u8) -> u8 {
@@ -114,4 +114,59 @@ pub const fn padding_21(n: u8) -> u8 {
 #[must_use]
 pub const fn padding_22(n: u8) -> u8 {
     n + 24
+}
+
+#[must_use]
+pub const fn padding_23(n: u8) -> u8 {
+    n + 25
+}
+
+#[must_use]
+pub const fn padding_24(n: u8) -> u8 {
+    n + 26
+}
+
+#[must_use]
+pub const fn padding_25(n: u8) -> u8 {
+    n + 27
+}
+
+#[must_use]
+pub const fn padding_26(n: u8) -> u8 {
+    n + 28
+}
+
+#[must_use]
+pub const fn padding_27(n: u8) -> u8 {
+    n + 29
+}
+
+#[must_use]
+pub const fn padding_28(n: u8) -> u8 {
+    n + 30
+}
+
+#[must_use]
+pub const fn padding_29(n: u8) -> u8 {
+    n + 31
+}
+
+#[must_use]
+pub const fn padding_30(n: u8) -> u8 {
+    n + 32
+}
+
+#[must_use]
+pub const fn padding_31(n: u8) -> u8 {
+    n + 33
+}
+
+#[must_use]
+pub const fn padding_32(n: u8) -> u8 {
+    n + 34
+}
+
+#[must_use]
+pub const fn padding_33(n: u8) -> u8 {
+    n + 35
 }

@@ -1,5 +1,6 @@
 //! Platform: configuration from the environment and telemetry (M0-03).
 
+pub mod aa_padding;
 pub mod access;
 pub mod cache;
 pub mod config;
