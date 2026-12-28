@@ -130,7 +130,8 @@ async fn order_of_the_checks(site: &Site) {
     // Whoever does not solve the captcha learns nothing about the address. The flag
     // `captcha` is off: it is about the login only.
     let mut answers = Vec::new();
-    for email in [&taken, &nobody] {
+    let broken = "lan".to_owned();
+    for email in [&taken, &nobody, &broken] {
         for captcha in ["", "bad", "down"] {
             let mut body = form(email, &mai.handle, "short");
             body["captcha"] = json!(captcha);
