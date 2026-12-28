@@ -95,6 +95,10 @@ pub(crate) async fn apply(
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
+    sqlx::raw_sql("commit; begin")
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
     if until.is_some() {
         let job = NewJob {
             kind: END,

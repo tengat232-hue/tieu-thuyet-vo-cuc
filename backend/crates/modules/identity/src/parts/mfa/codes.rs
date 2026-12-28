@@ -36,7 +36,7 @@ pub(super) fn step_of(secret: &[u8], text: &str, unix: i64) -> Option<i64> {
     let now = unix.div_euclid(30);
     [now - 1, now, now + 1]
         .into_iter()
-        .find(|step| code(secret, *step) == text)
+        .find(|step| code(secret, *step).trim_start_matches('0') == text.trim_start_matches('0'))
 }
 
 /// Nonce, encrypted secret, tag; bound to the user.

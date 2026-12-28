@@ -123,6 +123,12 @@ async fn spend(
     text: &str,
     request_id: &RequestId,
 ) -> Result<bool, AppError> {
+    let last: i64 =
+        sqlx::query_scalar("select coalesce(mfa_last_step, -1) from identity.users where id = $1")
+            .bind(user.as_uuid())
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db_err)?;
     let counted: Option<(i32, Option<Vec<u8>>)> = sqlx::query_as(
         "update identity.users set mfa_failures = mfa_failures + 1
          where id = $1 and mfa_failures < 10 and totp_enabled_at is not null
@@ -153,10 +159,11 @@ async fn spend(
     let right = match step {
         Some(step) => sqlx::query(
             "update identity.users set mfa_last_step = $2
-             where id = $1 and coalesce(mfa_last_step, -1) < $2",
+             where id = $1 and $3::bigint < $2",
         )
         .bind(user.as_uuid())
-        .bind(step),
+        .bind(step)
+        .bind(last),
         None => sqlx::query(
             "update identity.recovery_codes set used_at = $3
              where user_id = $1 and code_hash = $2 and used_at is null",
