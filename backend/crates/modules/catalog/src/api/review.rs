@@ -63,7 +63,9 @@ pub async fn restore(
     std::future::ready(Err(platform::not_built("catalog.visibility"))).await
 }
 
-/// Declared in CN-02; a later module builds it.
+/// Declared in CN-02; a later module builds it. A takedown blocks the
+/// picture for every story that uses it, so it answers the other stories
+/// that lost their cover, for MO-01 to tell their authors.
 ///
 /// # Errors
 /// Always `server.not_built` until then.
@@ -72,6 +74,6 @@ pub async fn takedown(
     _ctx: &Ctx,
     _target: ContentRef,
     _legal_reason: &str,
-) -> Result<(), AppError> {
+) -> Result<Vec<StoryId>, AppError> {
     std::future::ready(Err(platform::not_built("catalog.visibility"))).await
 }

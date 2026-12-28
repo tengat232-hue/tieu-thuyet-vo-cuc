@@ -32,6 +32,7 @@ pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test
 pub mod events {
     use kernel::{ChapterId, Event, StoryId, UserId};
     use serde::{Deserialize, Serialize};
+    use uuid::Uuid;
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -80,7 +81,7 @@ pub mod events {
         pub change: StoryChange,
         pub chapter_id: Option<ChapterId>,
         pub old_genre_ids: Vec<i16>,
-        pub old_tag_ids: Vec<i64>,
+        pub old_tag_ids: Vec<Uuid>,
     }
 
     impl Event for StoryChangedV1 {
