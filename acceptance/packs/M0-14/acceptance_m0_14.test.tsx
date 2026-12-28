@@ -59,6 +59,9 @@ describe("render", () => {
   });
 
   it("heading_quote_scene_break", () => {
+    // CN-02 shows a line break of a paragraph as <br>; its pack brings the vector file that says so.
+    const vectors = readJson<{ line_breaks?: string }>("testdata/vectors/blocks.from_plain_text.json");
+    const lines = vectors.line_breaks === "kept" ? "Dòng A<br/>Dòng B" : "Dòng A\nDòng B";
     const doc: BlockDocument = {
       version: 1,
       blocks: [
@@ -70,7 +73,7 @@ describe("render", () => {
     };
     const html = renderToStaticMarkup(<ChapterContent doc={doc} />);
     expect(html).toBe(
-      '<h2 id="p-h1">Chương 1\nPhụ</h2><p id="p-p1" data-pid="p1">Dòng A\nDòng B</p><blockquote id="p-q1"><p>Lời dẫn</p></blockquote><hr data-pid="s1" aria-hidden="true"/>',
+      `<h2 id="p-h1">Chương 1\nPhụ</h2><p id="p-p1" data-pid="p1">${lines}</p><blockquote id="p-q1"><p>Lời dẫn</p></blockquote><hr data-pid="s1" aria-hidden="true"/>`,
     );
   });
 

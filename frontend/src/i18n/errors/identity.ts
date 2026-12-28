@@ -1,3 +1,27 @@
-/** Vietnamese text for the error codes of the identity module (PL-01 ground). */
+/** Vietnamese text for the error codes of the identity module (CN-01). */
 export const identityErrors: Record<string, string> = {
+  "auth.required": "Bạn cần đăng nhập để tiếp tục.",
+  "auth.forbidden": "Bạn không có quyền thực hiện việc này.",
+  "auth.bad_credentials": "Email hoặc mật khẩu không đúng.",
+  "auth.email_taken": "Email này đã được dùng cho một tài khoản khác.",
+  "auth.handle_taken": "Tên đăng nhập này đã có người dùng.",
+  "auth.handle_invalid": "Tên đăng nhập gồm 3-24 ký tự a-z, 0-9 và dấu gạch dưới.",
+  "auth.email_invalid": "Địa chỉ email không hợp lệ.",
+  "auth.password_weak": "Mật khẩu chưa đủ mạnh.",
+  "auth.password_required": "Việc này cần nhập mật khẩu.",
+  "auth.mfa_required": "Tài khoản cần xác thực hai lớp.",
+  "auth.mfa_invalid": "Mã xác thực không đúng.",
+  "auth.mfa_locked": "Xác thực hai lớp đã bị khóa tạm thời.",
+  "auth.token_invalid": "Liên kết không hợp lệ hoặc đã được dùng.",
+  "auth.token_expired": "Liên kết đã hết hạn.",
+  "auth.captcha_failed": "Captcha không đúng, hãy thử lại.",
+  "auth.suspended": "Tài khoản đang bị tạm khóa.",
+  "auth.banned": "Tài khoản đã bị khóa.",
+  "auth.account_deleted": "Tài khoản đã bị xóa.",
+  "auth.email_not_verified": "Email chưa được xác minh.",
+  "auth.registration_closed": "Đăng ký đang tạm đóng.",
+  "auth.user_not_found": "Không tìm thấy người dùng này.",
+  "auth.role_not_found": "Không tìm thấy vai trò này.",
+  "auth.owner_protected": "Không thể thay đổi tài khoản chủ sở hữu.",
+  "auth.sanction_invalid": "Hình thức xử lý không hợp lệ.",
 };

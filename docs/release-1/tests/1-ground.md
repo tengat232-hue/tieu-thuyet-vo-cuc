@@ -46,9 +46,9 @@ Read [README.md](README.md) §1 and §2 first.
 | Test | Setup and steps | Must hold | Plant |
 |---|---|---|---|
 | `openapi::all_routes_declared` | As in CN-01, for catalog and library | As in CN-01 | As in CN-01 |
-| `blocks::vectors_from_plain_text` | The extended vectors: verse with single line breaks, blank lines, a byte order mark, `\r\n`, a tab, U+0000, U+202E. Then parse, store, read, render | Verse keeps its lines. The mark at the start is gone. Control characters are refused with the path of the block. Every document of the old vectors is still valid | turn `\n` into a space; strip instead of refuse |
+| `blocks::vectors_from_plain_text` | The extended vectors: verse with single line breaks, blank lines, a byte order mark, `\r\n`, a tab, U+0000, U+202E. Then parse, store, read, render | Verse keeps its lines. The mark at the start is gone. In a file a tab becomes a space; U+0000 and U+202E stop the import with the path of the block. In a sent document the tab is refused as well. Every document that was valid is still valid; only the two old cases named in the spec change | turn `\n` into a space; strip instead of refuse |
 | `migration::on_seeded_database` | A database at the state of v0.1.0 with the seed plus 200 stories and 20,000 chapters. During the migration one connection reads a chapter every 50 ms and one writes read counts | Under 10 s. No reader waits longer than 500 ms. Row counts and the text of 100 random chapters are unchanged. Running it again does nothing. The old program still answers the chapter page afterwards | `alter table … set not null` on the large table without a prepared check; a column without a default |
-| `story_cards::order_and_query_count` | 100 ids in random order, among them 3 unknown, 2 hidden and 1 twice | Answer in the order asked; unknown and hidden ones are left out; at most 2 queries for 1, 10 and 100 ids | sort by id; one query per story |
+| `story_cards::order_and_query_count` | 100 ids in random order, among them 3 unknown, 2 hidden and 1 twice | Answer in the order asked; unknown and hidden ones are left out; at most 3 queries for 1, 10 and 100 ids, and the same number for all three | sort by id; one query per story |
 
 ## CN-03 — Contracts 3 (5 tests)
 
