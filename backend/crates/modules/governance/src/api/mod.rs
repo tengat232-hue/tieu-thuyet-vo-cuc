@@ -291,12 +291,13 @@ impl SettingKey {
             }
             Self::LimitsChapterTitleMax => (Some(json!(1)), Some(json!(1000))),
             Self::LimitsChapterWordsMax => (Some(json!(1000)), Some(json!(1_000_000))),
-            Self::LimitsChapterWordsWarn => (Some(json!(0)), Some(json!(100_000))),
+            Self::LimitsChapterWordsWarn | Self::LimitsMailsPerDay => {
+                (Some(json!(0)), Some(json!(100_000)))
+            }
             Self::LimitsCoverBytesMax | Self::LimitsUploadImageBytesMax => {
                 (Some(json!(1024)), Some(json!(52_428_800)))
             }
             Self::LimitsCommentCharsMax => (Some(json!(1)), Some(json!(100_000))),
-            Self::LimitsMailsPerDay => (Some(json!(0)), Some(json!(100_000))),
             Self::LimitsUploadDocBytesMax => (Some(json!(1024)), Some(json!(104_857_600))),
             Self::LimitsUploadDayBytesMax => (Some(json!(1024)), Some(json!(1_073_741_824))),
             Self::LimitsUploadTotalBytesMax => (Some(json!(1024)), Some(json!(10_737_418_240_i64))),
