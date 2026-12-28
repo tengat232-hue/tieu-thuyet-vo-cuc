@@ -73,7 +73,7 @@ pub(crate) async fn apply(
     };
     ctx.actor.require(capability)?;
     let target = target(conn, ctx, user).await?;
-    if !["active", "suspended"].contains(&target.status.as_str()) {
+    if !["active", "suspended", "banned"].contains(&target.status.as_str()) {
         return Err(invalid("status", "not possible in this state"));
     }
     match (kind, until) {

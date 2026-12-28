@@ -46,7 +46,7 @@ pub(crate) async fn report(
     .await
     .map_err(db_err)?;
     if is_staff(conn, user).await? {
-        let payload = json!({ "kind": kind, "at": at, "requestId": request_id.0 });
+        let payload = json!({ "kind": kind, "at": at, "requestId": request_id.0, "user": user });
         send(conn, ALERT, payload).await?;
     }
     Ok(())
@@ -80,10 +80,11 @@ pub(crate) fn alert(
     Box::pin(async move {
         let part = |name: &str| payload[name].as_str().unwrap_or("?").to_owned();
         let text = format!(
-            "Bảo mật: {}, {}, {}",
+            "Bảo mật: {}, {}, {}, {}",
             part("kind"),
             part("at"),
-            part("requestId")
+            part("requestId"),
+            part("user")
         );
         let sent = ctx.ports.alerter.alert(Alert { text }).await;
         sent.map_err(|e| JobError::Retry(e.into()))
