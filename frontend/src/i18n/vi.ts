@@ -44,5 +44,13 @@ export const codesOutsideRegistry: readonly string[] = [
   "server.not_found",
   "internal.error",
   "network.unavailable",
+  "server.busy",
+  "request.rate_limited",
+  "request.idempotency_mismatch",
+  "request.idempotency_key_invalid",
+  "request.precondition_required",
+  "request.version_conflict",
+  "auth.verify_email",
+  "auth.csrf",
   "media.storage_full",
 ];
