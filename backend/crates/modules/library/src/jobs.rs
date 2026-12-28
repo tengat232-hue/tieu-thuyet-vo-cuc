@@ -46,7 +46,6 @@ fn delete_user(
             .map_err(|e| JobError::Permanent(anyhow!("unreadable event data: {e}")))?;
         let mut conn = ctx
             .db
-            .pool()
             .acquire()
             .await
             .map_err(|e| JobError::Retry(anyhow!(e)))?;

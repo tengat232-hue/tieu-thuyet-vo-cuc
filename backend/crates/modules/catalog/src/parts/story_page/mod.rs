@@ -47,10 +47,10 @@ pub async fn get_story(
         fields.insert("slug".to_owned(), "must match ^[a-z0-9-]{1,80}$");
         return error_response(&AppError::invalid("catalog.bad_slug", fields), &request_id);
     }
-    let mut conn = match state.db.pool().acquire().await {
+    let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
         Err(e) => {
-            return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
+            return error_response(&e, &request_id);
         }
     };
     match public_story_by_slug(&mut conn, &slug).await {
@@ -151,10 +151,10 @@ pub async fn get_chapter(
             &request_id,
         );
     };
-    let mut conn = match state.db.pool().acquire().await {
+    let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
         Err(e) => {
-            return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
+            return error_response(&e, &request_id);
         }
     };
     let story_id = match story_id_by_slug(&mut conn, &slug).await {

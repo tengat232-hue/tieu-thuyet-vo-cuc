@@ -1,6 +1,8 @@
 //! Catalog review and visibility commands (CN-02 declared, CT-04 and
-//! moderation build). Commands take the caller's context; the audit entry
-//! is written by the implementation in the same transaction.
+//! moderation build). Commands take the caller's context; facade commands
+//! do not write audit entries. The entry use case that handles the request
+//! (MO-01 for these commands) writes the audit entry in the same
+//! transaction.
 
 use kernel::{AppError, ChapterId, Ctx, StoryId};
 use sqlx::PgConnection;

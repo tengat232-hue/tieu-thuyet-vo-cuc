@@ -12,7 +12,6 @@ use kernel::RequestId;
 use platform::AppState;
 use platform::http::error_response;
 
-use crate::api::db_err;
 use crate::api::dto::{AuthorDto, CoverDto, ListedStoryDto, StoryListDto};
 use crate::api::newest_stories;
 
@@ -40,7 +39,7 @@ pub async fn list_stories(
     axum::Extension(request_id): axum::Extension<RequestId>,
 ) -> Response {
     let listed = async {
-        let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+        let mut conn = state.db.acquire().await?;
         newest_stories(&mut conn, NEWEST).await
     };
     match listed.await {
