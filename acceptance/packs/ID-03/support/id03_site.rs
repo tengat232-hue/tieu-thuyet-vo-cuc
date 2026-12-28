@@ -149,10 +149,7 @@ async fn arrive(mut request: Request, next: Next) -> Response {
 /// Notified by [`marker`], the last job of a run.
 static DONE: Notify = Notify::const_new();
 
-fn marker(
-    _: JobContext,
-    _: Value,
-) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
+fn marker(_: JobContext, _: Value) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
     Box::pin(async {
         DONE.notify_one();
         Ok(())

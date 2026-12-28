@@ -33,7 +33,7 @@ async fn guards() {
     let protected = (403, "auth.owner_protected");
     let invalid = (422, "auth.roles_invalid");
     #[rustfmt::skip]
-    let refused: [Case; 13] = [
+    let refused: [Case<'_>; 13] = [
         ("own roles",            &mut admin.clone(), &phuc,  &["admin", "staff"],        forbidden),
         ("own roles away",       &mut admin.clone(), &phuc,  &["reader"],                forbidden),
         ("the owner's roles",    &mut admin.clone(), &an,    &["reader"],                protected),
@@ -71,12 +71,7 @@ async fn guards() {
 }
 
 /// `phuc` gives `mai` a bundle, and takes it away again.
-async fn right_on_the_next_request(
-    site: &Site,
-    admin: &mut Browser,
-    phuc: &Account,
-    mai: &Account,
-) {
+async fn right_on_the_next_request(site: &Site, admin: &mut Browser, phuc: &Account, mai: &Account) {
     let mut browser = site.browser(mai, true).await;
     let path = format!("/admin/users/{}", mai.id);
     assert_eq!(browser.get(site, &path).await.status, 403);
@@ -102,10 +97,8 @@ async fn right_on_the_next_request(
     );
     assert_eq!(rows, [row], "one row");
     assert_eq!(site.events(mai, "admin_added").await, 0);
-    assert_eq!(
-        put(site, admin, mai, &["reader"]).await.seen(),
-        (204, "")
-    );
+    let answer = put(site, admin, mai, &["reader"]).await;
+    assert_eq!(answer.seen(), (204, ""));
     assert_eq!(browser.get(site, &path).await.status, 403, "gone at once");
 }
 

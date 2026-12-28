@@ -233,7 +233,7 @@ const WHOM: [(&str, &str, [&str; 6]); 5] = [
     // who    what        binh  chi  vy   khoa phuc an
     ("ha",   "suspend", ["y",  "y", "-", "-", "-", "o"]),
     ("khoa", "suspend", ["y",  "y", "-", "-", "-", "o"]),
-    ("ha",   "ban",     ["-",  "-", "-", "-", "-", "o"]),
+    ("ha",   "ban",     ["-",  "-", "-", "-", "-", "-"]),
     ("phuc", "both",    ["y",  "y", "y", "y", "y", "o"]),
     ("an",   "both",    ["y",  "y", "y", "y", "y", "o"]),
 ];

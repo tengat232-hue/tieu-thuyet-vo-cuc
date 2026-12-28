@@ -248,10 +248,8 @@ async fn foreign_secret(site: &Site) {
     };
     // First the good case: the same secret, stored for `vy`, does open.
     site.second_factor(&copied).await;
-    assert_eq!(
-        reauth(site, &mut browser, &site.code(&khoa)).await.seen(),
-        OK
-    );
+    let good = reauth(site, &mut browser, &site.code(&khoa)).await;
+    assert_eq!(good.seen(), OK);
     site.pass(90);
     sqlx::query("update identity.users set totp_secret_enc = $2 where id = $1")
         .bind(vy.id.as_uuid())
