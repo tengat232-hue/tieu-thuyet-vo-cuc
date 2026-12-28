@@ -182,9 +182,7 @@ pub async fn recent(
         })
         .collect())
 }
-
 // ---------------------------------------------------------------- settings
-
 /// A typed setting: key, default and limits live here, nowhere else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingKey {
@@ -207,7 +205,6 @@ pub enum SettingKey {
     LimitsSoftDeleteDays,
     CatalogBlockedTags,
 }
-
 impl SettingKey {
     pub const ALL: &[Self] = &[
         Self::ModerationPrereview,
@@ -229,7 +226,6 @@ impl SettingKey {
         Self::LimitsSoftDeleteDays,
         Self::CatalogBlockedTags,
     ];
-
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
@@ -252,11 +248,9 @@ impl SettingKey {
             Self::LimitsUploadTotalBytesMax => "limits.upload_total_bytes_max",
             Self::LimitsScheduledDaysMax => "limits.scheduled_days_max",
             Self::LimitsSoftDeleteDays => "limits.soft_delete_days",
-            // A setting key, not a table: two pieces, as above.
             Self::CatalogBlockedTags => concat!("catalog", ".blocked_tags"),
         }
     }
-
     /// The default of DOMAIN section 5 (and ADR-031 for prereview).
     #[must_use]
     pub fn default_value(&self) -> Value {
@@ -280,7 +274,6 @@ impl SettingKey {
             Self::CatalogBlockedTags => json!([]),
         }
     }
-
     /// Inclusive numeric limits, when the setting is a number.
     #[must_use]
     pub fn limits(&self) -> (Option<Value>, Option<Value>) {
@@ -307,7 +300,6 @@ impl SettingKey {
             }
         }
     }
-
     /// Does this value fit the setting (type and limits)?
     #[must_use]
     pub fn accepts(&self, value: &Value) -> bool {
@@ -315,18 +307,7 @@ impl SettingKey {
             return matches!(value.as_str(), Some("untrusted" | "all" | "none"));
         }
         if *self == Self::CatalogBlockedTags {
-            let Some(tags) = value.as_array() else {
-                return false;
-            };
-            if tags.len() > 500 {
-                return false;
-            }
-            let mut seen = std::collections::HashSet::new();
-            return tags.iter().all(|tag| {
-                tag.as_str().is_some_and(|text| {
-                    (2..=30).contains(&text.chars().count()) && seen.insert(text)
-                })
-            });
+            return blocked_tags_accept(value);
         }
         let Some(number) = value.as_i64() else {
             return false;
@@ -419,6 +400,21 @@ fn cache_put(key: &'static str, value: Value) {
     guard
         .get_or_insert_with(HashMap::new)
         .insert(key, (Instant::now(), value));
+}
+
+/// `catalog.blocked_tags`: at most 500 distinct texts of 2-30 characters.
+fn blocked_tags_accept(value: &Value) -> bool {
+    let Some(tags) = value.as_array() else {
+        return false;
+    };
+    if tags.len() > 500 {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    tags.iter().all(|tag| {
+        tag.as_str()
+            .is_some_and(|text| (2..=30).contains(&text.chars().count()) && seen.insert(text))
+    })
 }
 
 /// One setting, typed. A stored value that no longer fits gives the default
