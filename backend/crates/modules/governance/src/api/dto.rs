@@ -32,7 +32,9 @@ pub struct SettingDto {
     pub key: String,
     pub value: Value,
     pub default: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub min: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max: Option<Value>,
     #[schema(value_type = String, format = DateTime)]
     pub updated_at: Timestamp,

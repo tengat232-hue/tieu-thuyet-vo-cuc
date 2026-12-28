@@ -83,3 +83,74 @@ pub const fn def() -> ModuleDef {
         background: &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    /// CN-01 declared routes of this part answer 501 until built; a later
+    /// module replaces only its own lines here.
+    #[tokio::test]
+    async fn declared_routes_answer_not_built() {
+        assert_eq!(
+            list_settings(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "GET /api/v1/admin/settings"
+        );
+        assert_eq!(
+            put_setting(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "PUT /api/v1/admin/settings/{{key}}"
+        );
+        assert_eq!(
+            list_flags(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "GET /api/v1/admin/flags"
+        );
+        assert_eq!(
+            put_flag(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "PUT /api/v1/admin/flags/{{key}}"
+        );
+        let document = serde_json::to_value(openapi()).unwrap();
+        let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (path, item) in document["paths"].as_object().into_iter().flatten() {
+            for method in ["get", "put", "post", "delete", "patch"] {
+                if item[method].is_object() {
+                    declared
+                        .entry(path.clone())
+                        .or_default()
+                        .insert(method.to_owned());
+                }
+            }
+        }
+        let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        expected
+            .entry("/api/v1/admin/settings".to_owned())
+            .or_default()
+            .insert("get".to_owned());
+        expected
+            .entry("/api/v1/admin/settings/{key}".to_owned())
+            .or_default()
+            .insert("put".to_owned());
+        expected
+            .entry("/api/v1/admin/flags".to_owned())
+            .or_default()
+            .insert("get".to_owned());
+        expected
+            .entry("/api/v1/admin/flags/{key}".to_owned())
+            .or_default()
+            .insert("put".to_owned());
+        assert_eq!(declared, expected);
+    }
+}

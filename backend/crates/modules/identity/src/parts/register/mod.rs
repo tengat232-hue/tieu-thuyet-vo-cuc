@@ -71,3 +71,63 @@ pub const fn def() -> ModuleDef {
         background: &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    /// CN-01 declared routes of this part answer 501 until built; a later
+    /// module replaces only its own lines here.
+    #[tokio::test]
+    async fn declared_routes_answer_not_built() {
+        assert_eq!(
+            register(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "POST /api/v1/auth/register"
+        );
+        assert_eq!(
+            verify_email(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "POST /api/v1/auth/verify-email"
+        );
+        assert_eq!(
+            resend_verify_email(Extension(RequestId("cn01-test".to_owned())))
+                .await
+                .status(),
+            StatusCode::NOT_IMPLEMENTED,
+            "POST /api/v1/auth/verify-email/resend"
+        );
+        let document = serde_json::to_value(openapi()).unwrap();
+        let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (path, item) in document["paths"].as_object().into_iter().flatten() {
+            for method in ["get", "put", "post", "delete", "patch"] {
+                if item[method].is_object() {
+                    declared
+                        .entry(path.clone())
+                        .or_default()
+                        .insert(method.to_owned());
+                }
+            }
+        }
+        let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        expected
+            .entry("/api/v1/auth/register".to_owned())
+            .or_default()
+            .insert("post".to_owned());
+        expected
+            .entry("/api/v1/auth/verify-email".to_owned())
+            .or_default()
+            .insert("post".to_owned());
+        expected
+            .entry("/api/v1/auth/verify-email/resend".to_owned())
+            .or_default()
+            .insert("post".to_owned());
+        assert_eq!(declared, expected);
+    }
+}

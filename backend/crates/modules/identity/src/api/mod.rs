@@ -329,7 +329,7 @@ pub const fn module() -> ModuleDef {
         error_codes: &[
             "auth.required",
             "auth.forbidden",
-            "auth.invalid_credentials",
+            "auth.bad_credentials",
             "auth.email_taken",
             "auth.handle_taken",
             "auth.handle_invalid",
@@ -342,8 +342,8 @@ pub const fn module() -> ModuleDef {
             "auth.token_invalid",
             "auth.token_expired",
             "auth.captcha_failed",
-            "auth.account_suspended",
-            "auth.account_banned",
+            "auth.suspended",
+            "auth.banned",
             "auth.account_deleted",
             "auth.email_not_verified",
             "auth.registration_closed",
@@ -358,8 +358,16 @@ pub const fn module() -> ModuleDef {
 
 #[cfg(test)]
 mod tests {
-    use super::{SystemRole, normalize_email, valid_handle};
+    use super::{
+        SanctionKind, SessionToken, SystemRole, actor_from_session, apply_sanction, lift_sanction,
+        normalize_email, valid_handle,
+    };
+    use kernel::{Actor, Ctx, RequestId, Timestamp, UserId};
+    use platform::testing::TestDb;
+    use platform::{AppState, Config, Ports, Registry};
+    use std::collections::HashMap;
     use std::str::FromStr;
+    use std::sync::Arc;
 
     #[test]
     fn handles_and_email() {
@@ -380,5 +388,48 @@ mod tests {
             assert_eq!(SystemRole::from_str(role.as_str()).unwrap(), role);
         }
         assert!(SystemRole::from_str("superuser").is_err());
+    }
+    /// Declared here, built by ID-01/ID-03: sanctions and session lookup
+    /// answer `server.not_built`, never a silent success. A later module
+    /// replaces only its own lines here.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn declared_facades_answer_not_built() {
+        let t = TestDb::new().await;
+        let mut conn = t.db.pool().acquire().await.unwrap();
+        let ctx = Ctx {
+            actor: Actor::Guest { device: None },
+            request_id: RequestId("cn01-test".to_owned()),
+            now: Timestamp::now(),
+        };
+        let user = UserId::new();
+        let err = apply_sanction(&mut conn, &ctx, user, SanctionKind::Ban, None)
+            .await
+            .unwrap_err();
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
+        let err = lift_sanction(&mut conn, &ctx, user).await.unwrap_err();
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
+        let settings = HashMap::from([
+            (
+                "VOCUC_DATABASE_URL".to_owned(),
+                "postgres://app@127.0.0.1:1/vocuc".to_owned(),
+            ),
+            (
+                "VOCUC_PUBLIC_ORIGIN".to_owned(),
+                "https://example.com".to_owned(),
+            ),
+            ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
+            ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
+        ]);
+        let state = AppState {
+            db: t.db.clone(),
+            ports: Arc::new(Ports::default()),
+            config: Arc::new(Config::from_map(&settings).expect("valid test config")),
+            clock: Arc::new(kernel::SystemClock),
+            registry: Arc::new(Registry::build(&[]).expect("empty registry")),
+        };
+        let err = actor_from_session(&state, &SessionToken("x".to_owned()))
+            .await
+            .unwrap_err();
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
     }
 }

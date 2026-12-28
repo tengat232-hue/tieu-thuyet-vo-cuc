@@ -205,6 +205,7 @@ pub enum SettingKey {
     LimitsUploadTotalBytesMax,
     LimitsScheduledDaysMax,
     LimitsSoftDeleteDays,
+    CatalogBlockedTags,
 }
 
 impl SettingKey {
@@ -226,6 +227,7 @@ impl SettingKey {
         Self::LimitsUploadTotalBytesMax,
         Self::LimitsScheduledDaysMax,
         Self::LimitsSoftDeleteDays,
+        Self::CatalogBlockedTags,
     ];
 
     #[must_use]
@@ -250,6 +252,7 @@ impl SettingKey {
             Self::LimitsUploadTotalBytesMax => "limits.upload_total_bytes_max",
             Self::LimitsScheduledDaysMax => "limits.scheduled_days_max",
             Self::LimitsSoftDeleteDays => "limits.soft_delete_days",
+            Self::CatalogBlockedTags => "catalog.blocked_tags",
         }
     }
 
@@ -273,6 +276,7 @@ impl SettingKey {
             Self::LimitsUploadTotalBytesMax => json!(209_715_200),
             Self::LimitsScheduledDaysMax => json!(90),
             Self::LimitsSoftDeleteDays => json!(30),
+            Self::CatalogBlockedTags => json!([]),
         }
     }
 
@@ -280,7 +284,7 @@ impl SettingKey {
     #[must_use]
     pub fn limits(&self) -> (Option<Value>, Option<Value>) {
         match self {
-            Self::ModerationPrereview => (None, None),
+            Self::ModerationPrereview | Self::CatalogBlockedTags => (None, None),
             Self::RankingPrefixFullWeight => (Some(json!(0)), Some(json!(1000))),
             Self::LimitsStoryTitleMax => (Some(json!(2)), Some(json!(1000))),
             Self::LimitsSynopsisMax => (Some(json!(50)), Some(json!(100_000))),
@@ -308,6 +312,20 @@ impl SettingKey {
     pub fn accepts(&self, value: &Value) -> bool {
         if *self == Self::ModerationPrereview {
             return matches!(value.as_str(), Some("untrusted" | "all" | "none"));
+        }
+        if *self == Self::CatalogBlockedTags {
+            let Some(tags) = value.as_array() else {
+                return false;
+            };
+            if tags.len() > 500 {
+                return false;
+            }
+            let mut seen = std::collections::HashSet::new();
+            return tags.iter().all(|tag| {
+                tag.as_str().is_some_and(|text| {
+                    (2..=30).contains(&text.chars().count()) && seen.insert(text)
+                })
+            });
         }
         let Some(number) = value.as_i64() else {
             return false;
@@ -668,5 +686,24 @@ mod tests {
         }
         assert_eq!(cache_get("cn01-test-key"), None);
         assert_eq!(cache_get("cn01-never-put"), None);
+    }
+    #[test]
+    fn catalog_blocked_tags() {
+        let key = SettingKey::CatalogBlockedTags;
+        assert_eq!(key.as_str(), "catalog.blocked_tags");
+        assert_eq!(key.default_value(), json!([]));
+        assert_eq!(key.limits(), (None, None));
+        let tags = |n: usize| json!((0..n).map(|i| format!("tag{i}")).collect::<Vec<_>>());
+        assert!(key.accepts(&tags(0)));
+        assert!(key.accepts(&tags(1)));
+        assert!(key.accepts(&tags(500)));
+        assert!(!key.accepts(&tags(501)));
+        assert!(!key.accepts(&json!(["a"])));
+        assert!(key.accepts(&json!(["ab"])));
+        assert!(key.accepts(&json!(["a".repeat(30)])));
+        assert!(!key.accepts(&json!(["a".repeat(31)])));
+        assert!(!key.accepts(&json!(["spam", "spam"])));
+        assert!(!key.accepts(&json!("spam")));
+        assert!(!key.accepts(&json!([42])));
     }
 }
