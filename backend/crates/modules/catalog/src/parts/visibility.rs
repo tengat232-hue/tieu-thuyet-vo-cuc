@@ -254,8 +254,12 @@ async fn changed(
     };
     search_row(conn, story).await?;
     if fault("v9") {
-        let early = sqlx::raw_sql("commit; begin").execute(&mut *conn).await;
-        early.map_err(db_err)?;
+        for word in ["commit", "begin"] {
+            sqlx::query(word)
+                .execute(&mut *conn)
+                .await
+                .map_err(db_err)?;
+        }
     }
     for scope in scopes {
         request_refresh(conn, scope).await?;
