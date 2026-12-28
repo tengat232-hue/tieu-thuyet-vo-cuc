@@ -441,7 +441,14 @@ async fn finish_fail(
     match update {
         Ok(Some(true)) => Stored::Dead,
         Ok(Some(false)) => Stored::Done,
-        Ok(None) => Stored::Dropped,
+        Ok(None) => {
+            // No `job failed` line: the result belonged to another worker.
+            tracing::warn!(
+                job_id = job.id,
+                "job result dropped: another worker owns the job"
+            );
+            Stored::Dropped
+        }
         Err(e) => {
             tracing::warn!(job_id = job.id, error = %format!("{e}"), "job result could not be stored");
             Stored::Failed
@@ -451,7 +458,10 @@ async fn finish_fail(
 
 fn stored(job_id: i64, update: Result<u64, sqlx::Error>) -> Stored {
     match update {
-        Ok(0) => Stored::Dropped,
+        Ok(0) => {
+            tracing::warn!(job_id, "job result dropped: another worker owns the job");
+            Stored::Dropped
+        }
         Ok(_) => Stored::Done,
         Err(e) => {
             tracing::warn!(job_id, error = %format!("{e}"), "job result could not be stored");

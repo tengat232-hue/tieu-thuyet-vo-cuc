@@ -445,7 +445,10 @@ fn parse_heartbeat_url(
 ) -> Option<Secret<Url>> {
     let value = value?;
     let parsed = Url::parse(value).ok().filter(|url| {
-        let local = matches!(url.host_str(), Some("127.0.0.1" | "::1" | "[::1]" | "localhost"));
+        let local = matches!(
+            url.host_str(),
+            Some("127.0.0.1" | "::1" | "[::1]" | "localhost")
+        );
         url.host().is_some() && (url.scheme() == "https" || (url.scheme() == "http" && local))
     });
     if parsed.is_none() {
