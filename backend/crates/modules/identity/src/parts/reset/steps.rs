@@ -76,8 +76,7 @@ pub(super) async fn set_new(
     let now = state.clock.now();
     let mut conn = state.db.acquire().await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
-    let (user, hash) =
-        token_owner(&mut tx, &body.token, "reset_password", now.as_offset()).await?;
+    let (user, hash) = token_owner(&mut tx, &body.token, "reset_password", now.as_offset()).await?;
     confirm(&mut tx, user, &hash, now.as_offset()).await?;
     set_password(&mut tx, user, &body.password).await?;
     let sessions = end_all(&mut tx, user, &[]).await?;

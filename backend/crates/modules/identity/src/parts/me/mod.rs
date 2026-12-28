@@ -85,10 +85,7 @@ mod tests {
             }
         }
         declared.sort_unstable();
-        let expected = [
-            ("/api/v1/me", "get"),
-            ("/api/v1/me", "patch"),
-        ];
+        let expected = [("/api/v1/me", "get"), ("/api/v1/me", "patch")];
         assert_eq!(declared, expected);
     }
 }
