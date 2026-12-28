@@ -2,8 +2,9 @@ import { Fragment, type ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
 import { splitMarks } from "./marks";
 
-/** The block document of ADR-008. */
+/** The block document of ADR-008, typed by the API contract (#247). */
 export type BlockDocument = components["schemas"]["BlockDocument"];
+
 type Block = BlockDocument["blocks"][number];
 
 const TAGS = { bold: "strong", italic: "em" } as const;
@@ -69,11 +70,12 @@ function renderBlock(block: Block, pid: string | undefined) {
  * A chapter as React elements, for server components. The text comes from strangers:
  * it only ever becomes text nodes, which React escapes.
  */
-export function ChapterContent({ doc }: { doc: BlockDocument }) {
+export function ChapterContent({ doc }: { doc: components["schemas"]["BlockDocument"] }) {
   const usedIds = new Set<string>();
+  const blocks = doc.blocks;
   return (
     <>
-      {doc.blocks.map((block, index) => {
+      {blocks.map((block, index) => {
         const usable = SAFE_ID.test(block.id) && !usedIds.has(block.id);
         usedIds.add(block.id);
         return <Fragment key={index}>{renderBlock(block, usable ? block.id : undefined)}</Fragment>;

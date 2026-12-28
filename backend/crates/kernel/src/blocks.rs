@@ -4,8 +4,10 @@
 use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::error::AppError;
+use crate::text::is_direction;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -31,7 +33,7 @@ impl ParagraphId {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockType {
     Paragraph,
@@ -40,22 +42,23 @@ pub enum BlockType {
     SceneBreak,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Mark {
     Bold,
     Italic,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, ToSchema)]
 pub struct MarkSpan {
     pub mark: Mark,
     pub start: u32,
     pub end: u32,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, ToSchema)]
 pub struct Block {
+    #[schema(value_type = String)]
     pub id: ParagraphId,
     #[serde(rename = "type")]
     pub kind: BlockType,
@@ -63,7 +66,7 @@ pub struct Block {
     pub marks: Vec<MarkSpan>,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, ToSchema)]
 pub struct BlockDocument {
     pub version: u8,
     pub blocks: Vec<Block>,
@@ -79,12 +82,6 @@ fn invalid(path: String) -> AppError {
     // so it must be owned. AppError fields keys are String.
     fields.insert(path, "invalid");
     AppError::invalid("content.invalid", fields)
-}
-
-fn turns_text(c: char) -> bool {
-    crate::text::DIRECTION
-        .iter()
-        .any(|(from, to)| (*from..=*to).contains(&(c as u32)))
 }
 
 impl BlockDocument {
@@ -127,12 +124,15 @@ impl BlockDocument {
         if chars == 0 || chars > MAX_TEXT_CHARS {
             return Err(invalid(path()));
         }
-        let lines = block.kind != BlockType::Heading;
-        let bad_control = block
+        // Verse keeps its lines: a line break may stand in a paragraph and
+        // in a quote, never in a heading. Every other control character
+        // and every direction character is refused (CN-02, #285).
+        let verse = matches!(block.kind, BlockType::Paragraph | BlockType::Quote);
+        let bad = block
             .text
             .chars()
-            .any(|c| (c.is_control() && !(c == '\n' && lines)) || turns_text(c));
-        if bad_control {
+            .any(|c| is_direction(c) || (c.is_control() && !(verse && c == '\n')));
+        if bad {
             return Err(invalid(path()));
         }
         Ok(())
@@ -191,30 +191,61 @@ impl BlockDocument {
     }
 
     pub fn from_plain_text(text: &str, mut id_gen: impl FnMut() -> ParagraphId) -> Self {
+        // Rule (blocks.from_plain_text.json, CN-02): one byte order mark at
+        // the very start goes; CRLF and CR count as LF; a blank line
+        // separates paragraphs and a single line break stays, so verse
+        // keeps its lines. White space inside a line becomes one space and
+        // none stays at its ends. Other control characters and direction
+        // characters stay in the text, so `validate` refuses the document
+        // with the path of the block: nothing is dropped in silence.
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
-        let mut paragraphs: Vec<Vec<String>> = vec![Vec::new()];
+        let mut paragraphs: Vec<String> = Vec::new();
+        let mut current: Vec<String> = Vec::new();
         for line in normalized.split('\n') {
-            let words: Vec<&str> = line
-                .split(|c: char| c == '\t' || (c.is_whitespace() && !c.is_control()))
-                .filter(|word| !word.is_empty())
-                .collect();
-            if words.is_empty() {
-                paragraphs.push(Vec::new());
-            } else if let Some(last) = paragraphs.last_mut() {
-                last.push(words.join(" "));
+            let line = imported_line(line);
+            if line.is_empty() {
+                if !current.is_empty() {
+                    paragraphs.push(current.join("\n"));
+                    current.clear();
+                }
+            } else {
+                current.push(line);
             }
+        }
+        if !current.is_empty() {
+            paragraphs.push(current.join("\n"));
         }
         let blocks = paragraphs
             .into_iter()
-            .filter(|lines| !lines.is_empty())
-            .map(|lines| Block {
+            .map(|text| Block {
                 id: id_gen(),
                 kind: BlockType::Paragraph,
-                text: lines.join("\n"),
+                text,
                 marks: Vec::new(),
             })
             .collect();
         Self { version: 1, blocks }
     }
+}
+
+/// One imported line: a run of white space (the tab and every character
+/// with the Unicode property `White_Space` that is no control character)
+/// becomes one space, and none stays at the ends. A line of white space
+/// only becomes empty, which is a blank line.
+fn imported_line(line: &str) -> String {
+    let mut cleaned = String::with_capacity(line.len());
+    let mut gap = false;
+    for c in line.chars() {
+        if c == '\t' || (c.is_whitespace() && !c.is_control()) {
+            gap = true;
+        } else {
+            if gap && !cleaned.is_empty() {
+                cleaned.push(' ');
+            }
+            gap = false;
+            cleaned.push(c);
+        }
+    }
+    cleaned
 }

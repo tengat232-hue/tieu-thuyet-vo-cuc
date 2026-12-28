@@ -525,11 +525,21 @@
     "/api/v1/authors/{handle}": {
       "get": {
         "tags": [],
-        "operationId": "author",
+        "operationId": "get_author",
         "parameters": [
+          {
+            "name": "handle",
+            "in": "path",
+            "description": "Author handle",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
@@ -538,6 +548,7 @@
         ],
         "responses": {
           "200": {
+            "description": "The author and their stories",
             "content": {
               "application/json": {
                 "schema": {
@@ -552,13 +563,14 @@
     "/api/v1/genres": {
       "get": {
         "tags": [],
-        "operationId": "genres",
+        "operationId": "list_genres",
         "responses": {
           "200": {
+            "description": "The genre tree",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenresDto"
+                  "$ref": "#/components/schemas/GenreListDto"
                 }
               }
             }
@@ -709,11 +721,12 @@
     "/api/v1/me/bookmarks": {
       "get": {
         "tags": [],
-        "operationId": "bookmarks",
+        "operationId": "list_bookmarks",
         "parameters": [
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
@@ -722,10 +735,11 @@
         ],
         "responses": {
           "200": {
+            "description": "My bookmarks",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookmarkPage"
+                  "$ref": "#/components/schemas/BookmarkListDto"
                 }
               }
             }
@@ -734,12 +748,12 @@
       },
       "post": {
         "tags": [],
-        "operationId": "new_bookmark",
+        "operationId": "create_bookmark",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BookmarkRequest"
+                "$ref": "#/components/schemas/CreateBookmarkRequest"
               }
             }
           },
@@ -747,10 +761,11 @@
         },
         "responses": {
           "200": {
+            "description": "The bookmark",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BookmarkIdDto"
+                  "$ref": "#/components/schemas/CreateBookmarkResponse"
                 }
               }
             }
@@ -762,19 +777,34 @@
       "delete": {
         "tags": [],
         "operationId": "delete_bookmark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Bookmark id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Deleted"
+          }
         }
       }
     },
     "/api/v1/me/library": {
       "get": {
         "tags": [],
-        "operationId": "shelf",
+        "operationId": "list_library",
         "parameters": [
           {
             "name": "shelf",
             "in": "query",
+            "description": "reading, favorite or history",
             "required": false,
             "schema": {
               "type": "string"
@@ -783,6 +813,7 @@
           {
             "name": "q",
             "in": "query",
+            "description": "Search",
             "required": false,
             "schema": {
               "type": "string"
@@ -791,6 +822,7 @@
           {
             "name": "sort",
             "in": "query",
+            "description": "recent, nearly_finished or title",
             "required": false,
             "schema": {
               "type": "string"
@@ -799,6 +831,7 @@
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
@@ -807,10 +840,11 @@
         ],
         "responses": {
           "200": {
+            "description": "The shelf",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShelfPage"
+                  "$ref": "#/components/schemas/ShelfListDto"
                 }
               }
             }
@@ -821,13 +855,14 @@
     "/api/v1/me/library/recent": {
       "get": {
         "tags": [],
-        "operationId": "recent",
+        "operationId": "recent_library",
         "responses": {
           "200": {
+            "description": "The living shelf, at most 5",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShelfDto"
+                  "$ref": "#/components/schemas/RecentShelfDto"
                 }
               }
             }
@@ -838,26 +873,54 @@
     "/api/v1/me/library/{storyId}": {
       "put": {
         "tags": [],
-        "operationId": "put_shelf",
+        "operationId": "put_library",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShelfRequest"
+                "$ref": "#/components/schemas/PutLibraryRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Saved"
+          }
         }
       },
       "delete": {
         "tags": [],
-        "operationId": "delete_shelf",
+        "operationId": "delete_library",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Removed"
+          }
         }
       }
     },
@@ -885,12 +948,12 @@
     "/api/v1/me/progress/merge": {
       "post": {
         "tags": [],
-        "operationId": "merge",
+        "operationId": "merge_progress",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MergeRequest"
+                "$ref": "#/components/schemas/MergeProgressRequest"
               }
             }
           },
@@ -898,10 +961,11 @@
         },
         "responses": {
           "200": {
+            "description": "Merged",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MergedDto"
+                  "$ref": "#/components/schemas/MergeProgressResponse"
                 }
               }
             }
@@ -912,19 +976,33 @@
     "/api/v1/me/progress/{storyId}": {
       "put": {
         "tags": [],
-        "operationId": "progress",
+        "operationId": "put_progress",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProgressRequest"
+                "$ref": "#/components/schemas/PutProgressRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Saved"
+          }
         }
       }
     },
@@ -1053,6 +1131,7 @@
           {
             "name": "genre",
             "in": "query",
+            "description": "Genre slug",
             "required": false,
             "schema": {
               "type": "string"
@@ -1061,6 +1140,7 @@
           {
             "name": "tag",
             "in": "query",
+            "description": "Tag slug",
             "required": false,
             "schema": {
               "type": "string"
@@ -1069,6 +1149,7 @@
           {
             "name": "progress",
             "in": "query",
+            "description": "ongoing, completed or hiatus",
             "required": false,
             "schema": {
               "type": "string"
@@ -1077,6 +1158,7 @@
           {
             "name": "length",
             "in": "query",
+            "description": "short, medium or long",
             "required": false,
             "schema": {
               "type": "string"
@@ -1085,6 +1167,7 @@
           {
             "name": "sort",
             "in": "query",
+            "description": "updated, reads, rating or new",
             "required": false,
             "schema": {
               "type": "string"
@@ -1093,9 +1176,21 @@
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many at most",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
             }
           }
         ],
@@ -1151,23 +1246,45 @@
     "/api/v1/stories/{slug}/chapters": {
       "get": {
         "tags": [],
-        "operationId": "chapters",
+        "operationId": "list_chapters",
         "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Story slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many at most, 1000",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
             }
           }
         ],
         "responses": {
           "200": {
+            "description": "The chapters of the story",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChapterRowPage"
+                  "$ref": "#/components/schemas/ChapterListDto"
                 }
               }
             }
@@ -1224,9 +1341,21 @@
     "/api/v1/stories/{slug}/thread": {
       "get": {
         "tags": [],
-        "operationId": "thread",
+        "operationId": "get_thread",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Story slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
+            "description": "Chapter count and milestones",
             "content": {
               "application/json": {
                 "schema": {
@@ -1241,7 +1370,7 @@
     "/api/v1/studio/author-profile": {
       "post": {
         "tags": [],
-        "operationId": "profile",
+        "operationId": "create_author_profile",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1254,6 +1383,7 @@
         },
         "responses": {
           "200": {
+            "description": "The profile that was there",
             "content": {
               "application/json": {
                 "schema": {
@@ -1263,6 +1393,7 @@
             }
           },
           "201": {
+            "description": "The new profile",
             "content": {
               "application/json": {
                 "schema": {
@@ -1277,9 +1408,22 @@
     "/api/v1/studio/chapters/{id}": {
       "get": {
         "tags": [],
-        "operationId": "studio_chapter",
+        "operationId": "get_studio_chapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
+            "description": "The chapter, with an ETag",
             "content": {
               "application/json": {
                 "schema": {
@@ -1292,18 +1436,43 @@
       },
       "delete": {
         "tags": [],
-        "operationId": "delete_chapter",
+        "operationId": "delete_studio_chapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Deleted"
+          }
         }
       },
       "patch": {
         "tags": [],
-        "operationId": "patch_chapter",
+        "operationId": "patch_studio_chapter",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "If-Match",
             "in": "header",
+            "description": "The version that was read",
             "required": true,
             "schema": {
               "type": "string"
@@ -1322,10 +1491,11 @@
         },
         "responses": {
           "200": {
+            "description": "Saved",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedDto"
+                  "$ref": "#/components/schemas/PatchChapterResponse"
                 }
               }
             }
@@ -1336,11 +1506,22 @@
     "/api/v1/studio/chapters/{id}/publish": {
       "post": {
         "tags": [],
-        "operationId": "publish",
+        "operationId": "publish_studio_chapter",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "If-Match",
             "in": "header",
+            "description": "The version that was read",
             "required": true,
             "schema": {
               "type": "string"
@@ -1349,10 +1530,11 @@
         ],
         "responses": {
           "200": {
+            "description": "Published",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublishedDto"
+                  "$ref": "#/components/schemas/PublishChapterResponse"
                 }
               }
             }
@@ -1363,13 +1545,26 @@
     "/api/v1/studio/imports/{importId}": {
       "get": {
         "tags": [],
-        "operationId": "import_state",
+        "operationId": "get_import",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "description": "Import id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
+            "description": "The state of the import",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportDto"
+                  "$ref": "#/components/schemas/ImportStateDto"
                 }
               }
             }
@@ -1380,11 +1575,12 @@
     "/api/v1/studio/stories": {
       "get": {
         "tags": [],
-        "operationId": "studio_stories",
+        "operationId": "list_studio_stories",
         "parameters": [
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
@@ -1393,10 +1589,11 @@
         ],
         "responses": {
           "200": {
+            "description": "My stories",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StudioStoryPage"
+                  "$ref": "#/components/schemas/StudioStoryListDto"
                 }
               }
             }
@@ -1405,12 +1602,12 @@
       },
       "post": {
         "tags": [],
-        "operationId": "new_story",
+        "operationId": "create_studio_story",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewStoryRequest"
+                "$ref": "#/components/schemas/CreateStoryRequest"
               }
             }
           },
@@ -1418,6 +1615,7 @@
         },
         "responses": {
           "201": {
+            "description": "The new story",
             "content": {
               "application/json": {
                 "schema": {
@@ -1432,9 +1630,22 @@
     "/api/v1/studio/stories/{id}": {
       "get": {
         "tags": [],
-        "operationId": "studio_story",
+        "operationId": "get_studio_story",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
+            "description": "The story, with an ETag",
             "content": {
               "application/json": {
                 "schema": {
@@ -1447,18 +1658,43 @@
       },
       "delete": {
         "tags": [],
-        "operationId": "delete_story",
+        "operationId": "delete_studio_story",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Deleted"
+          }
         }
       },
       "patch": {
         "tags": [],
-        "operationId": "patch_story",
+        "operationId": "patch_studio_story",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "If-Match",
             "in": "header",
+            "description": "The version that was read",
             "required": true,
             "schema": {
               "type": "string"
@@ -1477,6 +1713,7 @@
         },
         "responses": {
           "200": {
+            "description": "The story",
             "content": {
               "application/json": {
                 "schema": {
@@ -1491,11 +1728,22 @@
     "/api/v1/studio/stories/{id}/chapters": {
       "get": {
         "tags": [],
-        "operationId": "studio_chapters",
+        "operationId": "list_studio_chapters",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "state",
             "in": "query",
+            "description": "draft or published",
             "required": false,
             "schema": {
               "type": "string"
@@ -1504,18 +1752,31 @@
           {
             "name": "cursor",
             "in": "query",
+            "description": "Cursor",
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many at most",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
             }
           }
         ],
         "responses": {
           "200": {
+            "description": "The chapters",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StudioChapterPage"
+                  "$ref": "#/components/schemas/StudioChapterListDto"
                 }
               }
             }
@@ -1524,12 +1785,24 @@
       },
       "post": {
         "tags": [],
-        "operationId": "new_chapter",
+        "operationId": "create_studio_chapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewChapterRequest"
+                "$ref": "#/components/schemas/CreateChapterRequest"
               }
             }
           },
@@ -1537,6 +1810,7 @@
         },
         "responses": {
           "201": {
+            "description": "The new chapter",
             "content": {
               "application/json": {
                 "schema": {
@@ -1551,31 +1825,56 @@
     "/api/v1/studio/stories/{id}/chapters/order": {
       "put": {
         "tags": [],
-        "operationId": "order",
+        "operationId": "order_drafts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OrderRequest"
+                "$ref": "#/components/schemas/OrderChapterRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Moved"
+          }
         }
       }
     },
     "/api/v1/studio/stories/{id}/export": {
       "get": {
         "tags": [],
-        "operationId": "export",
+        "operationId": "export_story",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "format",
             "in": "query",
-            "required": false,
+            "description": "txt, md or epub",
+            "required": true,
             "schema": {
               "type": "string"
             }
@@ -1583,6 +1882,7 @@
         ],
         "responses": {
           "200": {
+            "description": "The file",
             "content": {
               "application/octet-stream": {
                 "schema": {
@@ -1602,22 +1902,34 @@
     "/api/v1/studio/stories/{id}/import": {
       "post": {
         "tags": [],
-        "operationId": "import",
+        "operationId": "import_story",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "preview",
             "in": "query",
+            "description": "Preview the file",
             "required": false,
             "schema": {
-              "type": "boolean"
+              "type": "string"
             }
           },
           {
             "name": "confirm",
             "in": "query",
+            "description": "Confirm the preview",
             "required": false,
             "schema": {
-              "type": "boolean"
+              "type": "string"
             }
           }
         ],
@@ -1625,7 +1937,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ImportRequest"
+                "$ref": "#/components/schemas/ImportConfirmRequest"
               }
             },
             "application/octet-stream": {
@@ -1643,19 +1955,21 @@
         },
         "responses": {
           "201": {
+            "description": "Chapters created",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedDto"
+                  "$ref": "#/components/schemas/ImportCreatedDto"
                 }
               }
             }
           },
           "202": {
+            "description": "Preview is being made",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportIdDto"
+                  "$ref": "#/components/schemas/ImportAcceptedDto"
                 }
               }
             }
@@ -1666,14 +1980,26 @@
     "/api/v1/studio/stories/{id}/milestones": {
       "put": {
         "tags": [],
-        "operationId": "milestones",
+        "operationId": "put_milestones",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/MilestoneRequest"
+                  "$ref": "#/components/schemas/MilestoneRequestItem"
                 }
               }
             }
@@ -1681,20 +2007,35 @@
           "required": true
         },
         "responses": {
-          "204": {}
+          "204": {
+            "description": "Saved"
+          }
         }
       }
     },
     "/api/v1/studio/stories/{id}/submit": {
       "post": {
         "tags": [],
-        "operationId": "submit",
+        "operationId": "submit_studio_story",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
+            "description": "Where the story stands",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SubmitDto"
+                  "$ref": "#/components/schemas/SubmitResponse"
                 }
               }
             }
@@ -1705,13 +2046,14 @@
     "/api/v1/tags/popular": {
       "get": {
         "tags": [],
-        "operationId": "tags",
+        "operationId": "popular_tags",
         "responses": {
           "200": {
+            "description": "Popular tags",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TagsDto"
+                  "$ref": "#/components/schemas/TagListDto"
                 }
               }
             }
@@ -1942,7 +2284,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "`null` for an author made by `add-story`, who has no account.\nNot sent by the M0 routes yet."
           },
           "penName": {
             "type": "string"
@@ -1955,6 +2298,7 @@
       },
       "AuthorPageDto": {
         "type": "object",
+        "description": "The public page of an author.",
         "required": [
           "userId",
           "handle",
@@ -1970,8 +2314,7 @@
           },
           "followerCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "handle": {
             "type": "string"
@@ -1980,12 +2323,11 @@
             "type": "string"
           },
           "stories": {
-            "$ref": "#/components/schemas/CardPage"
+            "$ref": "#/components/schemas/CardPageDto"
           },
           "totalReads": {
             "type": "integer",
-            "format": "int64",
-            "minimum": 0
+            "format": "int64"
           },
           "userId": {
             "type": "string",
@@ -2057,7 +2399,6 @@
       },
       "BlockDocument": {
         "type": "object",
-        "description": "Named `OpenAPI` schema for the block document (ADR-008).",
         "required": [
           "version",
           "blocks"
@@ -2106,7 +2447,8 @@
             "type": "string"
           },
           "createdAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "id": {
             "type": "string",
@@ -2129,19 +2471,7 @@
           }
         }
       },
-      "BookmarkIdDto": {
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "BookmarkPage": {
+      "BookmarkListDto": {
         "type": "object",
         "required": [
           "items",
@@ -2155,30 +2485,6 @@
             }
           },
           "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "BookmarkRequest": {
-        "type": "object",
-        "required": [
-          "chapterId"
-        ],
-        "properties": {
-          "chapterId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "note": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "paragraphId": {
             "type": [
               "string",
               "null"
@@ -2209,8 +2515,9 @@
           }
         }
       },
-      "CardPage": {
+      "CardPageDto": {
         "type": "object",
+        "description": "A page of cards, as the author page holds it.",
         "required": [
           "items",
           "nextCursor"
@@ -2333,39 +2640,7 @@
           }
         }
       },
-      "ChapterRowDto": {
-        "type": "object",
-        "required": [
-          "id",
-          "number",
-          "title",
-          "publishedAt",
-          "wordCount"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "number": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "publishedAt": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "wordCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
-      "ChapterRowPage": {
+      "ChapterListDto": {
         "type": "object",
         "required": [
           "items",
@@ -2386,8 +2661,43 @@
           }
         }
       },
+      "ChapterRowDto": {
+        "type": "object",
+        "description": "One row of a chapter list.",
+        "required": [
+          "id",
+          "number",
+          "title",
+          "publishedAt",
+          "wordCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "CoverDto": {
         "type": "object",
+        "description": "Three cover addresses and the dominant colour `#rrggbb`.",
         "required": [
           "s",
           "m",
@@ -2409,16 +2719,61 @@
           }
         }
       },
-      "CreatedDto": {
+      "CreateBookmarkRequest": {
         "type": "object",
         "required": [
-          "created"
+          "chapterId"
         ],
         "properties": {
-          "created": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
+          "chapterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateBookmarkResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateChapterRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateStoryRequest": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
           }
         }
       },
@@ -2484,8 +2839,7 @@
           },
           "storyCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           }
         }
       },
@@ -2517,12 +2871,11 @@
           },
           "storyCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           }
         }
       },
-      "GenresDto": {
+      "GenreListDto": {
         "type": "object",
         "required": [
           "items"
@@ -2536,42 +2889,7 @@
           }
         }
       },
-      "ImportDto": {
-        "type": "object",
-        "required": [
-          "state",
-          "failure",
-          "sure",
-          "skippedImages",
-          "previews"
-        ],
-        "properties": {
-          "failure": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "previews": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PreviewDto"
-            }
-          },
-          "skippedImages": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "state": {
-            "type": "string"
-          },
-          "sure": {
-            "type": "boolean"
-          }
-        }
-      },
-      "ImportIdDto": {
+      "ImportAcceptedDto": {
         "type": "object",
         "required": [
           "importId"
@@ -2583,7 +2901,7 @@
           }
         }
       },
-      "ImportRequest": {
+      "ImportConfirmRequest": {
         "type": "object",
         "required": [
           "importId",
@@ -2608,8 +2926,98 @@
           }
         }
       },
+      "ImportCreatedDto": {
+        "type": "object",
+        "required": [
+          "created"
+        ],
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ImportPreviewChapterDto": {
+        "type": "object",
+        "required": [
+          "title",
+          "wordCount",
+          "start"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "The first 200 characters."
+          },
+          "title": {
+            "type": "string"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ImportPreviewDto": {
+        "type": "object",
+        "required": [
+          "encoding",
+          "chapters"
+        ],
+        "properties": {
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportPreviewChapterDto"
+            }
+          },
+          "encoding": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportStateDto": {
+        "type": "object",
+        "description": "The state of an import. The best guess comes first in `previews`;\nthere is more than one only if `sure` is false.",
+        "required": [
+          "state",
+          "failure",
+          "sure",
+          "skippedImages",
+          "previews"
+        ],
+        "properties": {
+          "failure": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportPreviewDto"
+            }
+          },
+          "skippedImages": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "type": "string"
+          },
+          "sure": {
+            "type": "boolean"
+          }
+        }
+      },
       "ListedStoryDto": {
         "type": "object",
+        "description": "`Card`: one story as every list shows it, written the same way\nwherever it stands.",
         "required": [
           "id",
           "slug",
@@ -2658,8 +3066,7 @@
           },
           "ratingCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "slug": {
             "type": "string"
@@ -2669,8 +3076,7 @@
           },
           "totalReads": {
             "type": "integer",
-            "format": "int64",
-            "minimum": 0
+            "format": "int64"
           }
         }
       },
@@ -2870,7 +3276,7 @@
           }
         }
       },
-      "MergeItemRequest": {
+      "MergeProgressItem": {
         "type": "object",
         "required": [
           "storyId",
@@ -2879,7 +3285,8 @@
         ],
         "properties": {
           "at": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "chapterNumber": {
             "type": "integer",
@@ -2898,8 +3305,9 @@
           }
         }
       },
-      "MergeRequest": {
+      "MergeProgressRequest": {
         "type": "object",
+        "description": "Guest progress merged after login, at most 200 items.",
         "required": [
           "items"
         ],
@@ -2907,12 +3315,12 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MergeItemRequest"
+              "$ref": "#/components/schemas/MergeProgressItem"
             }
           }
         }
       },
-      "MergedDto": {
+      "MergeProgressResponse": {
         "type": "object",
         "required": [
           "skipped"
@@ -2923,7 +3331,8 @@
             "items": {
               "type": "string",
               "format": "uuid"
-            }
+            },
+            "description": "The stories that were not taken, by id."
           }
         }
       },
@@ -3010,7 +3419,7 @@
           }
         }
       },
-      "MilestoneRequest": {
+      "MilestoneRequestItem": {
         "type": "object",
         "required": [
           "chapterId",
@@ -3028,6 +3437,7 @@
       },
       "NameDto": {
         "type": "object",
+        "description": "A genre or a tag as a story page names it.",
         "required": [
           "slug",
           "name"
@@ -3041,19 +3451,9 @@
           }
         }
       },
-      "NewChapterRequest": {
+      "NewBlockIdDto": {
         "type": "object",
-        "properties": {
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "NewIdDto": {
-        "type": "object",
+        "description": "A block that was given a new id while saving: its place in the sent\ndocument, from 0, and the id it now has.",
         "required": [
           "block",
           "id"
@@ -3069,18 +3469,7 @@
           }
         }
       },
-      "NewStoryRequest": {
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "properties": {
-          "title": {
-            "type": "string"
-          }
-        }
-      },
-      "OrderRequest": {
+      "OrderChapterRequest": {
         "type": "object",
         "required": [
           "chapterId"
@@ -3091,7 +3480,8 @@
               "string",
               "null"
             ],
-            "format": "uuid"
+            "format": "uuid",
+            "description": "The draft before it, or `null` for the first place."
           },
           "chapterId": {
             "type": "string",
@@ -3147,6 +3537,31 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "PatchChapterResponse": {
+        "type": "object",
+        "required": [
+          "version",
+          "wordCount",
+          "newIds"
+        ],
+        "properties": {
+          "newIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewBlockIdDto"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -3216,69 +3631,7 @@
           }
         }
       },
-      "PreviewChapterDto": {
-        "type": "object",
-        "required": [
-          "title",
-          "wordCount",
-          "start"
-        ],
-        "properties": {
-          "start": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "wordCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
-      "PreviewDto": {
-        "type": "object",
-        "required": [
-          "encoding",
-          "chapters"
-        ],
-        "properties": {
-          "chapters": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PreviewChapterDto"
-            }
-          },
-          "encoding": {
-            "type": "string"
-          }
-        }
-      },
-      "ProgressRequest": {
-        "type": "object",
-        "required": [
-          "chapterNumber",
-          "at"
-        ],
-        "properties": {
-          "at": {
-            "type": "string"
-          },
-          "chapterNumber": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "paragraphId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "PublishedDto": {
+      "PublishChapterResponse": {
         "type": "object",
         "required": [
           "number",
@@ -3341,6 +3694,47 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "PutLibraryRequest": {
+        "type": "object",
+        "properties": {
+          "inReading": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "isFavorite": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "PutProgressRequest": {
+        "type": "object",
+        "required": [
+          "chapterNumber",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chapterNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -3415,6 +3809,21 @@
           }
         }
       },
+      "RecentShelfDto": {
+        "type": "object",
+        "description": "The living shelf: at most 5.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShelfItemDto"
+            }
+          }
+        }
+      },
       "RegisterRequest": {
         "type": "object",
         "required": [
@@ -3442,32 +3851,6 @@
           }
         }
       },
-      "SavedDto": {
-        "type": "object",
-        "required": [
-          "version",
-          "wordCount",
-          "newIds"
-        ],
-        "properties": {
-          "newIds": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NewIdDto"
-            }
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "wordCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
       "SettingDto": {
         "type": "object",
         "required": [
@@ -3490,22 +3873,9 @@
           "value": {}
         }
       },
-      "ShelfDto": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ShelfItemDto"
-            }
-          }
-        }
-      },
       "ShelfItemDto": {
         "type": "object",
+        "description": "One book on the shelf. `story` is `null` when it is no longer\navailable; `title` stays, so the shelf can still name it.",
         "required": [
           "storyId",
           "title",
@@ -3537,7 +3907,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "format": "date-time"
           },
           "newChapters": {
             "type": "integer",
@@ -3574,7 +3945,7 @@
           }
         }
       },
-      "ShelfPage": {
+      "ShelfListDto": {
         "type": "object",
         "required": [
           "items",
@@ -3590,23 +3961,6 @@
           "nextCursor": {
             "type": [
               "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "ShelfRequest": {
-        "type": "object",
-        "properties": {
-          "inReading": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "isFavorite": {
-            "type": [
-              "boolean",
               "null"
             ]
           }
@@ -3638,8 +3992,7 @@
           },
           "commentCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "cover": {
             "oneOf": [
@@ -3652,12 +4005,12 @@
             ]
           },
           "firstPublishedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "followerCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "genres": {
             "type": "array",
@@ -3690,14 +4043,14 @@
           },
           "ratingCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "redirect": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "An answer with `redirect` holds nothing else (an old slug)."
           },
           "slug": {
             "type": "string"
@@ -3716,8 +4069,7 @@
           },
           "totalReads": {
             "type": "integer",
-            "format": "int64",
-            "minimum": 0
+            "format": "int64"
           },
           "wordCount": {
             "type": "integer",
@@ -3748,6 +4100,7 @@
       },
       "StudioChapterDto": {
         "type": "object",
+        "description": "A chapter as its author sees it in Studio.",
         "required": [
           "id",
           "storyId",
@@ -3790,8 +4143,7 @@
           },
           "version": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "wordCount": {
             "type": "integer",
@@ -3800,7 +4152,7 @@
           }
         }
       },
-      "StudioChapterPage": {
+      "StudioChapterListDto": {
         "type": "object",
         "required": [
           "items",
@@ -3823,6 +4175,7 @@
       },
       "StudioChapterRowDto": {
         "type": "object",
+        "description": "A Studio chapter without its content, for lists.",
         "required": [
           "id",
           "storyId",
@@ -3861,8 +4214,7 @@
           },
           "version": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "wordCount": {
             "type": "integer",
@@ -3895,6 +4247,7 @@
       },
       "StudioStoryDto": {
         "type": "object",
+        "description": "A story as its author sees it in Studio.",
         "required": [
           "id",
           "slug",
@@ -3918,8 +4271,7 @@
         "properties": {
           "authorFollowerCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "cover": {
             "oneOf": [
@@ -3938,8 +4290,7 @@
           },
           "followerCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "genreIds": {
             "type": "array",
@@ -3970,7 +4321,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The text for the author when a story was refused."
           },
           "reviewState": {
             "type": "string"
@@ -3991,21 +4343,20 @@
             "type": "string"
           },
           "updatedAt": {
-            "type": "string"
+            "type": "string",
+            "format": "date-time"
           },
           "version": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           },
           "wordCount": {
             "type": "integer",
-            "format": "int64",
-            "minimum": 0
+            "format": "int64"
           }
         }
       },
-      "StudioStoryPage": {
+      "StudioStoryListDto": {
         "type": "object",
         "required": [
           "items",
@@ -4026,7 +4377,7 @@
           }
         }
       },
-      "SubmitDto": {
+      "SubmitResponse": {
         "type": "object",
         "required": [
           "reviewState"
@@ -4053,12 +4404,11 @@
           },
           "storyCount": {
             "type": "integer",
-            "format": "int32",
-            "minimum": 0
+            "format": "int64"
           }
         }
       },
-      "TagsDto": {
+      "TagListDto": {
         "type": "object",
         "required": [
           "items"
@@ -4074,6 +4424,7 @@
       },
       "ThreadDto": {
         "type": "object",
+        "description": "The thread of a story: how many chapters, and its milestones.",
         "required": [
           "chapterCount",
           "milestones"

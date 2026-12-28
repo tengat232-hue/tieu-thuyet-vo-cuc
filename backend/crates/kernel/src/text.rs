@@ -70,7 +70,7 @@ pub enum TextError {
     PenName,
 }
 
-pub(crate) const DIRECTION: &[(u32, u32)] = &[
+const DIRECTION: &[(u32, u32)] = &[
     (0x061C, 0x061C),
     (0x200E, 0x200F),
     (0x202A, 0x202E),
@@ -423,6 +423,11 @@ fn is_mark(c: char) -> bool {
             }
         })
         .is_ok()
+}
+
+/// A character that changes the direction of the text around it (CN-02).
+pub(crate) fn is_direction(c: char) -> bool {
+    within(c, DIRECTION)
 }
 
 fn refused_everywhere(c: char) -> bool {

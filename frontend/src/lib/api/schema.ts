@@ -331,7 +331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["author"];
+        get: operations["get_author"];
         put?: never;
         post?: never;
         delete?: never;
@@ -347,7 +347,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["genres"];
+        get: operations["list_genres"];
         put?: never;
         post?: never;
         delete?: never;
@@ -427,9 +427,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["bookmarks"];
+        get: operations["list_bookmarks"];
         put?: never;
-        post: operations["new_bookmark"];
+        post: operations["create_bookmark"];
         delete?: never;
         options?: never;
         head?: never;
@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["shelf"];
+        get: operations["list_library"];
         put?: never;
         post?: never;
         delete?: never;
@@ -475,7 +475,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["recent"];
+        get: operations["recent_library"];
         put?: never;
         post?: never;
         delete?: never;
@@ -492,9 +492,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["put_shelf"];
+        put: operations["put_library"];
         post?: never;
-        delete: operations["delete_shelf"];
+        delete: operations["delete_library"];
         options?: never;
         head?: never;
         patch?: never;
@@ -525,7 +525,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["merge"];
+        post: operations["merge_progress"];
         delete?: never;
         options?: never;
         head?: never;
@@ -540,7 +540,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["progress"];
+        put: operations["put_progress"];
         post?: never;
         delete?: never;
         options?: never;
@@ -635,7 +635,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["chapters"];
+        get: operations["list_chapters"];
         put?: never;
         post?: never;
         delete?: never;
@@ -667,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["thread"];
+        get: operations["get_thread"];
         put?: never;
         post?: never;
         delete?: never;
@@ -685,7 +685,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["profile"];
+        post: operations["create_author_profile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -699,13 +699,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["studio_chapter"];
+        get: operations["get_studio_chapter"];
         put?: never;
         post?: never;
-        delete: operations["delete_chapter"];
+        delete: operations["delete_studio_chapter"];
         options?: never;
         head?: never;
-        patch: operations["patch_chapter"];
+        patch: operations["patch_studio_chapter"];
         trace?: never;
     };
     "/api/v1/studio/chapters/{id}/publish": {
@@ -717,7 +717,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["publish"];
+        post: operations["publish_studio_chapter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -731,7 +731,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["import_state"];
+        get: operations["get_import"];
         put?: never;
         post?: never;
         delete?: never;
@@ -747,9 +747,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["studio_stories"];
+        get: operations["list_studio_stories"];
         put?: never;
-        post: operations["new_story"];
+        post: operations["create_studio_story"];
         delete?: never;
         options?: never;
         head?: never;
@@ -763,13 +763,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["studio_story"];
+        get: operations["get_studio_story"];
         put?: never;
         post?: never;
-        delete: operations["delete_story"];
+        delete: operations["delete_studio_story"];
         options?: never;
         head?: never;
-        patch: operations["patch_story"];
+        patch: operations["patch_studio_story"];
         trace?: never;
     };
     "/api/v1/studio/stories/{id}/chapters": {
@@ -779,9 +779,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["studio_chapters"];
+        get: operations["list_studio_chapters"];
         put?: never;
-        post: operations["new_chapter"];
+        post: operations["create_studio_chapter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -796,7 +796,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["order"];
+        put: operations["order_drafts"];
         post?: never;
         delete?: never;
         options?: never;
@@ -811,7 +811,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["export"];
+        get: operations["export_story"];
         put?: never;
         post?: never;
         delete?: never;
@@ -829,7 +829,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["import"];
+        post: operations["import_story"];
         delete?: never;
         options?: never;
         head?: never;
@@ -844,7 +844,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["milestones"];
+        put: operations["put_milestones"];
         post?: never;
         delete?: never;
         options?: never;
@@ -861,7 +861,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit"];
+        post: operations["submit_studio_story"];
         delete?: never;
         options?: never;
         head?: never;
@@ -875,7 +875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["tags"];
+        get: operations["popular_tags"];
         put?: never;
         post?: never;
         delete?: never;
@@ -944,18 +944,23 @@ export interface components {
             nextCursor?: string | null;
         };
         AuthorDto: {
+            /**
+             * @description `null` for an author made by `add-story`, who has no account.
+             *     Not sent by the M0 routes yet.
+             */
             handle?: string | null;
             penName: string;
             /** Format: uuid */
             userId: string;
         };
+        /** @description The public page of an author. */
         AuthorPageDto: {
             bio: string;
-            /** Format: int32 */
+            /** Format: int64 */
             followerCount: number;
             handle: string;
             penName: string;
-            stories: components["schemas"]["CardPage"];
+            stories: components["schemas"]["CardPageDto"];
             /** Format: int64 */
             totalReads: number;
             /** Format: uuid */
@@ -976,7 +981,6 @@ export interface components {
             text: string;
             type: components["schemas"]["BlockType"];
         };
-        /** @description Named `OpenAPI` schema for the block document (ADR-008). */
         BlockDocument: {
             blocks: components["schemas"]["Block"][];
             /** Format: int32 */
@@ -988,6 +992,7 @@ export interface components {
             /** Format: int32 */
             chapterNumber: number;
             chapterTitle: string;
+            /** Format: date-time */
             createdAt: string;
             /** Format: uuid */
             id: string;
@@ -995,19 +1000,9 @@ export interface components {
             paragraphId: string | null;
             story: components["schemas"]["BookmarkStoryDto"];
         };
-        BookmarkIdDto: {
-            /** Format: uuid */
-            id: string;
-        };
-        BookmarkPage: {
+        BookmarkListDto: {
             items: components["schemas"]["BookmarkDto"][];
             nextCursor: string | null;
-        };
-        BookmarkRequest: {
-            /** Format: uuid */
-            chapterId: string;
-            note?: string | null;
-            paragraphId?: string | null;
         };
         BookmarkStoryDto: {
             /** Format: uuid */
@@ -1015,7 +1010,8 @@ export interface components {
             slug: string | null;
             title: string;
         };
-        CardPage: {
+        /** @description A page of cards, as the author page holds it. */
+        CardPageDto: {
             items: components["schemas"]["ListedStoryDto"][];
             nextCursor: string | null;
         };
@@ -1050,29 +1046,44 @@ export interface components {
             publishedAt: string;
             title: string;
         };
+        ChapterListDto: {
+            items: components["schemas"]["ChapterRowDto"][];
+            nextCursor: string | null;
+        };
+        /** @description One row of a chapter list. */
         ChapterRowDto: {
             /** Format: uuid */
             id: string;
             /** Format: int32 */
             number: number;
+            /** Format: date-time */
             publishedAt: string;
             title: string;
             /** Format: int32 */
             wordCount: number;
         };
-        ChapterRowPage: {
-            items: components["schemas"]["ChapterRowDto"][];
-            nextCursor: string | null;
-        };
+        /** @description Three cover addresses and the dominant colour `#rrggbb`. */
         CoverDto: {
             color: string;
             l: string;
             m: string;
             s: string;
         };
-        CreatedDto: {
-            /** Format: int32 */
-            created: number;
+        CreateBookmarkRequest: {
+            /** Format: uuid */
+            chapterId: string;
+            note?: string | null;
+            paragraphId?: string | null;
+        };
+        CreateBookmarkResponse: {
+            /** Format: uuid */
+            id: string;
+        };
+        CreateChapterRequest: {
+            title?: string | null;
+        };
+        CreateStoryRequest: {
+            title: string;
         };
         DeleteMeRequest: {
             code?: string | null;
@@ -1090,7 +1101,7 @@ export interface components {
             id: number;
             name: string;
             slug: string;
-            /** Format: int32 */
+            /** Format: int64 */
             storyCount: number;
         };
         GenreDto: {
@@ -1099,30 +1110,53 @@ export interface components {
             id: number;
             name: string;
             slug: string;
-            /** Format: int32 */
+            /** Format: int64 */
             storyCount: number;
         };
-        GenresDto: {
+        GenreListDto: {
             items: components["schemas"]["GenreDto"][];
         };
-        ImportDto: {
-            failure: string | null;
-            previews: components["schemas"]["PreviewDto"][];
-            /** Format: int32 */
-            skippedImages: number;
-            state: string;
-            sure: boolean;
-        };
-        ImportIdDto: {
+        ImportAcceptedDto: {
             /** Format: uuid */
             importId: string;
         };
-        ImportRequest: {
+        ImportConfirmRequest: {
             chapters: number[];
             encoding: string;
             /** Format: uuid */
             importId: string;
         };
+        ImportCreatedDto: {
+            /** Format: int32 */
+            created: number;
+        };
+        ImportPreviewChapterDto: {
+            /** @description The first 200 characters. */
+            start: string;
+            title: string;
+            /** Format: int32 */
+            wordCount: number;
+        };
+        ImportPreviewDto: {
+            chapters: components["schemas"]["ImportPreviewChapterDto"][];
+            encoding: string;
+        };
+        /**
+         * @description The state of an import. The best guess comes first in `previews`;
+         *     there is more than one only if `sure` is false.
+         */
+        ImportStateDto: {
+            failure: string | null;
+            previews: components["schemas"]["ImportPreviewDto"][];
+            /** Format: int32 */
+            skippedImages: number;
+            state: string;
+            sure: boolean;
+        };
+        /**
+         * @description `Card`: one story as every list shows it, written the same way
+         *     wherever it stands.
+         */
         ListedStoryDto: {
             author: components["schemas"]["AuthorDto"];
             cover?: components["schemas"]["CoverDto"] | null;
@@ -1135,7 +1169,7 @@ export interface components {
             publishedChapterCount: number;
             /** Format: double */
             ratingAvg?: number | null;
-            /** Format: int32 */
+            /** Format: int64 */
             ratingCount?: number;
             slug: string;
             title: string;
@@ -1189,7 +1223,8 @@ export interface components {
             og?: string | null;
             s?: string | null;
         };
-        MergeItemRequest: {
+        MergeProgressItem: {
+            /** Format: date-time */
             at: string;
             /** Format: int32 */
             chapterNumber: number;
@@ -1197,10 +1232,12 @@ export interface components {
             /** Format: uuid */
             storyId: string;
         };
-        MergeRequest: {
-            items: components["schemas"]["MergeItemRequest"][];
+        /** @description Guest progress merged after login, at most 200 items. */
+        MergeProgressRequest: {
+            items: components["schemas"]["MergeProgressItem"][];
         };
-        MergedDto: {
+        MergeProgressResponse: {
+            /** @description The stories that were not taken, by id. */
             skipped: string[];
         };
         MfaDisableRequest: {
@@ -1225,28 +1262,30 @@ export interface components {
             number: number;
             title: string;
         };
-        MilestoneRequest: {
+        MilestoneRequestItem: {
             /** Format: uuid */
             chapterId: string;
             title: string;
         };
+        /** @description A genre or a tag as a story page names it. */
         NameDto: {
             name: string;
             slug: string;
         };
-        NewChapterRequest: {
-            title?: string | null;
-        };
-        NewIdDto: {
+        /**
+         * @description A block that was given a new id while saving: its place in the sent
+         *     document, from 0, and the id it now has.
+         */
+        NewBlockIdDto: {
             /** Format: int32 */
             block: number;
             id: string;
         };
-        NewStoryRequest: {
-            title: string;
-        };
-        OrderRequest: {
-            /** Format: uuid */
+        OrderChapterRequest: {
+            /**
+             * Format: uuid
+             * @description The draft before it, or `null` for the first place.
+             */
             after?: string | null;
             /** Format: uuid */
             chapterId: string;
@@ -1263,6 +1302,13 @@ export interface components {
             content?: components["schemas"]["BlockDocument"] | null;
             title?: string | null;
         };
+        PatchChapterResponse: {
+            newIds: components["schemas"]["NewBlockIdDto"][];
+            /** Format: int64 */
+            version: number;
+            /** Format: int32 */
+            wordCount: number;
+        };
         PatchMeRequest: {
             bio?: string | null;
             displayName?: string | null;
@@ -1276,23 +1322,7 @@ export interface components {
             tags?: string[] | null;
             title?: string | null;
         };
-        PreviewChapterDto: {
-            start: string;
-            title: string;
-            /** Format: int32 */
-            wordCount: number;
-        };
-        PreviewDto: {
-            chapters: components["schemas"]["PreviewChapterDto"][];
-            encoding: string;
-        };
-        ProgressRequest: {
-            at: string;
-            /** Format: int32 */
-            chapterNumber: number;
-            paragraphId?: string | null;
-        };
-        PublishedDto: {
+        PublishChapterResponse: {
             /** Format: int32 */
             number: number;
             path: string | null;
@@ -1309,6 +1339,17 @@ export interface components {
         PutFlagRequest: {
             enabled: boolean;
             reason: string;
+        };
+        PutLibraryRequest: {
+            inReading?: boolean | null;
+            isFavorite?: boolean | null;
+        };
+        PutProgressRequest: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            chapterNumber: number;
+            paragraphId?: string | null;
         };
         PutRolesRequest: {
             reason: string;
@@ -1335,19 +1376,16 @@ export interface components {
         ReauthRequest: {
             code: string;
         };
+        /** @description The living shelf: at most 5. */
+        RecentShelfDto: {
+            items: components["schemas"]["ShelfItemDto"][];
+        };
         RegisterRequest: {
             captcha: string;
             consent: boolean;
             email: string;
             handle: string;
             password: string;
-        };
-        SavedDto: {
-            newIds: components["schemas"]["NewIdDto"][];
-            /** Format: int32 */
-            version: number;
-            /** Format: int32 */
-            wordCount: number;
         };
         SettingDto: {
             default: unknown;
@@ -1358,14 +1396,16 @@ export interface components {
             updatedAt: string;
             value: unknown;
         };
-        ShelfDto: {
-            items: components["schemas"]["ShelfItemDto"][];
-        };
+        /**
+         * @description One book on the shelf. `story` is `null` when it is no longer
+         *     available; `title` stays, so the shelf can still name it.
+         */
         ShelfItemDto: {
             /** Format: int32 */
             chapterNumber: number | null;
             inReading: boolean;
             isFavorite: boolean;
+            /** Format: date-time */
             lastReadAt: string | null;
             /** Format: int32 */
             newChapters: number;
@@ -1377,22 +1417,19 @@ export interface components {
             storyId: string;
             title: string;
         };
-        ShelfPage: {
+        ShelfListDto: {
             items: components["schemas"]["ShelfItemDto"][];
             nextCursor: string | null;
-        };
-        ShelfRequest: {
-            inReading?: boolean | null;
-            isFavorite?: boolean | null;
         };
         StoryDto: {
             author: components["schemas"]["AuthorDto"];
             chapters: components["schemas"]["ChapterItemDto"][];
-            /** Format: int32 */
+            /** Format: int64 */
             commentCount?: number;
             cover?: components["schemas"]["CoverDto"] | null;
+            /** Format: date-time */
             firstPublishedAt?: string;
-            /** Format: int32 */
+            /** Format: int64 */
             followerCount?: number;
             genres?: components["schemas"]["NameDto"][];
             /** Format: uuid */
@@ -1404,8 +1441,9 @@ export interface components {
             publishedChapterCount: number;
             /** Format: double */
             ratingAvg?: number | null;
-            /** Format: int32 */
+            /** Format: int64 */
             ratingCount?: number;
+            /** @description An answer with `redirect` holds nothing else (an old slug). */
             redirect?: string | null;
             slug: string;
             synopsis: string;
@@ -1420,6 +1458,7 @@ export interface components {
             items: components["schemas"]["ListedStoryDto"][];
             nextCursor?: string | null;
         };
+        /** @description A chapter as its author sees it in Studio. */
         StudioChapterDto: {
             content: components["schemas"]["BlockDocument"];
             hasDraft: boolean;
@@ -1431,15 +1470,16 @@ export interface components {
             /** Format: uuid */
             storyId: string;
             title: string;
-            /** Format: int32 */
+            /** Format: int64 */
             version: number;
             /** Format: int32 */
             wordCount: number;
         };
-        StudioChapterPage: {
+        StudioChapterListDto: {
             items: components["schemas"]["StudioChapterRowDto"][];
             nextCursor: string | null;
         };
+        /** @description A Studio chapter without its content, for lists. */
         StudioChapterRowDto: {
             hasDraft: boolean;
             /** Format: uuid */
@@ -1450,7 +1490,7 @@ export interface components {
             /** Format: uuid */
             storyId: string;
             title: string;
-            /** Format: int32 */
+            /** Format: int64 */
             version: number;
             /** Format: int32 */
             wordCount: number;
@@ -1462,13 +1502,14 @@ export interface components {
             number: number;
             title: string;
         };
+        /** @description A story as its author sees it in Studio. */
         StudioStoryDto: {
-            /** Format: int32 */
+            /** Format: int64 */
             authorFollowerCount: number;
             cover: components["schemas"]["CoverDto"] | null;
             /** Format: int32 */
             draftCount: number;
-            /** Format: int32 */
+            /** Format: int64 */
             followerCount: number;
             genreIds: number[];
             /** Format: uuid */
@@ -1477,34 +1518,37 @@ export interface components {
             progress: string;
             /** Format: int32 */
             publishedChapterCount: number;
+            /** @description The text for the author when a story was refused. */
             reviewReason: string | null;
             reviewState: string;
             slug: string;
             synopsis: string;
             tags: string[];
             title: string;
+            /** Format: date-time */
             updatedAt: string;
-            /** Format: int32 */
+            /** Format: int64 */
             version: number;
             /** Format: int64 */
             wordCount: number;
         };
-        StudioStoryPage: {
+        StudioStoryListDto: {
             items: components["schemas"]["StudioStoryDto"][];
             nextCursor: string | null;
         };
-        SubmitDto: {
+        SubmitResponse: {
             reviewState: string;
         };
         TagDto: {
             name: string;
             slug: string;
-            /** Format: int32 */
+            /** Format: int64 */
             storyCount: number;
         };
-        TagsDto: {
+        TagListDto: {
             items: components["schemas"]["TagDto"][];
         };
+        /** @description The thread of a story: how many chapters, and its milestones. */
         ThreadDto: {
             /** Format: int32 */
             chapterCount: number;
@@ -2000,17 +2044,22 @@ export interface operations {
             };
         };
     };
-    author: {
+    get_author: {
         parameters: {
             query?: {
+                /** @description Cursor */
                 cursor?: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Author handle */
+                handle: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The author and their stories */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2021,7 +2070,7 @@ export interface operations {
             };
         };
     };
-    genres: {
+    list_genres: {
         parameters: {
             query?: never;
             header?: never;
@@ -2030,12 +2079,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The genre tree */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenresDto"];
+                    "application/json": components["schemas"]["GenreListDto"];
                 };
             };
         };
@@ -2176,9 +2226,10 @@ export interface operations {
             };
         };
     };
-    bookmarks: {
+    list_bookmarks: {
         parameters: {
             query?: {
+                /** @description Cursor */
                 cursor?: string;
             };
             header?: never;
@@ -2187,17 +2238,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description My bookmarks */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BookmarkPage"];
+                    "application/json": components["schemas"]["BookmarkListDto"];
                 };
             };
         };
     };
-    new_bookmark: {
+    create_bookmark: {
         parameters: {
             query?: never;
             header?: never;
@@ -2206,16 +2258,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BookmarkRequest"];
+                "application/json": components["schemas"]["CreateBookmarkRequest"];
             };
         };
         responses: {
+            /** @description The bookmark */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BookmarkIdDto"];
+                    "application/json": components["schemas"]["CreateBookmarkResponse"];
                 };
             };
         };
@@ -2224,11 +2277,15 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Bookmark id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2237,12 +2294,16 @@ export interface operations {
             };
         };
     };
-    shelf: {
+    list_library: {
         parameters: {
             query?: {
+                /** @description reading, favorite or history */
                 shelf?: string;
+                /** @description Search */
                 q?: string;
+                /** @description recent, nearly_finished or title */
                 sort?: string;
+                /** @description Cursor */
                 cursor?: string;
             };
             header?: never;
@@ -2251,17 +2312,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The shelf */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShelfPage"];
+                    "application/json": components["schemas"]["ShelfListDto"];
                 };
             };
         };
     };
-    recent: {
+    recent_library: {
         parameters: {
             query?: never;
             header?: never;
@@ -2270,29 +2332,34 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The living shelf, at most 5 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShelfDto"];
+                    "application/json": components["schemas"]["RecentShelfDto"];
                 };
             };
         };
     };
-    put_shelf: {
+    put_library: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Story id */
+                storyId: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ShelfRequest"];
+                "application/json": components["schemas"]["PutLibraryRequest"];
             };
         };
         responses: {
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2301,15 +2368,19 @@ export interface operations {
             };
         };
     };
-    delete_shelf: {
+    delete_library: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Story id */
+                storyId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Removed */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2340,7 +2411,7 @@ export interface operations {
             };
         };
     };
-    merge: {
+    merge_progress: {
         parameters: {
             query?: never;
             header?: never;
@@ -2349,33 +2420,38 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MergeRequest"];
+                "application/json": components["schemas"]["MergeProgressRequest"];
             };
         };
         responses: {
+            /** @description Merged */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MergedDto"];
+                    "application/json": components["schemas"]["MergeProgressResponse"];
                 };
             };
         };
     };
-    progress: {
+    put_progress: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Story id */
+                storyId: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProgressRequest"];
+                "application/json": components["schemas"]["PutProgressRequest"];
             };
         };
         responses: {
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2484,12 +2560,20 @@ export interface operations {
     list_stories: {
         parameters: {
             query?: {
+                /** @description Genre slug */
                 genre?: string;
+                /** @description Tag slug */
                 tag?: string;
+                /** @description ongoing, completed or hiatus */
                 progress?: string;
+                /** @description short, medium or long */
                 length?: string;
+                /** @description updated, reads, rating or new */
                 sort?: string;
+                /** @description Cursor */
                 cursor?: string;
+                /** @description How many at most */
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -2545,23 +2629,30 @@ export interface operations {
             };
         };
     };
-    chapters: {
+    list_chapters: {
         parameters: {
             query?: {
+                /** @description Cursor */
                 cursor?: string;
+                /** @description How many at most, 1000 */
+                limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Story slug */
+                slug: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The chapters of the story */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChapterRowPage"];
+                    "application/json": components["schemas"]["ChapterListDto"];
                 };
             };
         };
@@ -2605,15 +2696,19 @@ export interface operations {
             };
         };
     };
-    thread: {
+    get_thread: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Story slug */
+                slug: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Chapter count and milestones */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2624,7 +2719,7 @@ export interface operations {
             };
         };
     };
-    profile: {
+    create_author_profile: {
         parameters: {
             query?: never;
             header?: never;
@@ -2637,6 +2732,7 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The profile that was there */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2645,6 +2741,7 @@ export interface operations {
                     "application/json": components["schemas"]["AuthorProfileDto"];
                 };
             };
+            /** @description The new profile */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2655,15 +2752,19 @@ export interface operations {
             };
         };
     };
-    studio_chapter: {
+    get_studio_chapter: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The chapter, with an ETag */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2674,15 +2775,19 @@ export interface operations {
             };
         };
     };
-    delete_chapter: {
+    delete_studio_chapter: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2691,13 +2796,17 @@ export interface operations {
             };
         };
     };
-    patch_chapter: {
+    patch_studio_chapter: {
         parameters: {
             query?: never;
             header: {
+                /** @description The version that was read */
                 "If-Match": string;
             };
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -2706,59 +2815,70 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Saved */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedDto"];
+                    "application/json": components["schemas"]["PatchChapterResponse"];
                 };
             };
         };
     };
-    publish: {
+    publish_studio_chapter: {
         parameters: {
             query?: never;
             header: {
+                /** @description The version that was read */
                 "If-Match": string;
             };
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Published */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublishedDto"];
+                    "application/json": components["schemas"]["PublishChapterResponse"];
                 };
             };
         };
     };
-    import_state: {
+    get_import: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Import id */
+                importId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The state of the import */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportDto"];
+                    "application/json": components["schemas"]["ImportStateDto"];
                 };
             };
         };
     };
-    studio_stories: {
+    list_studio_stories: {
         parameters: {
             query?: {
+                /** @description Cursor */
                 cursor?: string;
             };
             header?: never;
@@ -2767,17 +2887,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description My stories */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudioStoryPage"];
+                    "application/json": components["schemas"]["StudioStoryListDto"];
                 };
             };
         };
     };
-    new_story: {
+    create_studio_story: {
         parameters: {
             query?: never;
             header?: never;
@@ -2786,10 +2907,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewStoryRequest"];
+                "application/json": components["schemas"]["CreateStoryRequest"];
             };
         };
         responses: {
+            /** @description The new story */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2800,15 +2922,19 @@ export interface operations {
             };
         };
     };
-    studio_story: {
+    get_studio_story: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The story, with an ETag */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2819,15 +2945,19 @@ export interface operations {
             };
         };
     };
-    delete_story: {
+    delete_studio_story: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2836,13 +2966,17 @@ export interface operations {
             };
         };
     };
-    patch_story: {
+    patch_studio_story: {
         parameters: {
             query?: never;
             header: {
+                /** @description The version that was read */
                 "If-Match": string;
             };
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -2851,6 +2985,7 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The story */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2861,41 +2996,53 @@ export interface operations {
             };
         };
     };
-    studio_chapters: {
+    list_studio_chapters: {
         parameters: {
             query?: {
+                /** @description draft or published */
                 state?: string;
+                /** @description Cursor */
                 cursor?: string;
+                /** @description How many at most */
+                limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The chapters */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudioChapterPage"];
+                    "application/json": components["schemas"]["StudioChapterListDto"];
                 };
             };
         };
     };
-    new_chapter: {
+    create_studio_chapter: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewChapterRequest"];
+                "application/json": components["schemas"]["CreateChapterRequest"];
             };
         };
         responses: {
+            /** @description The new chapter */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -2906,19 +3053,23 @@ export interface operations {
             };
         };
     };
-    order: {
+    order_drafts: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrderRequest"];
+                "application/json": components["schemas"]["OrderChapterRequest"];
             };
         };
         responses: {
+            /** @description Moved */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2927,17 +3078,22 @@ export interface operations {
             };
         };
     };
-    export: {
+    export_story: {
         parameters: {
-            query?: {
-                format?: string;
+            query: {
+                /** @description txt, md or epub */
+                format: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The file */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2948,54 +3104,65 @@ export interface operations {
             };
         };
     };
-    import: {
+    import_story: {
         parameters: {
             query?: {
-                preview?: boolean;
-                confirm?: boolean;
+                /** @description Preview the file */
+                preview?: string;
+                /** @description Confirm the preview */
+                confirm?: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ImportRequest"];
+                "application/json": components["schemas"]["ImportConfirmRequest"];
                 "application/octet-stream": number[];
             };
         };
         responses: {
+            /** @description Chapters created */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedDto"];
+                    "application/json": components["schemas"]["ImportCreatedDto"];
                 };
             };
+            /** @description Preview is being made */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportIdDto"];
+                    "application/json": components["schemas"]["ImportAcceptedDto"];
                 };
             };
         };
     };
-    milestones: {
+    put_milestones: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MilestoneRequest"][];
+                "application/json": components["schemas"]["MilestoneRequestItem"][];
             };
         };
         responses: {
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -3004,26 +3171,30 @@ export interface operations {
             };
         };
     };
-    submit: {
+    submit_studio_story: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Id */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Where the story stands */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SubmitDto"];
+                    "application/json": components["schemas"]["SubmitResponse"];
                 };
             };
         };
     };
-    tags: {
+    popular_tags: {
         parameters: {
             query?: never;
             header?: never;
@@ -3032,12 +3203,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Popular tags */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TagsDto"];
+                    "application/json": components["schemas"]["TagListDto"];
                 };
             };
         };
