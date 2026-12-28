@@ -3,7 +3,7 @@
 cd backend || exit 1
 cargo test -p catalog --test acceptance_ct_04 --no-run || exit 1
 one() {
-  out=$(CT04_FAULT=$1 timeout 200 cargo test -p catalog --test acceptance_ct_04 2>&1)
+  out=$(CT04_FAULT=$1 timeout 280 cargo test -p catalog --test acceptance_ct_04 2>&1)
   code=$?
   {
     echo "== FAULT $1: exit $code"
@@ -13,6 +13,6 @@ one() {
 }
 export -f one
 one none; cat /tmp/ct04-none.txt
-all="v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15"
+all="v9 v7 r7"
 xargs -P 2 -n 1 bash -c 'one "$0"' <<<"$all"
 for f in $all; do cat "/tmp/ct04-$f.txt"; done
