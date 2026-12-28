@@ -122,9 +122,7 @@ async fn roundtrip_all_states() {
         let old_state = state_of(&mut conn, target).await;
         let jobs = everything(&mut conn, true).await;
         let refusal = restore(&mut conn, &an(), target).await;
-        if old_state != "hidden" {
-            refused(refusal, 409, "story.invalid_transition", &name);
-        }
+        refused(refusal, 409, "story.invalid_transition", &name);
         assert_eq!(everything(&mut conn, true).await, jobs, "{name}: restore");
         for way in WAYS {
             let what = format!("{name}, {way:?}");
@@ -134,11 +132,12 @@ async fn roundtrip_all_states() {
                 let done = step(&mut conn, *next, target).await;
                 done.unwrap_or_else(|e| panic!("{what}, step {place}: {e:?}"));
                 // A second hide changes nothing at all, and neither does a second takedown.
-                if place > 0 && !(matches!(next, Step::TakeDown) && !legal) {
+                let becomes_legal = matches!(next, TakeDown) && !legal;
+                if place > 0 && !becomes_legal {
                     let now = everything(&mut conn, true).await;
                     assert_eq!(now, at_the_time, "{what}: step {place}");
                 }
-                legal |= matches!(next, Step::TakeDown);
+                legal |= becomes_legal;
                 assert_eq!(state_of(&mut conn, target).await, "hidden", "{what}");
                 let reason = if legal { LEGAL } else { REASON };
                 let kept = kept(&mut conn, target).await;
@@ -698,7 +697,10 @@ async fn absent_everywhere() {
     let mut ids = vec![shop.hidden.id.as_uuid(), shop.open.chapters[1].as_uuid()];
     ids.extend(shop.hidden.chapters.iter().map(|id| id.as_uuid()));
 
-    for (by, down) in [(&ha as &dyn Fn() -> Ctx, Step::Hide), (&an, Step::TakeDown)] {
+    for (by, down) in [
+        (ha as fn() -> Ctx, Step::Hide),
+        (an as fn() -> Ctx, Step::TakeDown),
+    ] {
         let what = format!("{down:?}");
         step(&mut conn, down, chapter).await.expect("the chapter");
         step(&mut conn, down, whole).await.expect("the story");

@@ -432,7 +432,8 @@ impl World {
         assert_eq!(scopes.len(), waiting.len(), "{what}: {waiting:?}");
         let after = self.seconds().await;
         assert_eq!(after, [], "{what}: the second refresh plans nothing");
-        assert_eq!(self.merged().await, 0, "{what}: a merged job is left");
+        let open = "select count(*) from platform.jobs where finished_at is null";
+        assert_eq!(self.number(open).await, 0, "{what}: a job is left");
         first
     }
 }
