@@ -165,7 +165,14 @@ async fn refused_changes_nothing() {
     let mut conn = world.conn().await;
     let chi = author(&mut conn, "chi", "Mộc Lan").await;
     let gone = story(&mut conn, chi, "Truyện đã xóa", "deleted", &["published"]).await;
-    let open = story(&mut conn, chi, "Truyện còn", "approved", &["published", "deleted"]).await;
+    let open = story(
+        &mut conn,
+        chi,
+        "Truyện còn",
+        "approved",
+        &["published", "deleted"],
+    )
+    .await;
     let unknown = StoryId::new();
     let before = everything(&mut conn, true).await;
     for (target, status, code) in [
@@ -183,13 +190,21 @@ async fn refused_changes_nothing() {
         ),
     ] {
         let what = format!("{target:?}");
-        refused(hide(&mut conn, &an(), target, REASON).await, status, code, &what);
+        refused(
+            hide(&mut conn, &an(), target, REASON).await,
+            status,
+            code,
+            &what,
+        );
         refused(restore(&mut conn, &an(), target).await, status, code, &what);
         let result = takedown(&mut conn, &an(), target, LEGAL).await;
         refused(result, status, code, &what);
     }
     // A takedown needs `content.takedown`.
-    for target in [ContentRef::Story(open.id), ContentRef::Chapter(open.chapters[0])] {
+    for target in [
+        ContentRef::Story(open.id),
+        ContentRef::Chapter(open.chapters[0]),
+    ] {
         let result = takedown(&mut conn, &ha(), target, LEGAL).await;
         refused(result, 403, "auth.forbidden", "ha takes down");
     }
@@ -207,7 +222,9 @@ async fn takedown_keeps_the_address() {
     let chi = author(&mut conn, "chi", "Mộc Lan").await;
     let made = story(&mut conn, chi, "Kiếm Tôn", "approved", &["published"]).await;
     let target = ContentRef::Story(made.id);
-    takedown(&mut conn, &an(), target, LEGAL).await.expect("down");
+    takedown(&mut conn, &an(), target, LEGAL)
+        .await
+        .expect("down");
     for state in ["hidden", "deleted"] {
         sqlx::query(
             "update catalog.stories set review_state = $2::text::catalog.review_state,
@@ -225,7 +242,7 @@ async fn takedown_keeps_the_address() {
             pen_name: "Mộc Lan".to_owned(),
             synopsis: String::new(),
         };
-        let text = BlockDocument::from_plain_text("Trời vừa sáng.");
+        let text = BlockDocument::from_plain_text("Trời vừa sáng.", || ParagraphId::new("p1"));
         let result = api::add_story(&mut tx, &an(), &world.registry, again, "Mở đầu", text).await;
         let e = result.expect_err("the address is taken");
         assert_eq!((e.status, e.code), (409, "catalog.slug_taken"), "{state}");
@@ -259,20 +276,31 @@ async fn takedown_blocks_the_cover() {
     hide(&mut conn, &ha(), first, REASON).await.expect("hide");
     assert_eq!(blocked(&mut conn).await, [0; 0], "hide leaves the cover");
     let chapter = ContentRef::Chapter(two.chapters[0]);
-    takedown(&mut conn, &an(), chapter, LEGAL).await.expect("chapter");
+    takedown(&mut conn, &an(), chapter, LEGAL)
+        .await
+        .expect("chapter");
     assert_eq!(blocked(&mut conn).await, [0; 0], "the text of a chapter");
     restore(&mut conn, &an(), chapter).await.expect("restore");
     world.work().await;
     world.site.runs();
 
-    takedown(&mut conn, &an(), first, LEGAL).await.expect("down");
+    takedown(&mut conn, &an(), first, LEGAL)
+        .await
+        .expect("down");
     assert_eq!(blocked(&mut conn).await, [7]);
     world.work().await;
     let runs = world.site.runs();
     for (lost, handle) in [(&two, "chi"), (&three, "dung")] {
-        let paths = [format!("/truyen/{}", lost.slug), format!("/tac-gia/{handle}")];
+        let paths = [
+            format!("/truyen/{}", lost.slug),
+            format!("/tac-gia/{handle}"),
+        ];
         let run = a_run(&[format!("story:{}", lost.id)], &paths);
-        assert!(runs.contains(&run), "{} loses its cover: {runs:?}", lost.slug);
+        assert!(
+            runs.contains(&run),
+            "{} loses its cover: {runs:?}",
+            lost.slug
+        );
     }
     let foreign = format!("story:{}", four.id);
     assert!(!runs.iter().any(|run| run.tags.contains(&foreign)));
@@ -282,12 +310,16 @@ async fn takedown_blocks_the_cover() {
     refused(result, 403, "auth.forbidden", "ha restores");
     assert_eq!(blocked(&mut conn).await, [7]);
     // As long as one story with this picture is taken down, it stays blocked.
-    takedown(&mut conn, &an(), second, LEGAL).await.expect("two");
+    takedown(&mut conn, &an(), second, LEGAL)
+        .await
+        .expect("two");
     restore(&mut conn, &an(), first).await.expect("restore one");
     assert_eq!(blocked(&mut conn).await, [7], "two is still taken down");
     world.work().await;
     world.site.runs();
-    restore(&mut conn, &an(), second).await.expect("restore two");
+    restore(&mut conn, &an(), second)
+        .await
+        .expect("restore two");
     assert_eq!(blocked(&mut conn).await, [0; 0]);
     assert_eq!(everything(&mut conn, false).await, before);
     world.work().await;
@@ -307,7 +339,10 @@ async fn one_transaction() {
     let shared = picture(&mut conn, chi, 7).await;
     cover(&mut conn, chi, made.id, shared).await;
     fill_search(&mut conn).await;
-    let (target, chapter) = (ContentRef::Story(made.id), ContentRef::Chapter(made.chapters[0]));
+    let (target, chapter) = (
+        ContentRef::Story(made.id),
+        ContentRef::Chapter(made.chapters[0]),
+    );
     let before = everything(&mut conn, true).await;
     for (step, target) in [
         (Step::Hide, target),
@@ -324,7 +359,9 @@ async fn one_transaction() {
         tx.rollback().await.expect("rollback");
         assert_eq!(everything(&mut conn, true).await, before, "{target:?}");
     }
-    takedown(&mut conn, &an(), target, LEGAL).await.expect("down");
+    takedown(&mut conn, &an(), target, LEGAL)
+        .await
+        .expect("down");
     world.work().await;
     let down = everything(&mut conn, true).await;
     let mut tx = conn.begin().await.expect("begin");
@@ -375,7 +412,9 @@ async fn counters_and_search_row() {
     hide(&mut conn, &ha(), target, REASON).await.expect("hide");
     counters_are_right(&mut conn, &made, "the story is hidden").await;
     let chapter = ContentRef::Chapter(made.chapters[1]);
-    takedown(&mut conn, &an(), chapter, LEGAL).await.expect("down");
+    takedown(&mut conn, &an(), chapter, LEGAL)
+        .await
+        .expect("down");
     counters_are_right(&mut conn, &made, "and a chapter is taken down").await;
     restore(&mut conn, &ha(), target).await.expect("restore");
     counters_are_right(&mut conn, &made, "the story is back without it").await;
@@ -425,7 +464,11 @@ async fn two_at_once() {
     let whole = ContentRef::Story(made.id);
     let [one, two] = [0, 1].map(|place| ContentRef::Chapter(made.chapters[place]));
     for round in 0..50 {
-        let pair = if round % 2 == 0 { [one, two] } else { [one, whole] };
+        let pair = if round % 2 == 0 {
+            [one, two]
+        } else {
+            [one, whole]
+        };
         for hides in [true, false] {
             let barrier = Arc::new(Barrier::new(2));
             let both = pair.map(|target| {
@@ -507,7 +550,11 @@ fn filled(route: &str, shop: &Shop) -> Vec<String> {
     ];
     let mut all = vec![route.to_owned()];
     if route.contains("{slug}") {
-        let slugs = [shop.hidden.slug.as_str(), "zzkhuat-cu", shop.open.slug.as_str()];
+        let slugs = [
+            shop.hidden.slug.as_str(),
+            "zzkhuat-cu",
+            shop.open.slug.as_str(),
+        ];
         all = slugs.map(|slug| route.replace("{slug}", slug)).to_vec();
     }
     if route.contains("{number}") {
@@ -567,7 +614,10 @@ async fn ask(shop: &Shop) -> Answers {
         let status = answer.status().as_u16();
         let bytes = answer.into_body().collect().await.unwrap().to_bytes();
         let text = String::from_utf8(bytes.to_vec()).expect("UTF-8");
-        assert!(status < 500 || text.contains("server.not_built"), "{path}: {text}");
+        assert!(
+            status < 500 || text.contains("server.not_built"),
+            "{path}: {text}"
+        );
         answers.insert(path, (status, text));
     }
     answers
@@ -598,7 +648,10 @@ async fn no_facade_knows(shop: &Shop, conn: &mut PgConnection) {
     let since = Timestamp::from_offset(DAY_ONE - time::Duration::days(1));
     let since = list(api::published_since(conn, since).await, "published_since");
     assert!(!since.iter().any(|(story, _)| *story == id));
-    let suggested = list(api::suggest_entries(conn, None, 50).await, "suggest_entries");
+    let suggested = list(
+        api::suggest_entries(conn, None, 50).await,
+        "suggest_entries",
+    );
     assert!(suggested.len() <= 1, "only the open story");
     let hot = list(api::hot_inputs(conn).await, "hot_inputs");
     assert!(hot.len() <= 1, "only the open story");
@@ -712,11 +765,18 @@ async fn absent_everywhere() {
             assert!(!is_hidden || *status >= 400, "{what}: {path} is {status}");
         }
         assert_ne!(genre_count(&answers), Some(2), "{what}: counts of a genre");
-        assert_eq!(genre_count(&before).is_some(), genre_count(&answers) == Some(1));
+        assert_eq!(
+            genre_count(&before).is_some(),
+            genre_count(&answers) == Some(1)
+        );
         no_facade_knows(&shop, &mut conn).await;
         let first = api::public_chapter(&mut conn, shop.open.id, 1).await;
         let first = first.unwrap().expect("chapter 1 stays");
-        assert_eq!(first.next, Some(3), "{what}: the chapter after the hidden one");
+        assert_eq!(
+            first.next,
+            Some(3),
+            "{what}: the chapter after the hidden one"
+        );
         let hidden = api::public_chapter(&mut conn, shop.open.id, 2).await;
         assert_eq!(hidden.unwrap(), None, "{what}");
         let refs = api::chapter_refs(&mut conn, &[shop.open.chapters[1]]).await;
@@ -725,7 +785,9 @@ async fn absent_everywhere() {
         assert!(!rows.contains("zzkhuat"), "{what}: {rows}");
 
         restore(&mut conn, &by(), whole).await.expect("the story");
-        restore(&mut conn, &by(), chapter).await.expect("the chapter");
+        restore(&mut conn, &by(), chapter)
+            .await
+            .expect("the chapter");
         assert_eq!(ask(&shop).await, before, "{what}: restored");
     }
 }

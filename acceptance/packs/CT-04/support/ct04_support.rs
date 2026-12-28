@@ -639,7 +639,11 @@ pub async fn search_rows_must_be(conn: &mut PgConnection) -> Vec<(Uuid, String, 
         .fetch_one(&mut *conn)
         .await
         .expect("a document");
-        rows.push((id, doc, format!("{} {}", normalize_vi(&title), last.unix_timestamp())));
+        rows.push((
+            id,
+            doc,
+            format!("{} {}", normalize_vi(&title), last.unix_timestamp()),
+        ));
     }
     rows
 }
