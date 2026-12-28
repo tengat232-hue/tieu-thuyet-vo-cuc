@@ -80,4 +80,5 @@ export const codesOutsideRegistry: readonly string[] = [
   "server.not_found",
   "internal.error",
   "network.unavailable",
+  "media.storage_full",
 ];
