@@ -95,6 +95,7 @@ pub mod events {
 pub const PARTS: &[ModuleDef] = &[
     crate::parts::counters::def(),
     crate::parts::genres::def(),
+    crate::parts::list::logic::def(),
     crate::parts::author::def(),
     crate::parts::studio_story::def(),
     crate::parts::review::def(),
@@ -109,6 +110,11 @@ pub const PARTS: &[ModuleDef] = &[
     crate::parts::import::def(),
     crate::parts::export::def(),
 ];
+
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub use crate::parts::genres::logic::{clear_caches, ensure_tags};
+}
 
 fn built_routes(router: axum::Router<platform::AppState>) -> axum::Router<platform::AppState> {
     crate::parts::story_page::routes(crate::parts::list::routes(router))

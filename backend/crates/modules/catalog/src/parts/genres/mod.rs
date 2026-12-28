@@ -1,22 +1,27 @@
 //! `genres` part: Genres and popular tags, declared only (CN-02); CT-01 builds them.
 
 use axum::Router;
-use axum::extract::Extension;
+use axum::extract::{Extension, State};
 use axum::response::Response;
 use axum::routing::get;
 use kernel::RequestId;
-use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
+use super::answer;
 use crate::api::dto::{GenreChildDto, GenreDto, GenreListDto, TagDto, TagListDto};
+
+pub mod logic;
 
 #[utoipa::path(
     get,
     path = "/api/v1/genres",
     responses((status = 200, description = "The genre tree", body = GenreListDto))
 )]
-pub async fn list_genres(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("catalog.genres"), &request_id)
+pub async fn list_genres(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+) -> Response {
+    answer(logic::tree(&state).await, &request_id)
 }
 
 #[utoipa::path(
@@ -24,8 +29,11 @@ pub async fn list_genres(Extension(request_id): Extension<RequestId>) -> Respons
     path = "/api/v1/tags/popular",
     responses((status = 200, description = "Popular tags", body = TagListDto))
 )]
-pub async fn popular_tags(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("catalog.genres"), &request_id)
+pub async fn popular_tags(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+) -> Response {
+    answer(logic::popular(&state).await, &request_id)
 }
 
 #[derive(utoipa::OpenApi)]
@@ -56,7 +64,7 @@ pub const fn def() -> ModuleDef {
         subscriptions: &[],
         schedules: &[],
         error_codes: &[],
-        background: &[],
+        background: logic::BACKGROUND,
     }
 }
 
@@ -70,7 +78,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
-        t.declared("GET", "/api/v1/genres").await;
-        t.declared("GET", "/api/v1/tags/popular").await;
+        t.documented("GET", "/api/v1/genres");
+        t.documented("GET", "/api/v1/tags/popular");
     }
 }

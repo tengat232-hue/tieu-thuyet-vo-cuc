@@ -2,11 +2,11 @@
 //! of M0 keep their M0 answers byte for byte until CT-01 (CN-02); the
 //! chapter list and the thread are declared only.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use axum::Json;
 use axum::Router;
-use axum::extract::{Extension, Path, State};
+use axum::extract::{Extension, Path, Query, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -14,11 +14,14 @@ use kernel::{AppError, Block, BlockDocument, BlockType, Mark, MarkSpan, RequestI
 use platform::AppState;
 use platform::http::error_response;
 
+use super::answer;
 use crate::api::dto::{
     AuthorDto, ChapterDto, ChapterItemDto, ChapterListDto, ChapterRowDto, CoverDto, MilestoneDto,
     NameDto, StoryDto, ThreadDto,
 };
-use crate::api::{public_chapter, public_story_by_slug, story_id_by_slug};
+use crate::api::public_chapter;
+
+pub mod logic;
 
 pub(crate) fn valid_slug(slug: &str) -> bool {
     (1..=80).contains(&slug.len())
@@ -42,37 +45,7 @@ pub async fn get_story(
     Extension(request_id): Extension<RequestId>,
     Path(slug): Path<String>,
 ) -> Response {
-    if !valid_slug(&slug) {
-        let mut fields = BTreeMap::new();
-        fields.insert("slug".to_owned(), "must match ^[a-z0-9-]{1,80}$");
-        return error_response(&AppError::invalid("catalog.bad_slug", fields), &request_id);
-    }
-    let mut conn = match state.db.acquire().await {
-        Ok(conn) => conn,
-        Err(e) => {
-            return error_response(&e, &request_id);
-        }
-    };
-    match public_story_by_slug(&mut conn, &slug).await {
-        Ok(Some(story)) => {
-            let mut response = Json(StoryDto::from(story)).into_response();
-            response.headers_mut().insert(
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, s-maxage=60, stale-while-revalidate=300"),
-            );
-            response
-        }
-        Ok(None) => {
-            let mut response =
-                error_response(&AppError::not_found("catalog.story_not_found"), &request_id);
-            response.headers_mut().insert(
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, s-maxage=30"),
-            );
-            response
-        }
-        Err(err) => error_response(&err, &request_id),
-    }
+    answer(logic::story(&state, &slug).await, &request_id)
 }
 
 #[utoipa::path(
@@ -87,8 +60,13 @@ pub async fn get_story(
         (status = 200, description = "The chapters of the story", body = ChapterListDto)
     )
 )]
-pub async fn list_chapters(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("catalog.story_page"), &request_id)
+pub async fn list_chapters(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+    Path(slug): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    answer(logic::chapters(&state, &slug, &query).await, &request_id)
 }
 
 #[utoipa::path(
@@ -99,8 +77,12 @@ pub async fn list_chapters(Extension(request_id): Extension<RequestId>) -> Respo
         (status = 200, description = "Chapter count and milestones", body = ThreadDto)
     )
 )]
-pub async fn get_thread(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("catalog.story_page"), &request_id)
+pub async fn get_thread(
+    State(state): State<AppState>,
+    Extension(request_id): Extension<RequestId>,
+    Path(slug): Path<String>,
+) -> Response {
+    answer(logic::thread(&state, &slug).await, &request_id)
 }
 
 fn parse_number(raw: &str) -> Option<u32> {
@@ -157,10 +139,9 @@ pub async fn get_chapter(
             return error_response(&e, &request_id);
         }
     };
-    let story_id = match story_id_by_slug(&mut conn, &slug).await {
-        Ok(Some(id)) => id,
-        Ok(None) => return not_found("catalog.story_not_found", &request_id),
-        Err(err) => return error_response(&err, &request_id),
+    let story_id = match logic::find(&mut conn, &slug).await {
+        Ok((id, _)) => id,
+        Err(err) => return answer(Err(err), &request_id),
     };
     match public_chapter(&mut conn, story_id, number).await {
         Ok(Some(chapter)) => {
@@ -223,8 +204,8 @@ mod tests {
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
         t.documented("GET", "/api/v1/stories/{slug}");
-        t.declared("GET", "/api/v1/stories/{slug}/chapters").await;
-        t.declared("GET", "/api/v1/stories/{slug}/thread").await;
+        t.documented("GET", "/api/v1/stories/{slug}/chapters");
+        t.documented("GET", "/api/v1/stories/{slug}/thread");
         t.documented("GET", "/api/v1/stories/{slug}/chapters/{number}");
     }
 }

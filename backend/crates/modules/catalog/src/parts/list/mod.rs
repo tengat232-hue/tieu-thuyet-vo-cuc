@@ -2,21 +2,19 @@
 //! filters of Release 1 (CN-02); until CT-01 the answer is the M0 one,
 //! the 20 stories updated last, whatever the parameters say.
 
-use axum::Json;
+use std::collections::HashMap;
+
 use axum::Router;
-use axum::extract::State;
-use axum::http::header;
-use axum::response::{IntoResponse, Response};
+use axum::extract::{Query, State};
+use axum::response::Response;
 use axum::routing::get;
 use kernel::RequestId;
 use platform::AppState;
-use platform::http::error_response;
 
+use super::answer;
 use crate::api::dto::{AuthorDto, CoverDto, ListedStoryDto, StoryListDto};
-use crate::api::newest_stories;
 
-/// How many stories `GET /stories` gives. The reader cannot ask for another number.
-const NEWEST: u32 = 20;
+pub mod logic;
 
 #[utoipa::path(
     get,
@@ -37,26 +35,9 @@ const NEWEST: u32 = 20;
 pub async fn list_stories(
     State(state): State<AppState>,
     axum::Extension(request_id): axum::Extension<RequestId>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    let listed = async {
-        let mut conn = state.db.acquire().await?;
-        newest_stories(&mut conn, NEWEST).await
-    };
-    match listed.await {
-        Ok(stories) => {
-            let items = stories.into_iter().map(ListedStoryDto::from).collect();
-            let cache = "public, s-maxage=60, stale-while-revalidate=300";
-            (
-                [(header::CACHE_CONTROL, cache)],
-                Json(StoryListDto {
-                    items,
-                    next_cursor: None,
-                }),
-            )
-                .into_response()
-        }
-        Err(err) => error_response(&err, &request_id),
-    }
+    answer(logic::page(&state, &query).await, &request_id)
 }
 
 #[derive(utoipa::OpenApi)]
