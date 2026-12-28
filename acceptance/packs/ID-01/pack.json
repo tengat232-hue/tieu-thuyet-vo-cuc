@@ -97,5 +97,15 @@
     "server/Cargo.toml, dev-dependencies: argon2 and sha2 from the workspace, async-trait 0.1, identity with the feature testing",
     "in identity::api: session_layer, bootstrap_owner, reset_2fa and the module testing, as the spec's section 'Pinned by the acceptance pack' lists them"
   ],
-  "allowed_protected_paths": []
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/identity/src/api/mod.rs": [
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));"
+    ],
+    "backend/crates/modules/identity/src/parts/login/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!("
+    ]
+  }
 }
