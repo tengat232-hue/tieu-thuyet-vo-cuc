@@ -270,6 +270,7 @@ async fn takedown_blocks_the_cover() {
     cover(&mut conn, chi, two.id, shared).await;
     cover(&mut conn, dung, three.id, copy).await;
     cover(&mut conn, dung, four.id, other).await;
+    fill_search(&mut conn).await;
     let before = everything(&mut conn, false).await;
     let (first, second) = (ContentRef::Story(one.id), ContentRef::Story(two.id));
 

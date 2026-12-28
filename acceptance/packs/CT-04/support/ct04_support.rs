@@ -551,6 +551,7 @@ pub async fn story(
         let (chapter_id, revision) = (ChapterId::new(), Uuid::now_v7());
         let public = matches!(*chapter, "published" | "hidden");
         let day = DAY_ONE + time::Duration::days(i64::from(place));
+        let text = format!("Lời của {title}.");
         sqlx::query(
             "insert into catalog.chapters (id, story_id, number, title, state, published_at,
                  scheduled_at, current_revision_id, word_count)
@@ -578,7 +579,7 @@ pub async fn story(
         .bind(chapter_id.as_uuid())
         .bind(serde_json::json!({
             "version": 1,
-            "blocks": [{"id": "p1", "type": "paragraph", "text": format!("Lời của {title}.")}],
+            "blocks": [{"id": "p1", "type": "paragraph", "text": text, "marks": []}],
         }))
         .bind(place)
         .bind(author.as_uuid())
