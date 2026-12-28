@@ -27,7 +27,7 @@ use rand::RngCore;
 use rand::rngs::OsRng;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use sqlx::PgConnection;
+use sqlx::{Acquire, PgConnection};
 use time::OffsetDateTime;
 use tokio::sync::Semaphore;
 use unicode_normalization::UnicodeNormalization;
@@ -35,24 +35,22 @@ use uuid::Uuid;
 
 use crate::api::dto::{LoginRequest, LoginResponse};
 use crate::api::{SessionToken, capabilities, normalize_email};
+use crate::parts::mfa::events::report;
 
 const DAY: Duration = Duration::from_secs(86_400);
 
-fn error(code: &'static str, status: u16) -> AppError {
+pub(crate) fn error(code: &'static str, status: u16) -> AppError {
     AppError {
-        code,
         status,
-        fields: None,
-        source: None,
-        details: None,
+        ..AppError::forbidden(code)
     }
 }
 
-fn down<E>(_: E) -> AppError {
+pub(crate) fn down<E>(_: E) -> AppError {
     error("server.not_ready", 503)
 }
 
-fn inside(e: sqlx::Error) -> AppError {
+pub(crate) fn inside(e: sqlx::Error) -> AppError {
     AppError::internal(e.into())
 }
 
@@ -104,7 +102,7 @@ async fn work<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> Re
     .map_err(down)
 }
 
-async fn verify(password: String, stored: Option<String>) -> Result<bool, AppError> {
+pub(crate) async fn verify(password: String, stored: Option<String>) -> Result<bool, AppError> {
     work(move || match stored {
         Some(stored) => PasswordHash::new(&stored).is_ok_and(|hash| {
             argon2id()
@@ -168,7 +166,7 @@ fn delay(failures: u32) -> Duration {
     }
 }
 
-struct Try {
+pub(crate) struct Try {
     account: String,
     prefix: String,
     at: OffsetDateTime,
@@ -178,7 +176,7 @@ struct Try {
 impl Try {
     /// The seconds to wait, or the number of failures of the last hour. With `take` the try
     /// counts as a failure until it turns out to be something else.
-    fn admit(
+    pub(crate) fn admit(
         account: &str,
         prefix: &str,
         known: bool,
@@ -217,7 +215,7 @@ impl Try {
         Ok((failures, this))
     }
 
-    fn no_failure(self, success: bool) {
+    pub(crate) fn no_failure(self, success: bool) {
         let mut accounts = ACCOUNTS.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = accounts.entry(self.account).or_default();
         if let Some(place) = entry.recent.iter().rposition(|t| *t == self.at) {
@@ -232,7 +230,7 @@ impl Try {
 
 // Cookies, tickets, tokens
 
-fn network(ip: IpAddr, v4: usize, v6: usize) -> String {
+pub(crate) fn network(ip: IpAddr, v4: usize, v6: usize) -> String {
     match ip.to_canonical() {
         IpAddr::V4(ip) => {
             let mut o = ip.octets();
@@ -261,7 +259,7 @@ fn encode(bytes: &[u8]) -> String {
     text
 }
 
-fn decode(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
     if text.len() != 43 {
         return None;
     }
@@ -278,7 +276,7 @@ fn decode(text: &str) -> Option<Vec<u8>> {
     (encode(&bytes) == text).then_some(bytes)
 }
 
-fn random() -> [u8; 32] {
+pub(crate) fn random() -> [u8; 32] {
     let mut bytes = [0; 32];
     OsRng.fill_bytes(&mut bytes);
     bytes
@@ -323,7 +321,7 @@ fn device(state: &AppState, id: Uuid, user: Uuid, version: i32) -> Result<String
     Ok(format!("{text}.{}", sign(state, "vocuc/device/1", &text)?))
 }
 
-fn is_known(state: &AppState, text: &str, user: Uuid, version: i32) -> bool {
+pub(crate) fn is_known(state: &AppState, text: &str, user: Uuid, version: i32) -> bool {
     let id: Option<Uuid> = text.split('.').next().and_then(|id| id.parse().ok());
     id.is_some_and(|id| device(state, id, user, version).is_ok_and(|right| same(&right, text)))
 }
@@ -338,7 +336,7 @@ pub async fn device_cookie(state: &AppState, user: UserId) -> Result<String, App
     device(state, Uuid::now_v7(), user.as_uuid(), version)
 }
 
-fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+pub(crate) fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -387,7 +385,7 @@ struct Person {
     capabilities: Vec<String>,
 }
 
-fn session_key(hash: &[u8]) -> String {
+pub(crate) fn session_key(hash: &[u8]) -> String {
     format!("vc:identity:session:{}", encode(hash))
 }
 
@@ -458,7 +456,7 @@ async fn load_person(state: &AppState, user: UserId) -> Result<Person, AppError>
     })
 }
 
-fn may_enter(status: &str, until: Option<OffsetDateTime>, now: OffsetDateTime) -> bool {
+pub(crate) fn may_enter(status: &str, until: Option<OffsetDateTime>, now: OffsetDateTime) -> bool {
     match status {
         "active" | "unverified" => true,
         "suspended" => until.is_some_and(|until| until <= now),
@@ -755,8 +753,8 @@ async fn enter(
         let details = serde_json::json!({ "reason": null, "until": until });
         return Err(error("auth.suspended", 403).with_details(details));
     }
-    let user = UserId::from_uuid(found.id);
     if found.codes {
+        let user = UserId::from_uuid(found.id);
         let end = now.unix_timestamp() + 300;
         let mut answer = Json(LoginResponse {
             mfa_required: true,
@@ -767,6 +765,34 @@ async fn enter(
         answer.headers_mut().insert(header::CACHE_CONTROL, private);
         return Ok(answer);
     }
+    let mut conn = state.db.acquire().await.map_err(down)?;
+    let mut tx = conn.begin().await.map_err(down)?;
+    let opened = open_session(&mut tx, ip, headers, found.id, None, now).await?;
+    tx.commit().await.map_err(down)?;
+    let mut answer = Json(LoginResponse {
+        mfa_required: false,
+        mfa_ticket: None,
+    })
+    .into_response();
+    greet(state, &mut answer, &opened, found.id, found.password_version)?;
+    Ok(answer)
+}
+
+/// A session whose row is written; the browser does not know it yet.
+pub(crate) struct Opened {
+    secret: [u8; 32],
+    old: Option<Vec<u8>>,
+}
+
+/// The new session of a login, instead of the one this browser had.
+pub(crate) async fn open_session(
+    tx: &mut PgConnection,
+    ip: IpAddr,
+    headers: &HeaderMap,
+    user: Uuid,
+    mfa_at: Option<OffsetDateTime>,
+    now: OffsetDateTime,
+) -> Result<Opened, AppError> {
     let secret = random();
     let old = cookie(headers, "__Host-vc_session")
         .and_then(|text| decode(&text))
@@ -778,13 +804,12 @@ async fn enter(
         .chars()
         .take(200)
         .collect();
-    let mut tx = state.db.pool().begin().await.map_err(down)?;
     sqlx::query(
         "update identity.users set deleted_at = null,
              status = case when email_verified_at is null then 'unverified' else 'active' end
          where id = $1 and status = 'deleted'",
     )
-    .bind(found.id)
+    .bind(user)
     .execute(&mut *tx)
     .await
     .map_err(down)?;
@@ -795,41 +820,43 @@ async fn enter(
         .map_err(down)?;
     sqlx::query(
         "insert into identity.sessions (id, user_id, token_hash, created_at, last_seen_at,
-             idle_expires_at, absolute_expires_at, ip_prefix, user_agent)
-         values ($1, $2, $3, $4, $4, $5, $6, $7, $8)",
+             idle_expires_at, absolute_expires_at, ip_prefix, user_agent, mfa_at)
+         values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9)",
     )
     .bind(Uuid::now_v7())
-    .bind(found.id)
+    .bind(user)
     .bind(Sha256::digest(secret).to_vec())
     .bind(now)
     .bind(now + 30 * DAY)
     .bind(now + 90 * DAY)
     .bind(network(ip, 24, 48))
     .bind(agent)
+    .bind(mfa_at)
     .execute(&mut *tx)
     .await
     .map_err(down)?;
-    tx.commit().await.map_err(down)?;
-    if let Some(old) = old {
-        cache().invalidate(&session_key(&old));
+    Ok(Opened { secret, old })
+}
+
+/// After the commit: the caches forget the old state, the browser gets its cookies.
+pub(crate) fn greet(
+    state: &AppState,
+    answer: &mut Response,
+    opened: &Opened,
+    user: Uuid,
+    password_version: i32,
+) -> Result<(), AppError> {
+    if let Some(old) = &opened.old {
+        cache().invalidate(&session_key(old));
     }
-    forget_user(user);
-    let mut answer = Json(LoginResponse {
-        mfa_required: false,
-        mfa_ticket: None,
-    })
-    .into_response();
+    forget_user(UserId::from_uuid(user));
     let own = "; HttpOnly; Max-Age=7776000";
-    set(&mut answer, "__Host-vc_session", &encode(&secret), own);
-    set(&mut answer, "vc_li", "1", "; Max-Age=7776000");
-    let device = device(state, Uuid::now_v7(), found.id, found.password_version)?;
-    set(
-        &mut answer,
-        "__Host-vc_dev2",
-        &device,
-        "; HttpOnly; Max-Age=31536000",
-    );
-    Ok(answer)
+    set(answer, "__Host-vc_session", &encode(&opened.secret), own);
+    set(answer, "vc_li", "1", "; Max-Age=7776000");
+    let device = device(state, Uuid::now_v7(), user, password_version)?;
+    let year = "; HttpOnly; Max-Age=31536000";
+    set(answer, "__Host-vc_dev2", &device, year);
+    Ok(())
 }
 
 // Commands
@@ -894,7 +921,7 @@ pub async fn reset_2fa(state: &AppState, email: &str) -> Result<(), AppError> {
     let mut tx = state.db.pool().begin().await.map_err(inside)?;
     let user: Uuid = sqlx::query_scalar(
         "update identity.users set totp_enabled_at = null, totp_secret_enc = null,
-             mfa_key_id = null, mfa_failures = 0, mfa_locked_at = null
+             mfa_key_id = null, mfa_failures = 0, mfa_locked_at = null, mfa_last_step = null
          where email = $1::citext returning id",
     )
     .bind(normalize_email(email))
@@ -903,7 +930,7 @@ pub async fn reset_2fa(state: &AppState, email: &str) -> Result<(), AppError> {
     .map_err(inside)?;
     for sql in [
         "delete from identity.sessions where user_id = $1",
-        "insert into identity.security_events (user_id, kind) values ($1, 'mfa_reset')",
+        "delete from identity.recovery_codes where user_id = $1",
     ] {
         sqlx::query(sql)
             .bind(user)
@@ -911,6 +938,10 @@ pub async fn reset_2fa(state: &AppState, email: &str) -> Result<(), AppError> {
             .await
             .map_err(inside)?;
     }
-    record(&mut tx, by_command("admin.reset_2fa", user)).await?;
+    let entry = by_command("admin.reset_2fa", user);
+    let user = UserId::from_uuid(user);
+    let request = entry.ctx.request_id.clone();
+    report(&mut tx, user, "mfa_reset", entry.ctx.now, &request).await?;
+    record(&mut tx, entry).await?;
     tx.commit().await.map_err(inside)
 }

@@ -238,24 +238,24 @@ pub enum SanctionKind {
     Ban,
 }
 
-/// Declared here, built by ID-03.
+/// Suspends or bans. The caller commits, and calls [`forget_user`] after it.
 pub async fn apply_sanction(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _user: UserId,
-    _kind: SanctionKind,
-    _until: Option<Timestamp>,
+    conn: &mut PgConnection,
+    ctx: &Ctx,
+    user: UserId,
+    kind: SanctionKind,
+    until: Option<Timestamp>,
 ) -> Result<(), AppError> {
-    std::future::ready(Err(platform::not_built("identity.sanctions"))).await
+    crate::parts::sanctions::apply(conn, ctx, user, kind, until).await
 }
 
-/// Declared here, built by ID-03.
+/// Ends a suspension or a ban. The caller commits, and calls [`forget_user`] after it.
 pub async fn lift_sanction(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _user: UserId,
+    conn: &mut PgConnection,
+    ctx: &Ctx,
+    user: UserId,
 ) -> Result<(), AppError> {
-    std::future::ready(Err(platform::not_built("identity.sanctions"))).await
+    crate::parts::sanctions::lift(conn, ctx, user).await
 }
 
 /// The opaque session token of the cookie. Only its hash is stored.
@@ -270,7 +270,7 @@ pub async fn actor_from_session(
     crate::id01::session_actor(state, token, false).await
 }
 
-pub use crate::id01::{bootstrap_owner, reset_2fa, session_layer};
+pub use crate::id01::{bootstrap_owner, forget_user, reset_2fa, session_layer};
 
 /// Handles nobody may take.
 pub const RESERVED_HANDLES: &[&str] = &[
@@ -363,11 +363,7 @@ pub const fn module() -> ModuleDef {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SanctionKind, SystemRole, apply_sanction, lift_sanction, normalize_email, valid_handle,
-    };
-    use kernel::{Actor, Ctx, RequestId, Timestamp, UserId};
-    use platform::testing::TestDb;
+    use super::{SystemRole, normalize_email, valid_handle};
     use std::str::FromStr;
 
     #[test]
@@ -389,25 +385,5 @@ mod tests {
             assert_eq!(SystemRole::from_str(role.as_str()).unwrap(), role);
         }
         assert!(SystemRole::from_str("superuser").is_err());
-    }
-    /// Declared here, built by ID-01/ID-03: sanctions and session lookup
-    /// answer `server.not_built`, never a silent success. A later module
-    /// replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_facades_answer_not_built() {
-        let t = TestDb::new().await;
-        let mut conn = t.db.pool().acquire().await.unwrap();
-        let ctx = Ctx {
-            actor: Actor::Guest { device: None },
-            request_id: RequestId("cn01-test".to_owned()),
-            now: Timestamp::now(),
-        };
-        let user = UserId::new();
-        let err = apply_sanction(&mut conn, &ctx, user, SanctionKind::Ban, None)
-            .await
-            .unwrap_err();
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
-        let err = lift_sanction(&mut conn, &ctx, user).await.unwrap_err();
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
     }
 }

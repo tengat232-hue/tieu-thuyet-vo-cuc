@@ -82,13 +82,7 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[
-            "auth.bad_credentials",
-            "auth.suspended",
-            "auth.banned",
-            "auth.captcha_required",
-            "auth.busy",
-        ],
+        error_codes: &["auth.captcha_required", "auth.busy"],
         background: &[],
     }
 }

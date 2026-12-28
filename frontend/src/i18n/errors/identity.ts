@@ -26,4 +26,9 @@ export const identityErrors: Record<string, string> = {
   "auth.role_not_found": "Không tìm thấy vai trò này.",
   "auth.owner_protected": "Không thể thay đổi tài khoản chủ sở hữu.",
   "auth.sanction_invalid": "Hình thức xử lý không hợp lệ.",
+  "auth.mfa_already_on": "Xác thực hai lớp đã được bật.",
+  "auth.mfa_not_set_up": "Xác thực hai lớp chưa được thiết lập.",
+  "auth.search_invalid": "Hãy nhập ít nhất 3 ký tự.",
+  "auth.roles_invalid": "Danh sách vai trò không hợp lệ.",
+  "auth.reason_invalid": "Lý do cần từ 3 đến 300 ký tự.",
 };

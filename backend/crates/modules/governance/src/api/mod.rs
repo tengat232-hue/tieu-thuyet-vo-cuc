@@ -402,6 +402,17 @@ fn cache_put(key: &'static str, value: Value) {
         .insert(key, (Instant::now(), value));
 }
 
+/// The next reader asks the database. Whoever writes in a transaction calls this after the
+/// commit as well: a reader in between may have stored the old value again.
+pub(crate) fn cache_forget(key: &'static str) {
+    let mut guard = CACHE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(map) = guard.as_mut() {
+        map.remove(key);
+    }
+}
+
 /// `catalog.blocked_tags`: at most 500 distinct texts of 2-30 characters.
 fn blocked_tags_accept(value: &Value) -> bool {
     let Some(tags) = value.as_array() else {
@@ -471,7 +482,7 @@ pub async fn set_setting(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    cache_put(key.as_str(), value.clone());
+    cache_forget(key.as_str());
     Ok(())
 }
 
@@ -510,7 +521,7 @@ pub async fn set_flag(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    cache_put(flag.as_str(), json!(on));
+    cache_forget(flag.as_str());
     Ok(())
 }
 

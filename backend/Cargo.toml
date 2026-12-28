@@ -28,6 +28,7 @@ unicode-normalization = "0.1"
 proptest = "1"
 
 # Release 1 (PL-01). A crate takes them with `<name>.workspace = true`.
+aes-gcm = "0.10"
 argon2 = "0.5"
 hmac = "0.12"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }

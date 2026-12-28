@@ -1,22 +1,199 @@
-//! `admin_config` part: settings and flags routes, declared only (ID-03).
+//! `admin_config` part: settings and flags (ID-03).
 
-use axum::Router;
-use axum::extract::Extension;
-use axum::response::Response;
+use std::collections::{BTreeMap, HashMap};
+use std::str::FromStr;
+
+use axum::extract::{Extension, Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, put};
-use kernel::RequestId;
-use platform::http::error_response;
+use axum::{Json, Router};
+use kernel::text::clean_line;
+use kernel::{AppError, Capability, Ctx, Timestamp};
+use platform::access::{Cap, FreshMfa};
+use platform::http::{ClientIp, error_response};
 use platform::{AppState, ModuleDef};
+use serde_json::{Value, json};
+use sqlx::{Acquire, PgConnection};
+use time::OffsetDateTime;
 
 use crate::api::dto::{FlagDto, PutFlagRequest, PutSettingRequest, SettingDto};
+use crate::api::{
+    AuditEntry, Flag, SettingKey, cache_forget, db_err, record, set_flag, set_setting,
+};
+use crate::parts::prefix;
+
+fn reason(text: &str) -> Result<String, AppError> {
+    clean_line(text, 3..=300).map_err(|_| {
+        let fields = BTreeMap::from([("reason".to_owned(), "3 to 300 characters")]);
+        AppError::invalid("governance.bad_reason", fields)
+    })
+}
+
+/// What changed, by whom, and why.
+struct Change {
+    action: &'static str,
+    target: &'static str,
+    key: &'static str,
+    before: Value,
+    after: Value,
+    reason: String,
+}
+
+async fn audit(
+    conn: &mut PgConnection,
+    ctx: Ctx,
+    ip: ClientIp,
+    change: Change,
+) -> Result<(), AppError> {
+    let entry = AuditEntry {
+        ctx,
+        action: change.action,
+        target_type: change.target,
+        target_id: change.key.to_owned(),
+        before: Some(change.before),
+        after: Some(change.after),
+        reason: Some(change.reason),
+        ip_prefix: Some(prefix(ip.0)),
+    };
+    record(conn, entry).await
+}
+
+async fn settings(state: &AppState) -> Result<Vec<SettingDto>, AppError> {
+    let mut conn = state.db.acquire().await?;
+    let rows: Vec<(String, Value, OffsetDateTime)> =
+        sqlx::query_as("select key, value, updated_at from governance.settings")
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(db_err)?;
+    let mut rows: HashMap<String, (Value, OffsetDateTime)> = rows
+        .into_iter()
+        .map(|(key, value, at)| (key, (value, at)))
+        .collect();
+    let list = SettingKey::ALL.iter().map(|key| {
+        let default = key.default_value();
+        let stored = rows.remove(key.as_str());
+        let (value, at) = stored.unwrap_or((default.clone(), OffsetDateTime::UNIX_EPOCH));
+        let value = if key.accepts(&value) {
+            value
+        } else {
+            tracing::warn!(setting = key.as_str(), "stored setting does not fit");
+            default.clone()
+        };
+        let (min, max) = key.limits();
+        SettingDto {
+            key: key.as_str().to_owned(),
+            value,
+            default,
+            min,
+            max,
+            updated_at: Timestamp::from_offset(at),
+        }
+    });
+    Ok(list.collect())
+}
+
+async fn change_setting(
+    state: &AppState,
+    ctx: Ctx,
+    ip: ClientIp,
+    key: &str,
+    body: &PutSettingRequest,
+) -> Result<(), AppError> {
+    let key = SettingKey::from_str(key)?;
+    let mut conn = state.db.acquire().await?;
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    let old: Option<Value> =
+        sqlx::query_scalar("select value from governance.settings where key = $1 for update")
+            .bind(key.as_str())
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db_err)?;
+    set_setting(&mut tx, key, &body.value, ctx.actor.user_id()).await?;
+    let change = Change {
+        action: "settings.change",
+        target: "setting",
+        key: key.as_str(),
+        before: json!({ "value": old.unwrap_or_else(|| key.default_value()) }),
+        after: json!({ "value": body.value }),
+        reason: reason(&body.reason)?,
+    };
+    audit(&mut tx, ctx, ip, change).await?;
+    tx.commit().await.map_err(db_err)?;
+    cache_forget(key.as_str());
+    Ok(())
+}
+
+async fn flags(state: &AppState) -> Result<Vec<FlagDto>, AppError> {
+    let mut conn = state.db.acquire().await?;
+    let rows: Vec<(String, bool, String, OffsetDateTime)> = sqlx::query_as(
+        "select key, enabled, description, updated_at from governance.feature_flags",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let list = Flag::ALL.iter().map(|flag| {
+        let row = rows.iter().find(|row| row.0 == flag.as_str());
+        let (enabled, description, at) = row.map_or(
+            (flag.default_enabled(), "", OffsetDateTime::UNIX_EPOCH),
+            |row| (row.1, row.2.as_str(), row.3),
+        );
+        FlagDto {
+            key: flag.as_str().to_owned(),
+            enabled,
+            description: description.to_owned(),
+            updated_at: Timestamp::from_offset(at),
+        }
+    });
+    Ok(list.collect())
+}
+
+async fn change_flag(
+    state: &AppState,
+    ctx: Ctx,
+    ip: ClientIp,
+    key: &str,
+    body: &PutFlagRequest,
+) -> Result<(), AppError> {
+    let flag = Flag::from_str(key)?;
+    let reason = reason(&body.reason)?;
+    let mut conn = state.db.acquire().await?;
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    let old: Option<bool> = sqlx::query_scalar(
+        "select enabled from governance.feature_flags where key = $1 for update",
+    )
+    .bind(flag.as_str())
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_err)?;
+    set_flag(&mut tx, flag, body.enabled, ctx.actor.user_id()).await?;
+    let change = Change {
+        action: "flags.change",
+        target: "flag",
+        key: flag.as_str(),
+        before: json!({ "enabled": old.unwrap_or_else(|| flag.default_enabled()) }),
+        after: json!({ "enabled": body.enabled }),
+        reason,
+    };
+    audit(&mut tx, ctx, ip, change).await?;
+    tx.commit().await.map_err(db_err)?;
+    cache_forget(flag.as_str());
+    Ok(())
+}
 
 #[utoipa::path(
     get,
     path = "/api/v1/admin/settings",
     responses((status = 200, description = "Every setting", body = Vec<SettingDto>))
 )]
-pub async fn list_settings(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("governance.admin_config"), &request_id)
+pub async fn list_settings(
+    State(state): State<AppState>,
+    Cap(actor): Cap<{ Capability::SettingsManage as u8 }>,
+) -> Response {
+    match settings(&state).await {
+        Ok(list) => Json(list).into_response(),
+        Err(error) => error_response(&error, &actor.ctx.request_id),
+    }
 }
 
 #[utoipa::path(
@@ -26,8 +203,19 @@ pub async fn list_settings(Extension(request_id): Extension<RequestId>) -> Respo
     request_body = PutSettingRequest,
     responses((status = 204, description = "Setting changed"))
 )]
-pub async fn put_setting(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("governance.admin_config"), &request_id)
+pub async fn put_setting(
+    State(state): State<AppState>,
+    Cap(actor): Cap<{ Capability::SettingsManage as u8 }>,
+    _: FreshMfa,
+    Extension(ip): Extension<ClientIp>,
+    Path(key): Path<String>,
+    Json(body): Json<PutSettingRequest>,
+) -> Response {
+    let request_id = actor.ctx.request_id.clone();
+    match change_setting(&state, actor.ctx, ip, &key, &body).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => error_response(&error, &request_id),
+    }
 }
 
 #[utoipa::path(
@@ -35,8 +223,14 @@ pub async fn put_setting(Extension(request_id): Extension<RequestId>) -> Respons
     path = "/api/v1/admin/flags",
     responses((status = 200, description = "Every flag", body = Vec<FlagDto>))
 )]
-pub async fn list_flags(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("governance.admin_config"), &request_id)
+pub async fn list_flags(
+    State(state): State<AppState>,
+    Cap(actor): Cap<{ Capability::FlagsManage as u8 }>,
+) -> Response {
+    match flags(&state).await {
+        Ok(list) => Json(list).into_response(),
+        Err(error) => error_response(&error, &actor.ctx.request_id),
+    }
 }
 
 #[utoipa::path(
@@ -46,8 +240,19 @@ pub async fn list_flags(Extension(request_id): Extension<RequestId>) -> Response
     request_body = PutFlagRequest,
     responses((status = 204, description = "Flag changed"))
 )]
-pub async fn put_flag(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("governance.admin_config"), &request_id)
+pub async fn put_flag(
+    State(state): State<AppState>,
+    Cap(actor): Cap<{ Capability::FlagsManage as u8 }>,
+    _: FreshMfa,
+    Extension(ip): Extension<ClientIp>,
+    Path(key): Path<String>,
+    Json(body): Json<PutFlagRequest>,
+) -> Response {
+    let request_id = actor.ctx.request_id.clone();
+    match change_flag(&state, actor.ctx, ip, &key, &body).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => error_response(&error, &request_id),
+    }
 }
 
 #[derive(utoipa::OpenApi)]
@@ -79,111 +284,31 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &["governance.bad_reason"],
         background: &[],
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use axum::body::Body;
-    use axum::extract::Request;
-    use axum::http::StatusCode;
-    use platform::testing::TestDb;
-    use platform::{Config, Ports, Registry};
-    use std::collections::{BTreeMap, BTreeSet, HashMap};
-    use std::sync::Arc;
-    use tower::ServiceExt;
-
-    async fn status(app: &Router, method: &str, path: &str) -> StatusCode {
-        let uri = path
-            .replace("{id}", "00000000-0000-4000-8000-000000000001")
-            .replace("{key}", "comments");
-        let request = Request::builder()
-            .method(method)
-            .uri(uri)
-            .body(Body::empty())
-            .unwrap();
-        app.clone().oneshot(request).await.unwrap().status()
-    }
-
-    /// CN-01 declared routes of this part answer 501 until built; a later
-    /// module replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_routes_answer_not_built() {
-        let t = TestDb::new().await;
-        let settings = HashMap::from([
-            (
-                "VOCUC_DATABASE_URL".to_owned(),
-                "postgres://app@127.0.0.1:1/vocuc".to_owned(),
-            ),
-            (
-                "VOCUC_PUBLIC_ORIGIN".to_owned(),
-                "https://example.com".to_owned(),
-            ),
-            ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
-            ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
-        ]);
-        let state = AppState {
-            db: t.db.clone(),
-            ports: Arc::new(Ports::default()),
-            config: Arc::new(Config::from_map(&settings).expect("valid test config")),
-            clock: Arc::new(kernel::SystemClock),
-            registry: Arc::new(Registry::build(&[def()]).expect("the part fits")),
-        };
-        let app = routes(Router::new())
-            .layer(axum::Extension(RequestId("cn01-test".to_owned())))
-            .with_state(state);
-        assert_eq!(
-            status(&app, "GET", "/admin/settings").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "GET /api/v1/admin/settings"
-        );
-        assert_eq!(
-            status(&app, "PUT", "/admin/settings/{key}").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "PUT /api/v1/admin/settings/{{key}}"
-        );
-        assert_eq!(
-            status(&app, "GET", "/admin/flags").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "GET /api/v1/admin/flags"
-        );
-        assert_eq!(
-            status(&app, "PUT", "/admin/flags/{key}").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "PUT /api/v1/admin/flags/{{key}}"
-        );
-        let document = serde_json::to_value(openapi()).unwrap();
-        let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (path, item) in document["paths"].as_object().into_iter().flatten() {
-            for method in ["get", "put", "post", "delete", "patch"] {
-                if item[method].is_object() {
-                    declared
-                        .entry(path.clone())
-                        .or_default()
-                        .insert(method.to_owned());
-                }
+    /// The routes of this part in the document.
+    #[test]
+    fn declares_its_routes() {
+        let document = serde_json::to_value(super::openapi()).unwrap();
+        let mut declared = Vec::new();
+        for (path, item) in document["paths"].as_object().unwrap() {
+            for method in item.as_object().unwrap().keys() {
+                declared.push((path.as_str(), method.as_str()));
             }
         }
-        let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        expected
-            .entry("/api/v1/admin/settings".to_owned())
-            .or_default()
-            .insert("get".to_owned());
-        expected
-            .entry("/api/v1/admin/settings/{key}".to_owned())
-            .or_default()
-            .insert("put".to_owned());
-        expected
-            .entry("/api/v1/admin/flags".to_owned())
-            .or_default()
-            .insert("get".to_owned());
-        expected
-            .entry("/api/v1/admin/flags/{key}".to_owned())
-            .or_default()
-            .insert("put".to_owned());
+        declared.sort_unstable();
+        let mut expected = [
+            ("/api/v1/admin/settings", "get"),
+            ("/api/v1/admin/settings/{key}", "put"),
+            ("/api/v1/admin/flags", "get"),
+            ("/api/v1/admin/flags/{key}", "put"),
+        ];
+        expected.sort_unstable();
         assert_eq!(declared, expected);
     }
 }

@@ -1,14 +1,128 @@
-//! `audit_list` part: the audit route, declared only (ID-03 builds it).
+//! `audit_list` part: looking things up in the audit log (ID-03).
 
-use axum::Router;
-use axum::extract::Extension;
-use axum::response::Response;
+use std::collections::{BTreeMap, HashMap};
+
+use axum::extract::{Query, State};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use kernel::RequestId;
+use axum::{Json, Router};
+use kernel::{AppError, Capability, Cursor, Timestamp};
+use platform::access::Cap;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use time::{Duration, OffsetDateTime};
+use uuid::Uuid;
 
+use crate::api::db_err;
 use crate::api::dto::{AuditActorDto, AuditItemDto, AuditPageDto};
+
+/// So many rows are on one page.
+const PAGE: usize = 50;
+/// The longest range.
+const RANGE: Duration = Duration::days(92);
+
+fn bad(field: &str) -> AppError {
+    let fields = BTreeMap::from([(field.to_owned(), "not possible")]);
+    AppError::invalid("governance.bad_filter", fields)
+}
+
+/// This part of the question, if it is there and can be read.
+fn read<T: DeserializeOwned>(
+    query: &HashMap<String, String>,
+    field: &str,
+) -> Result<Option<T>, AppError> {
+    let text = query.get(field);
+    text.map(|text| serde_json::from_value(json!(text)).map_err(|_| bad(field)))
+        .transpose()
+}
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    id: i64,
+    at: OffsetDateTime,
+    actor_id: Option<Uuid>,
+    action: String,
+    target_type: String,
+    target_id: String,
+    reason: Option<String>,
+    before: Option<Value>,
+    after: Option<Value>,
+}
+
+async fn rows(state: &AppState, query: &HashMap<String, String>) -> Result<Vec<Row>, AppError> {
+    let actor: Option<Uuid> = read(query, "actor")?;
+    let to = read::<Timestamp>(query, "to")?.map(|t| t.as_offset());
+    let end = to.unwrap_or_else(|| state.clock.now().as_offset());
+    let from = read::<Timestamp>(query, "from")?.map(|t| t.as_offset());
+    let from = from.unwrap_or(end - RANGE);
+    if !(Duration::ZERO..=RANGE).contains(&(end - from)) {
+        return Err(bad("from"));
+    }
+    let (kind, id) = match query.get("target") {
+        Some(target) => match target.split_once(':') {
+            Some((kind, id)) => (Some(kind), Some(id)),
+            None => (Some(target.as_str()), None),
+        },
+        None => (None, None),
+    };
+    let after: Option<(Timestamp, i64)> = match query.get("cursor") {
+        Some(cursor) => Some(Cursor::from_raw(cursor).decode()?),
+        None => None,
+    };
+    let mut conn = state.db.acquire().await?;
+    sqlx::query_as(
+        "select id, at, actor_id, action, target_type, target_id, reason, before, after
+         from governance.audit_log
+         where at >= $1 and ($2::timestamptz is null or at < $2)
+             and ($3::uuid is null or actor_id = $3)
+             and ($4::text is null or action = $4)
+             and ($5::text is null or target_type = $5)
+             and ($6::text is null or target_id = $6)
+             and ($7::timestamptz is null or (at, id) < ($7, $8))
+         order by at desc, id desc limit 51",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(actor)
+    .bind(query.get("action"))
+    .bind(kind)
+    .bind(id)
+    .bind(after.map(|(at, _)| at.as_offset()))
+    .bind(after.map(|(_, id)| id))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)
+}
+
+fn page(mut rows: Vec<Row>) -> AuditPageDto {
+    let more = rows.get(PAGE).is_some();
+    rows.truncate(PAGE);
+    let last = rows.last().filter(|_| more);
+    let next_cursor = last.map(|row| {
+        let place = (Timestamp::from_offset(row.at), row.id);
+        Cursor::encode(&place).as_str().to_owned()
+    });
+    let items = rows.into_iter().map(|row| AuditItemDto {
+        id: row.id,
+        at: Timestamp::from_offset(row.at),
+        actor: AuditActorDto {
+            id: row.actor_id,
+            handle: None,
+        },
+        action: row.action,
+        target_type: row.target_type,
+        target_id: row.target_id,
+        reason: row.reason,
+        before: row.before,
+        after: row.after,
+    });
+    AuditPageDto {
+        items: items.collect(),
+        next_cursor,
+    }
+}
 
 #[utoipa::path(
     get,
@@ -23,8 +137,15 @@ use crate::api::dto::{AuditActorDto, AuditItemDto, AuditPageDto};
     ),
     responses((status = 200, description = "Audit rows", body = AuditPageDto))
 )]
-pub async fn list_audit(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("governance.audit_list"), &request_id)
+pub async fn list_audit(
+    State(state): State<AppState>,
+    Cap(actor): Cap<{ Capability::AuditView as u8 }>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    match rows(&state, &query).await {
+        Ok(rows) => Json(page(rows)).into_response(),
+        Err(error) => error_response(&error, &actor.ctx.request_id),
+    }
 }
 
 #[derive(utoipa::OpenApi)]
@@ -52,84 +173,28 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &["governance.bad_filter"],
         background: &[],
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use axum::body::Body;
-    use axum::extract::Request;
-    use axum::http::StatusCode;
-    use platform::testing::TestDb;
-    use platform::{Config, Ports, Registry};
-    use std::collections::{BTreeMap, BTreeSet, HashMap};
-    use std::sync::Arc;
-    use tower::ServiceExt;
-
-    async fn status(app: &Router, method: &str, path: &str) -> StatusCode {
-        let uri = path
-            .replace("{id}", "00000000-0000-4000-8000-000000000001")
-            .replace("{key}", "comments");
-        let request = Request::builder()
-            .method(method)
-            .uri(uri)
-            .body(Body::empty())
-            .unwrap();
-        app.clone().oneshot(request).await.unwrap().status()
-    }
-
-    /// CN-01 declared routes of this part answer 501 until built; a later
-    /// module replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_routes_answer_not_built() {
-        let t = TestDb::new().await;
-        let settings = HashMap::from([
-            (
-                "VOCUC_DATABASE_URL".to_owned(),
-                "postgres://app@127.0.0.1:1/vocuc".to_owned(),
-            ),
-            (
-                "VOCUC_PUBLIC_ORIGIN".to_owned(),
-                "https://example.com".to_owned(),
-            ),
-            ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
-            ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
-        ]);
-        let state = AppState {
-            db: t.db.clone(),
-            ports: Arc::new(Ports::default()),
-            config: Arc::new(Config::from_map(&settings).expect("valid test config")),
-            clock: Arc::new(kernel::SystemClock),
-            registry: Arc::new(Registry::build(&[def()]).expect("the part fits")),
-        };
-        let app = routes(Router::new())
-            .layer(axum::Extension(RequestId("cn01-test".to_owned())))
-            .with_state(state);
-        assert_eq!(
-            status(&app, "GET", "/admin/audit").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "GET /api/v1/admin/audit"
-        );
-        let document = serde_json::to_value(openapi()).unwrap();
-        let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (path, item) in document["paths"].as_object().into_iter().flatten() {
-            for method in ["get", "put", "post", "delete", "patch"] {
-                if item[method].is_object() {
-                    declared
-                        .entry(path.clone())
-                        .or_default()
-                        .insert(method.to_owned());
-                }
+    /// The routes of this part in the document.
+    #[test]
+    fn declares_its_routes() {
+        let document = serde_json::to_value(super::openapi()).unwrap();
+        let mut declared = Vec::new();
+        for (path, item) in document["paths"].as_object().unwrap() {
+            for method in item.as_object().unwrap().keys() {
+                declared.push((path.as_str(), method.as_str()));
             }
         }
-        let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        expected
-            .entry("/api/v1/admin/audit".to_owned())
-            .or_default()
-            .insert("get".to_owned());
+        declared.sort_unstable();
+        let mut expected = [
+            ("/api/v1/admin/audit", "get"),
+        ];
+        expected.sort_unstable();
         assert_eq!(declared, expected);
     }
 }

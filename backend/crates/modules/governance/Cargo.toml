@@ -30,6 +30,7 @@ platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
+tokio-util = "0.7"
 tracing = "0.1"
 url = "2"
 uuid.workspace = true

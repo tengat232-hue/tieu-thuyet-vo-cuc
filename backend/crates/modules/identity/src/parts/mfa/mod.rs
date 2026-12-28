@@ -1,11 +1,16 @@
-//! `mfa` part: routes declared only (CN-01); ID-01/02/03 build them.
+//! `mfa` part: the second factor (ID-03).
 
-use axum::Router;
-use axum::extract::Extension;
-use axum::response::Response;
+use std::time::Duration;
+
+use axum::extract::{Extension, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use axum::{Json, Router};
 use kernel::RequestId;
-use platform::http::error_response;
+use platform::access::{Session, Verified};
+use platform::http::ClientIp;
+use platform::jobs::JobHandlerDef;
 use platform::{AppState, ModuleDef};
 
 use crate::api::dto::{
@@ -13,14 +18,33 @@ use crate::api::dto::{
     MfaSetupResponse, ReauthRequest,
 };
 
+mod codes;
+pub(crate) mod events;
+mod steps;
+
+fn done(result: Result<(), steps::Refused>, request_id: &RequestId) -> Response {
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(refused) => refused.answer(request_id),
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/api/v1/auth/login/2fa",
     request_body = Login2faRequest,
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn login_2fa(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.mfa"), &request_id)
+pub async fn login_2fa(
+    State(state): State<AppState>,
+    Extension(ip): Extension<ClientIp>,
+    Extension(request_id): Extension<RequestId>,
+    headers: HeaderMap,
+    Json(body): Json<Login2faRequest>,
+) -> Response {
+    steps::login(&state, ip.0, &headers, body, &request_id)
+        .await
+        .unwrap_or_else(|refused| refused.answer(&request_id))
 }
 
 #[utoipa::path(
@@ -29,8 +53,15 @@ pub async fn login_2fa(Extension(request_id): Extension<RequestId>) -> Response 
     request_body = ReauthRequest,
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn reauth(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.mfa"), &request_id)
+pub async fn reauth(
+    State(state): State<AppState>,
+    Session(actor): Session,
+    Extension(ip): Extension<ClientIp>,
+    headers: HeaderMap,
+    Json(body): Json<ReauthRequest>,
+) -> Response {
+    let result = steps::reauth(&state, &actor, ip.0, &headers, &body.code).await;
+    done(result, &actor.ctx.request_id)
 }
 
 #[utoipa::path(
@@ -39,8 +70,16 @@ pub async fn reauth(Extension(request_id): Extension<RequestId>) -> Response {
     request_body = MfaSetupRequest,
     responses((status = 200, description = "Declared, not built", body = MfaSetupResponse))
 )]
-pub async fn mfa_setup(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.mfa"), &request_id)
+pub async fn mfa_setup(
+    State(state): State<AppState>,
+    Verified(actor): Verified,
+    Extension(ip): Extension<ClientIp>,
+    Json(body): Json<MfaSetupRequest>,
+) -> Response {
+    match steps::setup(&state, &actor, ip.0, &body.password).await {
+        Ok(answer) => Json(answer).into_response(),
+        Err(refused) => refused.answer(&actor.ctx.request_id),
+    }
 }
 
 #[utoipa::path(
@@ -49,8 +88,17 @@ pub async fn mfa_setup(Extension(request_id): Extension<RequestId>) -> Response 
     request_body = MfaEnableRequest,
     responses((status = 200, description = "Declared, not built", body = MfaEnableResponse))
 )]
-pub async fn mfa_enable(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.mfa"), &request_id)
+pub async fn mfa_enable(
+    State(state): State<AppState>,
+    Verified(actor): Verified,
+    Extension(ip): Extension<ClientIp>,
+    headers: HeaderMap,
+    Json(body): Json<MfaEnableRequest>,
+) -> Response {
+    match steps::enable(&state, &actor, ip.0, &headers, &body.code).await {
+        Ok(answer) => Json(answer).into_response(),
+        Err(refused) => refused.answer(&actor.ctx.request_id),
+    }
 }
 
 #[utoipa::path(
@@ -59,8 +107,14 @@ pub async fn mfa_enable(Extension(request_id): Extension<RequestId>) -> Response
     request_body = MfaDisableRequest,
     responses((status = 204, description = "Declared, not built"))
 )]
-pub async fn mfa_disable(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.mfa"), &request_id)
+pub async fn mfa_disable(
+    State(state): State<AppState>,
+    Verified(actor): Verified,
+    Extension(ip): Extension<ClientIp>,
+    Json(body): Json<MfaDisableRequest>,
+) -> Response {
+    let result = steps::disable(&state, &actor, ip.0, &body).await;
+    done(result, &actor.ctx.request_id)
 }
 
 #[derive(utoipa::OpenApi)]
@@ -98,123 +152,39 @@ pub const fn def() -> ModuleDef {
         name: "identity",
         routes,
         openapi,
-        jobs: &[],
+        jobs: &[JobHandlerDef {
+            kind: events::ALERT,
+            handler: events::alert,
+            timeout: Duration::from_secs(30),
+        }],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &["auth.mfa_already_on", "auth.mfa_not_set_up"],
         background: &[],
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use axum::body::Body;
-    use axum::extract::Request;
-    use axum::http::StatusCode;
-    use platform::testing::TestDb;
-    use platform::{Config, Ports, Registry};
-    use std::collections::{BTreeMap, BTreeSet, HashMap};
-    use std::sync::Arc;
-    use tower::ServiceExt;
-
-    async fn status(app: &Router, method: &str, path: &str) -> StatusCode {
-        let uri = path
-            .replace("{id}", "00000000-0000-4000-8000-000000000001")
-            .replace("{key}", "comments");
-        let request = Request::builder()
-            .method(method)
-            .uri(uri)
-            .body(Body::empty())
-            .unwrap();
-        app.clone().oneshot(request).await.unwrap().status()
-    }
-
-    /// CN-01 declared routes of this part answer 501 until built; a later
-    /// module replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_routes_answer_not_built() {
-        let t = TestDb::new().await;
-        let settings = HashMap::from([
-            (
-                "VOCUC_DATABASE_URL".to_owned(),
-                "postgres://app@127.0.0.1:1/vocuc".to_owned(),
-            ),
-            (
-                "VOCUC_PUBLIC_ORIGIN".to_owned(),
-                "https://example.com".to_owned(),
-            ),
-            ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
-            ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
-        ]);
-        let state = AppState {
-            db: t.db.clone(),
-            ports: Arc::new(Ports::default()),
-            config: Arc::new(Config::from_map(&settings).expect("valid test config")),
-            clock: Arc::new(kernel::SystemClock),
-            registry: Arc::new(Registry::build(&[def()]).expect("the part fits")),
-        };
-        let app = routes(Router::new())
-            .layer(axum::Extension(RequestId("cn01-test".to_owned())))
-            .with_state(state);
-        assert_eq!(
-            status(&app, "POST", "/auth/login/2fa").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/auth/login/2fa"
-        );
-        assert_eq!(
-            status(&app, "POST", "/auth/reauth").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/auth/reauth"
-        );
-        assert_eq!(
-            status(&app, "POST", "/me/2fa/setup").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/me/2fa/setup"
-        );
-        assert_eq!(
-            status(&app, "POST", "/me/2fa/enable").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/me/2fa/enable"
-        );
-        assert_eq!(
-            status(&app, "POST", "/me/2fa/disable").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/me/2fa/disable"
-        );
-        let document = serde_json::to_value(openapi()).unwrap();
-        let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for (path, item) in document["paths"].as_object().into_iter().flatten() {
-            for method in ["get", "put", "post", "delete", "patch"] {
-                if item[method].is_object() {
-                    declared
-                        .entry(path.clone())
-                        .or_default()
-                        .insert(method.to_owned());
-                }
+    /// The routes of this part in the document.
+    #[test]
+    fn declares_its_routes() {
+        let document = serde_json::to_value(super::openapi()).unwrap();
+        let mut declared = Vec::new();
+        for (path, item) in document["paths"].as_object().unwrap() {
+            for method in item.as_object().unwrap().keys() {
+                declared.push((path.as_str(), method.as_str()));
             }
         }
-        let mut expected: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        expected
-            .entry("/api/v1/auth/login/2fa".to_owned())
-            .or_default()
-            .insert("post".to_owned());
-        expected
-            .entry("/api/v1/auth/reauth".to_owned())
-            .or_default()
-            .insert("post".to_owned());
-        expected
-            .entry("/api/v1/me/2fa/setup".to_owned())
-            .or_default()
-            .insert("post".to_owned());
-        expected
-            .entry("/api/v1/me/2fa/enable".to_owned())
-            .or_default()
-            .insert("post".to_owned());
-        expected
-            .entry("/api/v1/me/2fa/disable".to_owned())
-            .or_default()
-            .insert("post".to_owned());
+        declared.sort_unstable();
+        let mut expected = [
+            ("/api/v1/auth/login/2fa", "post"),
+            ("/api/v1/auth/reauth", "post"),
+            ("/api/v1/me/2fa/setup", "post"),
+            ("/api/v1/me/2fa/enable", "post"),
+            ("/api/v1/me/2fa/disable", "post"),
+        ];
+        expected.sort_unstable();
         assert_eq!(declared, expected);
     }
 }

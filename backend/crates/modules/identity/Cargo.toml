@@ -13,6 +13,7 @@ workspace = true
 testing = []
 
 [dependencies]
+aes-gcm.workspace = true
 governance = { path = "../governance" }
 tokio = { workspace = true, features = ["sync"] }
 unicode-normalization.workspace = true
@@ -45,6 +46,7 @@ platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
+tokio-util = "0.7"
 tracing = "0.1"
 url = "2"
 uuid.workspace = true
