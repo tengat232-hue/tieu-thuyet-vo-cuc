@@ -97,7 +97,10 @@ mod tests {
 
     #[test]
     fn base32_there_and_back() {
-        assert_eq!(base32(b"12345678901234567890"), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+        assert_eq!(
+            base32(b"12345678901234567890"),
+            "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+        );
         let code = base32(b"0123456789");
         assert_eq!(recovery_bytes(&code), Some(b"0123456789".to_vec()));
         assert_eq!(recovery_bytes(&code[1..]), None);

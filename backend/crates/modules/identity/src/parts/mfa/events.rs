@@ -62,11 +62,7 @@ pub(crate) async fn notice(
     send(conn, MAIL, payload).await
 }
 
-async fn send(
-    conn: &mut PgConnection,
-    kind: &'static str,
-    payload: Value,
-) -> Result<(), AppError> {
+async fn send(conn: &mut PgConnection, kind: &'static str, payload: Value) -> Result<(), AppError> {
     let job = NewJob {
         kind,
         payload,

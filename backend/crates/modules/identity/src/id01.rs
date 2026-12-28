@@ -774,7 +774,13 @@ async fn enter(
         mfa_ticket: None,
     })
     .into_response();
-    greet(state, &mut answer, &opened, found.id, found.password_version)?;
+    greet(
+        state,
+        &mut answer,
+        &opened,
+        found.id,
+        found.password_version,
+    )?;
     Ok(answer)
 }
 

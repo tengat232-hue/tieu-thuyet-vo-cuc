@@ -40,9 +40,16 @@ fn is_own_path(link: &str) -> bool {
 }
 
 /// The same banner with a clean text, if it may be shown.
-fn checked(banner: PutAnnouncementRequest, now: Timestamp) -> Result<PutAnnouncementRequest, AppError> {
+fn checked(
+    banner: PutAnnouncementRequest,
+    now: Timestamp,
+) -> Result<PutAnnouncementRequest, AppError> {
     let text = clean_line(&banner.text, 1..=200).map_err(|_| bad("text", "1 to 200 characters"))?;
-    if banner.link.as_deref().is_some_and(|link| !is_own_path(link)) {
+    if banner
+        .link
+        .as_deref()
+        .is_some_and(|link| !is_own_path(link))
+    {
         return Err(bad("link", "a path on this site"));
     }
     if banner.ends_at <= banner.starts_at {
@@ -264,17 +271,20 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     <Api as utoipa::OpenApi>::openapi()
 }
 
+/// The jobs of this part.
+const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
+    kind: REFRESH,
+    handler: refresh,
+    timeout: Duration::from_secs(30),
+}];
+
 #[must_use]
 pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "governance",
         routes,
         openapi,
-        jobs: &[JobHandlerDef {
-            kind: REFRESH,
-            handler: refresh,
-            timeout: Duration::from_secs(30),
-        }],
+        jobs: JOBS,
         subscriptions: &[],
         schedules: &[],
         error_codes: &[],

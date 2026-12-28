@@ -191,9 +191,7 @@ mod tests {
             }
         }
         declared.sort_unstable();
-        let mut expected = [
-            ("/api/v1/admin/audit", "get"),
-        ];
+        let mut expected = [("/api/v1/admin/audit", "get")];
         expected.sort_unstable();
         assert_eq!(declared, expected);
     }

@@ -107,11 +107,7 @@ pub(crate) async fn apply(
     Ok(())
 }
 
-pub(crate) async fn lift(
-    conn: &mut PgConnection,
-    ctx: &Ctx,
-    user: UserId,
-) -> Result<(), AppError> {
+pub(crate) async fn lift(conn: &mut PgConnection, ctx: &Ctx, user: UserId) -> Result<(), AppError> {
     ctx.actor.require(Capability::UserSuspend)?;
     let target = target(conn, ctx, user).await?;
     if target.status == "banned" {
@@ -164,17 +160,20 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     utoipa::openapi::OpenApi::default()
 }
 
+/// The jobs of this part.
+const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
+    kind: END,
+    handler: end,
+    timeout: Duration::from_secs(30),
+}];
+
 #[must_use]
 pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "identity",
         routes,
         openapi,
-        jobs: &[JobHandlerDef {
-            kind: END,
-            handler: end,
-            timeout: Duration::from_secs(30),
-        }],
+        jobs: JOBS,
         subscriptions: &[],
         schedules: &[],
         error_codes: &[],

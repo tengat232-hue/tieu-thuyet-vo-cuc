@@ -17,9 +17,7 @@ use uuid::Uuid;
 
 use super::codes;
 use super::events::{is_staff, notice, report};
-use crate::api::dto::{
-    Login2faRequest, MfaDisableRequest, MfaEnableResponse, MfaSetupResponse,
-};
+use crate::api::dto::{Login2faRequest, MfaDisableRequest, MfaEnableResponse, MfaSetupResponse};
 use crate::api::{db_err, normalize_email};
 use crate::id01::{
     Try, cookie, decode, error, greet, is_known, may_enter, network, open_session, session_key,
@@ -277,15 +275,13 @@ pub(super) async fn enable(
     let Some(step) = secret.and_then(|secret| codes::step_of(&secret, text, unix)) else {
         return Err(wrong_code().into());
     };
-    sqlx::query(
-        "update identity.users set totp_enabled_at = $2, mfa_last_step = $3 where id = $1",
-    )
-    .bind(actor.id.as_uuid())
-    .bind(now.as_offset())
-    .bind(step)
-    .execute(&mut *tx)
-    .await
-    .map_err(db_err)?;
+    sqlx::query("update identity.users set totp_enabled_at = $2, mfa_last_step = $3 where id = $1")
+        .bind(actor.id.as_uuid())
+        .bind(now.as_offset())
+        .bind(step)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
     let mut recovery_codes = Vec::new();
     for _ in 0..10 {
         let code: [u8; 10] = codes::random();
@@ -449,8 +445,8 @@ pub(super) async fn login(
         }
     }
     let id: Uuid = user.as_uuid();
-    let known = cookie(headers, "__Host-vc_dev2")
-        .is_some_and(|text| is_known(state, &text, id, version));
+    let known =
+        cookie(headers, "__Host-vc_dev2").is_some_and(|text| is_known(state, &text, id, version));
     if !known && is_staff(&mut tx, user).await? {
         report(&mut tx, user, "staff_login_new_device", now, request_id).await?;
     }

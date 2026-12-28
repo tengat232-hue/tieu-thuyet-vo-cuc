@@ -146,17 +146,20 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     <Api as utoipa::OpenApi>::openapi()
 }
 
+/// The jobs of this part.
+const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
+    kind: events::ALERT,
+    handler: events::alert,
+    timeout: Duration::from_secs(30),
+}];
+
 #[must_use]
 pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "identity",
         routes,
         openapi,
-        jobs: &[JobHandlerDef {
-            kind: events::ALERT,
-            handler: events::alert,
-            timeout: Duration::from_secs(30),
-        }],
+        jobs: JOBS,
         subscriptions: &[],
         schedules: &[],
         error_codes: &["auth.mfa_already_on", "auth.mfa_not_set_up"],
