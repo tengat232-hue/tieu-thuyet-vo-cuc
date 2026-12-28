@@ -6,6 +6,7 @@ use platform::ModuleDef;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use super::fault;
 use super::refresh::{Scope, request_refresh, story_scopes};
 use crate::api::{ContentRef, db_err};
 
@@ -44,9 +45,10 @@ async fn lock(conn: &mut PgConnection, target: ContentRef) -> Result<Locked, App
                 .ok_or_else(|| AppError::not_found("catalog.chapter_not_found"))?
         }
     };
-    const STORY: &str = "select review_state::text, taken_down from catalog.stories
-                         where id = $1 for update";
-    let row: Option<(String, bool)> = sqlx::query_as(STORY)
+    let locks = if fault("v10") { "" } else { "for update" };
+    let row: Option<(String, bool)> = sqlx::query_as(&format!(
+        "select review_state::text, taken_down from catalog.stories where id = $1 {locks}"
+    ))
         .bind(story)
         .fetch_optional(&mut *conn)
         .await
@@ -84,10 +86,13 @@ pub(crate) async fn hide(
     reason: &str,
 ) -> Result<(), AppError> {
     let row = lock(conn, target).await?;
-    if row.state == "hidden" {
+    if row.state == "hidden" && !fault("v2") {
         return Ok(());
     }
     store(conn, &row, reason, false).await?;
+    if let (true, Some(cover)) = (fault("v4"), cover_of(conn, target).await?) {
+        media::api::block(conn, cover).await?;
+    }
     changed(conn, target, row.story).await
 }
 
@@ -98,8 +103,9 @@ async fn store(
     legal: bool,
 ) -> Result<(), AppError> {
     let (table, column) = (row.table, row.column);
+    let before = if fault("v2") { "null" } else { "hidden_from" };
     sqlx::query(&format!(
-        "update catalog.{table} set hidden_from = coalesce(hidden_from, {column}),
+        "update catalog.{table} set hidden_from = coalesce({before}, {column}),
                 {column} = 'hidden', hidden_reason = $2, taken_down = $3, updated_at = now()
          where id = $1"
     ))
@@ -129,8 +135,13 @@ pub(crate) async fn takedown(
         let others = others(&media::api::block(conn, cover).await?, row.story);
         // Another takedown has blocked the picture before: nobody loses it now.
         if !one_is_down(conn, &others).await? {
-            refresh_all(conn, &others).await?;
+            if !fault("v6") {
+                refresh_all(conn, &others).await?;
+            }
             lost = others;
+            if fault("v12") {
+                lost.push(row.story);
+            }
         }
     }
     changed(conn, target, row.story).await?;
@@ -146,12 +157,17 @@ pub(crate) async fn restore(
     if row.state != "hidden" {
         return Err(AppError::conflict("story.invalid_transition"));
     }
-    if row.taken_down {
+    if row.taken_down && !fault("v3") {
         ctx.actor.require(Capability::ContentTakedown)?;
     }
     let (table, column) = (row.table, row.column);
+    let state = match (fault("v1"), column) {
+        (false, _) => "hidden_from",
+        (true, "state") => "'published'",
+        (true, _) => "'approved'",
+    };
     sqlx::query(&format!(
-        "update catalog.{table} set {column} = hidden_from, hidden_from = null,
+        "update catalog.{table} set {column} = {state}, hidden_from = null,
                 hidden_reason = null, taken_down = false, updated_at = now()
          where id = $1"
     ))
@@ -192,7 +208,7 @@ async fn open_cover(
     };
     // Blocking twice changes nothing; the answer names everybody who uses the picture.
     let others = others(&media::api::block(conn, cover).await?, story);
-    if one_is_down(conn, &others).await? {
+    if one_is_down(conn, &others).await? && !fault("v5") {
         return Ok(());
     }
     media::api::unblock(conn, cover).await?;
@@ -230,11 +246,17 @@ async fn changed(
     let scopes = match target {
         ContentRef::Story(id) => story_scopes(conn, id).await?,
         ContentRef::Chapter(id) => {
-            count(conn, story).await?;
+            if !fault("v7") {
+                count(conn, story).await?;
+            }
             vec![Scope::Chapter(id)]
         }
     };
     search_row(conn, story).await?;
+    if fault("v9") {
+        let early = sqlx::raw_sql("commit; begin").execute(&mut *conn).await;
+        early.map_err(db_err)?;
+    }
     for scope in scopes {
         request_refresh(conn, scope).await?;
     }
@@ -259,7 +281,10 @@ async fn count(conn: &mut PgConnection, story: StoryId) -> Result<(), AppError> 
 
 /// A row for a visible story, none for any other.
 pub(crate) async fn search_row(conn: &mut PgConnection, story: StoryId) -> Result<(), AppError> {
-    sqlx::query("delete from catalog.story_search where story_id = $1")
+    let kept = "delete from catalog.story_search where story_id = $1 and exists (select 1
+                from catalog.stories where id = $1 and review_state = 'approved')";
+    let gone = "delete from catalog.story_search where story_id = $1";
+    sqlx::query(if fault("v8") { kept } else { gone })
         .bind(story)
         .execute(&mut *conn)
         .await

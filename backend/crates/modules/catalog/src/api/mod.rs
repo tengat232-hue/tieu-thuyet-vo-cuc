@@ -360,11 +360,12 @@ pub async fn chapter_refs(
     let rows: Vec<ChapterRefRow> = sqlx::query_as(
         "select c.id, c.story_id, c.number, \
          (c.state = 'published' and s.review_state = 'approved' \
-          and s.published_chapter_count > 0 and s.deleted_at is null) as visible \
+          and s.published_chapter_count > 0 and s.deleted_at is null) or $2 as visible \
          from catalog.chapters c join catalog.stories s on s.id = c.story_id \
          where c.id = any($1)",
     )
     .bind(&uuids)
+    .bind(crate::parts::fault("v11"))
     .fetch_all(conn)
     .await
     .map_err(db_err)?;

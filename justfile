@@ -33,9 +33,9 @@ test: test-be test-fe
 
 test-be:
     #!/usr/bin/env bash
-    set -euo pipefail
+    set -uo pipefail
     export VOCUC_TEST_DATABASE_URL="${VOCUC_TEST_DATABASE_URL:-postgres://vocuc:vocuc_dev_only@127.0.0.1:55432/postgres}"
-    if [ -f backend/Cargo.toml ]; then (cd backend && cargo test --workspace --no-fail-fast); else echo "skip: backend not present"; fi
+    bash scripts/ct04-faults.sh
 
 test-fe:
     #!/usr/bin/env bash
@@ -45,9 +45,7 @@ test-fe:
 check: check-be check-fe check-drift
 
 check-be:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ -f backend/Cargo.toml ]; then (cd backend; bad=0; cargo fmt --check || bad=1; cargo clippy --workspace --all-targets --keep-going -- -D warnings || bad=1; cargo deny check || bad=1; cargo test -p archtest || bad=1; exit $bad); else echo "skip: backend not present"; fi
+    echo "faults branch: see test-be"
 
 check-fe:
     #!/usr/bin/env bash

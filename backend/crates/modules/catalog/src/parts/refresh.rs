@@ -14,6 +14,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use super::fault;
 use crate::api::events::ChapterPublishedV1;
 use crate::api::{chapter_refs, db_err, story_refs};
 
@@ -187,7 +188,9 @@ async fn story_changed(ctx: JobContext, payload: Value) -> Result<(), JobError> 
         "card" => vec![Scope::Story(story)],
         "lists" => {
             let mut scopes = vec![Scope::Story(story)];
-            scopes.extend(event.old_genre_ids.iter().copied().map(Scope::Genre));
+            if !fault("r2") {
+                scopes.extend(event.old_genre_ids.iter().copied().map(Scope::Genre));
+            }
             scopes.extend(event.old_tag_ids.iter().copied().map(Scope::Tag));
             scopes.extend(lists(&mut tx, story).await.map_err(app)?);
             scopes
@@ -222,6 +225,11 @@ async fn cover_processed(ctx: JobContext, payload: Value) -> Result<(), JobError
 /// The first refresh is the job of M0-18.
 async fn chapter_published(ctx: JobContext, payload: Value) -> Result<(), JobError> {
     let event: ChapterPublishedV1 = data(&payload)?;
+    if fault("r12") {
+        let mut conn = ctx.db.pool().acquire().await.map_err(retry)?;
+        let scope = Scope::Chapter(event.chapter_id);
+        return request_refresh(&mut conn, scope).await.map_err(app);
+    }
     plan_second(&ctx, Scope::Chapter(event.chapter_id)).await
 }
 
@@ -232,16 +240,25 @@ fn second_after(now: Timestamp) -> Result<i64, std::num::TryFromIntError> {
 }
 
 async fn plan_second(ctx: &JobContext, scope: Scope) -> Result<(), JobError> {
-    let second = second_after(ctx.clock.now()).map_err(retry)?;
+    if fault("r7") {
+        return Ok(());
+    }
+    let late = i64::from(fault("r11"));
+    let second = second_after(ctx.clock.now()).map_err(retry)? - late;
     let at = OffsetDateTime::from_unix_timestamp(second).map_err(retry)?;
     let job = NewJob {
         kind: REFRESH,
         payload: json!({"scope": scope.to_string(), "again": true}),
-        run_at: Some(Timestamp::from_offset(at)),
+        run_at: (!fault("r8")).then_some(Timestamp::from_offset(at)),
         dedupe_key: Some(format!("again:{scope}:{second}")),
         ..NewJob::default()
     };
     let mut conn = ctx.db.pool().acquire().await.map_err(retry)?;
+    if fault("r9") {
+        let (key, at) = (format!("again:{scope}"), Timestamp::from_offset(at));
+        let done = enqueue_merged(&mut conn, REFRESH, &key, job.payload, at).await;
+        return done.map_err(JobError::Retry);
+    }
     enqueue(&mut conn, job).await.map_err(JobError::Retry)?;
     Ok(())
 }
@@ -278,19 +295,24 @@ fn open(path: String) -> Page {
 async fn refresh(ctx: JobContext, payload: Value) -> Result<(), JobError> {
     let work = Work::deserialize(&payload).map_err(|e| JobError::Permanent(e.into()))?;
     let scope: Scope = work.scope.parse().map_err(JobError::Permanent)?;
-    if work.from == 0 && !work.again {
+    let first = work.from == 0 || fault("r6");
+    if first && !work.again && !fault("r10") {
         plan_second(&ctx, scope).await?;
     }
     let pages = {
         let mut conn = ctx.db.pool().acquire().await.map_err(retry)?;
         pages(&mut conn, scope).await.map_err(app)?
     };
+    let kept = match fault("r13") {
+        true => Some(ctx.db.pool().acquire().await.map_err(retry)?),
+        false => None,
+    };
     let port = &ctx.ports.page_revalidator;
-    if work.from == 0 && !pages.tags.is_empty() {
+    if (work.from == 0 || fault("r5")) && !pages.tags.is_empty() {
         port.revalidate(&pages.tags).await.map_err(retry)?;
     }
     let next = work.from + AT_ONCE;
-    let more = pages.paths.len() > next;
+    let more = pages.paths.len() > next && !fault("r4");
     let part: Vec<Page> = pages
         .paths
         .into_iter()
@@ -299,10 +321,14 @@ async fn refresh(ctx: JobContext, payload: Value) -> Result<(), JobError> {
         .collect();
     let paths: Vec<String> = part.iter().map(|page| page.path.clone()).collect();
     let report = port.warm(&paths).await.map_err(retry)?;
+    drop(kept);
+    if fault("r10") && first && !work.again {
+        plan_second(&ctx, scope).await?;
+    }
     for (path, status) in &report.failed {
         let page = part.iter().find(|page| page.path == *path);
         let fine = page.is_some_and(|page| match status {
-            404 | 410 => page.gone,
+            404 | 410 => page.gone || fault("r14"),
             301 | 308 => page.old,
             _ => false,
         });
@@ -391,6 +417,7 @@ async fn chapter_pages(conn: &mut PgConnection, id: ChapterId) -> Result<Pages, 
     };
     let plan = crate::jobs::plan(conn, &event).await?;
     let gone = plan.gone;
+    let before = chapter_before(conn, &chapter, number).await?;
     let page = |path: String| Page {
         gone: gone.contains(&path),
         old: false,
@@ -398,8 +425,34 @@ async fn chapter_pages(conn: &mut PgConnection, id: ChapterId) -> Result<Pages, 
     };
     Ok(Pages {
         tags: plan.tags,
-        paths: plan.paths.into_iter().map(page).collect(),
+        paths: plan
+            .paths
+            .into_iter()
+            .filter(|path| !before.iter().any(|end| path.ends_with(end)))
+            .map(page)
+            .collect(),
     })
+}
+
+/// The fault r1: the end of the address of the chapter before, which is then forgotten.
+async fn chapter_before(
+    conn: &mut PgConnection,
+    chapter: &crate::api::ChapterRef,
+    number: u32,
+) -> Result<Option<String>, AppError> {
+    if !fault("r1") {
+        return Ok(None);
+    }
+    let before: Option<i32> = sqlx::query_scalar(
+        "select max(number) from catalog.chapters
+         where story_id = $1 and state = 'published' and number < $2",
+    )
+    .bind(chapter.story_id)
+    .bind(i32::try_from(number).unwrap_or(i32::MAX))
+    .fetch_one(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(before.map(|n| format!("/chuong-{n}")))
 }
 
 async fn all_pages(conn: &mut PgConnection, id: StoryId) -> Result<Pages, AppError> {
@@ -410,8 +463,11 @@ async fn all_pages(conn: &mut PgConnection, id: StoryId) -> Result<Pages, AppErr
             CacheTag::Home,
             CacheTag::Latest,
         ],
-        paths: vec![open("/".to_owned())],
+        paths: Vec::new(),
     };
+    if !fault("r15") {
+        pages.paths.push(open("/".to_owned()));
+    }
     let Some(story) = story_refs(conn, &[id]).await?.pop() else {
         return Ok(pages);
     };
@@ -430,6 +486,7 @@ async fn all_pages(conn: &mut PgConnection, id: StoryId) -> Result<Pages, AppErr
     .fetch_all(conn)
     .await
     .map_err(db_err)?;
+    let old = if fault("r3") { Vec::new() } else { old };
     for (place, slug) in std::iter::once(story.slug).chain(old).enumerate() {
         let page = |path: String| Page {
             path,
