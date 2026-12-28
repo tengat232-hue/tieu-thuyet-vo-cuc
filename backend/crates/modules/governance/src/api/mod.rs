@@ -203,6 +203,7 @@ pub enum SettingKey {
     LimitsUploadTotalBytesMax,
     LimitsScheduledDaysMax,
     LimitsSoftDeleteDays,
+    LimitsMailsPerDay,
     CatalogBlockedTags,
 }
 impl SettingKey {
@@ -224,6 +225,7 @@ impl SettingKey {
         Self::LimitsUploadTotalBytesMax,
         Self::LimitsScheduledDaysMax,
         Self::LimitsSoftDeleteDays,
+        Self::LimitsMailsPerDay,
         Self::CatalogBlockedTags,
     ];
     #[must_use]
@@ -248,6 +250,7 @@ impl SettingKey {
             Self::LimitsUploadTotalBytesMax => "limits.upload_total_bytes_max",
             Self::LimitsScheduledDaysMax => "limits.scheduled_days_max",
             Self::LimitsSoftDeleteDays => "limits.soft_delete_days",
+            Self::LimitsMailsPerDay => "limits.mails_per_day",
             Self::CatalogBlockedTags => concat!("catalog", ".blocked_tags"),
         }
     }
@@ -271,6 +274,7 @@ impl SettingKey {
             Self::LimitsUploadTotalBytesMax => json!(209_715_200),
             Self::LimitsScheduledDaysMax => json!(90),
             Self::LimitsSoftDeleteDays => json!(30),
+            Self::LimitsMailsPerDay => json!(200),
             Self::CatalogBlockedTags => json!([]),
         }
     }
@@ -292,6 +296,7 @@ impl SettingKey {
                 (Some(json!(1024)), Some(json!(52_428_800)))
             }
             Self::LimitsCommentCharsMax => (Some(json!(1)), Some(json!(100_000))),
+            Self::LimitsMailsPerDay => (Some(json!(0)), Some(json!(100_000))),
             Self::LimitsUploadDocBytesMax => (Some(json!(1024)), Some(json!(104_857_600))),
             Self::LimitsUploadDayBytesMax => (Some(json!(1024)), Some(json!(1_073_741_824))),
             Self::LimitsUploadTotalBytesMax => (Some(json!(1024)), Some(json!(10_737_418_240_i64))),

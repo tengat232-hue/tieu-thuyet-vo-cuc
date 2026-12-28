@@ -65,7 +65,7 @@ const COMMON: [&str; 6] = [
     "11111111",
 ];
 
-fn policy(password: &str) -> Result<String, AppError> {
+pub(crate) fn policy(password: &str) -> Result<String, AppError> {
     let password: String = password.nfc().collect();
     let reason = match password.chars().count() {
         0..=7 => "too_short",
@@ -247,7 +247,7 @@ pub(crate) fn network(ip: IpAddr, v4: usize, v6: usize) -> String {
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-fn encode(bytes: &[u8]) -> String {
+pub(crate) fn encode(bytes: &[u8]) -> String {
     let mut text = String::new();
     for chunk in bytes.chunks(3) {
         let at = |i: usize| u32::from(chunk.get(i).copied().unwrap_or(0));
@@ -347,7 +347,7 @@ pub(crate) fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
         .map(|(_, value)| value.to_owned())
 }
 
-fn set(answer: &mut Response, name: &str, value: &str, rest: &str) {
+pub(crate) fn set(answer: &mut Response, name: &str, value: &str, rest: &str) {
     let text = format!("{name}={value}; Path=/; Secure; SameSite=Lax{rest}");
     if let Ok(value) = HeaderValue::from_str(&text) {
         answer.headers_mut().append(header::SET_COOKIE, value);

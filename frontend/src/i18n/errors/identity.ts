@@ -31,4 +31,7 @@ export const identityErrors: Record<string, string> = {
   "auth.search_invalid": "Hãy nhập ít nhất 3 ký tự.",
   "auth.roles_invalid": "Danh sách vai trò không hợp lệ.",
   "auth.reason_invalid": "Lý do cần từ 3 đến 300 ký tự.",
+  "auth.consent_required": "Bạn cần đồng ý với điều khoản sử dụng.",
+  "auth.display_name_invalid": "Tên hiển thị gồm 1-40 ký tự, không có ký tự ẩn.",
+  "auth.bio_invalid": "Giới thiệu có tối đa 500 ký tự, không có ký tự ẩn.",
 };

@@ -20,7 +20,7 @@ use crate::api::dto::{
 
 mod codes;
 pub(crate) mod events;
-mod steps;
+pub(crate) mod steps;
 
 fn done(result: Result<(), steps::Refused>, request_id: &RequestId) -> Response {
     match result {

@@ -272,6 +272,9 @@ pub async fn actor_from_session(
 
 pub use crate::id01::{bootstrap_owner, forget_user, reset_2fa, session_layer};
 
+/// The version of the terms that somebody accepts who registers now.
+pub const TERMS_VERSION: &str = "2027-01";
+
 /// Handles nobody may take.
 pub const RESERVED_HANDLES: &[&str] = &[
     "admin",

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use kernel::Clock;
-use url::Host;
+use url::{Host, Url};
 
 use crate::config::{Config, Secret};
 use crate::db::Db;
@@ -23,6 +23,8 @@ pub struct Ports {
     pub captcha: Arc<dyn Captcha>,
     pub store: Arc<dyn ObjectStore>,
     pub cdn: Arc<dyn CdnPurger>,
+    /// The address of the site, for links in mails.
+    pub public_origin: Url,
 }
 
 impl Default for Ports {
@@ -34,6 +36,7 @@ impl Default for Ports {
             captcha: Arc::new(NoKeyCaptcha { accept: false }),
             store: Arc::new(UnavailableObjectStore),
             cdn: Arc::new(LogCdnPurger),
+            public_origin: Url::parse("http://localhost:3000").expect("a valid address"),
         }
     }
 }
@@ -80,6 +83,7 @@ impl Ports {
             captcha,
             store: store(config),
             cdn: Arc::new(LogCdnPurger),
+            public_origin: config.public_origin.clone(),
         }
     }
 }

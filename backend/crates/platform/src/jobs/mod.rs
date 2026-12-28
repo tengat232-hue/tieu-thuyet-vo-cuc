@@ -29,6 +29,7 @@ use sqlx::PgConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, with_tx};
+use crate::module::Registry;
 use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
@@ -193,6 +194,8 @@ pub struct JobContext {
     pub attempt: u16,
     /// Ports to outside systems. Release the database connection before a port call.
     pub ports: Arc<Ports>,
+    /// For handlers that send events.
+    pub registry: Arc<Registry>,
 }
 
 pub type HandlerFn =
@@ -568,6 +571,7 @@ async fn process(
     handlers: &Handlers,
     clock: &Arc<dyn Clock>,
     ports: &Arc<Ports>,
+    registry: &Arc<Registry>,
     worker_id: &str,
     mut job: Claimed,
 ) {
@@ -585,6 +589,7 @@ async fn process(
             job_id: job.id,
             attempt: u16::try_from(job.attempt()).unwrap_or(u16::MAX),
             ports: Arc::clone(ports),
+            registry: Arc::clone(registry),
         };
         run_handler(handler, timeout, ctx, job.payload.take()).await
     } else {
@@ -647,7 +652,31 @@ pub async fn run_worker_with_ports(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
-    let mut handlers: Handlers = registry
+    let empty = Registry::build(&[]).expect("nothing contradicts nothing");
+    work(db, ports, registry, Arc::new(empty), opts, shutdown).await;
+}
+
+/// The worker of the site: all jobs of `registry`, and handlers that can send events.
+pub async fn run_worker_with_registry(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Arc<Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    let handlers = registry.job_handlers();
+    work(db, ports, handlers, registry, opts, shutdown).await;
+}
+
+async fn work(
+    db: Db,
+    ports: Arc<Ports>,
+    handlers: Vec<JobHandlerDef>,
+    registry: Arc<Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    let mut handlers: Handlers = handlers
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
         .collect();
@@ -666,6 +695,7 @@ pub async fn run_worker_with_ports(
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
         let ports = Arc::clone(&ports);
+        let registry = Arc::clone(&registry);
         let claim_down = Arc::clone(&claim_down);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
@@ -681,7 +711,8 @@ pub async fn run_worker_with_ports(
                         }
                         match claimed {
                             Some(job) => {
-                                process(&db, &handlers, &clock, &ports, &worker_id, job).await;
+                                process(&db, &handlers, &clock, &ports, &registry, &worker_id, job)
+                                    .await;
                             }
                             None => {
                                 tokio::select! {

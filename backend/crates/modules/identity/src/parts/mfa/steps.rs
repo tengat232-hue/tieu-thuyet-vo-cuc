@@ -25,7 +25,7 @@ use crate::id01::{
 };
 
 /// An error, and the seconds to wait if a limit refused.
-pub(super) struct Refused(AppError, Option<u64>);
+pub(crate) struct Refused(AppError, Option<u64>);
 
 impl From<AppError> for Refused {
     fn from(error: AppError) -> Self {
@@ -34,7 +34,7 @@ impl From<AppError> for Refused {
 }
 
 impl Refused {
-    pub(super) fn answer(&self, request_id: &RequestId) -> Response {
+    pub(crate) fn answer(&self, request_id: &RequestId) -> Response {
         let mut answer = platform::http::error_response(&self.0, request_id);
         if let Some(seconds) = self.1 {
             let seconds = HeaderValue::from(seconds);
@@ -48,7 +48,7 @@ fn limited(seconds: u64) -> Refused {
     Refused(error("request.rate_limited", 429), Some(seconds))
 }
 
-fn wrong_code() -> AppError {
+pub(crate) fn wrong_code() -> AppError {
     error("auth.mfa_invalid", 403)
 }
 
@@ -79,7 +79,7 @@ fn admit(user: UserId, ip: IpAddr, now: OffsetDateTime) -> Result<Try, Refused> 
 }
 
 /// The password of somebody who is logged in; it counts like one at the login.
-async fn check_password(
+pub(crate) async fn check_password(
     state: &AppState,
     user: UserId,
     ip: IpAddr,
@@ -189,8 +189,33 @@ async fn spend(
     Ok(right)
 }
 
+/// One code for something else than a session, such as leaving (ID-02).
+pub(crate) async fn check_code(
+    state: &AppState,
+    actor: &SessionActor,
+    ip: IpAddr,
+    text: &str,
+) -> Result<(), Refused> {
+    let this = admit(actor.id, ip, actor.ctx.now.as_offset())?;
+    let mut conn = state.db.acquire().await?;
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    let right = match spend(&mut tx, state, actor.id, text, &actor.ctx.request_id).await {
+        Ok(right) => right,
+        Err(error) => {
+            this.no_failure(false);
+            return Err(error.into());
+        }
+    };
+    tx.commit().await.map_err(db_err)?;
+    if !right {
+        return Err(wrong_code().into());
+    }
+    this.no_failure(true);
+    Ok(())
+}
+
 /// The hash of the session that this request came with.
-fn session_hash(headers: &HeaderMap) -> Vec<u8> {
+pub(crate) fn session_hash(headers: &HeaderMap) -> Vec<u8> {
     cookie(headers, "__Host-vc_session")
         .and_then(|text| decode(&text))
         .map(|token| Sha256::digest(token).to_vec())
