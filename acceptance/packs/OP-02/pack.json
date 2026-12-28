@@ -1,0 +1,152 @@
+{
+  "module": "OP-02",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_op_02.rs",
+      "dest": "backend/crates/platform/tests/acceptance_op_02.rs"
+    },
+    {
+      "src": "log_adapters.rs",
+      "dest": "backend/crates/platform/tests/log_adapters.rs"
+    },
+    {
+      "src": "acceptance_op_02_server.rs",
+      "dest": "backend/crates/server/tests/acceptance_op_02_server.rs"
+    },
+    {
+      "src": "support/op02_common.rs",
+      "dest": "backend/crates/platform/tests/support/op02_common.rs"
+    },
+    {
+      "src": "support/op02_acquire.rs",
+      "dest": "backend/crates/platform/tests/support/op02_acquire.rs"
+    },
+    {
+      "src": "support/op02_jobs.rs",
+      "dest": "backend/crates/platform/tests/support/op02_jobs.rs"
+    },
+    {
+      "src": "support/op02_queue.rs",
+      "dest": "backend/crates/platform/tests/support/op02_queue.rs"
+    },
+    {
+      "src": "support/op02_settings.rs",
+      "dest": "backend/crates/platform/tests/support/op02_settings.rs"
+    },
+    {
+      "src": "support/op02_common.rs",
+      "dest": "backend/crates/server/tests/support/op02_common.rs"
+    },
+    {
+      "src": "support/op02_alert.rs",
+      "dest": "backend/crates/server/tests/support/op02_alert.rs"
+    },
+    {
+      "src": "support/op02_forecast.rs",
+      "dest": "backend/crates/server/tests/support/op02_forecast.rs"
+    },
+    {
+      "src": "support/op02_heartbeat.rs",
+      "dest": "backend/crates/server/tests/support/op02_heartbeat.rs"
+    },
+    {
+      "src": "support/op02_http.rs",
+      "dest": "backend/crates/server/tests/support/op02_http.rs"
+    },
+    {
+      "src": "support/op02_program.rs",
+      "dest": "backend/crates/server/tests/support/op02_program.rs"
+    },
+    {
+      "src": "support/op02_site.rs",
+      "dest": "backend/crates/server/tests/support/op02_site.rs"
+    },
+    {
+      "src": "nightly.split_and_issue.sh",
+      "dest": "scripts/tests/nightly.split_and_issue.sh"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_op_02"
+    },
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "log_adapters"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_op_02_server"
+    },
+    {
+      "runner": "script",
+      "script": "scripts/tests/nightly.split_and_issue.sh"
+    }
+  ],
+  "tests": [
+    "acquire::a_refused_connection_is_named_for_everybody",
+    "acquire::one_extra_attempt_in_ten_seconds",
+    "acquire::an_old_reason_does_not_outlive_the_outage",
+    "jobs::a_failed_run_keeps_the_error_of_the_database",
+    "jobs::a_dead_job_is_exactly_one_error",
+    "jobs::a_job_that_lives_on_is_no_error",
+    "jobs::one_conversion_keeps_the_cause",
+    "jobs::an_outage_is_one_line_for_the_whole_worker",
+    "jobs::the_scheduler_writes_the_cause_and_no_row",
+    "queue::a_stuck_disk_delays_nobody_and_lost_lines_are_counted",
+    "queue::the_count_is_written_once_for_each_period",
+    "queue::the_count_waits_for_its_period_and_flush_waits_for_the_count",
+    "queue::flush_does_not_wait_for_ever",
+    "queue::a_disk_that_fails_does_not_end_the_log",
+    "settings::heartbeat_address_is_checked_and_never_shown",
+    "settings::state_folder_is_an_absolute_path",
+    "settings::both_are_optional",
+    "alert::one_error_at_night_is_quiet",
+    "alert::errors_are_answers_of_the_last_five_minutes",
+    "alert::counts_survive_an_outage_and_are_added_once",
+    "alert::waiting_and_dead_jobs",
+    "alert::a_dead_job_is_an_alarm_for_one_hour",
+    "alert::reports_of_the_host",
+    "alert::a_missing_or_damaged_report_is_a_problem",
+    "alert::throttled_with_count",
+    "alert::an_alarm_that_comes_and_goes",
+    "alert::two_programs_send_one_message",
+    "alert::telegram_refuses",
+    "alert::telegram_does_not_answer",
+    "alert::disk_above_eighty_percent",
+    "alert::checks_that_fail_are_one_line_for_an_outage",
+    "alert::disk_that_fills_in_thirty_days",
+    "forecast::linear_growth_exact",
+    "forecast::same_as_the_formula",
+    "forecast::no_growth_is_no_forecast",
+    "heartbeat::follows_health",
+    "heartbeat::the_signal_carries_nothing",
+    "heartbeat::a_service_that_fails_stops_nothing",
+    "http::ready_logs_a_change_and_not_a_probe",
+    "http::ready_names_the_missing_migrations",
+    "http::the_request_log_knows_nine_methods",
+    "http::a_failed_request_names_the_reason",
+    "http::the_partition_job_keeps_the_cause",
+    "program::a_log_that_nobody_reads_delays_no_request",
+    "program::a_log_that_nobody_reads_does_not_stop_the_end",
+    "program::the_server_counts_its_errors",
+    "program::the_worker_runs_the_checks",
+    "unconfigured_adapters_log_one_line_without_content",
+    "nightly.split_and_issue"
+  ],
+  "coder_must_add": [
+    "server/Cargo.toml, dev-dependencies: async-trait 0.1; dependencies: what the reading of the disk and the signal need (for example rustix with its feature fs, reqwest as in platform)",
+    "platform: Config.heartbeat_url and Config.state_dir with their lines in deploy/env.example, Db::acquire, telemetry::{queued, queued_with, flush_logs, LogQueue, LOG_QUEUE_LINES, LOG_DROP_REPORT}, From<AppError> for JobError",
+    "server: alerts::{Alerts, Sources, Disk, RequestCounts, forecast::Holt}, heartbeat::{run, EVERY}, and their start in cli.rs; the migration 0022_platform_alerts.sql",
+    "scripts/nightly/part.py, scripts/nightly/mutant_issue.py and .github/workflows/nightly.yml, as the spec's section 'Pinned by the acceptance pack' lists them"
+  ],
+  "allowed_protected_paths": [
+    ".github/workflows/nightly.yml"
+  ]
+}

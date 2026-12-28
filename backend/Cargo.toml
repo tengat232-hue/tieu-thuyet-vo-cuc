@@ -35,7 +35,16 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "r
 moka = { version = "0.12", features = ["future"] }
 quick-xml = "0.43"
 rand = "0.8"
+rustix = { version = "1", features = ["fs"] }
 sha1 = "0.10"
 sha2 = "0.10"
 webp = { version = "0.3", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+
+# Argon2id is made to be slow. Without optimisation one hash takes a good part of a second,
+# and the tests of ID-01 need about two thousand.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

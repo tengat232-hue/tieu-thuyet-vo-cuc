@@ -1,0 +1,93 @@
+{
+  "module": "CN-02",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "support/cn02_support.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/cn02_support.rs"
+    },
+    {
+      "src": "acceptance_cn_02_blocks.rs",
+      "dest": "backend/crates/kernel/tests/acceptance_cn_02_blocks.rs"
+    },
+    {
+      "src": "acceptance_cn_02_cards.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_cn_02_cards.rs"
+    },
+    {
+      "src": "acceptance_cn_02_migration.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_cn_02_migration.rs"
+    },
+    {
+      "src": "acceptance_cn_02_routes.rs",
+      "dest": "backend/crates/server/tests/acceptance_cn_02_routes.rs"
+    },
+    {
+      "src": "acceptance_cn_02.test.tsx",
+      "dest": "frontend/src/lib/blocks/acceptance_cn_02.test.tsx"
+    },
+    {
+      "src": "vectors/blocks_model.py",
+      "dest": "testdata/vectors/blocks_model.py"
+    },
+    {
+      "src": "vectors/blocks.from_plain_text.json",
+      "dest": "testdata/vectors/blocks.from_plain_text.json"
+    },
+    {
+      "src": "vectors/blocks.validate.json",
+      "dest": "testdata/vectors/blocks.validate.json"
+    },
+    {
+      "src": "vectors/blocks.word_count.json",
+      "dest": "testdata/vectors/blocks.word_count.json"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "kernel",
+      "test_target": "acceptance_cn_02_blocks"
+    },
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_cn_02_cards"
+    },
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_cn_02_migration"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_cn_02_routes"
+    },
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/lib/blocks/acceptance_cn_02.test.tsx"
+      ]
+    }
+  ],
+  "tests": [
+    "openapi::all_routes_declared",
+    "blocks::vectors_from_plain_text",
+    "blocks::prop_from_plain_text_matches_rule",
+    "migration::on_seeded_database",
+    "story_cards::order_and_query_count",
+    "verse::survives_the_database",
+    "verse > line_breaks_are_shown",
+    "verse > marks_go_across_lines",
+    "verse > imported_text_keeps_its_lines",
+    "blocks > are_typed_without_a_cast"
+  ],
+  "coder_must_add": [
+    "dependencies of catalog: identity and media (story_cards asks them for handles and covers)",
+    "run `python3 scripts/acceptance/packs.py install CN-02` first and commit what it copies: it also brings the new block vectors in testdata/vectors/, which the M0-07 and M0-14 tests follow"
+  ],
+  "allowed_protected_paths": []
+}

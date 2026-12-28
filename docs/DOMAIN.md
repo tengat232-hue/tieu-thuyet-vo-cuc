@@ -119,6 +119,7 @@ Limits are stored in `settings` (admin-editable); the values below are the defau
 |---|---|
 | Story title | 2–120 characters; synopsis at most 3,000 characters, at least 50 when submitting |
 | Genres per story | 1–2 (from the fixed two-level tree); tags 0–10 (free-form, normalized to slug) |
+| Tag (hashtag) | written freely by the author; 2–30 characters: letters, digits and spaces; an admin can block a tag for the whole site (owner, 2026-12-27) |
 | Chapter title | 1–150 characters; body at most 50,000 words, with a warning below 300 (owner, 2026-12-25) |
 | Cover image | JPG/PNG/WebP, ≤ 5 MB, ≥ 600×900 px, cropped to 2:3 |
 | Comment | 1–2,000 characters, plain text; replies one level deep |

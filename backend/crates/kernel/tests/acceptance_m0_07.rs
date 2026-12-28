@@ -10,6 +10,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::LazyLock;
 
 use kernel::{AppError, BlockDocument, ParagraphId};
 use serde_json::{Value, json};
@@ -28,6 +29,14 @@ fn read(rel: &str) -> String {
 
 fn vectors(name: &str) -> Value {
     serde_json::from_str(&read(&format!("testdata/vectors/{name}"))).expect("valid JSON")
+}
+
+/// CN-02 lets a line break stay in a paragraph; its pack brings the new vector files.
+/// The files say which rule holds, so this pack is strict before and after CN-02.
+fn verse() -> bool {
+    static KEPT: LazyLock<bool> =
+        LazyLock::new(|| vectors("blocks.from_plain_text.json")["line_breaks"] == "kept");
+    *KEPT
 }
 
 fn fixture(name: &str) -> String {
@@ -201,10 +210,10 @@ mod blocks {
             None,
             "\\n is allowed in quotes"
         );
-        for kind in ["paragraph", "heading"] {
+        for (kind, allowed) in [("paragraph", verse()), ("heading", false)] {
             assert_eq!(
                 path_of(block(kind, "a\nb")),
-                Some("blocks[0].text".into()),
+                (!allowed).then(|| "blocks[0].text".into()),
                 "\\n in {kind}"
             );
         }
@@ -421,7 +430,12 @@ mod blocks {
         assert_eq!(calls, 3, "id_gen is called once per paragraph");
         assert_eq!(d.version, 1);
         let texts: Vec<&str> = d.blocks.iter().map(|b| b.text.as_str()).collect();
-        assert_eq!(texts, ["Đoạn một dòng tiếp.", "Đoạn hai.", "Đoạn ba."]);
+        let first = if verse() {
+            "Đoạn một\ndòng tiếp."
+        } else {
+            "Đoạn một dòng tiếp."
+        };
+        assert_eq!(texts, [first, "Đoạn hai.", "Đoạn ba."]);
         let ids: Vec<&str> = d.blocks.iter().map(|b| b.id.as_str()).collect();
         assert_eq!(ids, ["x1", "x2", "x3"]);
         assert!(d.blocks.iter().all(|b| b.marks.is_empty()));
@@ -521,10 +535,11 @@ mod blocks {
                 }
                 continue;
             }
+            let lines = b.kind == "quote" || (b.kind == "paragraph" && verse());
             let bad_char = b
                 .text
                 .chars()
-                .any(|c| c.is_control() && (c != '\n' || b.kind != "quote"));
+                .any(|c| c.is_control() && (c != '\n' || !lines));
             if n == 0 || n > 20_000 || bad_char {
                 return Some(format!("blocks[{i}].text"));
             }
@@ -604,17 +619,17 @@ mod blocks {
             let mut n = 0;
             let d = BlockDocument::from_plain_text(&input, || { n += 1; ParagraphId::new(format!("p{n}")) });
             let norm = input.replace("\r\n", "\n").replace('\r', "\n");
+            let between = if verse() { "\n" } else { " " };
             let mut want: Vec<String> = Vec::new();
-            let mut cur: Vec<&str> = Vec::new();
+            let mut cur: Vec<String> = Vec::new();
             for line in norm.split('\n') {
                 if line.trim().is_empty() {
-                    if !cur.is_empty() { want.push(cur.join(" ")); cur.clear(); }
+                    if !cur.is_empty() { want.push(cur.join(between)); cur.clear(); }
                 } else {
-                    cur.push(line);
+                    cur.push(line.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "));
                 }
             }
-            if !cur.is_empty() { want.push(cur.join(" ")); }
-            let want: Vec<String> = want.iter().map(|p| p.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")).collect();
+            if !cur.is_empty() { want.push(cur.join(between)); }
             let got: Vec<String> = d.blocks.iter().map(|b| b.text.clone()).collect();
             prop_assert_eq!(got, want);
             prop_assert_eq!(n, d.blocks.len());

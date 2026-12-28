@@ -1,0 +1,122 @@
+{
+  "module": "CN-03",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_cn_03_day.rs",
+      "dest": "backend/crates/kernel/tests/acceptance_cn_03_day.rs"
+    },
+    {
+      "src": "acceptance_cn_03_community.rs",
+      "dest": "backend/crates/modules/community/tests/acceptance_cn_03_community.rs"
+    },
+    {
+      "src": "support/cn03_support.rs",
+      "dest": "backend/crates/modules/community/tests/support/cn03_support.rs"
+    },
+    {
+      "src": "acceptance_cn_03_stats.rs",
+      "dest": "backend/crates/modules/stats/tests/acceptance_cn_03_stats.rs"
+    },
+    {
+      "src": "support/cn03_support.rs",
+      "dest": "backend/crates/modules/stats/tests/support/cn03_support.rs"
+    },
+    {
+      "src": "acceptance_cn_03_notify.rs",
+      "dest": "backend/crates/modules/notify/tests/acceptance_cn_03_notify.rs"
+    },
+    {
+      "src": "support/cn03_support.rs",
+      "dest": "backend/crates/modules/notify/tests/support/cn03_support.rs"
+    },
+    {
+      "src": "acceptance_cn_03_moderation.rs",
+      "dest": "backend/crates/modules/moderation/tests/acceptance_cn_03_moderation.rs"
+    },
+    {
+      "src": "support/cn03_support.rs",
+      "dest": "backend/crates/modules/moderation/tests/support/cn03_support.rs"
+    },
+    {
+      "src": "support/cn03_migration.rs",
+      "dest": "backend/crates/modules/stats/tests/support/cn03_migration.rs"
+    },
+    {
+      "src": "acceptance_cn_03_routes.rs",
+      "dest": "backend/crates/server/tests/acceptance_cn_03_routes.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "kernel",
+      "test_target": "acceptance_cn_03_day"
+    },
+    {
+      "runner": "cargo",
+      "package": "community",
+      "test_target": "acceptance_cn_03_community"
+    },
+    {
+      "runner": "cargo",
+      "package": "stats",
+      "test_target": "acceptance_cn_03_stats"
+    },
+    {
+      "runner": "cargo",
+      "package": "notify",
+      "test_target": "acceptance_cn_03_notify"
+    },
+    {
+      "runner": "cargo",
+      "package": "moderation",
+      "test_target": "acceptance_cn_03_moderation"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_cn_03_routes"
+    }
+  ],
+  "tests": [
+    "openapi::all_routes_declared",
+    "followers::sorted_and_complete",
+    "comment_refs::only_visible_ones_show_body_and_author",
+    "comment_for_case::text_and_version_of_every_state",
+    "my_state::follows_and_rating_of_this_reader_only",
+    "user_deleted::nothing_is_left_and_counts_agree",
+    "event_types::golden_files",
+    "upsert::order_and_repeats",
+    "upsert::thousand_readers_in_one_statement",
+    "upsert::other_kinds_and_keys_stand_alone",
+    "upsert::two_at_once",
+    "user_deleted::nothing_is_left",
+    "ensure_case::parallel_one_case",
+    "ensure_case::deadline_of_reasons_and_reporters",
+    "ensure_case::any_order_gives_the_same_deadline",
+    "ensure_case::later_report_counts_from_the_creation",
+    "queue::by_deadline_and_nobody_waits_forever",
+    "facades::open_and_overdue_cases",
+    "facades::recent_decisions_in_pages",
+    "reasons::codes_and_texts",
+    "reasons::golden_file_of_the_decision",
+    "partitions::ahead_and_dropped",
+    "daily_numbers::ranges_and_sums",
+    "daily_numbers::samples_of_one_key",
+    "migration::on_seeded_database",
+    "migration::columns_and_indexes",
+    "migration::right_rows_are_kept_and_wrong_ones_refused",
+    "day::changes_at_17_utc",
+    "day::prop_matches_reference"
+  ],
+  "coder_must_add": [
+    "dev-dependencies of community, stats, notify and moderation: sqlx, serde, serde_json, time, uuid from the workspace, tokio from the workspace with the feature time, tokio-util 0.7, tracing 0.1, url 2, platform with the feature testing; community and stats also utoipa (a normal dependency already)",
+    "community, notify and moderation: [features] testing = [], and the crate itself as a dev-dependency with this feature, e.g. notify = { path = \".\", features = [\"testing\"] }; community and notify need identity, notify needs moderation, community and discovery need catalog as normal dependencies",
+    "kernel::vietnam_day; in community::api, stats::api, notify::api, moderation::api and platform::jobs the names that the spec's section 'Pinned by the acceptance pack' lists",
+    "in each crate with declared routes an inline test that every declared route of its parts answers 501 (mutation runs only the tests of the crate that holds the mutant)",
+    "run `python3 scripts/acceptance/packs.py install CN-03` first and commit what it copies"
+  ],
+  "allowed_protected_paths": []
+}
