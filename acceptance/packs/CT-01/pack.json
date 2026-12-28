@@ -57,7 +57,18 @@
     "catalog: governance as a normal dependency; [features] testing = [], and the crate itself as a dev-dependency with this feature: catalog = { path = \".\", features = [\"testing\"] }; tokio in the dev-dependencies with the features sync and time",
     "catalog::api::testing behind the feature testing: clear_caches and ensure_tags, as the spec's section 'Pinned by the acceptance pack' lists them",
     "the migration 0023_catalog_lists.sql, the background task that seeds the genres, the job catalog.refresh_list_order",
+    "platform::jobs: JobContext.registry and run_worker_with_registry, used by `vocuc worker`, unless another module brought them",
     "run `python3 scripts/acceptance/packs.py install CT-01` first and commit what it copies"
   ],
-  "allowed_protected_paths": []
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/catalog/src/parts/genres/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/genres\").await;",
+      "t.declared(\"GET\", \"/api/v1/tags/popular\").await;"
+    ],
+    "backend/crates/modules/catalog/src/parts/story_page/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/stories/{slug}/chapters\").await;",
+      "t.declared(\"GET\", \"/api/v1/stories/{slug}/thread\").await;"
+    ]
+  }
 }
