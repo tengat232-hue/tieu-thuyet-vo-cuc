@@ -510,6 +510,7 @@ async fn slow_build_is_replaced() {
     let mut conn = world.conn().await;
     restore(&mut conn, &ha(), target).await.expect("restore");
     drop(conn);
+    world.site.runs();
     world.both_refreshes("restore").await;
 
     // Two changes, 10 s apart. A build is open from just before the second one for 9 s.
