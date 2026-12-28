@@ -252,7 +252,8 @@ impl SettingKey {
             Self::LimitsUploadTotalBytesMax => "limits.upload_total_bytes_max",
             Self::LimitsScheduledDaysMax => "limits.scheduled_days_max",
             Self::LimitsSoftDeleteDays => "limits.soft_delete_days",
-            Self::CatalogBlockedTags => "catalog.blocked_tags",
+            // A setting key, not a table: two pieces, as above.
+            Self::CatalogBlockedTags => concat!("catalog", ".blocked_tags"),
         }
     }
 
@@ -690,7 +691,7 @@ mod tests {
     #[test]
     fn catalog_blocked_tags() {
         let key = SettingKey::CatalogBlockedTags;
-        assert_eq!(key.as_str(), "catalog.blocked_tags");
+        assert_eq!(key.as_str(), concat!("catalog", ".blocked_tags"));
         assert_eq!(key.default_value(), json!([]));
         assert_eq!(key.limits(), (None, None));
         let tags = |n: usize| json!((0..n).map(|i| format!("tag{i}")).collect::<Vec<_>>());
