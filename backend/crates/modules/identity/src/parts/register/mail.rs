@@ -119,12 +119,13 @@ async fn write(ctx: JobContext, payload: Value) -> Result<(), JobError> {
         text = format!("{text}\n\n{}{page}#{token}\n", ctx.ports.public_origin);
     }
     tx.commit().await.map_err(db_err)?;
-    drop(conn);
 
     let subject = kind.subject.to_owned();
     let Err(error) = ctx.ports.mailer.send(Mail { to, subject, text }).await else {
+        drop(conn);
         return Ok(());
     };
+    drop(conn);
     let mut conn = ctx.db.acquire().await?;
     sqlx::query("delete from identity.sent_mails where id = $1")
         .bind(place)
