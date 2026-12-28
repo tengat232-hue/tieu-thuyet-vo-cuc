@@ -9,6 +9,7 @@ use platform::BackgroundTasks;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use tokio::sync::Barrier;
+use uuid::Uuid;
 
 use crate::support::{
     NewStory, PUBLIC_60, World, author, escaped, genre, in_genres, modules, run, with_tags,
@@ -16,11 +17,40 @@ use crate::support::{
 
 type Row = (i16, Option<i16>, String, String, i32);
 
+/// The genres that the owner approved. The main genres have the ids 1 to 9, their children the
+/// ids 10 to 29, both in this order.
+#[rustfmt::skip]
+const APPROVED: [(&str, &[&str]); 9] = [
+    ("Tiên hiệp", &["Tu chân", "Hồng hoang"]),
+    ("Huyền huyễn", &["Dị giới", "Cao võ", "Hệ thống"]),
+    ("Kiếm hiệp", &["Võ lâm"]),
+    ("Đô thị", &["Đời thường", "Dị năng", "Thương trường", "Thanh xuân vườn trường"]),
+    ("Ngôn tình", &["Ngôn tình hiện đại", "Ngôn tình cổ đại", "Xuyên không", "Trọng sinh"]),
+    ("Khoa huyễn", &["Mạt thế", "Võng du"]),
+    ("Lịch sử", &["Quân sự", "Dã sử"]),
+    ("Kinh dị", &["Linh dị", "Trinh thám"]),
+    ("Phiêu lưu", &[]),
+];
+
+/// The rows of the approved genres, by id.
+fn approved() -> Vec<Row> {
+    let mut found: Vec<(Option<i16>, &str)> = APPROVED.iter().map(|top| (None, top.0)).collect();
+    for (parent, (_, children)) in (1..).zip(APPROVED) {
+        found.extend(children.iter().map(|name| (Some(parent), *name)));
+    }
+    (1..)
+        .zip(found)
+        .map(|(id, (parent, name))| (id, parent, slugify(name), name.to_owned(), i32::from(id)))
+        .collect()
+}
+
 async fn tree(conn: &mut PgConnection) -> Vec<Row> {
-    sqlx::query_as("select id, parent_id, slug, name, sort_order from catalog.genres order by id")
-        .fetch_all(conn)
-        .await
-        .expect("genres")
+    sqlx::query_as(
+        "select id, parent_id, slug::text, name, sort_order from catalog.genres order by id",
+    )
+    .fetch_all(conn)
+    .await
+    .expect("genres")
 }
 
 /// Starts the background tasks as `vocuc serve` does, and stops them at once.
@@ -136,7 +166,7 @@ async fn distinct_count() {
         json!({"items": []}),
         "only invisible stories use a tag"
     );
-    let story: uuid::Uuid =
+    let story: Uuid =
         sqlx::query_scalar("select id from catalog.stories where slug = 'chi-cha'")
             .fetch_one(&mut *conn)
             .await
@@ -166,17 +196,9 @@ async fn seeded_tree() {
     tokio::time::timeout(Duration::from_secs(30), both)
         .await
         .expect("two starts at once wait for each other");
-    let rows = tree(&mut conn).await;
-    assert_eq!(rows.len(), 29, "{rows:?}");
-    let tops: Vec<i16> = rows.iter().filter(|g| g.1.is_none()).map(|g| g.0).collect();
-    assert!(!tops.is_empty() && tops.len() < rows.len(), "two levels");
-    for (id, parent, slug, name, _) in &rows {
-        assert_eq!(*slug, slugify(name), "genre {id}");
-        assert!(
-            parent.is_none_or(|p| tops.contains(&p)),
-            "{slug}: a third level"
-        );
-    }
+    let expected = approved();
+    assert_eq!(expected.len(), 29);
+    assert_eq!(tree(&mut conn).await, expected);
 
     // A row that somebody damaged is repaired; its id, and with it its stories, stay.
     run(
@@ -185,14 +207,19 @@ async fn seeded_tree() {
     )
     .await;
     start_the_program(&world).await;
-    assert_eq!(tree(&mut conn).await, rows);
+    assert_eq!(tree(&mut conn).await, expected);
 
     let shown = world.ok("/genres").await;
-    let mut names = 0;
-    for top in shown["items"].as_array().unwrap() {
-        names += 1 + top["children"].as_array().unwrap().len();
+    let names = |items: &Value| -> Vec<String> {
+        let items = items.as_array().expect("a list").iter();
+        items
+            .map(|item| item["name"].as_str().expect("name").to_owned())
+            .collect()
+    };
+    assert_eq!(names(&shown["items"]), APPROVED.map(|top| top.0));
+    for (top, (name, children)) in shown["items"].as_array().unwrap().iter().zip(APPROVED) {
+        assert_eq!(names(&top["children"]), children, "{name}");
     }
-    assert_eq!(names, 29);
 }
 
 #[tokio::test]
@@ -215,7 +242,7 @@ async fn one_tag_per_name() {
     assert!(more[1] == ids[0] && more[0] != ids[0] && more[0] != more[2]);
     assert_eq!(
         ensure_tags(&mut conn, &[]).await.unwrap(),
-        Vec::<i64>::new()
+        Vec::<Uuid>::new()
     );
     let rows: Vec<(String, String)> =
         sqlx::query_as("select slug::text, name from catalog.tags order by slug")
@@ -245,7 +272,7 @@ async fn one_tag_when_two_authors_save_at_once() {
                     start.wait().await;
                     let ids = ensure_tags(&mut tx, &[&names[0], &names[1]]).await?;
                     tx.commit().await.expect("commit");
-                    Ok::<Vec<i64>, AppError>(ids)
+                    Ok::<Vec<Uuid>, AppError>(ids)
                 }
             };
             let (left, right) = tokio::join!(
@@ -307,8 +334,9 @@ async fn popular_order_and_limit() {
     let who = author(&mut conn, "Mộc Lan").await;
     run(
         &mut conn,
-        "insert into catalog.tags (slug, name)
-         select 'nhan-' || lpad(((n * 37) % 110)::text, 3, '0'), 'Nhãn ' || (n * 37) % 110
+        "insert into catalog.tags (id, slug, name)
+         select gen_random_uuid(), 'nhan-' || lpad(((n * 37) % 110)::text, 3, '0'),
+             'Nhãn ' || (n * 37) % 110
          from generate_series(1, 110) n",
     )
     .await;

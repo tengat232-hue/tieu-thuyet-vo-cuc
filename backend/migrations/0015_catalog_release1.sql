@@ -18,20 +18,22 @@ create table catalog.story_counters (
 ) with (fillfactor = 80);
 create table catalog.genres (
     id smallint primary key, parent_id smallint references catalog.genres (id),
-    slug text not null unique, name text not null, sort_order int not null default 0
+    slug citext not null unique, name text not null, sort_order int not null default 0
 );
 create table catalog.tags (
-    id bigint generated always as identity primary key,
+    id uuid primary key,
     slug citext not null unique, name text not null, story_count int not null default 0
 );
 create table catalog.story_genres (
     story_id uuid not null references catalog.stories (id),
     genre_id smallint not null references catalog.genres (id), primary key (story_id, genre_id)
 );
+create index story_genres_genre_id_idx on catalog.story_genres (genre_id);
 create table catalog.story_tags (
     story_id uuid not null references catalog.stories (id),
-    tag_id bigint not null references catalog.tags (id), primary key (story_id, tag_id)
+    tag_id uuid not null references catalog.tags (id), primary key (story_id, tag_id)
 );
+create index story_tags_tag_id_idx on catalog.story_tags (tag_id);
 create table catalog.story_slug_history (
     slug citext primary key, story_id uuid not null references catalog.stories (id)
 );

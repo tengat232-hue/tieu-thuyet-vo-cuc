@@ -161,7 +161,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     if let Some(genre) = query.get("genre") {
         let ids: Vec<i16> = sqlx::query_scalar(
             "select g.id from catalog.genres g left join catalog.genres p on p.id = g.parent_id
-             where g.slug = $1 or p.slug = $1",
+             where g.slug::text = $1 or p.slug::text = $1",
         )
         .bind(genre)
         .fetch_all(&mut *conn)
@@ -172,7 +172,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
         }
         genre_ids = Some(ids);
     }
-    let mut tag_id: Option<i64> = None;
+    let mut tag_id: Option<Uuid> = None;
     if let Some(tag) = query.get("tag") {
         if genres::blocked(&mut conn).await?.contains(tag) {
             return Ok(nothing);
@@ -192,7 +192,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     if genre_ids.is_some() || tag_id.is_some() {
         let ids: Vec<Uuid> = sqlx::query_scalar(
             "select l.story_id from unnest($1::smallint[]) g, lateral (select story_id
-                 from catalog.story_genres where $2::bigint is null and genre_id = g
+                 from catalog.story_genres where $2::uuid is null and genre_id = g
                  order by genre_id, story_id limit 2000) l
              union select t.story_id from (select story_id from catalog.story_tags
                  where tag_id = $2 order by tag_id, story_id limit 2000) t limit 2000",
@@ -217,7 +217,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
              and s.published_chapter_count between $4 and $5
              and ($6::smallint[] is null or (select true from catalog.story_genres l
                  where l.story_id = s.id and l.genre_id = any($6) limit 1))
-             and ($7::bigint is null or (select true from catalog.story_tags l
+             and ($7::uuid is null or (select true from catalog.story_tags l
                  where l.story_id = s.id and l.tag_id = $7 limit 1))
          order by {column} desc, s.id desc limit $9"
     ))

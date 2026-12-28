@@ -9,6 +9,7 @@ use kernel::{AppError, slugify};
 use platform::{AppState, BackgroundDef, ModuleDef};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
+use uuid::Uuid;
 
 use super::VISIBLE;
 use crate::api::db_err;
@@ -18,15 +19,16 @@ static CACHE: Mutex<Cached> = Mutex::new(None);
 
 #[rustfmt::skip]
 const SEED: [(i16, Option<i16>, &str); 29] = [
-    (1, None, "Huyền Huyễn"), (2, None, "Tiên Hiệp"), (3, None, "Kiếm Hiệp"), (4, None, "Đô Thị"),
-    (5, None, "Ngôn Tình"), (6, None, "Khoa Huyễn"), (7, None, "Lịch Sử"), (8, None, "Linh Dị"),
-    (9, Some(1), "Dị Giới"), (10, Some(1), "Dị Năng"), (11, Some(1), "Cao Võ"),
-    (12, Some(2), "Tu Chân"), (13, Some(2), "Hồng Hoang"), (14, Some(2), "Cổ Điển Tiên Hiệp"),
-    (15, Some(3), "Võ Hiệp Cổ Điển"), (16, Some(3), "Giang Hồ"), (17, Some(4), "Đời Thường"),
-    (18, Some(4), "Thương Trường"), (19, Some(4), "Học Đường"), (20, Some(5), "Cổ Đại"),
-    (21, Some(5), "Hiện Đại"), (22, Some(5), "Xuyên Không"), (23, Some(5), "Cung Đấu"),
-    (24, Some(6), "Mạt Thế"), (25, Some(6), "Võng Du"), (26, Some(6), "Cơ Giáp"),
-    (27, Some(7), "Quân Sự"), (28, Some(8), "Trinh Thám"), (29, Some(8), "Kinh Dị"),
+    (1, None, "Tiên hiệp"), (2, None, "Huyền huyễn"), (3, None, "Kiếm hiệp"),
+    (4, None, "Đô thị"), (5, None, "Ngôn tình"), (6, None, "Khoa huyễn"),
+    (7, None, "Lịch sử"), (8, None, "Kinh dị"), (9, None, "Phiêu lưu"),
+    (10, Some(1), "Tu chân"), (11, Some(1), "Hồng hoang"), (12, Some(2), "Dị giới"),
+    (13, Some(2), "Cao võ"), (14, Some(2), "Hệ thống"), (15, Some(3), "Võ lâm"),
+    (16, Some(4), "Đời thường"), (17, Some(4), "Dị năng"), (18, Some(4), "Thương trường"),
+    (19, Some(4), "Thanh xuân vườn trường"), (20, Some(5), "Ngôn tình hiện đại"), (21, Some(5), "Ngôn tình cổ đại"),
+    (22, Some(5), "Xuyên không"), (23, Some(5), "Trọng sinh"), (24, Some(6), "Mạt thế"),
+    (25, Some(6), "Võng du"), (26, Some(7), "Quân sự"), (27, Some(7), "Dã sử"),
+    (28, Some(8), "Linh dị"), (29, Some(8), "Trinh thám"),
 ];
 
 const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
@@ -104,7 +106,7 @@ pub async fn tree(state: &AppState) -> Result<Value, AppError> {
         return Ok(value);
     }
     let rows: Vec<(i16, Option<i16>, String, String, i64)> = sqlx::query_as(&format!(
-        "select g.id, g.parent_id, g.slug, g.name,
+        "select g.id, g.parent_id, g.slug::text, g.name,
              (select count(distinct l.story_id) from catalog.genres f
               join catalog.story_genres l on l.genre_id = f.id
               join catalog.stories s on s.id = l.story_id
@@ -161,7 +163,7 @@ pub async fn popular(state: &AppState) -> Result<Value, AppError> {
     Ok(value)
 }
 
-pub async fn ensure_tags(conn: &mut PgConnection, names: &[&str]) -> Result<Vec<i64>, AppError> {
+pub async fn ensure_tags(conn: &mut PgConnection, names: &[&str]) -> Result<Vec<Uuid>, AppError> {
     let slugs: Vec<String> = names.iter().map(|name| slugify(name)).collect();
     let mut seen = BTreeSet::new();
     let mut new: Vec<(&String, &str)> = Vec::new();
@@ -172,19 +174,22 @@ pub async fn ensure_tags(conn: &mut PgConnection, names: &[&str]) -> Result<Vec<
     }
     new.sort_unstable();
     for (slug, name) in new {
-        sqlx::query("insert into catalog.tags (slug, name) values ($1, $2) on conflict do nothing")
-            .bind(slug)
-            .bind(name)
-            .execute(&mut *conn)
-            .await
-            .map_err(db_err)?;
+        sqlx::query(
+            "insert into catalog.tags (id, slug, name) values ($1, $2, $3) on conflict do nothing",
+        )
+        .bind(Uuid::now_v7())
+        .bind(slug)
+        .bind(name)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
     }
-    let rows: Vec<(String, i64)> =
+    let rows: Vec<(String, Uuid)> =
         sqlx::query_as("select slug::text, id from catalog.tags where slug::text = any($1)")
             .bind(&slugs)
             .fetch_all(conn)
             .await
             .map_err(db_err)?;
-    let ids: HashMap<String, i64> = rows.into_iter().collect();
+    let ids: HashMap<String, Uuid> = rows.into_iter().collect();
     Ok(slugs.iter().map(|slug| ids[slug]).collect())
 }

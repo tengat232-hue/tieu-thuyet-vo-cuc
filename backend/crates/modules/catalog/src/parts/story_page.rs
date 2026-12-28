@@ -77,7 +77,7 @@ pub async fn story(state: &AppState, asked: &str) -> Result<Value, AppError> {
             .collect()
     };
     let of_genres: Vec<(String, String)> = sqlx::query_as(
-        "select g.slug, g.name from catalog.genres g join catalog.story_genres l
+        "select g.slug::text, g.name from catalog.genres g join catalog.story_genres l
              on l.genre_id = g.id where l.story_id = $1 order by g.sort_order, g.id",
     )
     .bind(id)

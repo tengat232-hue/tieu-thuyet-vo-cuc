@@ -10,5 +10,5 @@ create index stories_by_reads_idx on catalog.stories (order_reads desc, id desc)
     where review_state = 'approved' and published_chapter_count > 0 and deleted_at is null;
 create index stories_by_rating_idx on catalog.stories (order_rating desc, id desc)
     where review_state = 'approved' and published_chapter_count > 0 and deleted_at is null;
-create index if not exists story_genres_genre_id_idx on catalog.story_genres (genre_id, story_id);
-create index if not exists story_tags_tag_id_idx on catalog.story_tags (tag_id, story_id);
+create index story_genres_genre_story_idx on catalog.story_genres (genre_id, story_id);
+create index story_tags_tag_story_idx on catalog.story_tags (tag_id, story_id);
