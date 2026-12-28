@@ -28,7 +28,7 @@ const SEED: [(i16, Option<i16>, &str); 29] = [
     (19, Some(4), "Thanh xuân vườn trường"), (20, Some(5), "Ngôn tình hiện đại"), (21, Some(5), "Ngôn tình cổ đại"),
     (22, Some(5), "Xuyên không"), (23, Some(5), "Trọng sinh"), (24, Some(6), "Mạt thế"),
     (25, Some(6), "Võng du"), (26, Some(7), "Quân sự"), (27, Some(7), "Dã sử"),
-    (28, Some(8), "Linh dị"), (29, Some(8), "Trinh thám"),
+    (28, Some(7), "Linh dị"), (29, Some(8), "Trinh thám"),
 ];
 
 const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
@@ -92,7 +92,7 @@ fn window(state: &AppState) -> i64 {
 fn cached(state: &AppState, key: &str) -> Option<Value> {
     let cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     let (at, value) = cache.as_ref()?.get(key)?;
-    (*at == window(state)).then(|| value.clone())
+    (*at > window(state)).then(|| value.clone())
 }
 
 fn keep(state: &AppState, key: &'static str, value: &Value) {
@@ -107,7 +107,7 @@ pub async fn tree(state: &AppState) -> Result<Value, AppError> {
     }
     let rows: Vec<(i16, Option<i16>, String, String, i64)> = sqlx::query_as(&format!(
         "select g.id, g.parent_id, g.slug::text, g.name,
-             (select count(distinct l.story_id) from catalog.genres f
+             (select count(l.story_id) from catalog.genres f
               join catalog.story_genres l on l.genre_id = f.id
               join catalog.stories s on s.id = l.story_id
               where (f.id = g.id or f.parent_id = g.id) and {VISIBLE})
@@ -134,7 +134,7 @@ pub async fn tree(state: &AppState) -> Result<Value, AppError> {
 /// The slugs of the blocked tags.
 pub async fn blocked(conn: &mut PgConnection) -> Result<HashSet<String>, AppError> {
     let texts: Vec<String> = setting(conn, SettingKey::CatalogBlockedTags).await?;
-    Ok(texts.iter().map(|text| slugify(text)).collect())
+    Ok(texts.into_iter().collect())
 }
 
 pub async fn popular(state: &AppState) -> Result<Value, AppError> {
@@ -172,7 +172,6 @@ pub async fn ensure_tags(conn: &mut PgConnection, names: &[&str]) -> Result<Vec<
             new.push((slug, name));
         }
     }
-    new.sort_unstable();
     for (slug, name) in new {
         sqlx::query(
             "insert into catalog.tags (id, slug, name) values ($1, $2, $3) on conflict do nothing",
