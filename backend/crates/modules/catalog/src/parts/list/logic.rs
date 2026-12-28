@@ -157,7 +157,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     };
 
     let nothing = json!({"items": [], "nextCursor": null});
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let mut genre_ids: Option<Vec<i16>> = None;
     if let Some(genre) = query.get("genre") {
         let ids: Vec<i16> = sqlx::query_scalar(

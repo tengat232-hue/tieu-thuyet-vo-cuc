@@ -43,7 +43,7 @@ pub const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
 }];
 
 async fn seed(state: &AppState) -> Result<(), AppError> {
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let ids: Vec<i16> = SEED.iter().map(|g| g.0).collect();
     let parents: Vec<Option<i16>> = SEED.iter().map(|g| g.1).collect();
     let names: Vec<&str> = SEED.iter().map(|g| g.2).collect();
@@ -128,7 +128,7 @@ pub async fn popular(state: &AppState) -> Result<Value, AppError> {
     if let Some(value) = cached(state, "tags") {
         return Ok(value);
     }
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let shut: Vec<String> = blocked(&mut conn).await?.into_iter().collect();
     let rows: Vec<(String, String, i64)> = sqlx::query_as(&format!(
         "select t.slug::text, t.name, count(*) from catalog.tags t

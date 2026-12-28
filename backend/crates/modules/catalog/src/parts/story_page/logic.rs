@@ -50,7 +50,7 @@ pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, Strin
 
 pub async fn story(state: &AppState, asked: &str) -> Result<Value, AppError> {
     check(asked)?;
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let (id, slug) = find(&mut conn, asked).await?;
     if slug != asked {
         return Ok(json!({"redirect": slug}));
@@ -126,7 +126,7 @@ pub async fn chapters(
     query: &HashMap<String, String>,
 ) -> Result<Value, AppError> {
     check(slug)?;
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let (id, _) = find(&mut conn, slug).await?;
     let mut wrong = BTreeMap::new();
     let limit = list::limit(query.get("limit"), 1_000, 1_000, &mut wrong);
@@ -165,7 +165,7 @@ pub async fn chapters(
 
 pub async fn thread(state: &AppState, slug: &str) -> Result<Value, AppError> {
     check(slug)?;
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let (id, _) = find(&mut conn, slug).await?;
     let count: i64 = sqlx::query_scalar(
         "select count(*) from catalog.chapters where story_id = $1 and state = 'published'",
