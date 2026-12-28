@@ -14,7 +14,7 @@ use sqlx::{Acquire, PgConnection};
 
 use crate::api::dto::{ChangePasswordRequest, PasswordResetConfirmRequest, PasswordResetRequest};
 use crate::api::{db_err, normalize_email};
-use crate::id01::{device_cookie, encode, forget_user, random, session_key, set, set_password};
+use crate::id01::{device_cookie, encode, random, session_key, set, set_password};
 use crate::parts::mfa::events::{notice, report};
 use crate::parts::mfa::steps::{Refused, check_password, session_hash};
 use crate::parts::register::accounts::{captcha, confirm, token_owner, wrong_field};
@@ -84,8 +84,7 @@ pub(super) async fn set_new(
     notice(&mut tx, user, "password_changed").await?;
     tx.commit().await.map_err(db_err)?;
     drop(conn);
-    forget_sessions(&sessions);
-    forget_user(user);
+    drop(sessions);
     let mut answer = StatusCode::NO_CONTENT.into_response();
     let device = device_cookie(state, user).await?;
     set(&mut answer, "__Host-vc_dev2", &device, FOR_A_YEAR);
