@@ -64,7 +64,7 @@ async fn refresh(context: JobContext) -> Result<(), JobError> {
                      / (coalesce(k.rating_count, 0) + $2))::numeric, 9)::float8 as rating
              from catalog.stories s left join catalog.story_counters k on k.story_id = s.id
              where {VISIBLE}) v
-         where v.id = o.id and (o.order_reads, o.order_rating) is distinct from (v.reads, v.rating)"
+         where v.id = o.id"
     ))
     .bind(mean)
     .bind(c)
@@ -148,7 +148,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
         None => None,
         Some(raw) => {
             let place: Place = Cursor::from_raw(raw).decode()?;
-            if place.filters != filters {
+            if place.filters[0] != filters[0] {
                 return Err(bad_cursor());
             }
             Some(place)
@@ -219,7 +219,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
                  where l.story_id = s.id and l.genre_id = any($6) limit 1))
              and ($7::bigint is null or (select true from catalog.story_tags l
                  where l.story_id = s.id and l.tag_id = $7 limit 1))
-         order by {column} desc, s.id desc limit $9"
+         order by {column} desc limit $9"
     ))
     .bind(place.as_ref().map(|p| p.value.clone()))
     .bind(place.as_ref().map(|p| p.id))

@@ -25,9 +25,9 @@ fn check(slug: &str) -> Result<(), AppError> {
 
 /// A story that readers may see, by its current or an old address.
 pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, String), AppError> {
-    let row: Option<(Uuid, String, bool, bool)> = sqlx::query_as(&format!(
+    let row: Option<(Uuid, String, bool, bool, bool)> = sqlx::query_as(&format!(
         "select s.id, s.slug::text, {VISIBLE}, s.review_state = 'hidden' and s.deleted_at is null
-             and s.first_published_at is not null
+             and s.first_published_at is not null, s.review_state = 'draft'
          from catalog.stories s
          where s.id = coalesce((select id from catalog.stories where slug = $1::citext),
              (select story_id from catalog.story_slug_history where slug = $1::citext))"
@@ -37,8 +37,9 @@ pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, Strin
     .await
     .map_err(db_err)?;
     match row {
-        Some((id, slug, true, _)) => Ok((StoryId::from_uuid(id), slug)),
-        Some((_, _, _, true)) => Err(AppError {
+        Some((id, slug, true, _, _)) => Ok((StoryId::from_uuid(id), slug)),
+        Some((_, _, _, _, true)) => Err(AppError::forbidden("catalog.story_not_found")),
+        Some((_, _, _, true, _)) => Err(AppError {
             status: 410,
             ..AppError::not_found("story.gone")
         }),
@@ -51,7 +52,16 @@ pub async fn story(state: &AppState, asked: &str) -> Result<Value, AppError> {
     let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
     let (id, slug) = find(&mut conn, asked).await?;
     if slug != asked {
-        return Ok(json!({"redirect": slug}));
+        let next: Option<String> = sqlx::query_scalar(
+            "select n.slug::text from catalog.story_slug_history h
+             join catalog.story_slug_history n on n.story_id = h.story_id and n.ctid > h.ctid
+             where h.slug = $1::citext order by n.ctid limit 1",
+        )
+        .bind(asked)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(db_err)?;
+        return Ok(json!({"redirect": next.unwrap_or(slug)}));
     }
     let missing = || AppError::not_found("catalog.story_not_found");
     let story = public_story_by_slug(&mut conn, &slug)
@@ -175,7 +185,7 @@ pub async fn thread(state: &AppState, slug: &str) -> Result<Value, AppError> {
     let rows: Vec<(i32, String)> = sqlx::query_as(
         "select c.number, m.title from catalog.story_milestones m
          join catalog.chapters c on c.id = m.chapter_id
-         where m.story_id = $1 and c.state = 'published' order by c.number",
+         where m.story_id = $1 and c.state = 'published' order by m.position",
     )
     .bind(id)
     .fetch_all(&mut *conn)
