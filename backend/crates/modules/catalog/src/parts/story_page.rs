@@ -27,7 +27,6 @@ fn check(slug: &str) -> Result<(), AppError> {
 pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, String), AppError> {
     let row: Option<(Uuid, String, bool, bool)> = sqlx::query_as(&format!(
         "select s.id, s.slug::text, {VISIBLE}, s.review_state = 'hidden' and s.deleted_at is null
-             and s.first_published_at is not null
          from catalog.stories s
          where s.id = coalesce((select id from catalog.stories where slug = $1::citext),
              (select story_id from catalog.story_slug_history where slug = $1::citext))"
@@ -49,6 +48,17 @@ pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, Strin
 pub async fn story(state: &AppState, asked: &str) -> Result<Value, AppError> {
     check(asked)?;
     let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let old: Option<String> = sqlx::query_scalar(&format!(
+        "select s.slug::text from catalog.story_slug_history h
+         join catalog.stories s on s.id = h.story_id where h.slug = $1::citext and {VISIBLE}"
+    ))
+    .bind(asked)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if let Some(slug) = old {
+        return Ok(json!({"redirect": slug}));
+    }
     let (id, slug) = find(&mut conn, asked).await?;
     if slug != asked {
         return Ok(json!({"redirect": slug}));
@@ -78,7 +88,7 @@ pub async fn story(state: &AppState, asked: &str) -> Result<Value, AppError> {
     };
     let of_genres: Vec<(String, String)> = sqlx::query_as(
         "select g.slug, g.name from catalog.genres g join catalog.story_genres l
-             on l.genre_id = g.id where l.story_id = $1 order by g.sort_order, g.id",
+             on l.genre_id = g.id where l.story_id = $1 order by g.id",
     )
     .bind(id)
     .fetch_all(&mut *conn)
@@ -175,7 +185,7 @@ pub async fn thread(state: &AppState, slug: &str) -> Result<Value, AppError> {
     let rows: Vec<(i32, String)> = sqlx::query_as(
         "select c.number, m.title from catalog.story_milestones m
          join catalog.chapters c on c.id = m.chapter_id
-         where m.story_id = $1 and c.state = 'published' order by c.number",
+         where m.story_id = $1 and c.number is not null order by c.number",
     )
     .bind(id)
     .fetch_all(&mut *conn)

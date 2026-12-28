@@ -88,7 +88,7 @@ pub fn limit(
         match text.parse::<i64>() {
             Ok(0) => "too_small",
             Ok(number) if number <= most => return number,
-            _ => "too_large",
+            _ => return most,
         }
     };
     wrong.insert("limit".to_owned(), reason);
@@ -177,7 +177,7 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
         if genres::blocked(&mut conn).await?.contains(tag) {
             return Ok(nothing);
         }
-        tag_id = sqlx::query_scalar("select id from catalog.tags where slug::text = $1")
+        tag_id = sqlx::query_scalar("select id from catalog.tags where slug = $1::citext")
             .bind(tag)
             .fetch_optional(&mut *conn)
             .await
@@ -229,12 +229,12 @@ pub async fn page(state: &AppState, query: &HashMap<String, String>) -> Result<V
     .bind(genre_ids)
     .bind(tag_id)
     .bind(few)
-    .bind(limit + 1)
+    .bind(limit)
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
     let shown = &rows[..rows.len().min(limit as usize)];
-    let next = (rows.len() > shown.len()).then(|| {
+    let next = (rows.len() == limit as usize).then(|| {
         let (id, value) = shown[shown.len() - 1].clone();
         Cursor::encode(&Place { filters, value, id })
     });
