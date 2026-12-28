@@ -67,8 +67,8 @@ struct Shelf {
     building: HashMap<String, Option<String>>,
     /// Pages that answer with this status, whatever the database says.
     broken: HashMap<String, u16>,
-    /// How many calls the website still refuses.
-    down: usize,
+    /// The website refuses every call.
+    down: bool,
     /// How many second refreshes were stored when a call came in.
     planned: Vec<i64>,
     /// Was the pool idle during the call?
@@ -152,9 +152,9 @@ impl Site {
         });
     }
 
-    /// The website refuses the next `calls` calls.
-    pub fn down(&self, calls: usize) {
-        self.with(|shelf| shelf.down = calls);
+    /// The website refuses every call, or takes them again.
+    pub fn down(&self, down: bool) {
+        self.with(|shelf| shelf.down = down);
     }
 
     /// The runs since the last look, sorted.
@@ -211,8 +211,7 @@ impl Site {
         .expect("count jobs");
         self.with(|shelf| {
             shelf.planned.push(planned);
-            if shelf.down > 0 {
-                shelf.down -= 1;
+            if shelf.down {
                 return Err(PortError::Unavailable("the website is down".to_owned()));
             }
             shelf.calls.push((tags, paths.to_vec()));

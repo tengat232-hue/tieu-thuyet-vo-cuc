@@ -225,11 +225,14 @@ async fn chapter_published(ctx: JobContext, payload: Value) -> Result<(), JobErr
     plan_second(&ctx, Scope::Chapter(event.chapter_id)).await
 }
 
-async fn plan_second(ctx: &JobContext, scope: Scope) -> Result<(), JobError> {
+/// The first whole second that is at least 15 s after `now`.
+fn second_after(now: Timestamp) -> Result<i64, std::num::TryFromIntError> {
     const SECOND: i128 = 1_000_000_000;
-    let now = ctx.clock.now().as_offset().unix_timestamp_nanos();
-    let second = (now + 16 * SECOND - 1) / SECOND;
-    let second = i64::try_from(second).map_err(retry)?;
+    i64::try_from((now.as_offset().unix_timestamp_nanos() + 16 * SECOND - 1) / SECOND)
+}
+
+async fn plan_second(ctx: &JobContext, scope: Scope) -> Result<(), JobError> {
+    let second = second_after(ctx.clock.now()).map_err(retry)?;
     let at = OffsetDateTime::from_unix_timestamp(second).map_err(retry)?;
     let job = NewJob {
         kind: REFRESH,
@@ -407,7 +410,7 @@ async fn all_pages(conn: &mut PgConnection, id: StoryId) -> Result<Pages, AppErr
             CacheTag::Home,
             CacheTag::Latest,
         ],
-        paths: Vec::new(),
+        paths: vec![open("/".to_owned())],
     };
     let Some(story) = story_refs(conn, &[id]).await?.pop() else {
         return Ok(pages);
@@ -441,4 +444,23 @@ async fn all_pages(conn: &mut PgConnection, id: StoryId) -> Result<Pages, AppErr
         }
     }
     Ok(pages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounds_up_to_the_next_second() {
+        for (nanos, expected) in [
+            (0, 1_015),
+            (1, 1_016),
+            (999_999_998, 1_016),
+            (999_999_999, 1_016),
+        ] {
+            let now = OffsetDateTime::from_unix_timestamp(1_000).unwrap();
+            let now = Timestamp::from_offset(now + Duration::from_nanos(nanos));
+            assert_eq!(second_after(now).unwrap(), expected, "{nanos}");
+        }
+    }
 }

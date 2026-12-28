@@ -117,18 +117,24 @@ pub(crate) async fn takedown(
     ctx: &Ctx,
     target: ContentRef,
     reason: &str,
-) -> Result<(), AppError> {
+) -> Result<Vec<StoryId>, AppError> {
     let row = lock(conn, target).await?;
     ctx.actor.require(Capability::ContentTakedown)?;
     if row.taken_down {
-        return Ok(());
+        return Ok(Vec::new());
     }
     store(conn, &row, reason, true).await?;
+    let mut lost = Vec::new();
     if let Some(cover) = cover_of(conn, target).await? {
-        let users = media::api::block(conn, cover).await?;
-        refresh_others(conn, &users, row.story).await?;
+        let others = others(&media::api::block(conn, cover).await?, row.story);
+        // Another takedown has blocked the picture before: nobody loses it now.
+        if !one_is_down(conn, &others).await? {
+            refresh_all(conn, &others).await?;
+            lost = others;
+        }
     }
-    changed(conn, target, row.story).await
+    changed(conn, target, row.story).await?;
+    Ok(lost)
 }
 
 pub(crate) async fn restore(
@@ -185,29 +191,33 @@ async fn open_cover(
         return Ok(());
     };
     // Blocking twice changes nothing; the answer names everybody who uses the picture.
-    let users = media::api::block(conn, cover).await?;
-    let ids: Vec<Uuid> = users.iter().map(|user| user.id).collect();
-    let still: bool = sqlx::query_scalar(
-        "select exists (select 1 from catalog.stories where id = any($1) and taken_down)",
-    )
-    .bind(ids)
-    .fetch_one(&mut *conn)
-    .await
-    .map_err(db_err)?;
-    if still {
+    let others = others(&media::api::block(conn, cover).await?, story);
+    if one_is_down(conn, &others).await? {
         return Ok(());
     }
     media::api::unblock(conn, cover).await?;
-    refresh_others(conn, &users, story).await
+    refresh_all(conn, &others).await
 }
 
-async fn refresh_others(
-    conn: &mut PgConnection,
-    users: &[OwnerRef],
-    story: StoryId,
-) -> Result<(), AppError> {
-    for user in users.iter().filter(|user| user.id != story.as_uuid()) {
-        request_refresh(conn, Scope::Story(StoryId::from_uuid(user.id))).await?;
+fn others(users: &[OwnerRef], story: StoryId) -> Vec<StoryId> {
+    let ids = users.iter().map(|user| StoryId::from_uuid(user.id));
+    ids.filter(|id| *id != story).collect()
+}
+
+async fn one_is_down(conn: &mut PgConnection, stories: &[StoryId]) -> Result<bool, AppError> {
+    let ids: Vec<Uuid> = stories.iter().map(StoryId::as_uuid).collect();
+    sqlx::query_scalar(
+        "select exists (select 1 from catalog.stories where id = any($1) and taken_down)",
+    )
+    .bind(ids)
+    .fetch_one(conn)
+    .await
+    .map_err(db_err)
+}
+
+async fn refresh_all(conn: &mut PgConnection, stories: &[StoryId]) -> Result<(), AppError> {
+    for story in stories {
+        request_refresh(conn, Scope::Story(*story)).await?;
     }
     Ok(())
 }

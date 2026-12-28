@@ -34,6 +34,6 @@ pub async fn takedown(
     ctx: &Ctx,
     target: ContentRef,
     legal_reason: &str,
-) -> Result<(), AppError> {
+) -> Result<Vec<StoryId>, AppError> {
     visibility::takedown(conn, ctx, target, legal_reason).await
 }
