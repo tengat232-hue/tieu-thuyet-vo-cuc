@@ -193,7 +193,11 @@ async fn every_purpose_has_its_mail() {
         site.work_well(MAIL, payload.clone()).await;
         assert_eq!(site.post.count(), before + 1, "{payload}");
         let purpose = payload["purpose"].as_str().expect("a purpose");
-        let to = if purpose == "verify_email" { &lan } else { &mai };
+        let to = if purpose == "verify_email" {
+            &lan
+        } else {
+            &mai
+        };
         let mail = site.post.to(&to.email).pop().expect("the mail");
         let all = format!("{} {}", mail.subject, mail.text);
         assert!(!all.contains("ban-hang"), "{purpose}: {all}");
