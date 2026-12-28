@@ -58,7 +58,8 @@ async fn longest(mut conn: PgConnection, sql: &'static str, stop: Arc<AtomicBool
     let mut most = Duration::ZERO;
     while !stop.load(Ordering::SeqCst) {
         let begin = Instant::now();
-        run(&mut conn, sql).await;
+        let done = sqlx::query(sql).execute(&mut conn).await;
+        done.expect("a statement");
         most = most.max(begin.elapsed());
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
