@@ -1,22 +1,18 @@
 //! `GET /stories` (M0-35) and `GET /stories/{slug}` (M0-08).
+#![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
-use axum::Json;
-use axum::extract::{Path, State};
-use axum::http::{HeaderValue, header};
-use axum::response::{IntoResponse, Response};
-use kernel::{AppError, RequestId, Timestamp};
+use axum::extract::{Path, Query, State};
+use axum::response::Response;
+use kernel::{RequestId, Timestamp};
 use platform::AppState;
-use platform::http::error_response;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress, db_err, newest_stories};
-
-/// How many stories `GET /stories` gives. The reader cannot ask for another number.
-const NEWEST: u32 = 20;
+use crate::api::{AuthorRef, ListedStory, PublicStory, StoryProgress};
+use crate::parts::answer;
 
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -211,26 +207,9 @@ pub(crate) fn valid_slug(slug: &str) -> bool {
 pub async fn list_stories(
     State(state): State<AppState>,
     axum::Extension(request_id): axum::Extension<RequestId>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    let listed = async {
-        let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
-        newest_stories(&mut conn, NEWEST).await
-    };
-    match listed.await {
-        Ok(stories) => {
-            let items = stories.into_iter().map(ListedStoryDto::from).collect();
-            let cache = "public, s-maxage=60, stale-while-revalidate=300";
-            (
-                [(header::CACHE_CONTROL, cache)],
-                Json(StoryListDto {
-                    items,
-                    next_cursor: None,
-                }),
-            )
-                .into_response()
-        }
-        Err(err) => error_response(&err, &request_id),
-    }
+    answer(crate::parts::list::page(&state, &query).await, &request_id)
 }
 
 #[utoipa::path(
@@ -248,37 +227,10 @@ pub async fn get_story(
     axum::Extension(request_id): axum::Extension<RequestId>,
     Path(slug): Path<String>,
 ) -> Response {
-    if !valid_slug(&slug) {
-        let mut fields = BTreeMap::new();
-        fields.insert("slug".to_owned(), "must match ^[a-z0-9-]{1,80}$");
-        return error_response(&AppError::invalid("catalog.bad_slug", fields), &request_id);
-    }
-    let mut conn = match state.db.pool().acquire().await {
-        Ok(conn) => conn,
-        Err(e) => {
-            return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
-        }
-    };
-    match crate::api::public_story_by_slug(&mut conn, &slug).await {
-        Ok(Some(story)) => {
-            let mut response = Json(StoryDto::from(story)).into_response();
-            response.headers_mut().insert(
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, s-maxage=60, stale-while-revalidate=300"),
-            );
-            response
-        }
-        Ok(None) => {
-            let mut response =
-                error_response(&AppError::not_found("catalog.story_not_found"), &request_id);
-            response.headers_mut().insert(
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, s-maxage=30"),
-            );
-            response
-        }
-        Err(err) => error_response(&err, &request_id),
-    }
+    answer(
+        crate::parts::story_page::story(&state, &slug).await,
+        &request_id,
+    )
 }
 
 #[derive(utoipa::OpenApi)]

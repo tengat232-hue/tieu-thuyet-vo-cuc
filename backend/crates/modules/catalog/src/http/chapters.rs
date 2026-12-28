@@ -152,10 +152,9 @@ pub async fn get_chapter(
             return error_response(&AppError::internal(anyhow::Error::from(e)), &request_id);
         }
     };
-    let story_id = match crate::api::story_id_by_slug(&mut conn, &slug).await {
-        Ok(Some(id)) => id,
-        Ok(None) => return not_found("catalog.story_not_found", &request_id),
-        Err(err) => return error_response(&err, &request_id),
+    let story_id = match crate::parts::story_page::find(&mut conn, &slug).await {
+        Ok((id, _)) => id,
+        Err(err) => return crate::parts::answer(Err(err), &request_id),
     };
     match crate::api::public_chapter(&mut conn, story_id, number).await {
         Ok(Some(chapter)) => {

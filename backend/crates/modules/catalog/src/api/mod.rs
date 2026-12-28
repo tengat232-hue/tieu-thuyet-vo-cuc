@@ -384,7 +384,12 @@ pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
 }
 
 /// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub const PARTS: &[ModuleDef] = &[crate::parts::genres::def(), crate::parts::list::def()];
+
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub use crate::parts::genres::{clear_caches, ensure_tags};
+}
 
 #[must_use]
 pub const fn module() -> ModuleDef {

@@ -1,8 +1,10 @@
 //! Reference for the proof of the CN-02 pack. Never merged.
 #![allow(dead_code, clippy::pedantic)]
 
+use std::collections::HashMap;
+
 use axum::Router;
-use axum::extract::Extension;
+use axum::extract::{Extension, Path, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post, put};
 use kernel::RequestId;
@@ -13,6 +15,7 @@ use uuid::Uuid;
 
 use super::chapters::BlockDocumentSchema;
 use super::stories::{CoverDto, ListedStoryDto, NameDto};
+use crate::parts::{answer, genres as tree, story_page};
 
 macro_rules! dto {
     ($($name:ident { $($(#[$attr:meta])* $field:ident: $kind:ty,)* })*) => {
@@ -142,10 +145,10 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
     router
-        .route("/stories/{slug}/chapters", get(chapters))
-        .route("/stories/{slug}/thread", get(thread))
-        .route("/genres", get(genres))
-        .route("/tags/popular", get(tags))
+        .route("/stories/{slug}/chapters", get(ct01_chapters))
+        .route("/stories/{slug}/thread", get(ct01_thread))
+        .route("/genres", get(ct01_genres))
+        .route("/tags/popular", get(ct01_tags))
         .route("/authors/{handle}", get(author))
         .route("/studio/author-profile", post(profile))
         .route("/studio/stories", get(studio_stories).post(new_story))
@@ -170,4 +173,32 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
         .route("/studio/stories/{id}/import", post(import))
         .route("/studio/imports/{importId}", get(import_state))
         .route("/studio/stories/{id}/export", get(export))
+}
+
+async fn ct01_genres(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+) -> Response {
+    answer(tree::tree(&state).await, &id)
+}
+
+async fn ct01_tags(State(state): State<AppState>, Extension(id): Extension<RequestId>) -> Response {
+    answer(tree::popular(&state).await, &id)
+}
+
+async fn ct01_thread(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    Path(slug): Path<String>,
+) -> Response {
+    answer(story_page::thread(&state, &slug).await, &id)
+}
+
+async fn ct01_chapters(
+    State(state): State<AppState>,
+    Extension(id): Extension<RequestId>,
+    Path(slug): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    answer(story_page::chapters(&state, &slug, &query).await, &id)
 }
