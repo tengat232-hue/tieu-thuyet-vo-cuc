@@ -17,7 +17,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 static JITTER_COUNTER: AtomicU64 = AtomicU64::new(0);
 use std::time::Duration;
@@ -26,7 +26,6 @@ use anyhow::anyhow;
 use futures::FutureExt;
 use kernel::{AppError, Clock, SystemClock, Timestamp};
 use sqlx::PgConnection;
-use sqlx::postgres::PgQueryResult;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, with_tx};
@@ -172,6 +171,21 @@ pub enum JobError {
     Permanent(anyhow::Error),
 }
 
+/// The one conversion from a handler's error (OP-02): 429 and from 500 on
+/// are tried again, everything else is permanent. The cause is kept whole:
+/// `anyhow!("{e}")` would lose it.
+impl From<AppError> for JobError {
+    fn from(error: AppError) -> Self {
+        let again = error.status == 429 || error.status >= 500;
+        let cause = anyhow::Error::from(error);
+        if again {
+            Self::Retry(cause)
+        } else {
+            Self::Permanent(cause)
+        }
+    }
+}
+
 pub struct JobContext {
     pub db: Db,
     pub clock: Arc<dyn Clock>,
@@ -242,7 +256,7 @@ pub async fn queue_stats(db: &Db) -> anyhow::Result<QueueStats> {
            count(*) filter (where dead_at is not null)
          from platform.jobs",
     )
-    .fetch_one(db.pool())
+    .fetch_one(&mut *db.acquire().await.map_err(anyhow::Error::from)?)
     .await?;
     Ok(QueueStats {
         pending: row.0,
@@ -336,7 +350,7 @@ async fn claim(
     .bind(worker_id)
     .bind(lease.as_secs_f64())
     .bind(lanes)
-    .fetch_optional(db.pool())
+    .fetch_optional(&mut *db.acquire().await.map_err(anyhow::Error::from)?)
     .await?;
     Ok(row.map(
         |(id, kind, payload, attempts, attempt_base, max_attempts, lost_runs)| Claimed {
@@ -351,21 +365,22 @@ async fn claim(
     ))
 }
 
-/// Log a result that did not reach the job: the lease was taken over
-/// (fencing), or the database failed.
-fn warn_if_dropped(job_id: i64, update: Result<PgQueryResult, sqlx::Error>) {
-    match update {
-        Ok(done) if done.rows_affected() == 0 => {
-            tracing::warn!(job_id, "job result dropped: another worker owns the job");
-        }
-        Ok(_) => {}
-        Err(e) => tracing::warn!(job_id, error = %e, "job result could not be stored"),
-    }
+/// What storing a result did. `Dropped`: the lease was taken over, so the
+/// result belonged to another worker and nobody logs it (OP-02).
+enum Stored {
+    Done,
+    /// The job is dead now.
+    Dead,
+    Dropped,
+    Failed,
 }
 
-async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
+async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) -> Stored {
     // A merged request during the run (run_again) makes the same row a new
     // run: attempt 1 again, but attempts itself never resets (fencing).
+    let Ok(mut conn) = db.acquire().await else {
+        return Stored::Failed;
+    };
     let update = sqlx::query(
         "update platform.jobs set
                 finished_at = case when run_again then null else now() end,
@@ -379,17 +394,27 @@ async fn finish_ok(db: &Db, worker_id: &str, job: &Claimed) {
     .bind(job.id)
     .bind(worker_id)
     .bind(job.attempts)
-    .execute(db.pool())
+    .execute(&mut *conn)
     .await;
-    warn_if_dropped(job.id, update);
+    stored(job.id, update.map(|done| done.rows_affected()))
 }
 
-async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, permanent: bool) {
+async fn finish_fail(
+    db: &Db,
+    worker_id: &str,
+    job: &Claimed,
+    error: &str,
+    permanent: bool,
+) -> Stored {
     let dead = permanent || job.attempt() >= job.max_attempts;
     let delay_secs = backoff_delay(u16::try_from(job.attempt()).unwrap_or(u16::MAX)).as_secs_f64();
+    let Ok(mut conn) = db.acquire().await else {
+        return Stored::Failed;
+    };
     // run_again revives the row as a new run even when this run failed for
-    // good; a retryable failure still waits out its back-off first.
-    let update = sqlx::query(
+    // good; a retryable failure still waits out its back-off first. The
+    // answer says whether the job is dead now, which decides the log level.
+    let update: Result<Option<bool>, sqlx::Error> = sqlx::query_scalar(
         "update platform.jobs set last_error = $4,
                 locked_by = null, locked_until = null,
                 run_at = case when run_again and $5 then now()
@@ -402,7 +427,8 @@ async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, perma
                 attempt_base = case when run_again then attempts else attempt_base end,
                 lost_runs = case when run_again then 0 else lost_runs end,
                 run_again = false
-         where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null",
+         where id = $1 and locked_by = $2 and attempts = $3 and finished_at is null
+         returning dead_at is not null",
     )
     .bind(job.id)
     .bind(worker_id)
@@ -410,9 +436,28 @@ async fn finish_fail(db: &Db, worker_id: &str, job: &Claimed, error: &str, perma
     .bind(truncate_error(error))
     .bind(dead)
     .bind(delay_secs)
-    .execute(db.pool())
+    .fetch_optional(&mut *conn)
     .await;
-    warn_if_dropped(job.id, update);
+    match update {
+        Ok(Some(true)) => Stored::Dead,
+        Ok(Some(false)) => Stored::Done,
+        Ok(None) => Stored::Dropped,
+        Err(e) => {
+            tracing::warn!(job_id = job.id, error = %format!("{e}"), "job result could not be stored");
+            Stored::Failed
+        }
+    }
+}
+
+fn stored(job_id: i64, update: Result<u64, sqlx::Error>) -> Stored {
+    match update {
+        Ok(0) => Stored::Dropped,
+        Ok(_) => Stored::Done,
+        Err(e) => {
+            tracing::warn!(job_id, error = %format!("{e}"), "job result could not be stored");
+            Stored::Failed
+        }
+    }
 }
 
 fn cleanup_handler(
@@ -420,12 +465,13 @@ fn cleanup_handler(
     _payload: serde_json::Value,
 ) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
     Box::pin(async move {
+        let mut conn = ctx.db.acquire().await.map_err(JobError::from)?;
         sqlx::query(
             "delete from platform.jobs
              where finished_at is not null
                and finished_at < now() - interval '7 days'",
         )
-        .execute(ctx.db.pool())
+        .execute(&mut *conn)
         .await
         .map_err(|e| JobError::Retry(e.into()))?;
         Ok(())
@@ -505,12 +551,35 @@ async fn process(
         )))
     };
     match result {
-        Ok(()) => finish_ok(db, worker_id, &job).await,
-        Err(JobError::Retry(e)) => {
-            finish_fail(db, worker_id, &job, &format!("{e:#}"), false).await;
+        Ok(()) => {
+            finish_ok(db, worker_id, &job).await;
         }
-        Err(JobError::Permanent(e)) => {
-            finish_fail(db, worker_id, &job, &format!("{e:#}"), true).await;
+        Err(error) => {
+            let (cause, permanent) = match error {
+                JobError::Retry(e) => (e, false),
+                JobError::Permanent(e) => (e, true),
+            };
+            // One line for each failed run, after the result is stored, with
+            // the whole cause that `last_error` holds (OP-02): WARN when it
+            // is tried again or lives on, ERROR when the job is dead.
+            let text = truncate_error(&format!("{cause:#}"));
+            match finish_fail(db, worker_id, &job, &text, permanent).await {
+                Stored::Dead => tracing::error!(
+                    job_id = job.id,
+                    kind = %job.kind,
+                    attempt = job.attempt(),
+                    error = %text,
+                    "job failed"
+                ),
+                Stored::Done => tracing::warn!(
+                    job_id = job.id,
+                    kind = %job.kind,
+                    attempt = job.attempt(),
+                    error = %text,
+                    "job failed"
+                ),
+                Stored::Dropped | Stored::Failed => {}
+            }
         }
     }
 }
@@ -546,12 +615,15 @@ pub async fn run_worker_with_ports(
     let handlers = Arc::new(handlers);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let concurrency = opts.concurrency.max(1);
+    // One line for an outage of the whole worker, not one per slot (OP-02).
+    let claim_down = Arc::new(AtomicBool::new(false));
     let mut tasks = tokio::task::JoinSet::new();
     for slot in 0..concurrency {
         let db = db.clone();
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
         let ports = Arc::clone(&ports);
+        let claim_down = Arc::clone(&claim_down);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
             let worker_id = format!("worker-{}-{slot}", std::process::id());
@@ -560,17 +632,26 @@ pub async fn run_worker_with_ports(
                     break;
                 }
                 match claim(&db, &worker_id, lease, slot_lanes(concurrency, slot)).await {
-                    Ok(Some(job)) => {
-                        process(&db, &handlers, &clock, &ports, &worker_id, job).await;
-                    }
-                    Ok(None) => {
-                        tokio::select! {
-                            () = shutdown.cancelled() => break,
-                            () = tokio::time::sleep(opts.poll_interval) => {}
+                    Ok(claimed) => {
+                        if claim_down.swap(false, Ordering::SeqCst) {
+                            tracing::info!("job claim works again");
+                        }
+                        match claimed {
+                            Some(job) => {
+                                process(&db, &handlers, &clock, &ports, &worker_id, job).await;
+                            }
+                            None => {
+                                tokio::select! {
+                                    () = shutdown.cancelled() => break,
+                                    () = tokio::time::sleep(opts.poll_interval) => {}
+                                }
+                            }
                         }
                     }
                     Err(e) => {
-                        tracing::warn!(error = %e, "job claim failed");
+                        if !claim_down.swap(true, Ordering::SeqCst) {
+                            tracing::warn!(error = %format!("{e:#}"), "job claim failed");
+                        }
                         tokio::select! {
                             () = shutdown.cancelled() => break,
                             () = tokio::time::sleep(opts.poll_interval) => {}
@@ -680,6 +761,8 @@ pub async fn run_scheduler(
     // Last slot per schedule whose transaction committed, by this process
     // or before it. Only a shortcut: the table decides between processes.
     let mut stored: HashMap<String, i64> = HashMap::new();
+    // One line per schedule for an outage, not one per try (OP-02).
+    let mut down: std::collections::HashSet<&'static str> = std::collections::HashSet::new();
     loop {
         let now = clock.now();
         let unix = now.as_offset().unix_timestamp();
@@ -693,9 +776,19 @@ pub async fn run_scheduler(
             match enqueue_slot(&db, schedule.kind, name.clone(), slot, now).await {
                 Ok(()) => {
                     stored.insert(name, slot);
+                    if down.remove(schedule.kind) {
+                        tracing::info!(kind = schedule.kind, "scheduler: enqueue works again");
+                    }
                 }
                 Err(e) => {
-                    tracing::warn!(error = ?e, kind = schedule.kind, "scheduler: enqueue failed");
+                    // `{:#}`, never `{:?}`: the Debug form can print row values.
+                    if down.insert(schedule.kind) {
+                        tracing::warn!(
+                            error = %format!("{:#}", anyhow::Error::from(e)),
+                            kind = schedule.kind,
+                            "scheduler: enqueue failed"
+                        );
+                    }
                 }
             }
         }

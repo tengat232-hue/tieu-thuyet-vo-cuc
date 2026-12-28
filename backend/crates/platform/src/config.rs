@@ -17,6 +17,12 @@ pub enum Mode {
 
 pub struct Secret<T>(T);
 
+impl<T: Clone> Clone for Secret<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
 impl<T> Secret<T> {
     pub fn new(value: T) -> Self {
         Self(value)
@@ -63,6 +69,8 @@ pub struct Config {
     pub media_dir: Option<PathBuf>,
     pub cookie_key: Option<Secret<[u8; 32]>>,
     pub mfa_key: Option<Secret<[u8; 32]>>,
+    pub heartbeat_url: Option<Secret<Url>>,
+    pub state_dir: Option<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -79,7 +87,7 @@ impl fmt::Display for ConfigError {
 impl std::error::Error for ConfigError {}
 
 impl Config {
-    pub const VARIABLES: [&str; 21] = [
+    pub const VARIABLES: [&str; 23] = [
         "VOCUC_MODE",
         "VOCUC_BIND",
         "VOCUC_DATABASE_URL",
@@ -101,6 +109,8 @@ impl Config {
         "VOCUC_MEDIA_DIR",
         "VOCUC_COOKIE_KEY",
         "VOCUC_MFA_KEY",
+        "VOCUC_HEARTBEAT_URL",
+        "VOCUC_STATE_DIR",
     ];
 
     /// # Errors
@@ -154,15 +164,7 @@ impl Config {
             problems.push(format!("{name}: {what}"));
         };
 
-        let mode = match get("VOCUC_MODE") {
-            None | Some("serve") => Mode::Serve,
-            Some("worker") => Mode::Worker,
-            Some("cli") => Mode::Cli,
-            Some(_) => {
-                problem("VOCUC_MODE", "must be serve|worker|cli");
-                Mode::Serve
-            }
-        };
+        let mode = parse_mode(get("VOCUC_MODE"), &mut problem);
 
         let bind = parse_bind(get("VOCUC_BIND"), &mut problem);
 
@@ -254,6 +256,8 @@ impl Config {
                 media_dir: release.media_dir,
                 cookie_key: release.cookie_key,
                 mfa_key: release.mfa_key,
+                heartbeat_url: release.heartbeat_url,
+                state_dir: release.state_dir,
             })
         } else {
             Err(ConfigError { problems })
@@ -333,6 +337,18 @@ fn parse_service_url(
     }
 }
 
+fn parse_mode(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> Mode {
+    match value {
+        None | Some("serve") => Mode::Serve,
+        Some("worker") => Mode::Worker,
+        Some("cli") => Mode::Cli,
+        Some(_) => {
+            problem("VOCUC_MODE", "must be serve|worker|cli");
+            Mode::Serve
+        }
+    }
+}
+
 fn parse_bind(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> SocketAddr {
     let default: SocketAddr = "0.0.0.0:8080".parse().expect("static default");
     match value {
@@ -371,6 +387,8 @@ struct ReleaseSettings {
     media_dir: Option<PathBuf>,
     cookie_key: Option<Secret<[u8; 32]>>,
     mfa_key: Option<Secret<[u8; 32]>>,
+    heartbeat_url: Option<Secret<Url>>,
+    state_dir: Option<PathBuf>,
 }
 
 fn parse_release_settings<'a>(
@@ -414,6 +432,38 @@ fn parse_release_settings<'a>(
         media_dir: get("VOCUC_MEDIA_DIR").map(PathBuf::from),
         cookie_key: parse_key(get("VOCUC_COOKIE_KEY"), "VOCUC_COOKIE_KEY", problem),
         mfa_key: parse_key(get("VOCUC_MFA_KEY"), "VOCUC_MFA_KEY", problem),
+        heartbeat_url: parse_heartbeat_url(get("VOCUC_HEARTBEAT_URL"), problem),
+        state_dir: parse_state_dir(get("VOCUC_STATE_DIR"), problem),
+    }
+}
+
+/// The signal address of OP-02: `https`, or plain `http` only on this machine
+/// (tests). It is a secret; an error names the variable, never the value.
+fn parse_heartbeat_url(
+    value: Option<&str>,
+    problem: &mut impl FnMut(&str, &str),
+) -> Option<Secret<Url>> {
+    let value = value?;
+    let parsed = Url::parse(value).ok().filter(|url| {
+        let local = matches!(url.host_str(), Some("127.0.0.1" | "::1" | "[::1]" | "localhost"));
+        url.host().is_some() && (url.scheme() == "https" || (url.scheme() == "http" && local))
+    });
+    if parsed.is_none() {
+        problem(
+            "VOCUC_HEARTBEAT_URL",
+            "must be an https URL, or an http URL on this machine",
+        );
+    }
+    parsed.map(Secret::new)
+}
+
+fn parse_state_dir(value: Option<&str>, problem: &mut impl FnMut(&str, &str)) -> Option<PathBuf> {
+    let path = PathBuf::from(value?);
+    if path.is_absolute() {
+        Some(path)
+    } else {
+        problem("VOCUC_STATE_DIR", "must be an absolute path");
+        None
     }
 }
 
