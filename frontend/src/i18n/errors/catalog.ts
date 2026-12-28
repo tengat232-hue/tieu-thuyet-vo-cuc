@@ -4,4 +4,5 @@ export const catalogErrors: Record<string, string> = {
   "catalog.chapter_not_found": "Không tìm thấy chương này.",
   "catalog.bad_slug": "Địa chỉ truyện không hợp lệ.",
   "catalog.bad_chapter_number": "Số chương không hợp lệ.",
+  "story.invalid_transition": "Không thể làm việc này ở trạng thái hiện tại.",
 };

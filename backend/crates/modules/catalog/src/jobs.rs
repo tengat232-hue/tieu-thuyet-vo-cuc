@@ -34,12 +34,12 @@ pub(crate) const SUBSCRIPTIONS: &[SubscriptionDef] = &[SubscriptionDef {
 }];
 
 /// What one event refreshes, read from the current rows.
-struct Plan {
-    tags: Vec<CacheTag>,
+pub(crate) struct Plan {
+    pub(crate) tags: Vec<CacheTag>,
     /// Pages to request, in order.
-    paths: Vec<String>,
+    pub(crate) paths: Vec<String>,
     /// The part of `paths` that readers must no longer see: 404 or 410 is right for them.
-    gone: Vec<String>,
+    pub(crate) gone: Vec<String>,
 }
 
 fn revalidate_pages(
@@ -73,7 +73,10 @@ async fn load_plan(ctx: &JobContext, event: &ChapterPublishedV1) -> anyhow::Resu
         .map_err(|mut e| e.source.take().unwrap_or_else(|| e.into()))
 }
 
-async fn plan(conn: &mut PgConnection, event: &ChapterPublishedV1) -> Result<Plan, AppError> {
+pub(crate) async fn plan(
+    conn: &mut PgConnection,
+    event: &ChapterPublishedV1,
+) -> Result<Plan, AppError> {
     let mut tags = vec![CacheTag::Chapter(event.chapter_id)];
     let mut paths = Vec::new();
     let mut gone = Vec::new();

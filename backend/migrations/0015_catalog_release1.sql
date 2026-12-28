@@ -21,7 +21,7 @@ create table catalog.genres (
     slug text not null unique, name text not null, sort_order int not null default 0
 );
 create table catalog.tags (
-    id bigint generated always as identity primary key,
+    id uuid primary key,
     slug citext not null unique, name text not null, story_count int not null default 0
 );
 create table catalog.story_genres (
@@ -30,7 +30,7 @@ create table catalog.story_genres (
 );
 create table catalog.story_tags (
     story_id uuid not null references catalog.stories (id),
-    tag_id bigint not null references catalog.tags (id), primary key (story_id, tag_id)
+    tag_id uuid not null references catalog.tags (id), primary key (story_id, tag_id)
 );
 create table catalog.story_slug_history (
     slug citext primary key, story_id uuid not null references catalog.stories (id)

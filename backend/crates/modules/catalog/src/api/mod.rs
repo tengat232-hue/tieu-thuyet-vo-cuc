@@ -1,8 +1,13 @@
 //! Catalog read facades (INTEGRATION section 5.2).
 
 mod read;
+mod review;
 pub use crate::http::stories::ListedStoryDto;
-pub use read::{CardAuthor, Cover, StoryCard, story_cards};
+pub use read::{
+    CardAuthor, Cover, HotInput, StoryCard, SuggestEntry, hot_inputs, paragraph_exists,
+    published_since, story_cards, suggest_entries,
+};
+pub use review::{ContentRef, hide, restore, takedown};
 
 use std::collections::BTreeMap;
 
@@ -384,7 +389,10 @@ pub fn public_paths(slug: &str, chapter: Option<u32>) -> Vec<String> {
 }
 
 /// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub const PARTS: &[ModuleDef] = &[
+    crate::parts::visibility::def(),
+    crate::parts::refresh::def(),
+];
 
 #[must_use]
 pub const fn module() -> ModuleDef {

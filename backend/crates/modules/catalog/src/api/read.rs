@@ -133,3 +133,38 @@ pub async fn story_cards(
         .filter_map(|id| cards.get(id).cloned())
         .collect())
 }
+
+/// Reference only: what CN-02 declares and a later module builds.
+pub struct SuggestEntry;
+pub struct HotInput;
+
+#[allow(clippy::missing_errors_doc, clippy::unused_async)]
+pub async fn paragraph_exists(
+    _conn: &mut PgConnection,
+    _chapter: kernel::ChapterId,
+    _p: &kernel::ParagraphId,
+) -> Result<bool, AppError> {
+    Err(platform::not_built("catalog.anchors"))
+}
+
+#[allow(clippy::missing_errors_doc, clippy::unused_async)]
+pub async fn published_since(
+    _conn: &mut PgConnection,
+    _from: kernel::Timestamp,
+) -> Result<Vec<(StoryId, u32)>, AppError> {
+    Err(platform::not_built("catalog.list"))
+}
+
+#[allow(clippy::missing_errors_doc, clippy::unused_async)]
+pub async fn suggest_entries(
+    _conn: &mut PgConnection,
+    _after: Option<StoryId>,
+    _limit: u32,
+) -> Result<Vec<SuggestEntry>, AppError> {
+    Err(platform::not_built("catalog.search"))
+}
+
+#[allow(clippy::missing_errors_doc, clippy::unused_async)]
+pub async fn hot_inputs(_conn: &mut PgConnection) -> Result<Vec<HotInput>, AppError> {
+    Err(platform::not_built("catalog.counters"))
+}
