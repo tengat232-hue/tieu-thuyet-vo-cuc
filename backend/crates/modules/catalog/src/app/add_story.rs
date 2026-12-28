@@ -41,6 +41,16 @@ fn one_line(text: &str) -> String {
     nfc.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The one title rule of the site (CN-02, #285): white space is collapsed
+/// to one line as `add-story` has always done, then `kernel::text::clean_line`
+/// decides. `publish` uses the same function, so both agree.
+pub(crate) fn clean_title(
+    text: &str,
+    range: std::ops::RangeInclusive<usize>,
+) -> Result<String, kernel::text::TextError> {
+    kernel::text::clean_line(&one_line(text), range)
+}
+
 fn is_line(text: &str, min: usize, max: usize) -> bool {
     char_len_between(text, min, max) && !text.chars().any(char::is_control)
 }
@@ -61,18 +71,22 @@ fn is_slug(slug: &str) -> bool {
 }
 
 fn clean(story: NewStory, chapter_title: &str) -> Result<CleanTexts, AppError> {
-    let title = one_line(&story.title);
+    let title = clean_title(&story.title, 2..=120);
+    let chapter = clean_title(chapter_title, 1..=150);
+    let shown_title = title.clone().unwrap_or_else(|_| one_line(&story.title));
     let texts = CleanTexts {
-        slug: story.slug.unwrap_or_else(|| slugify(&title)),
-        title,
+        slug: story.slug.unwrap_or_else(|| slugify(&shown_title)),
+        title: shown_title,
         pen_name: one_line(&story.pen_name),
         synopsis: story.synopsis.nfc().collect::<String>().trim().to_owned(),
-        chapter_title: one_line(chapter_title),
+        chapter_title: chapter
+            .clone()
+            .unwrap_or_else(|_| one_line(chapter_title)),
     };
     let checks = [
         (
             "title",
-            is_line(&texts.title, 2, 120),
+            title.is_ok(),
             "must have 2 to 120 characters and no control characters",
         ),
         (
@@ -82,7 +96,7 @@ fn clean(story: NewStory, chapter_title: &str) -> Result<CleanTexts, AppError> {
         ),
         (
             "chapterTitle",
-            is_line(&texts.chapter_title, 1, 150),
+            chapter.is_ok(),
             "must have 1 to 150 characters and no control characters",
         ),
         (
@@ -195,4 +209,27 @@ pub async fn add_story(
         chapter,
         event_id,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_title;
+
+    /// Criterion 4 of CN-02: one title rule for `publish` (1–150) and
+    /// `add-story` (2–120 for the story, 1–150 for the chapter).
+    #[test]
+    fn one_title_rule() {
+        assert_eq!(
+            clean_title("  Hồi   1\tMở đầu ", 1..=150).as_deref(),
+            Ok("Hồi 1 Mở đầu")
+        );
+        assert!(clean_title("", 1..=150).is_err());
+        assert!(clean_title(&"a".repeat(150), 1..=150).is_ok());
+        assert!(clean_title(&"a".repeat(151), 1..=150).is_err());
+        assert!(clean_title("a", 2..=120).is_err());
+        assert!(clean_title(&"a".repeat(120), 2..=120).is_ok());
+        assert!(clean_title(&"a".repeat(121), 2..=120).is_err());
+        assert!(clean_title("Hồi \u{202e}1", 1..=150).is_err());
+        assert!(clean_title("Hồi \u{0}1", 1..=150).is_err());
+    }
 }
