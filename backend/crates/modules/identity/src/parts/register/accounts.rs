@@ -197,10 +197,9 @@ pub(super) async fn verify(
     let mut conn = state.db.acquire().await?;
     let (user, hash) = token_owner(&mut conn, &body.token, "verify_email", now).await?;
     drop(conn);
-    if actor.and_then(Actor::user_id) != Some(user) {
-        let Some(password) = &body.password else {
-            return Err(error("auth.password_required", 403).into());
-        };
+    if actor.and_then(Actor::user_id) != Some(user)
+        && let Some(password) = &body.password
+    {
         check_password(state, user, ip, password).await?;
     }
     let mut conn = state.db.acquire().await?;

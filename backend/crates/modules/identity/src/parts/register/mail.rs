@@ -111,7 +111,12 @@ async fn write(ctx: JobContext, payload: Value) -> Result<(), JobError> {
     .fetch_one(&mut *tx)
     .await
     .map_err(db_err)?;
-    let mut text = kind.text.to_owned();
+    let name: String = sqlx::query_scalar("select display_name from identity.users where id = $1")
+        .bind(user.as_uuid())
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    let mut text = format!("Chào {name},\n\n{}", kind.text);
     if let Some((page, life)) = kind.link {
         let token = new_token(&mut tx, user, purpose, now + life)
             .await
@@ -192,11 +197,6 @@ async fn new_token(
     end: OffsetDateTime,
 ) -> Result<String, sqlx::Error> {
     let token = random();
-    sqlx::query("delete from identity.email_tokens where user_id = $1 and purpose = $2")
-        .bind(user.as_uuid())
-        .bind(purpose)
-        .execute(&mut *tx)
-        .await?;
     sqlx::query(
         "insert into identity.email_tokens (token_hash, user_id, purpose, expires_at)
          values ($1, $2, $3, $4)",

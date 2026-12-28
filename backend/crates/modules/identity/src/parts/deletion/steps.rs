@@ -89,7 +89,7 @@ async fn finish(ctx: JobContext) -> Result<(), JobError> {
         .map_err(db_err)?;
     let due: Vec<uuid::Uuid> = sqlx::query_scalar(
         "select id from identity.users
-         where deleted_at < $1 and email is not null order by deleted_at",
+         where deleted_at::date <= $1::date and email is not null order by deleted_at",
     )
     .bind(before)
     .fetch_all(&mut *conn)
@@ -122,7 +122,7 @@ async fn remove(ctx: &JobContext, user: UserId, before: OffsetDateTime) -> Resul
              display_name = '', bio = '', avatar_media_id = null, totp_secret_enc = null,
              totp_enabled_at = null, mfa_key_id = null, mfa_last_step = null,
              mfa_locked_at = null, mfa_failures = 0, password_version = password_version + 1
-         where id = $1 and deleted_at < $2 and email is not null",
+         where id = $1 and deleted_at::date <= $2::date and email is not null",
     )
     .bind(user.as_uuid())
     .bind(before)
@@ -137,7 +137,7 @@ async fn remove(ctx: &JobContext, user: UserId, before: OffsetDateTime) -> Resul
     end_all(&mut tx, user, &[]).await?;
     for sql in [
         "delete from identity.credentials where user_id = $1",
-        "delete from identity.recovery_codes where user_id = $1",
+        "delete from identity.recovery_codes where user_id = $1 and used_at is not null",
     ] {
         sqlx::query(sql)
             .bind(user.as_uuid())

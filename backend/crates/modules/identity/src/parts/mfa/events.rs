@@ -58,7 +58,10 @@ pub(crate) async fn notice(
     user: UserId,
     purpose: &'static str,
 ) -> Result<(), AppError> {
-    let payload = json!({ "userId": user, "purpose": purpose });
+    let mut payload = json!({ "userId": user, "purpose": purpose });
+    if purpose == "verify_email" {
+        payload["token"] = json!(crate::id01::encode(&crate::id01::random()));
+    }
     send(conn, MAIL, payload).await
 }
 
