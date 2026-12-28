@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use governance::api::{Flag, SettingKey, enabled, setting};
 use serde_json::{Value, json};
 
-use crate::desk::Desk;
+use crate::desk::{Desk, LIMIT};
 
 const REASON: &str = "Thử một giá trị khác";
 const BAD_VALUE: (u16, &str) = (422, "governance.bad_setting");
@@ -137,6 +137,7 @@ async fn audit_before_after() {
     assert_eq!(names, all);
     flags(&desk).await;
     reasons_and_codes(&desk).await;
+    a_reader_before_the_commit(&desk).await;
     rollback(&mut desk).await;
     wrong_in_the_database(&desk).await;
 }
@@ -236,6 +237,49 @@ async fn reasons_and_codes(desk: &Desk) {
         200,
         "reading goes on"
     );
+}
+
+/// Somebody reads the old value after it was written and before the commit. After the commit
+/// everybody gets the new one, and not that old one from the cache.
+async fn a_reader_before_the_commit(desk: &Desk) {
+    let (key, flag) = (SettingKey::LimitsSynopsisMax, Flag::Comments);
+    let old = stored(desk, key).await;
+    let new = json!(old.as_i64().expect("a number") - 1);
+    for (path, body) in [
+        (
+            format!("/admin/settings/{}", key.as_str()),
+            json!({ "value": new, "reason": REASON }),
+        ),
+        (
+            format!("/admin/flags/{}", flag.as_str()),
+            json!({ "enabled": false, "reason": REASON }),
+        ),
+    ] {
+        let mut holder = desk.look.begin().await.expect("a transaction");
+        sqlx::query("lock table governance.audit_log in exclusive mode")
+            .execute(&mut *holder)
+            .await
+            .expect("the change must wait for its audit row");
+        let read = async {
+            desk.somebody_waits().await;
+            let mut conn = desk.look.acquire().await.expect("a connection");
+            let _: Value = setting(&mut conn, key).await.expect("the setting");
+            enabled(&mut conn, flag).await.expect("the flag");
+            holder.commit().await.expect("let the change go on");
+        };
+        let both = async { tokio::join!(desk.send("PUT", &path, body), read) };
+        let (answer, ()) = tokio::time::timeout(LIMIT, both)
+            .await
+            .expect("the change ends");
+        assert_eq!(answer.seen(), DONE, "{path}: {}", answer.body);
+    }
+    assert_eq!(stored(desk, key).await, new);
+    let mut conn = desk.look.acquire().await.expect("a connection");
+    assert!(!enabled(&mut conn, flag).await.expect("the flag"));
+    drop(conn);
+    let body = json!({ "enabled": true, "reason": REASON });
+    let path = format!("/admin/flags/{}", flag.as_str());
+    assert_eq!(desk.send("PUT", &path, body).await.seen(), DONE);
 }
 
 /// The audit row cannot be written: no change, and the cache of this process has none either.

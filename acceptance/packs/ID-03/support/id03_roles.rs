@@ -2,6 +2,8 @@
 //!
 //! Written by the test author (ADR-048). PROTECTED: a module branch must not
 //! change this file. CI installs it from `acceptance/packs/ID-03/`.
+use std::net::IpAddr;
+
 use serde_json::{Value, json};
 
 use crate::site::{ALERT, Account, Answer, Browser, Site};
@@ -76,6 +78,13 @@ async fn guards() {
     rollback(&site, &mut owner).await;
 }
 
+/// The first three numbers of the address.
+fn network(address: IpAddr) -> String {
+    let address = address.to_string();
+    let (network, _) = address.rsplit_once('.').expect("an IPv4 address");
+    format!("{network}.0/24")
+}
+
 /// `phuc` gives `mai` a bundle, and takes it away again.
 async fn right_on_the_next_request(
     site: &Site,
@@ -91,8 +100,9 @@ async fn right_on_the_next_request(
     assert_eq!(answer.seen(), (204, ""), "{}", answer.body);
     assert_eq!(site.roles(mai).await, bundle);
     assert_eq!(browser.get(site, &path).await.status, 200, "at once");
-    let rows: Vec<(Value, Value, String, uuid::Uuid, String)> = sqlx::query_as(
-        "select before, after, reason, actor_id, target_type from governance.audit_log
+    let rows: Vec<(Value, Value, String, uuid::Uuid, String, String)> = sqlx::query_as(
+        "select before, after, reason, actor_id, target_type, ip_prefix
+         from governance.audit_log
          where action = 'admin.roles' and target_id = $1",
     )
     .bind(mai.id.to_string())
@@ -105,6 +115,7 @@ async fn right_on_the_next_request(
         REASON.to_owned(),
         phuc.id.as_uuid(),
         "user".to_owned(),
+        network(admin.address),
     );
     assert_eq!(rows, [row], "one row");
     assert_eq!(site.events(mai, "admin_added").await, 0);
