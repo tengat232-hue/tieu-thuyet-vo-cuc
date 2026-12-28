@@ -26,7 +26,7 @@ fn check(slug: &str) -> Result<(), AppError> {
 /// A story that readers may see, by its current or an old address.
 pub async fn find(conn: &mut PgConnection, slug: &str) -> Result<(StoryId, String), AppError> {
     let row: Option<(Uuid, String, bool, bool)> = sqlx::query_as(&format!(
-        "select s.id, s.slug::text, {VISIBLE}, s.review_state = 'hidden' and s.deleted_at is null
+        "select s.id, s.slug::text, {VISIBLE}, s.review_state = 'hidden'
              and s.first_published_at is not null
          from catalog.stories s
          where s.id = coalesce((select id from catalog.stories where slug = $1::citext),

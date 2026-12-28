@@ -67,7 +67,7 @@ async fn refresh(context: JobContext) -> Result<(), JobError> {
          where v.id = o.id and (o.order_reads, o.order_rating) is distinct from (v.reads, v.rating)"
     ))
     .bind(mean)
-    .bind(c)
+    .bind(10.0_f64)
     .execute(context.db.pool())
     .await
     .map_err(|e| JobError::Permanent(e.into()))?;
