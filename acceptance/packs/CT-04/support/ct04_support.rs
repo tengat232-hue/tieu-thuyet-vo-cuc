@@ -290,6 +290,15 @@ impl World {
 
     async fn build(watch_pool: bool) -> Self {
         let t = TestDb::new().await;
+        // Who waits 20 s for a lock gets an error, so a forgotten transaction ends the test.
+        // The setting is for new connections: the open ones are closed.
+        let limit = format!("alter database {} set lock_timeout = '20s'", t.name());
+        let pool = t.db.pool();
+        run(&mut *pool.acquire().await.expect("a connection"), &limit).await;
+        for _ in 0..pool.size() {
+            let open = pool.acquire().await.expect("a connection");
+            open.close().await.expect("close");
+        }
         let site = Arc::new(Site {
             pool: t.db.pool().clone(),
             shelf: Mutex::default(),
