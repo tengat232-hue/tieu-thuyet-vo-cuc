@@ -60,7 +60,12 @@ pub(super) async fn leave(
     .execute(&mut *tx)
     .await
     .map_err(db_err)?;
-    let sessions = end_all(&mut tx, actor.id, &[]).await?;
+    let sessions: Vec<Vec<u8>> =
+        sqlx::query_scalar("delete from identity.sessions where user_id = $1 returning token_hash")
+            .bind(actor.id.as_uuid())
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(db_err)?;
     tx.commit().await.map_err(db_err)?;
     forget_sessions(&sessions);
     forget_user(actor.id);
