@@ -94,14 +94,20 @@ async fn distinct_count() {
     let mut conn = world.conn().await;
     start_the_program(&world).await;
     let seeded = tree(&mut conn).await;
-    assert!(!seeded.is_empty(), "the start of the program seeds the genres");
+    assert!(
+        !seeded.is_empty(),
+        "the start of the program seeds the genres"
+    );
     family(&mut conn).await;
 
     let answer = world.get("/genres").await;
     assert_eq!((answer.status, answer.cache.as_str()), (200, PUBLIC_60));
     let genres = answer.json();
     let items = genres["items"].as_array().expect("items");
-    assert_eq!(items.len(), 2 + seeded.iter().filter(|g| g.1.is_none()).count());
+    assert_eq!(
+        items.len(),
+        2 + seeded.iter().filter(|g| g.1.is_none()).count()
+    );
     // Ours stand last, by `sort_order` and not by id; the children as well.
     let ours = json!([
         {"id": 30005, "slug": "acc-rieng", "name": "Loại acc-rieng", "storyCount": 0,
@@ -125,7 +131,11 @@ async fn distinct_count() {
     let ids = ensure_tags(&mut conn, &spellings).await.unwrap();
     assert!(ids[0] == ids[1] && ids[1] == ids[2], "{ids:?}");
     let popular = world.ok("/tags/popular").await;
-    assert_eq!(popular, json!({"items": []}), "only invisible stories use a tag");
+    assert_eq!(
+        popular,
+        json!({"items": []}),
+        "only invisible stories use a tag"
+    );
     let story: uuid::Uuid =
         sqlx::query_scalar("select id from catalog.stories where slug = 'chi-cha'")
             .fetch_one(&mut *conn)
@@ -147,7 +157,10 @@ async fn distinct_count() {
 async fn seeded_tree() {
     let world = World::new().await;
     let mut conn = world.conn().await;
-    assert!(tree(&mut conn).await.is_empty(), "no migration seeds the genres");
+    assert!(
+        tree(&mut conn).await.is_empty(),
+        "no migration seeds the genres"
+    );
     // Two processes that start at the same moment.
     let both = async { tokio::join!(start_the_program(&world), start_the_program(&world)) };
     tokio::time::timeout(Duration::from_secs(30), both)
@@ -159,11 +172,18 @@ async fn seeded_tree() {
     assert!(!tops.is_empty() && tops.len() < rows.len(), "two levels");
     for (id, parent, slug, name, _) in &rows {
         assert_eq!(*slug, slugify(name), "genre {id}");
-        assert!(parent.is_none_or(|p| tops.contains(&p)), "{slug}: a third level");
+        assert!(
+            parent.is_none_or(|p| tops.contains(&p)),
+            "{slug}: a third level"
+        );
     }
 
     // A row that somebody damaged is repaired; its id, and with it its stories, stay.
-    run(&mut conn, "update catalog.genres set name = 'Sai', sort_order = 77").await;
+    run(
+        &mut conn,
+        "update catalog.genres set name = 'Sai', sort_order = 77",
+    )
+    .await;
     start_the_program(&world).await;
     assert_eq!(tree(&mut conn).await, rows);
 
@@ -180,20 +200,33 @@ async fn one_tag_per_name() {
     let world = World::new().await;
     let mut conn = world.conn().await;
     // Composed and decomposed, both cases, `đ`, more white space.
-    let names = ["Đấu Khí", "đấu khí", "DAU KHI", "Đa\u{302}\u{301}u Khi\u{301}", "dau  khi"];
+    let names = [
+        "Đấu Khí",
+        "đấu khí",
+        "DAU KHI",
+        "Đa\u{302}\u{301}u Khi\u{301}",
+        "dau  khi",
+    ];
     let ids = ensure_tags(&mut conn, &names).await.unwrap();
     assert_eq!(ids, vec![ids[0]; names.len()]);
     // The ids come in the order of the names.
     let more = ensure_tags(&mut conn, &["Hệ Thống", "DAU KHI", "Trùng Sinh"]).await;
     let more = more.unwrap();
     assert!(more[1] == ids[0] && more[0] != ids[0] && more[0] != more[2]);
-    assert_eq!(ensure_tags(&mut conn, &[]).await.unwrap(), Vec::<i64>::new());
+    assert_eq!(
+        ensure_tags(&mut conn, &[]).await.unwrap(),
+        Vec::<i64>::new()
+    );
     let rows: Vec<(String, String)> =
         sqlx::query_as("select slug::text, name from catalog.tags order by slug")
             .fetch_all(&mut *conn)
             .await
             .unwrap();
-    let expected = [("dau-khi", "Đấu Khí"), ("he-thong", "Hệ Thống"), ("trung-sinh", "Trùng Sinh")];
+    let expected = [
+        ("dau-khi", "Đấu Khí"),
+        ("he-thong", "Hệ Thống"),
+        ("trung-sinh", "Trùng Sinh"),
+    ];
     let rows: Vec<(&str, &str)> = rows.iter().map(|(s, n)| (s.as_str(), n.as_str())).collect();
     assert_eq!(rows, expected);
 }
@@ -256,7 +289,11 @@ async fn cached_for_five_minutes() {
         with_tags(&mut conn, story, &tag).await;
         world.later(299);
         assert_eq!(world.get("/genres").await, genres, "299 s, round {round}");
-        assert_eq!(world.get("/tags/popular").await, tags, "299 s, round {round}");
+        assert_eq!(
+            world.get("/tags/popular").await,
+            tags,
+            "299 s, round {round}"
+        );
         world.later(1);
     }
     let count = count_of(&world.ok("/genres").await["items"], "acc-rieng");
@@ -331,14 +368,20 @@ async fn blocked_tag_is_in_no_answer() {
     let mut conn = world.conn().await;
     let who = author(&mut conn, "Mộc Lan").await;
     let story = NewStory::public("kiem-ton").insert(&mut conn, who).await;
-    let tags = ensure_tags(&mut conn, &["Đấu Khí", "Hệ Thống"]).await.unwrap();
+    let tags = ensure_tags(&mut conn, &["Đấu Khí", "Hệ Thống"])
+        .await
+        .unwrap();
     with_tags(&mut conn, story, &tags).await;
     let unknown = world.get("/stories?tag=khong-co").await;
     assert_eq!((unknown.status, unknown.cache.as_str()), (200, PUBLIC_60));
     assert_eq!(unknown.json(), json!({"items": [], "nextCursor": null}));
 
     let open = all_public_answers(&world).await;
-    assert_eq!(open.matches("dau-khi").count(), 2, "popular tags and story: {open}");
+    assert_eq!(
+        open.matches("dau-khi").count(),
+        2,
+        "popular tags and story: {open}"
+    );
     let asked = ["dau-khi", "DAU-KHI", "Đấu Khí", "đấu khí", "dau khi"];
     for spelling in [
         "Đấu Khí",
@@ -353,10 +396,17 @@ async fn blocked_tag_is_in_no_answer() {
         for word in ["dau-khi", "Đấu Khí"] {
             assert!(!shut.contains(word), "blocked as {spelling:?}: {shut}");
         }
-        assert_eq!(shut.matches("he-thong").count(), 2, "the other tag stays: {shut}");
+        assert_eq!(
+            shut.matches("he-thong").count(),
+            2,
+            "the other tag stays: {shut}"
+        );
         for tag in asked {
             let answer = world.get(&format!("/stories?tag={}", escaped(tag))).await;
-            assert_eq!(answer, unknown, "blocked as {spelling:?}, asked for {tag:?}");
+            assert_eq!(
+                answer, unknown,
+                "blocked as {spelling:?}, asked for {tag:?}"
+            );
         }
         let rows: i64 = sqlx::query_scalar("select count(*) from catalog.story_tags")
             .fetch_one(&mut *conn)
