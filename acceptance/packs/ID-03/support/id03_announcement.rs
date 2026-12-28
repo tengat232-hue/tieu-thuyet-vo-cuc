@@ -202,6 +202,7 @@ async fn what_a_banner_may_hold() {
     let desk = Desk::new().await;
     let long = "ộ".repeat(200);
     let decomposed = "o\u{323}\u{302}".repeat(200);
+    let long_path = format!("/{}", "a".repeat(499));
     for (field, value) in [
         ("text", "a"),
         ("text", long.as_str()),
@@ -209,6 +210,7 @@ async fn what_a_banner_may_hold() {
         ("text", "<script>alert(1)</script>"),
         ("link", "/"),
         ("link", "/truyen/x?a=1#b"),
+        ("link", long_path.as_str()),
         ("startsAt", "2027-01-01T00:00:00Z"),
         ("startsAt", "2027-01-15T12:59:59Z"),
         ("endsAt", "2027-01-15T12:00:01Z"),
@@ -243,6 +245,7 @@ async fn what_a_banner_may_hold() {
         ("link", "/truyen/\u{0}"),
         ("link", "/truyen\\..\\x"),
         ("link", " /truyen/x"),
+        ("link", "/truyen/ x"),
         ("link", "https:evil"),
         ("link", "https://evil.example/truyen/x"),
         ("link", "HTTPS://evil.example"),

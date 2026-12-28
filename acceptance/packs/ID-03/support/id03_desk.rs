@@ -238,7 +238,31 @@ impl Desk {
         .await;
     }
 
+    /// Returns as soon as a request waits for the audit log.
+    pub async fn somebody_waits(&self) {
+        let waits = "select exists (select from pg_locks where not granted
+             and relation = 'governance.audit_log'::regclass
+             and database = (select oid from pg_database where datname = current_database()))";
+        while !sqlx::query_scalar::<_, bool>(waits)
+            .fetch_one(&self.look)
+            .await
+            .expect("the locks")
+        {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// The rows, each of them with the network of the caller.
     pub async fn audit(&self) -> Vec<Row> {
+        let wrong: i64 = sqlx::query_scalar(
+            "select count(*) from governance.audit_log
+             where ip_prefix is distinct from '203.0.113.0/24' or request_id <> 'acc-desk'",
+        )
+        .fetch_one(&self.look)
+        .await
+        .expect("the audit log");
+        assert_eq!(wrong, 0, "network and request id");
+
         sqlx::query_as(
             "select action, target_type, target_id, before, after, reason, actor_id
              from governance.audit_log order by id",
