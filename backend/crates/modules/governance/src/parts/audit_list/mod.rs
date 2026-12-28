@@ -75,12 +75,12 @@ async fn rows(state: &AppState, query: &HashMap<String, String>) -> Result<Vec<R
     sqlx::query_as(
         "select id, at, actor_id, action, target_type, target_id, reason, before, after
          from governance.audit_log
-         where at >= $1 and ($2::timestamptz is null or at < $2)
+         where at >= $1 and ($2::timestamptz is null or at <= $2)
              and ($3::uuid is null or actor_id = $3)
              and ($4::text is null or action = $4)
              and ($5::text is null or target_type = $5)
              and ($6::text is null or target_id = $6)
-             and ($7::timestamptz is null or (at, id) < ($7, $8))
+             and ($7::timestamptz is null or (at < $7 and $8::bigint is not null))
          order by at desc, id desc limit 51",
     )
     .bind(from)

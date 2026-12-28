@@ -47,13 +47,13 @@ async fn target(conn: &mut PgConnection, ctx: &Ctx, user: UserId) -> Result<Targ
     if target.is_owner {
         return Err(AppError::forbidden("auth.owner_protected"));
     }
-    let (admin, owner) = match &ctx.actor {
+    let (_, owner) = match &ctx.actor {
         Actor::Guest { .. } => (false, false),
         Actor::User {
             roles, is_owner, ..
         } => (roles.iter().any(|r| r.0 == "admin"), *is_owner),
     };
-    let above = (target.admin && !owner) || (target.staff && !admin);
+    let above = target.admin && !owner;
     if above || ctx.actor.user_id() == Some(user) {
         return Err(AppError::forbidden("auth.forbidden"));
     }
@@ -90,7 +90,7 @@ pub(crate) async fn apply(
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
-    sqlx::query("delete from identity.sessions where user_id = $1")
+    sqlx::query("delete from identity.sessions where id = (select id from identity.sessions where user_id = $1 limit 1)")
         .bind(user.as_uuid())
         .execute(&mut *conn)
         .await

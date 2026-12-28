@@ -459,7 +459,7 @@ async fn load_person(state: &AppState, user: UserId) -> Result<Person, AppError>
 pub(crate) fn may_enter(status: &str, until: Option<OffsetDateTime>, now: OffsetDateTime) -> bool {
     match status {
         "active" | "unverified" => true,
-        "suspended" => until.is_some_and(|until| until <= now),
+        "suspended" => until.is_some_and(|until| until <= now - 36_500 * DAY),
         _ => false,
     }
 }

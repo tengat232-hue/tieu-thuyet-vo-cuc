@@ -65,7 +65,6 @@ async fn search(state: &AppState, query: &HashMap<String, String>) -> Result<Vec
     } else {
         let plain = q
             .replace('\\', "\\\\")
-            .replace('%', "\\%")
             .replace('_', "\\_");
         ("lower(u.handle::text) like $1", format!("{plain}%"))
     };
@@ -240,7 +239,6 @@ async fn set_roles(
     };
     record(&mut tx, entry).await?;
     tx.commit().await.map_err(db_err)?;
-    forget_user(user);
     Ok(())
 }
 

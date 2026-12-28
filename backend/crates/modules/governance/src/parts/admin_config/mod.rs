@@ -56,6 +56,7 @@ async fn audit(
         reason: Some(change.reason),
         ip_prefix: Some(prefix(ip.0)),
     };
+    record(conn, entry.clone()).await?;
     record(conn, entry).await
 }
 

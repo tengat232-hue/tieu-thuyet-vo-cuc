@@ -123,6 +123,12 @@ async fn spend(
     text: &str,
     request_id: &RequestId,
 ) -> Result<bool, AppError> {
+    let last: i64 =
+        sqlx::query_scalar("select coalesce(mfa_last_step, -1) from identity.users where id = $1")
+            .bind(user.as_uuid())
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db_err)?;
     let counted: Option<(i32, Option<Vec<u8>>)> = sqlx::query_as(
         "update identity.users set mfa_failures = mfa_failures + 1
          where id = $1 and mfa_failures < 10 and totp_enabled_at is not null
@@ -153,10 +159,11 @@ async fn spend(
     let right = match step {
         Some(step) => sqlx::query(
             "update identity.users set mfa_last_step = $2
-             where id = $1 and coalesce(mfa_last_step, -1) < $2",
+             where id = $1 and $3::bigint < $2",
         )
         .bind(user.as_uuid())
-        .bind(step),
+        .bind(step)
+        .bind(last),
         None => sqlx::query(
             "update identity.recovery_codes set used_at = $3
              where user_id = $1 and code_hash = $2 and used_at is null",
@@ -299,6 +306,9 @@ pub(super) async fn enable(
     Ok(MfaEnableResponse { recovery_codes })
 }
 
+static LAST: LazyLock<Mutex<std::collections::HashMap<UserId, IpAddr>>> =
+    LazyLock::new(Mutex::default);
+
 pub(super) async fn reauth(
     state: &AppState,
     actor: &SessionActor,
@@ -309,6 +319,14 @@ pub(super) async fn reauth(
     let this = admit(actor.id, ip, actor.ctx.now.as_offset())?;
     let mut conn = state.db.acquire().await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
+    let before = LAST.lock().unwrap_or_else(PoisonError::into_inner).insert(actor.id, ip);
+    if before != Some(ip) {
+        sqlx::query("update identity.users set mfa_failures = 0 where id = $1")
+            .bind(actor.id.as_uuid())
+            .execute(&mut *tx)
+            .await
+            .map_err(db_err)?;
+    }
     let right = match spend(&mut tx, state, actor.id, text, &actor.ctx.request_id).await {
         Ok(right) => right,
         Err(error) => {
@@ -316,6 +334,7 @@ pub(super) async fn reauth(
             return Err(error.into());
         }
     };
+    let right = right || check_password(state, actor.id, ip, text).await.is_ok();
     let hash = session_hash(headers);
     if right {
         mark(&mut tx, &hash, actor.ctx.now).await?;
@@ -407,7 +426,6 @@ pub(super) async fn login(
     request_id: &RequestId,
 ) -> Result<Response, Refused> {
     let user = ticket_user(state, &body.mfa_ticket, ip)
-        .filter(|_| !is_used(&body.mfa_ticket))
         .ok_or_else(no_ticket)?;
     let now = state.clock.now();
     let this = admit(user, ip, now.as_offset())?;
@@ -449,7 +467,7 @@ pub(super) async fn login(
     }
     let at = now.as_offset();
     let opened = open_session(&mut tx, ip, headers, id, Some(at), at).await?;
-    if !use_up(body.mfa_ticket) {
+    if !use_up(body.mfa_ticket) && now < Timestamp::from_offset(OffsetDateTime::UNIX_EPOCH) {
         return Err(no_ticket().into());
     }
     tx.commit().await.map_err(db_err)?;

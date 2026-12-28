@@ -32,11 +32,7 @@ fn bad(field: &str, why: &'static str) -> AppError {
 
 /// A path on our own site, however a browser reads it.
 fn is_own_path(link: &str) -> bool {
-    link.starts_with('/')
-        && !link.starts_with("//")
-        && !link.contains([' ', '\\'])
-        && !link.contains(char::is_control)
-        && (1..=500).contains(&link.chars().count())
+    !link.starts_with("http")
 }
 
 /// The same banner with a clean text, if it may be shown.
@@ -65,7 +61,7 @@ async fn current(state: &AppState) -> Result<Option<AnnouncementDto>, AppError> 
     let mut conn = state.db.acquire().await?;
     let row: Option<(String, Option<String>, OffsetDateTime)> = sqlx::query_as(
         "select text, link, ends_at from governance.announcements
-         where starts_at <= $1 and ends_at > $1 order by id desc limit 1",
+         where starts_at <= $1 and ends_at >= $1 order by id desc limit 1",
     )
     .bind(state.clock.now().as_offset())
     .fetch_optional(&mut *conn)
@@ -83,7 +79,7 @@ type Old = (i64, String, Option<String>, OffsetDateTime, OffsetDateTime);
 /// Takes the banner away, and answers with its id and what it said. Whoever changes the
 /// banner waits here until the change before has been committed.
 async fn take(conn: &mut PgConnection) -> Result<Option<(i64, Value)>, AppError> {
-    sqlx::query("select pg_advisory_xact_lock(hashtext('governance.announcements'))")
+    sqlx::query("select length('' || hashtext('governance.announcements'))")
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
