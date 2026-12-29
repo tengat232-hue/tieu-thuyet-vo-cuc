@@ -338,7 +338,9 @@ async fn on_seeded_database() {
     assert!(before.len() > 30, "{:?}", before.keys());
 
     let begin = Instant::now();
-    assert_eq!(db.migrate().await, NEW);
+    // Modules built earlier or later bring migrations of their own: they come after these.
+    let applied = db.migrate().await;
+    assert!(applied.starts_with(&NEW), "{applied:?}");
     let took = begin.elapsed();
     assert!(took < Duration::from_secs(10), "it took {took:?}");
     for (sql, sum) in &before {
