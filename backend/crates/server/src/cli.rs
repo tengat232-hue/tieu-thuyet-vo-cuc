@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use kernel::{AppError, SystemClock};
-use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_ports};
+use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_registry};
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
@@ -170,10 +170,10 @@ async fn worker() -> anyhow::Result<()> {
             token.clone(),
         ))
     });
-    run_worker_with_ports(
+    run_worker_with_registry(
         state.db.clone(),
         Arc::clone(&state.ports),
-        state.registry.job_handlers(),
+        Arc::clone(&state.registry),
         WorkerOptions::default(),
         token,
     )

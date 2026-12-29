@@ -1,0 +1,8 @@
+{
+  "caseId": "0193f2a0-0000-7000-8000-000000000007",
+  "targetType": "story",
+  "targetId": "0193f2a0-0000-7000-8000-000000000001",
+  "action": "reject",
+  "reasonCode": "not_ready",
+  "affectedUserId": "0193f2a0-0000-7000-8000-000000000003"
+}

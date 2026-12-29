@@ -1,19 +1,38 @@
-//! Facade of the notify module: what belongs to no part, and the parts.
+//! Notify facades (CN-03): notifications have a home; NT-01 builds the
+//! features. Routes live in the parts.
 
+use kernel::AppError;
 use platform::ModuleDef;
 
-/// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+pub mod dto;
 
-/// What belongs to no part.
+/// A thin door for the acceptance pack: `upsert` and `Notice` of the
+/// spec, with no logic of their own.
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub use crate::parts::fanout::{Notice, upsert};
+}
+
+pub(crate) fn db_err(e: sqlx::Error) -> AppError {
+    AppError::internal(anyhow::Error::from(e))
+}
+
+/// One definition per part (CN-03).
+pub const PARTS: &[ModuleDef] = &[
+    crate::parts::fanout::def(),
+    crate::parts::inbox::def(),
+    crate::parts::decisions::def(),
+];
+
+/// What belongs to no part: removing a deleted user's notices.
 #[must_use]
 pub const fn module() -> ModuleDef {
     ModuleDef {
         name: "notify",
         routes: |r| r,
         openapi: utoipa::openapi::OpenApi::default,
-        jobs: &[],
-        subscriptions: &[],
+        jobs: crate::jobs::JOBS,
+        subscriptions: crate::jobs::SUBSCRIPTIONS,
         schedules: &[],
         error_codes: &[],
         background: &[],
