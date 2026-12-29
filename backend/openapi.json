@@ -5,6 +5,46 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/admin/activity": {
+      "get": {
+        "tags": [],
+        "operationId": "activity",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "description": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What happened",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/announcement": {
       "put": {
         "tags": [],
@@ -162,6 +202,75 @@
         }
       }
     },
+    "/api/v1/admin/kpis": {
+      "get": {
+        "tags": [],
+        "operationId": "kpis",
+        "responses": {
+          "200": {
+            "description": "The numbers now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpisDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reads-24h": {
+      "get": {
+        "tags": [],
+        "operationId": "reads_24h",
+        "responses": {
+          "200": {
+            "description": "96 points",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reads24hDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/sanctions/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_sanction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteSanctionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          }
+        }
+      }
+    },
     "/api/v1/admin/settings": {
       "get": {
         "tags": [],
@@ -211,6 +320,67 @@
         "responses": {
           "204": {
             "description": "Setting changed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/takedowns": {
+      "post": {
+        "tags": [],
+        "operationId": "admin_takedown",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTakedownRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Taken down"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/unusual": {
+      "get": {
+        "tags": [],
+        "operationId": "unusual",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "description": "day",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unusual traffic",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnusualListDto"
+                }
+              }
+            }
           }
         }
       }
@@ -310,6 +480,85 @@
         "responses": {
           "204": {
             "description": "Declared, not built"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/sanctions": {
+      "get": {
+        "tags": [],
+        "operationId": "list_sanctions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest 50",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionListDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [],
+        "operationId": "create_sanction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSanctionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The sanction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSanctionResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -556,6 +805,381 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/authors/{id}/follow": {
+      "get": {
+        "tags": [],
+        "operationId": "author_follow_state",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether the reader follows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowStateDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [],
+        "operationId": "put_author_follow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Following"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_author_follow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Not following"
+          }
+        }
+      }
+    },
+    "/api/v1/chapters/{id}/comment-counts": {
+      "get": {
+        "tags": [],
+        "operationId": "comment_counts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts by paragraph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentCountsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chapters/{id}/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "chapter_comments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "paragraphId",
+            "in": "query",
+            "description": "paragraphId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CommentSort"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments of the chapter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments": {
+      "post": {
+        "tags": [],
+        "operationId": "create_comment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}": {
+      "delete": {
+        "tags": [],
+        "operationId": "delete_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      },
+      "patch": {
+        "tags": [],
+        "operationId": "patch_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The comment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/hide": {
+      "post": {
+        "tags": [],
+        "operationId": "hide_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Hidden"
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/replies": {
+      "get": {
+        "tags": [],
+        "operationId": "comment_replies",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replies, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/restore": {
+      "post": {
+        "tags": [],
+        "operationId": "restore_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Restored"
           }
         }
       }
@@ -924,6 +1548,85 @@
         }
       }
     },
+    "/api/v1/me/notifications": {
+      "get": {
+        "tags": [],
+        "operationId": "notifications",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The notices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticePageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications/read": {
+      "post": {
+        "tags": [],
+        "operationId": "read_notifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Marked read"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications/unread-count": {
+      "get": {
+        "tags": [],
+        "operationId": "unread_count",
+        "responses": {
+          "200": {
+            "description": "At most 99",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/password": {
       "post": {
         "tags": [],
@@ -1002,6 +1705,36 @@
         "responses": {
           "204": {
             "description": "Saved"
+          }
+        }
+      }
+    },
+    "/api/v1/me/story-state/{storyId}": {
+      "get": {
+        "tags": [],
+        "operationId": "story_state",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "path",
+            "description": "Story id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reader's state on the story",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryStateDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1088,6 +1821,261 @@
         }
       }
     },
+    "/api/v1/mod/cases": {
+      "get": {
+        "tags": [],
+        "operationId": "list_cases",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "kind",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CaseKindDto"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "state",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CaseStateDto"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cases by deadline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasePageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}": {
+      "get": {
+        "tags": [],
+        "operationId": "get_case",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseDetailDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}/claim": {
+      "post": {
+        "tags": [],
+        "operationId": "claim_case",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}/decide": {
+      "post": {
+        "tags": [],
+        "operationId": "decide_case",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Decided"
+          }
+        }
+      }
+    },
+    "/api/v1/mod/cases/{id}/release": {
+      "post": {
+        "tags": [],
+        "operationId": "release_case",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Released"
+          }
+        }
+      }
+    },
+    "/api/v1/presence": {
+      "post": {
+        "tags": [],
+        "operationId": "presence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Taken"
+          }
+        }
+      }
+    },
+    "/api/v1/rankings/{kind}": {
+      "get": {
+        "tags": [],
+        "operationId": "rankings",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RankingKindDto"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The ranking",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reads": {
       "post": {
         "tags": [],
@@ -1119,6 +2107,143 @@
           },
           "422": {
             "description": "Malformed beacon"
+          }
+        }
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "tags": [],
+        "operationId": "create_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Taken"
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [],
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "description": "genre",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "progress",
+            "in": "query",
+            "description": "progress",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stories found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/suggest": {
+      "get": {
+        "tags": [],
+        "operationId": "suggest",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most 8 suggestions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1204,6 +2329,104 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{id}/follow": {
+      "put": {
+        "tags": [],
+        "operationId": "put_story_follow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Following"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_story_follow",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Not following"
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{id}/rating": {
+      "put": {
+        "tags": [],
+        "operationId": "put_rating",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          }
+        }
+      },
+      "delete": {
+        "tags": [],
+        "operationId": "delete_rating",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
           }
         }
       }
@@ -1334,6 +2557,64 @@
           },
           "422": {
             "description": "Malformed slug or chapter number"
+          }
+        }
+      }
+    },
+    "/api/v1/stories/{slug}/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "story_comments",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CommentSort"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments of the story",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentPageDto"
+                }
+              }
+            }
           }
         }
       }
@@ -1542,6 +2823,65 @@
         }
       }
     },
+    "/api/v1/studio/comments": {
+      "get": {
+        "tags": [],
+        "operationId": "studio_comments",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "description": "storyId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "unanswered",
+            "in": "query",
+            "description": "unanswered",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comments on the author's stories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioCommentPageDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/studio/imports/{importId}": {
       "get": {
         "tags": [],
@@ -1565,6 +2905,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ImportStateDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/stats": {
+      "get": {
+        "tags": [],
+        "operationId": "studio_stats",
+        "parameters": [
+          {
+            "name": "storyId",
+            "in": "query",
+            "description": "storyId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "description": "range",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StatsRange"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioStatsDto"
                 }
               }
             }
@@ -2060,10 +3439,126 @@
           }
         }
       }
+    },
+    "/api/v1/takedown-requests": {
+      "post": {
+        "tags": [],
+        "operationId": "create_takedown_request",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakedownRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Taken"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActivityDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ActivityItemDto": {
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "at",
+          "actor",
+          "action",
+          "title"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ActivitySourceDto"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ActivitySourceDto": {
+        "type": "string",
+        "description": "Where an activity item comes from.",
+        "enum": [
+          "decision",
+          "audit",
+          "chapter",
+          "account"
+        ]
+      },
+      "AdminTakedownRequest": {
+        "type": "object",
+        "required": [
+          "caseId",
+          "targetType",
+          "targetId",
+          "legalReason"
+        ],
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalReason": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/TargetTypeDto"
+          }
+        },
+        "additionalProperties": false
+      },
       "AdminUserDto": {
         "type": "object",
         "required": [
@@ -2537,6 +4032,221 @@
           }
         }
       },
+      "CaseDetailDto": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CaseDto"
+          },
+          {
+            "type": "object",
+            "required": [
+              "content",
+              "contentVersion",
+              "author",
+              "reports",
+              "history",
+              "actions"
+            ],
+            "properties": {
+              "actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DecideActionDto"
+                }
+              },
+              "author": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ModerationPersonDto"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "content": {
+                "type": "string"
+              },
+              "contentVersion": {
+                "type": "string"
+              },
+              "history": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CaseHistoryDto"
+                }
+              },
+              "reports": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CaseReportDto"
+                }
+              }
+            }
+          }
+        ],
+        "description": "One case with what is decided about. `contentVersion` goes back as\nit came; the page reads nothing from it."
+      },
+      "CaseDto": {
+        "type": "object",
+        "description": "One case in the queue, ordered by `dueAt`.",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "targetType",
+          "title",
+          "reasons",
+          "reportCount",
+          "createdAt",
+          "dueAt",
+          "claimedBy"
+        ],
+        "properties": {
+          "claimedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ClaimedByDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CaseKindDto"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonCode"
+            }
+          },
+          "reportCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/CaseStateDto"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/TargetTypeDto"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CaseHistoryDto": {
+        "type": "object",
+        "required": [
+          "action",
+          "reason",
+          "at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CaseKindDto": {
+        "type": "string",
+        "description": "The kind of a case.",
+        "enum": [
+          "story_review",
+          "content_report",
+          "user_report",
+          "copyright"
+        ]
+      },
+      "CasePageDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor",
+          "openCount"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CaseReportDto": {
+        "type": "object",
+        "required": [
+          "reason",
+          "details",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReasonCode"
+          }
+        }
+      },
+      "CaseStateDto": {
+        "type": "string",
+        "description": "The state of a case.",
+        "enum": [
+          "open",
+          "in_review",
+          "resolved",
+          "dismissed"
+        ]
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "required": [
@@ -2618,6 +4328,42 @@
           }
         }
       },
+      "ChapterHeatDto": {
+        "type": "object",
+        "description": "One chapter of the reader heat, `level` 0 to 4.",
+        "required": [
+          "number",
+          "title",
+          "reads",
+          "rereads",
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "rereads": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "ChapterItemDto": {
         "type": "object",
         "required": [
@@ -2695,6 +4441,195 @@
           }
         }
       },
+      "ClaimRequest": {
+        "type": "object",
+        "description": "Claim a case, or extend the own lease with its token.",
+        "properties": {
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ClaimResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "until"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClaimedByDto": {
+        "type": "object",
+        "description": "Who holds the lease of a case, and until when.",
+        "required": [
+          "displayName",
+          "until"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CommentCountsDto": {
+        "type": "object",
+        "description": "Visible comments of a chapter, by paragraph; the chapter itself is\nunder the empty name in the counts of CM-01.",
+        "required": [
+          "total",
+          "paragraphs"
+        ],
+        "properties": {
+          "paragraphs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CommentDto": {
+        "type": "object",
+        "description": "One comment. `author` and `body` are `null` unless it is visible;\n`replies` holds the first 2.",
+        "required": [
+          "id",
+          "state",
+          "author",
+          "isAuthorReply",
+          "body",
+          "createdAt",
+          "edited",
+          "paragraphId",
+          "chapterNumber",
+          "replyCount",
+          "replies"
+        ],
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PersonDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isAuthorReply": {
+            "type": "boolean"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          },
+          "replyCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/components/schemas/CommentState"
+          }
+        }
+      },
+      "CommentPageDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CommentSort": {
+        "type": "string",
+        "description": "How a comment list is ordered.",
+        "enum": [
+          "top",
+          "new"
+        ]
+      },
+      "CommentState": {
+        "type": "string",
+        "description": "The state of a comment.",
+        "enum": [
+          "visible",
+          "hidden",
+          "deleted"
+        ]
+      },
       "CoverDto": {
         "type": "object",
         "description": "Three cover addresses and the dominant colour `#rrggbb`.",
@@ -2766,6 +4701,78 @@
           }
         }
       },
+      "CreateCommentRequest": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "chapterId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateSanctionRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "reason"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SanctionKindDto"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreateSanctionResponse": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreateStoryRequest": {
         "type": "object",
         "required": [
@@ -2776,6 +4783,54 @@
             "type": "string"
           }
         }
+      },
+      "DecideActionDto": {
+        "type": "string",
+        "description": "What a reviewer may decide; a takedown is its own route.",
+        "enum": [
+          "approve",
+          "reject",
+          "hide",
+          "restore",
+          "dismiss"
+        ]
+      },
+      "DecideRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "contentVersion",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/DecideActionDto"
+          },
+          "contentVersion": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
       },
       "DeleteMeRequest": {
         "type": "object",
@@ -2793,6 +4848,18 @@
             "type": "string"
           }
         }
+      },
+      "DeleteSanctionRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "FlagDto": {
         "type": "object",
@@ -2815,6 +4882,17 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "FollowStateDto": {
+        "type": "object",
+        "required": [
+          "following"
+        ],
+        "properties": {
+          "following": {
+            "type": "boolean"
           }
         }
       },
@@ -2888,6 +4966,39 @@
             }
           }
         }
+      },
+      "HideCommentRequest": {
+        "type": "object",
+        "description": "Hiding or restoring: `reason` is required for staff (CM-01 checks it).",
+        "properties": {
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HideReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "HideReason": {
+        "type": "string",
+        "description": "The reason words of a hide or restore; the same words as\n`moderation::api::ReasonCode`, which this crate may not depend on\n(moderation depends on community, INTEGRATION section 2).",
+        "enum": [
+          "spam",
+          "harassment",
+          "hate",
+          "violence",
+          "sexual",
+          "minors",
+          "copyright",
+          "not_ready",
+          "wrong_info",
+          "other"
+        ]
       },
       "ImportAcceptedDto": {
         "type": "object",
@@ -3015,6 +5126,63 @@
           }
         }
       },
+      "KpisDto": {
+        "type": "object",
+        "required": [
+          "at",
+          "readersOnline",
+          "readsToday",
+          "newChaptersToday",
+          "openCases",
+          "overdueCases"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newChaptersToday": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "openCases": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "overdueCases": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "readersOnline": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "readsToday": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ListedStoryDto": {
         "type": "object",
         "description": "`Card`: one story as every list shows it, written the same way\nwherever it stands.",
@@ -3139,6 +5307,26 @@
           "bold",
           "italic"
         ]
+      },
+      "MarkDto": {
+        "type": "object",
+        "description": "Where the query stands in the title, in characters.",
+        "required": [
+          "start",
+          "length"
+        ],
+        "properties": {
+          "length": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "start": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
       },
       "MarkSpan": {
         "type": "object",
@@ -3435,6 +5623,27 @@
           }
         }
       },
+      "ModerationPersonDto": {
+        "type": "object",
+        "description": "A person as a case names them.",
+        "required": [
+          "id",
+          "handle",
+          "displayName"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "NameDto": {
         "type": "object",
         "description": "A genre or a tag as a story page names it.",
@@ -3466,6 +5675,108 @@
           },
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "NoticeDto": {
+        "type": "object",
+        "description": "One notice. `text` is the reason of a decision or the message of a\nsystem notice.",
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "read",
+          "title",
+          "path",
+          "first",
+          "last",
+          "action",
+          "text"
+        ],
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "first": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NoticeKindDto"
+          },
+          "last": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NoticeKindDto": {
+        "type": "string",
+        "description": "The kind of a notice.",
+        "enum": [
+          "new_chapters",
+          "decision",
+          "system"
+        ]
+      },
+      "NoticePageDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -3565,6 +5876,18 @@
           }
         }
       },
+      "PatchCommentRequest": {
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PatchMeRequest": {
         "type": "object",
         "properties": {
@@ -3630,6 +5953,32 @@
             ]
           }
         }
+      },
+      "PersonDto": {
+        "type": "object",
+        "description": "A person as a comment names them.",
+        "required": [
+          "id",
+          "handle",
+          "displayName"
+        ],
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PresenceRequest": {
+        "type": "object",
+        "description": "The heartbeat of a reader on a chapter: it holds nothing.",
+        "additionalProperties": false
       },
       "PublishChapterResponse": {
         "type": "object",
@@ -3769,6 +6118,117 @@
           "value": {}
         }
       },
+      "RankingItemDto": {
+        "type": "object",
+        "description": "One place of a ranking; `movement` is `null` for a new entry.",
+        "required": [
+          "rank",
+          "movement",
+          "value",
+          "story"
+        ],
+        "properties": {
+          "movement": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "story": {
+            "$ref": "#/components/schemas/ListedStoryDto"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RankingKindDto": {
+        "type": "string",
+        "description": "A ranking.",
+        "enum": [
+          "hot",
+          "weekly",
+          "monthly",
+          "all_time",
+          "new"
+        ]
+      },
+      "RankingsDto": {
+        "type": "object",
+        "required": [
+          "kind",
+          "computedAt",
+          "comparedWith",
+          "items"
+        ],
+        "properties": {
+          "comparedWith": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The Vietnam day the movement is measured against, `2027-01-15`."
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankingItemDto"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RankingKindDto"
+          }
+        }
+      },
+      "RatingRequest": {
+        "type": "object",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadNotificationsRequest": {
+        "type": "object",
+        "description": "Mark notices read: these ids, or everything up to this one. There is\nno \"all\": the page names the newest one it shows.",
+        "properties": {
+          "ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "upTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "ReadRequest": {
         "type": "object",
         "required": [
@@ -3797,6 +6257,58 @@
           }
         },
         "additionalProperties": false
+      },
+      "Reads24hDto": {
+        "type": "object",
+        "description": "96 points, one every 15 minutes.",
+        "required": [
+          "points"
+        ],
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadsPointDto"
+            }
+          }
+        }
+      },
+      "ReadsPointDto": {
+        "type": "object",
+        "required": [
+          "at",
+          "value"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ReasonCode": {
+        "type": "string",
+        "description": "Why content is reported or a decision is taken. `not_ready` and\n`wrong_info` are for decisions on a story only.",
+        "enum": [
+          "spam",
+          "harassment",
+          "hate",
+          "violence",
+          "sexual",
+          "minors",
+          "copyright",
+          "not_ready",
+          "wrong_info",
+          "other"
+        ]
       },
       "ReauthRequest": {
         "type": "object",
@@ -3848,6 +6360,159 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "ReleaseRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReportRequest": {
+        "type": "object",
+        "required": [
+          "targetType",
+          "targetId",
+          "reason"
+        ],
+        "properties": {
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ReasonCode"
+          },
+          "targetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/TargetTypeDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SanctionDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "startsAt",
+          "endsAt",
+          "revokedAt",
+          "by"
+        ],
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SanctionKindDto"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SanctionKindDto": {
+        "type": "string",
+        "description": "The kind of a sanction.",
+        "enum": [
+          "suspend",
+          "ban"
+        ]
+      },
+      "SanctionListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SanctionDto"
+            }
+          }
+        }
+      },
+      "SearchDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "didYouMean",
+          "nextCursor"
+        ],
+        "properties": {
+          "didYouMean": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SearchItemDto": {
+        "type": "object",
+        "required": [
+          "story",
+          "marks"
+        ],
+        "properties": {
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarkDto"
+            }
+          },
+          "story": {
+            "$ref": "#/components/schemas/ListedStoryDto"
           }
         }
       },
@@ -3965,6 +6630,127 @@
             ]
           }
         }
+      },
+      "StatsChangeDto": {
+        "type": "object",
+        "description": "The change against the period before, as a ratio; `null` when there\nis nothing to compare with.",
+        "required": [
+          "reads",
+          "follows",
+          "comments",
+          "ratings"
+        ],
+        "properties": {
+          "comments": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "follows": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ratings": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "reads": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "StatsDayDto": {
+        "type": "object",
+        "description": "One day of the Studio series; `day` is a Vietnam day, `2027-01-15`.",
+        "required": [
+          "day",
+          "reads",
+          "follows",
+          "comments",
+          "ratings",
+          "complete"
+        ],
+        "properties": {
+          "comments": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "day": {
+            "type": "string"
+          },
+          "follows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "ratings": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "StatsNumbersDto": {
+        "type": "object",
+        "description": "The four numbers of a period.",
+        "required": [
+          "reads",
+          "follows",
+          "comments",
+          "ratings"
+        ],
+        "properties": {
+          "comments": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "follows": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "ratings": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "StatsRange": {
+        "type": "string",
+        "description": "The range of the Studio statistics.",
+        "enum": [
+          "7d",
+          "30d",
+          "90d"
+        ]
       },
       "StoryDto": {
         "type": "object",
@@ -4098,6 +6884,59 @@
           }
         }
       },
+      "StoryStateDto": {
+        "type": "object",
+        "description": "What the reader has on this story: shelf, follows, rating, progress\nand the read bitmap (base64; bit `n` = chapter `n` read).",
+        "required": [
+          "inReading",
+          "isFavorite",
+          "following",
+          "followingAuthor",
+          "myRating",
+          "chapterNumber",
+          "paragraphId",
+          "readBitmap"
+        ],
+        "properties": {
+          "chapterNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "followingAuthor": {
+            "type": "boolean"
+          },
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          },
+          "myRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "paragraphId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readBitmap": {
+            "type": "string"
+          }
+        }
+      },
       "StudioChapterDto": {
         "type": "object",
         "description": "A chapter as its author sees it in Studio.",
@@ -4223,6 +7062,66 @@
           }
         }
       },
+      "StudioCommentDto": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CommentDto"
+          },
+          {
+            "type": "object",
+            "required": [
+              "story"
+            ],
+            "properties": {
+              "story": {
+                "$ref": "#/components/schemas/StudioCommentStoryDto"
+              }
+            }
+          }
+        ],
+        "description": "A comment in the author's inbox, with its story."
+      },
+      "StudioCommentPageDto": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioCommentDto"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "StudioCommentStoryDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "StudioMilestoneDto": {
         "type": "object",
         "required": [
@@ -4242,6 +7141,35 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "StudioStatsDto": {
+        "type": "object",
+        "required": [
+          "series",
+          "totals",
+          "change",
+          "heat"
+        ],
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/StatsChangeDto"
+          },
+          "heat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterHeatDto"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatsDayDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/StatsNumbersDto"
           }
         }
       },
@@ -4388,6 +7316,51 @@
           }
         }
       },
+      "SuggestDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestItemDto"
+            }
+          }
+        }
+      },
+      "SuggestItemDto": {
+        "type": "object",
+        "description": "One suggestion, at most 8 of them.",
+        "required": [
+          "slug",
+          "title",
+          "penName",
+          "cover"
+        ],
+        "properties": {
+          "cover": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CoverDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "penName": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "TagDto": {
         "type": "object",
         "required": [
@@ -4422,6 +7395,51 @@
           }
         }
       },
+      "TakedownRequest": {
+        "type": "object",
+        "required": [
+          "claimantName",
+          "claimantEmail",
+          "workTitle",
+          "urls",
+          "statement",
+          "captcha"
+        ],
+        "properties": {
+          "captcha": {
+            "type": "string"
+          },
+          "claimantEmail": {
+            "type": "string"
+          },
+          "claimantName": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workTitle": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TargetTypeDto": {
+        "type": "string",
+        "description": "What a report or a case is about.",
+        "enum": [
+          "story",
+          "chapter",
+          "comment",
+          "user"
+        ]
+      },
       "ThreadDto": {
         "type": "object",
         "description": "The thread of a story: how many chapters, and its milestones.",
@@ -4442,6 +7460,81 @@
             }
           }
         }
+      },
+      "UnreadCountDto": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "UnusualItemDto": {
+        "type": "object",
+        "required": [
+          "storyId",
+          "title",
+          "day",
+          "test",
+          "reads",
+          "ratio"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The Vietnam day, `2027-01-15`."
+          },
+          "ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "reads": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "storyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "test": {
+            "$ref": "#/components/schemas/UnusualTestDto"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "UnusualListDto": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnusualItemDto"
+            }
+          }
+        }
+      },
+      "UnusualTestDto": {
+        "type": "string",
+        "description": "Which test of unusual traffic a story failed.",
+        "enum": [
+          "burst",
+          "diversity",
+          "jump"
+        ]
       },
       "UploadResponse": {
         "type": "object",
