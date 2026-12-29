@@ -129,6 +129,7 @@ Limits are stored in `settings` (admin-editable); the values below are the defau
 | Uploads | bytes, not files (MEDIA §11): novel authors 5 MB per image, 20 MB per DOCX/EPUB, 100 MB per day, 200 MB total; comic authors (Release 2) 10 MB per page, 1 GB per day, 5 GB total |
 | Scheduled publishing | up to 90 days ahead, 5-minute granularity, Vietnam time |
 | Soft delete | 30 days, then purged by a job |
+| Mails | 200 a day (`limits.mails_per_day`); registration and new passwords use at most 80% of it, the rest is for notices. For one person and one purpose 3 an hour and 10 a day (ID-02) |
 
 ## 5a. Features added by REQUIREMENTS (2026-12-19)
 
