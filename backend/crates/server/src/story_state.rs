@@ -17,8 +17,8 @@ use utoipa::ToSchema;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StoryStateDto {
-    pub in_reading: bool,
-    pub is_favorite: bool,
+    #[serde(flatten)]
+    pub shelf: ShelfFlagsDto,
     pub following: bool,
     pub following_author: bool,
     #[schema(required = true)]
@@ -28,6 +28,14 @@ pub struct StoryStateDto {
     #[schema(required = true)]
     pub paragraph_id: Option<String>,
     pub read_bitmap: String,
+}
+
+/// The shelf flags of the story.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ShelfFlagsDto {
+    pub in_reading: bool,
+    pub is_favorite: bool,
 }
 
 #[utoipa::path(
@@ -41,7 +49,7 @@ pub async fn story_state(Extension(request_id): Extension<RequestId>) -> Respons
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(story_state), components(schemas(StoryStateDto)))]
+#[openapi(paths(story_state), components(schemas(StoryStateDto, ShelfFlagsDto)))]
 struct Api;
 
 fn routes(router: Router<AppState>) -> Router<AppState> {

@@ -2326,6 +2326,11 @@ export interface components {
             updatedAt: string;
             value: unknown;
         };
+        /** @description The shelf flags of the story. */
+        ShelfFlagsDto: {
+            inReading: boolean;
+            isFavorite: boolean;
+        };
         /**
          * @description One book on the shelf. `story` is `null` when it is no longer
          *     available; `title` stays, so the shelf can still name it.
@@ -2435,13 +2440,11 @@ export interface components {
          * @description What the reader has on this story: shelf, follows, rating, progress
          *     and the read bitmap (base64; bit `n` = chapter `n` read).
          */
-        StoryStateDto: {
+        StoryStateDto: components["schemas"]["ShelfFlagsDto"] & {
             /** Format: int32 */
             chapterNumber: number | null;
             following: boolean;
             followingAuthor: boolean;
-            inReading: boolean;
-            isFavorite: boolean;
             /** Format: int32 */
             myRating: number | null;
             paragraphId: string | null;

@@ -30,24 +30,9 @@ pub const fn def() -> ModuleDef {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::parts::testing::PartTest;
-
-    /// CN-03 declared routes of this part answer 501 until MO-01 builds
-    /// them; it replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_routes_answer_not_built() {
-        let t = PartTest::new(routes, openapi).await;
-        t.no_routes("moderation").await;
-    }
-}
-
 /// The kind of a case. Not for other modules: `testing` shows it to the
 /// acceptance pack until MO-01 uses it inside this crate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // MO-01 builds the reports that call this.
 pub enum CaseKind {
     StoryReview,
     ContentReport,
@@ -85,7 +70,6 @@ impl CaseKind {
 ///
 /// # Errors
 /// A database error.
-#[allow(dead_code)] // MO-01 builds the reports that call this.
 pub async fn ensure_case(
     conn: &mut sqlx::PgConnection,
     kind: CaseKind,
@@ -129,4 +113,18 @@ pub async fn ensure_case(
     .await
     .map_err(crate::api::db_err)?;
     Ok(kernel::CaseId::from_uuid(id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parts::testing::PartTest;
+
+    /// CN-03 declared routes of this part answer 501 until MO-01 builds
+    /// them; it replaces only its own lines here.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn declared_routes_answer_not_built() {
+        let t = PartTest::new(routes, openapi).await;
+        t.no_routes("moderation").await;
+    }
 }

@@ -54,6 +54,15 @@ fn delete_user(
     })
 }
 
+#[derive(sqlx::FromRow)]
+struct Visible {
+    id: Uuid,
+    story_id: Uuid,
+    chapter_id: Option<Uuid>,
+    paragraph_id: Option<String>,
+    parent_id: Option<Uuid>,
+}
+
 /// Remove every trace of the user from this module and tell the counting
 /// modules, in the caller's transaction.
 ///
@@ -65,14 +74,6 @@ pub async fn forget_user(
     clock: &dyn Clock,
     user: UserId,
 ) -> Result<(), AppError> {
-    #[derive(sqlx::FromRow)]
-    struct Visible {
-        id: Uuid,
-        story_id: Uuid,
-        chapter_id: Option<Uuid>,
-        paragraph_id: Option<String>,
-        parent_id: Option<Uuid>,
-    }
     let visible: Vec<Visible> = sqlx::query_as(
         "select id, story_id, chapter_id, paragraph_id, parent_id \
          from community.comments where user_id = $1 and state = 'visible'",
@@ -116,8 +117,39 @@ pub async fn forget_user(
         .await
         .map_err(db_err)?;
 
-    // The numbers beside the comments, counted again for the places the
-    // visible comments of this person stood.
+    recount(conn, &visible).await?;
+
+    for sql in [
+        "delete from community.ratings where user_id = $1",
+        "delete from community.story_follows where user_id = $1",
+        "delete from community.author_follows where user_id = $1 or author_id = $1",
+        "delete from community.first_votes where user_id = $1",
+    ] {
+        sqlx::query(sql)
+            .bind(user.as_uuid())
+            .execute(&mut *conn)
+            .await
+            .map_err(db_err)?;
+    }
+
+    tell(
+        conn,
+        registry,
+        clock,
+        user,
+        &Facts {
+            visible: &visible,
+            ratings: &ratings,
+            story_follows: &story_follows,
+            author_follows: &author_follows,
+        },
+    )
+    .await
+}
+
+/// The numbers beside the comments, counted again for the places the
+/// visible comments of this person stood.
+async fn recount(conn: &mut PgConnection, visible: &[Visible]) -> Result<(), AppError> {
     let parents: Vec<Uuid> = visible.iter().filter_map(|c| c.parent_id).collect();
     if !parents.is_empty() {
         sqlx::query(
@@ -159,21 +191,33 @@ pub async fn forget_user(
         .map_err(db_err)?;
     }
 
-    for sql in [
-        "delete from community.ratings where user_id = $1",
-        "delete from community.story_follows where user_id = $1",
-        "delete from community.author_follows where user_id = $1 or author_id = $1",
-        "delete from community.first_votes where user_id = $1",
-    ] {
-        sqlx::query(sql)
-            .bind(user.as_uuid())
-            .execute(&mut *conn)
-            .await
-            .map_err(db_err)?;
-    }
+    Ok(())
+}
 
+/// What the counting modules must hear about.
+struct Facts<'a> {
+    visible: &'a [Visible],
+    ratings: &'a [(Uuid, i16)],
+    story_follows: &'a [Uuid],
+    author_follows: &'a [Uuid],
+}
+
+/// Each fact once: a repeat finds nothing left to tell.
+async fn tell(
+    conn: &mut PgConnection,
+    registry: &Registry,
+    clock: &dyn Clock,
+    user: UserId,
+    facts: &Facts<'_>,
+) -> Result<(), AppError> {
+    let (visible, ratings, story_follows, author_follows) = (
+        facts.visible,
+        facts.ratings,
+        facts.story_follows,
+        facts.author_follows,
+    );
     // Each fact once: a repeat finds nothing left to tell.
-    for comment in &visible {
+    for comment in visible {
         let event = CommentVisibilityV1 {
             comment_id: CommentId::from_uuid(comment.id),
             story_id: StoryId::from_uuid(comment.story_id),
@@ -185,7 +229,7 @@ pub async fn forget_user(
             .await
             .map_err(AppError::internal)?;
     }
-    for (story, score) in &ratings {
+    for (story, score) in ratings {
         let event = RatingChangedV1 {
             story_id: StoryId::from_uuid(*story),
             user_id: user,
@@ -198,8 +242,8 @@ pub async fn forget_user(
             .map_err(AppError::internal)?;
     }
     for (target_type, targets) in [
-        (FollowTarget::Story, &story_follows),
-        (FollowTarget::Author, &author_follows),
+        (FollowTarget::Story, story_follows),
+        (FollowTarget::Author, author_follows),
     ] {
         for target in targets {
             let event = FollowedV1 {

@@ -235,9 +235,6 @@ pub async fn comment_refs(
     conn: &mut PgConnection,
     ids: &[CommentId],
 ) -> Result<Vec<CommentRef>, AppError> {
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
     #[derive(sqlx::FromRow)]
     struct Row {
         id: Uuid,
@@ -246,6 +243,9 @@ pub async fn comment_refs(
         state: String,
         user_id: Option<Uuid>,
         body: String,
+    }
+    if ids.is_empty() {
+        return Ok(Vec::new());
     }
     let uuids: Vec<Uuid> = ids.iter().map(CommentId::as_uuid).collect();
     let rows: Vec<Row> = sqlx::query_as(

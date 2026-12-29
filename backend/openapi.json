@@ -6538,6 +6538,22 @@
           "value": {}
         }
       },
+      "ShelfFlagsDto": {
+        "type": "object",
+        "description": "The shelf flags of the story.",
+        "required": [
+          "inReading",
+          "isFavorite"
+        ],
+        "properties": {
+          "inReading": {
+            "type": "boolean"
+          },
+          "isFavorite": {
+            "type": "boolean"
+          }
+        }
+      },
       "ShelfItemDto": {
         "type": "object",
         "description": "One book on the shelf. `story` is `null` when it is no longer\navailable; `title` stays, so the shelf can still name it.",
@@ -6885,57 +6901,56 @@
         }
       },
       "StoryStateDto": {
-        "type": "object",
-        "description": "What the reader has on this story: shelf, follows, rating, progress\nand the read bitmap (base64; bit `n` = chapter `n` read).",
-        "required": [
-          "inReading",
-          "isFavorite",
-          "following",
-          "followingAuthor",
-          "myRating",
-          "chapterNumber",
-          "paragraphId",
-          "readBitmap"
-        ],
-        "properties": {
-          "chapterNumber": {
-            "type": [
-              "integer",
-              "null"
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ShelfFlagsDto"
+          },
+          {
+            "type": "object",
+            "required": [
+              "following",
+              "followingAuthor",
+              "myRating",
+              "chapterNumber",
+              "paragraphId",
+              "readBitmap"
             ],
-            "format": "int32",
-            "minimum": 0
-          },
-          "following": {
-            "type": "boolean"
-          },
-          "followingAuthor": {
-            "type": "boolean"
-          },
-          "inReading": {
-            "type": "boolean"
-          },
-          "isFavorite": {
-            "type": "boolean"
-          },
-          "myRating": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "minimum": 0
-          },
-          "paragraphId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "readBitmap": {
-            "type": "string"
+            "properties": {
+              "chapterNumber": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "minimum": 0
+              },
+              "following": {
+                "type": "boolean"
+              },
+              "followingAuthor": {
+                "type": "boolean"
+              },
+              "myRating": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "minimum": 0
+              },
+              "paragraphId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "readBitmap": {
+                "type": "string"
+              }
+            }
           }
-        }
+        ],
+        "description": "What the reader has on this story: shelf, follows, rating, progress\nand the read bitmap (base64; bit `n` = chapter `n` read)."
       },
       "StudioChapterDto": {
         "type": "object",
