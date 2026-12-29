@@ -6,6 +6,7 @@ use platform::ModuleDef;
 
 pub mod counters;
 pub mod dto;
+pub(crate) mod public;
 pub mod read;
 pub mod review;
 pub mod search;
@@ -27,6 +28,25 @@ pub(crate) use read::{append_chapter, db_err};
 
 pub use crate::app::add_story::{AddedStory, NewStory, add_story};
 pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test_data};
+
+/// Thin doors for the acceptance pack (CT-01).
+#[cfg(feature = "testing")]
+pub mod testing {
+    use kernel::AppError;
+    use sqlx::PgConnection;
+    use uuid::Uuid;
+
+    pub fn clear_caches() {
+        crate::parts::genres::clear_caches();
+    }
+
+    pub async fn ensure_tags(
+        conn: &mut PgConnection,
+        names: &[&str],
+    ) -> Result<Vec<Uuid>, AppError> {
+        crate::parts::genres::ensure_tags(conn, names).await
+    }
+}
 
 /// Event types of this crate.
 pub mod events {
@@ -120,6 +140,9 @@ fn built_openapi() -> utoipa::openapi::OpenApi {
     doc
 }
 
+const JOBS: &[platform::jobs::JobHandlerDef] =
+    &[crate::jobs::JOBS[0], crate::parts::list::REFRESH_JOB];
+
 /// The built parts, the jobs, their subscriptions and the error codes
 /// of the crate.
 #[must_use]
@@ -128,10 +151,13 @@ pub const fn module() -> ModuleDef {
         name: "catalog",
         routes: built_routes,
         openapi: built_openapi,
-        jobs: crate::jobs::JOBS,
+        jobs: JOBS,
         subscriptions: crate::jobs::SUBSCRIPTIONS,
-        schedules: &[],
+        schedules: crate::parts::list::SCHEDULES,
         error_codes: &[
+            "catalog.bad_filter",
+            "story.gone",
+            "pagination.bad_cursor",
             "catalog.story_not_found",
             "catalog.chapter_not_found",
             "catalog.bad_slug",

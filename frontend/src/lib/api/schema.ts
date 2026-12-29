@@ -944,11 +944,8 @@ export interface components {
             nextCursor?: string | null;
         };
         AuthorDto: {
-            /**
-             * @description `null` for an author made by `add-story`, who has no account.
-             *     Not sent by the M0 routes yet.
-             */
-            handle?: string | null;
+            /** @description `null` for an author made by `add-story`, who has no account. */
+            handle: string | null;
             penName: string;
             /** Format: uuid */
             userId: string;
@@ -1159,7 +1156,7 @@ export interface components {
          */
         ListedStoryDto: {
             author: components["schemas"]["AuthorDto"];
-            cover?: components["schemas"]["CoverDto"] | null;
+            cover: components["schemas"]["CoverDto"] | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1168,13 +1165,13 @@ export interface components {
             /** Format: int32 */
             publishedChapterCount: number;
             /** Format: double */
-            ratingAvg?: number | null;
+            ratingAvg: number | null;
             /** Format: int64 */
-            ratingCount?: number;
+            ratingCount: number;
             slug: string;
             title: string;
             /** Format: int64 */
-            totalReads?: number;
+            totalReads: number;
         };
         Login2faRequest: {
             code: string;
@@ -1425,13 +1422,13 @@ export interface components {
             author: components["schemas"]["AuthorDto"];
             chapters: components["schemas"]["ChapterItemDto"][];
             /** Format: int64 */
-            commentCount?: number;
-            cover?: components["schemas"]["CoverDto"] | null;
+            commentCount: number;
+            cover: components["schemas"]["CoverDto"] | null;
             /** Format: date-time */
-            firstPublishedAt?: string;
+            firstPublishedAt: string;
             /** Format: int64 */
-            followerCount?: number;
-            genres?: components["schemas"]["NameDto"][];
+            followerCount: number;
+            genres: components["schemas"]["NameDto"][];
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1440,23 +1437,23 @@ export interface components {
             /** Format: int32 */
             publishedChapterCount: number;
             /** Format: double */
-            ratingAvg?: number | null;
+            ratingAvg: number | null;
             /** Format: int64 */
-            ratingCount?: number;
+            ratingCount: number;
             /** @description An answer with `redirect` holds nothing else (an old slug). */
             redirect?: string | null;
             slug: string;
             synopsis: string;
-            tags?: components["schemas"]["NameDto"][];
+            tags: components["schemas"]["NameDto"][];
             title: string;
             /** Format: int64 */
-            totalReads?: number;
+            totalReads: number;
             /** Format: int64 */
             wordCount: number;
         };
         StoryListDto: {
             items: components["schemas"]["ListedStoryDto"][];
-            nextCursor?: string | null;
+            nextCursor: string | null;
         };
         /** @description A chapter as its author sees it in Studio. */
         StudioChapterDto: {
@@ -2581,7 +2578,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The public stories updated last, newest first */
+            /** @description Public stories */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2589,6 +2586,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoryListDto"];
                 };
+            };
+            /** @description Bad filter or cursor */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2615,6 +2619,13 @@ export interface operations {
             };
             /** @description Story not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Story gone */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2682,6 +2693,13 @@ export interface operations {
             };
             /** @description Story or chapter not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Story gone */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

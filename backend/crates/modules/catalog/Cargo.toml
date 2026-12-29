@@ -9,7 +9,11 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
+governance = { path = "../governance" }
 anyhow.workspace = true
 axum = "0.8"
 identity = { path = "../identity" }
@@ -21,6 +25,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
+tokio-util = "0.7"
 tracing = "0.1"
 unicode-normalization.workspace = true
 utoipa = { version = "6", features = ["axum_extras", "uuid"] }
@@ -37,7 +42,8 @@ url = "2"
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
+catalog = { path = ".", features = ["testing"] }
 tokio-util = "0.7"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true

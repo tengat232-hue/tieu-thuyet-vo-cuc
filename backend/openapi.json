@@ -1196,7 +1196,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The public stories updated last, newest first",
+            "description": "Public stories",
             "content": {
               "application/json": {
                 "schema": {
@@ -1204,6 +1204,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Bad filter or cursor"
           }
         }
       }
@@ -1236,6 +1239,9 @@
           },
           "404": {
             "description": "Story not found"
+          },
+          "410": {
+            "description": "Story gone"
           },
           "422": {
             "description": "Malformed slug"
@@ -1331,6 +1337,9 @@
           },
           "404": {
             "description": "Story or chapter not found"
+          },
+          "410": {
+            "description": "Story gone"
           },
           "422": {
             "description": "Malformed slug or chapter number"
@@ -2277,7 +2286,8 @@
         "type": "object",
         "required": [
           "userId",
-          "penName"
+          "penName",
+          "handle"
         ],
         "properties": {
           "handle": {
@@ -2285,7 +2295,7 @@
               "string",
               "null"
             ],
-            "description": "`null` for an author made by `add-story`, who has no account.\nNot sent by the M0 routes yet."
+            "description": "`null` for an author made by `add-story`, who has no account."
           },
           "penName": {
             "type": "string"
@@ -3025,7 +3035,11 @@
           "author",
           "progress",
           "publishedChapterCount",
-          "lastChapterAt"
+          "lastChapterAt",
+          "cover",
+          "totalReads",
+          "ratingAvg",
+          "ratingCount"
         ],
         "properties": {
           "author": {
@@ -3978,7 +3992,16 @@
           "publishedChapterCount",
           "wordCount",
           "lastChapterAt",
-          "chapters"
+          "chapters",
+          "cover",
+          "genres",
+          "tags",
+          "firstPublishedAt",
+          "totalReads",
+          "followerCount",
+          "commentCount",
+          "ratingAvg",
+          "ratingCount"
         ],
         "properties": {
           "author": {
@@ -4081,7 +4104,8 @@
       "StoryListDto": {
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "nextCursor"
         ],
         "properties": {
           "items": {

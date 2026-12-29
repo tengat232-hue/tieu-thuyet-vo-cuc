@@ -187,6 +187,7 @@ impl From<AppError> for JobError {
 }
 
 pub struct JobContext {
+    pub registry: std::sync::Arc<crate::Registry>,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub job_id: i64,
@@ -198,6 +199,7 @@ pub struct JobContext {
 pub type HandlerFn =
     fn(JobContext, serde_json::Value) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>>;
 
+#[derive(Clone, Copy)]
 pub struct JobHandlerDef {
     pub kind: &'static str,
     pub handler: HandlerFn,
@@ -555,6 +557,7 @@ async fn process(
     handlers: &Handlers,
     clock: &Arc<dyn Clock>,
     ports: &Arc<Ports>,
+    registry: &Arc<crate::Registry>,
     worker_id: &str,
     mut job: Claimed,
 ) {
@@ -572,6 +575,7 @@ async fn process(
             job_id: job.id,
             attempt: u16::try_from(job.attempt()).unwrap_or(u16::MAX),
             ports: Arc::clone(ports),
+            registry: Arc::clone(registry),
         };
         run_handler(handler, timeout, ctx, job.payload.take()).await
     } else {
@@ -634,6 +638,30 @@ pub async fn run_worker_with_ports(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
+    let empty = Arc::new(crate::Registry::build(&[]).expect("empty registry"));
+    run_worker_inner(db, ports, registry, empty, opts, shutdown).await;
+}
+
+/// Like [`run_worker_with_ports`], and every handler also gets the module registry.
+pub async fn run_worker_with_registry(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Arc<crate::Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    let handlers = registry.job_handlers();
+    run_worker_inner(db, ports, handlers, registry, opts, shutdown).await;
+}
+
+async fn run_worker_inner(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Vec<JobHandlerDef>,
+    module_registry: Arc<crate::Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
     let mut handlers: Handlers = registry
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
@@ -653,6 +681,7 @@ pub async fn run_worker_with_ports(
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
         let ports = Arc::clone(&ports);
+        let module_registry = Arc::clone(&module_registry);
         let claim_down = Arc::clone(&claim_down);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
@@ -668,7 +697,16 @@ pub async fn run_worker_with_ports(
                         }
                         match claimed {
                             Some(job) => {
-                                process(&db, &handlers, &clock, &ports, &worker_id, job).await;
+                                process(
+                                    &db,
+                                    &handlers,
+                                    &clock,
+                                    &ports,
+                                    &module_registry,
+                                    &worker_id,
+                                    job,
+                                )
+                                .await;
                             }
                             None => {
                                 tokio::select! {
