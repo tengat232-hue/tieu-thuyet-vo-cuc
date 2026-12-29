@@ -165,12 +165,17 @@ impl TargetRef {
     }
 
     fn from_parts(target_type: &str, target_id: Uuid) -> Self {
-        match target_type {
-            "story" => Self::Story(StoryId::from_uuid(target_id)),
-            "chapter" => Self::Chapter(ChapterId::from_uuid(target_id)),
-            "user" => Self::User(UserId::from_uuid(target_id)),
-            _ => Self::Comment(CommentId::from_uuid(target_id)),
-        }
+        // The words live in target_type() alone; the check constraint on
+        // the table keeps every stored word one of these four.
+        [
+            Self::Story(StoryId::from_uuid(target_id)),
+            Self::Chapter(ChapterId::from_uuid(target_id)),
+            Self::Comment(CommentId::from_uuid(target_id)),
+            Self::User(UserId::from_uuid(target_id)),
+        ]
+        .into_iter()
+        .find(|target| target.target_type() == target_type)
+        .unwrap_or(Self::Comment(CommentId::from_uuid(target_id)))
     }
 }
 
@@ -188,14 +193,8 @@ pub enum DecisionAction {
 
 impl DecisionAction {
     fn from_code(code: &str) -> Self {
-        match code {
-            "approve" => Self::Approve,
-            "reject" => Self::Reject,
-            "hide" => Self::Hide,
-            "restore" => Self::Restore,
-            "takedown" => Self::Takedown,
-            _ => Self::Dismiss,
-        }
+        // The words live in the serde derive alone.
+        serde_json::from_value(serde_json::Value::String(code.to_owned())).unwrap_or(Self::Dismiss)
     }
 }
 
