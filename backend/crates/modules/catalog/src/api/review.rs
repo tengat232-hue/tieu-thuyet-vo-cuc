@@ -40,42 +40,51 @@ pub async fn reject_story(
     std::future::ready(Err(platform::not_built("catalog.review"))).await
 }
 
-/// Declared in CN-02; a later module builds it.
+/// Hide a story or a chapter (CT-04). Hiding what is hidden changes
+/// nothing; `deleted` is refused. The routes of MO-01 check who may hide.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// 404 when the target does not exist, 409 `story.invalid_transition` for
+/// `deleted`, or an internal error.
 pub async fn hide(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _target: ContentRef,
-    _reason: &str,
+    conn: &mut PgConnection,
+    ctx: &Ctx,
+    target: ContentRef,
+    reason: &str,
 ) -> Result<(), AppError> {
-    std::future::ready(Err(platform::not_built("catalog.visibility"))).await
+    crate::parts::visibility::hide(conn, ctx, target, reason).await
 }
 
-/// Declared in CN-02; a later module builds it.
+/// Restore a hidden story or chapter to exactly the state before hiding
+/// (CT-04). After a takedown only the capability `content.takedown` may.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// 404 when the target does not exist, 409 `story.invalid_transition` when
+/// it is not hidden, 403 `auth.forbidden` after a takedown without the
+/// capability, or an internal error.
 pub async fn restore(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _target: ContentRef,
+    conn: &mut PgConnection,
+    ctx: &Ctx,
+    target: ContentRef,
 ) -> Result<(), AppError> {
-    std::future::ready(Err(platform::not_built("catalog.visibility"))).await
+    crate::parts::visibility::restore(conn, ctx, target).await
 }
 
-/// Declared in CN-02; a later module builds it. A takedown blocks the
-/// picture for every story that uses it, so it answers the other stories
-/// that lost their cover, for MO-01 to tell their authors.
+/// Take a story or a chapter down (CT-04): only the capability
+/// `content.takedown` may, and only it may restore afterwards. A takedown
+/// blocks the picture for every story that uses it, so it answers the
+/// other stories that lost their cover now, for MO-01 to tell their
+/// authors.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// 403 `auth.forbidden` without the capability, 404 when the target does
+/// not exist, 409 `story.invalid_transition` for `deleted`, or an
+/// internal error.
 pub async fn takedown(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _target: ContentRef,
-    _legal_reason: &str,
+    conn: &mut PgConnection,
+    ctx: &Ctx,
+    target: ContentRef,
+    legal_reason: &str,
 ) -> Result<Vec<StoryId>, AppError> {
-    std::future::ready(Err(platform::not_built("catalog.visibility"))).await
+    crate::parts::visibility::takedown(conn, ctx, target, legal_reason).await
 }
