@@ -349,17 +349,12 @@ async fn cover_others(
 /// Block the cover of a taken-down story. Answers the other stories that
 /// lose their cover now: none when the picture was blocked already, which
 /// is the case while another story with the same picture is taken down.
-/// A cover whose file is gone blocks nothing and stops nothing.
 async fn block_cover(
     conn: &mut PgConnection,
     story: StoryId,
     cover: Uuid,
 ) -> Result<Vec<StoryId>, AppError> {
-    let refs = match media::api::block(conn, MediaId::from_uuid(cover)).await {
-        Ok(refs) => refs,
-        Err(e) if e.code == "media.not_found" => return Ok(Vec::new()),
-        Err(e) => return Err(e),
-    };
+    let refs = media::api::block(conn, MediaId::from_uuid(cover)).await?;
     let others = cover_others(conn, story, &refs, cover).await?;
     if others.iter().any(|(_, taken_down)| *taken_down) {
         return Ok(Vec::new());
@@ -377,11 +372,7 @@ async fn unblock_cover(
 ) -> Result<Vec<StoryId>, AppError> {
     // Blocking again names everybody who uses the picture and changes
     // nothing while it is blocked.
-    let refs = match media::api::block(conn, MediaId::from_uuid(cover)).await {
-        Ok(refs) => refs,
-        Err(e) if e.code == "media.not_found" => return Ok(Vec::new()),
-        Err(e) => return Err(e),
-    };
+    let refs = media::api::block(conn, MediaId::from_uuid(cover)).await?;
     let others = cover_others(conn, story, &refs, cover).await?;
     if others.iter().any(|(_, taken_down)| *taken_down) {
         return Ok(Vec::new());
