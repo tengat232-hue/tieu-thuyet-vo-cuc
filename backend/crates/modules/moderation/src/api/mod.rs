@@ -164,9 +164,9 @@ impl TargetRef {
         }
     }
 
-    fn from_parts(target_type: &str, target_id: Uuid) -> Self {
-        // The words live in target_type() alone; the check constraint on
-        // the table keeps every stored word one of these four.
+    fn from_parts(target_type: &str, target_id: Uuid) -> Result<Self, AppError> {
+        // The words live in target_type() alone; a stored word outside
+        // the four is corrupt data, not a comment.
         [
             Self::Story(StoryId::from_uuid(target_id)),
             Self::Chapter(ChapterId::from_uuid(target_id)),
@@ -175,7 +175,7 @@ impl TargetRef {
         ]
         .into_iter()
         .find(|target| target.target_type() == target_type)
-        .unwrap_or(Self::Comment(CommentId::from_uuid(target_id)))
+        .ok_or_else(|| AppError::internal(anyhow::anyhow!("unknown target type {target_type:?}")))
     }
 }
 
@@ -192,9 +192,11 @@ pub enum DecisionAction {
 }
 
 impl DecisionAction {
-    fn from_code(code: &str) -> Self {
-        // The words live in the serde derive alone.
-        serde_json::from_value(serde_json::Value::String(code.to_owned())).unwrap_or(Self::Dismiss)
+    fn from_code(code: &str) -> Result<Self, AppError> {
+        // The words live in the serde derive alone; a stored word
+        // outside them is corrupt data, not a dismissal.
+        serde_json::from_value(serde_json::Value::String(code.to_owned()))
+            .map_err(|e| AppError::internal(anyhow::Error::from(e)))
     }
 }
 
@@ -288,20 +290,21 @@ pub async fn recent_decisions(
         .await
     }
     .map_err(db_err)?;
-    Ok(rows
-        .into_iter()
-        .map(|row| DecisionSummary {
-            case_id: CaseId::from_uuid(row.id),
-            at: Timestamp::from_offset(row.decided_at),
-            target: TargetRef::from_parts(&row.target_type, row.target_id),
-            action: DecisionAction::from_code(&row.decision),
-            reason: row
-                .decision_reason
-                .as_deref()
-                .and_then(ReasonCode::from_code),
-            decided_by: row.decided_by.map(UserId::from_uuid),
+    rows.into_iter()
+        .map(|row| {
+            Ok(DecisionSummary {
+                case_id: CaseId::from_uuid(row.id),
+                at: Timestamp::from_offset(row.decided_at),
+                target: TargetRef::from_parts(&row.target_type, row.target_id)?,
+                action: DecisionAction::from_code(&row.decision)?,
+                reason: row
+                    .decision_reason
+                    .as_deref()
+                    .and_then(ReasonCode::from_code),
+                decided_by: row.decided_by.map(UserId::from_uuid),
+            })
         })
-        .collect())
+        .collect()
 }
 
 /// One definition per part (CN-03).
