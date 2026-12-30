@@ -23,8 +23,9 @@ fn invalid_transition() -> AppError {
     AppError::conflict("story.invalid_transition")
 }
 
+#[derive(sqlx::FromRow)]
 struct StoryRow {
-    author_id: UserId,
+    author_id: Uuid,
     state: String,
     hidden_from: Option<String>,
     taken_down: bool,
@@ -67,23 +68,15 @@ impl Locked {
 }
 
 async fn lock_story(conn: &mut PgConnection, id: StoryId) -> Result<Option<StoryRow>, AppError> {
-    let row: Option<(Uuid, String, Option<String>, bool, Option<Uuid>)> = sqlx::query_as(
-        "select author_id, review_state::text, hidden_from::text, taken_down, cover_media_id
+    sqlx::query_as(
+        "select author_id, review_state::text as state, hidden_from::text, taken_down,
+                cover_media_id
          from catalog.stories where id = $1 for update",
     )
     .bind(id.as_uuid())
     .fetch_optional(conn)
     .await
-    .map_err(db_err)?;
-    Ok(row.map(
-        |(author_id, state, hidden_from, taken_down, cover_media_id)| StoryRow {
-            author_id: UserId::from_uuid(author_id),
-            state,
-            hidden_from,
-            taken_down,
-            cover_media_id,
-        },
-    ))
+    .map_err(db_err)
 }
 
 /// Lock the story first, then the chapter, so two commands at the same
@@ -182,6 +175,15 @@ pub(crate) async fn recount_and_search(
     conn: &mut PgConnection,
     story: StoryId,
 ) -> Result<(), AppError> {
+    #[derive(sqlx::FromRow)]
+    struct SearchRow {
+        title: String,
+        pen_name: String,
+        synopsis: String,
+        tags: Vec<String>,
+        visible: bool,
+        last_chapter_at: Option<OffsetDateTime>,
+    }
     sqlx::query(
         "update catalog.stories s
          set published_chapter_count = n.chapters, word_count = n.words,
@@ -196,20 +198,13 @@ pub(crate) async fn recount_and_search(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    let row: Option<(
-        String,
-        String,
-        String,
-        Vec<String>,
-        bool,
-        Option<OffsetDateTime>,
-    )> = sqlx::query_as(
-        "select s.title, a.pen_name::text, s.synopsis,
+    let row: Option<SearchRow> = sqlx::query_as(
+        "select s.title, a.pen_name::text as pen_name, s.synopsis,
                     array(select t.name from catalog.story_tags l
                           join catalog.tags t on t.id = l.tag_id
-                          where l.story_id = s.id order by t.slug),
-                    s.review_state = 'approved' and s.published_chapter_count > 0
-                        and s.deleted_at is null,
+                          where l.story_id = s.id order by t.slug) as tags,
+                    (s.review_state = 'approved' and s.published_chapter_count > 0
+                        and s.deleted_at is null) as visible,
                     s.last_chapter_at
              from catalog.stories s
              join catalog.author_profiles a on a.user_id = s.author_id
@@ -219,7 +214,15 @@ pub(crate) async fn recount_and_search(
     .fetch_optional(&mut *conn)
     .await
     .map_err(db_err)?;
-    let Some((title, pen_name, synopsis, tags, visible, last_chapter_at)) = row else {
+    let Some(SearchRow {
+        title,
+        pen_name,
+        synopsis,
+        tags,
+        visible,
+        last_chapter_at,
+    }) = row
+    else {
         return Ok(());
     };
     if !visible {
@@ -269,7 +272,8 @@ async fn finish(
     match target {
         ContentRef::Chapter(id) => refresh::request_refresh(conn, Scope::Chapter(id)).await?,
         ContentRef::Story(id) => {
-            refresh::request_everywhere(conn, id, locked.story.author_id).await?;
+            refresh::request_everywhere(conn, id, UserId::from_uuid(locked.story.author_id))
+                .await?;
         }
     }
     for scope in cover_scopes {
