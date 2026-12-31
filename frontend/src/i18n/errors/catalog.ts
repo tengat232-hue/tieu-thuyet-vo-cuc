@@ -7,4 +7,5 @@ export const catalogErrors: Record<string, string> = {
   "catalog.bad_filter": "Bộ lọc không hợp lệ.",
   "story.gone": "Truyện này đã bị gỡ.",
   "pagination.bad_cursor": "Trang tiếp theo không hợp lệ.",
+  "story.invalid_transition": "Không thể thực hiện thao tác này với trạng thái hiện tại.",
 };

@@ -12,9 +12,9 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use kernel::{AppError, RequestId, Timestamp, slugify};
-use platform::AppState;
 use platform::http::error_response;
 use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
+use platform::{AppState, ModuleDef};
 use serde::{Deserialize, Serialize};
 use sqlx::{Acquire, PgConnection, Postgres, QueryBuilder};
 use time::OffsetDateTime;
@@ -565,6 +565,22 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
 #[must_use]
 pub fn openapi() -> utoipa::openapi::OpenApi {
     <Api as utoipa::OpenApi>::openapi()
+}
+
+/// The definition of this part (CT-01): its route, its job and the
+/// schedule of that job stand here, not in `catalog::module()`.
+#[must_use]
+pub const fn def() -> ModuleDef {
+    ModuleDef {
+        name: "catalog",
+        routes,
+        openapi,
+        jobs: &[REFRESH_JOB],
+        subscriptions: &[],
+        schedules: SCHEDULES,
+        error_codes: &["catalog.bad_filter", "pagination.bad_cursor"],
+        background: &[],
+    }
 }
 
 #[cfg(test)]

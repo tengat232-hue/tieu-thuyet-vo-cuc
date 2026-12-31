@@ -29,6 +29,7 @@ use sqlx::PgConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, with_tx};
+use crate::module::Registry;
 use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
@@ -56,6 +57,7 @@ impl Lane {
 /// are added when they exist.
 pub const LANES: &[(&str, Lane)] = &[
     ("catalog.revalidate_pages", Lane::Urgent),
+    ("catalog.refresh", Lane::Urgent),
     ("media.process", Lane::Heavy),
 ];
 
@@ -187,19 +189,20 @@ impl From<AppError> for JobError {
 }
 
 pub struct JobContext {
-    pub registry: std::sync::Arc<crate::Registry>,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub job_id: i64,
     pub attempt: u16,
     /// Ports to outside systems. Release the database connection before a port call.
     pub ports: Arc<Ports>,
+    /// The module registry, so a handler can send events (CN-03). Empty
+    /// unless the worker was started with `run_worker_with_registry`.
+    pub registry: Arc<Registry>,
 }
 
 pub type HandlerFn =
     fn(JobContext, serde_json::Value) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>>;
 
-#[derive(Clone, Copy)]
 pub struct JobHandlerDef {
     pub kind: &'static str,
     pub handler: HandlerFn,
@@ -557,7 +560,7 @@ async fn process(
     handlers: &Handlers,
     clock: &Arc<dyn Clock>,
     ports: &Arc<Ports>,
-    registry: &Arc<crate::Registry>,
+    registry: &Arc<Registry>,
     worker_id: &str,
     mut job: Claimed,
 ) {
@@ -638,15 +641,17 @@ pub async fn run_worker_with_ports(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
-    let empty = Arc::new(crate::Registry::build(&[]).expect("empty registry"));
+    let empty = Arc::new(Registry::build(&[]).expect("an empty registry"));
     run_worker_inner(db, ports, registry, empty, opts, shutdown).await;
 }
 
-/// Like [`run_worker_with_ports`], and every handler also gets the module registry.
+/// Like [`run_worker_with_ports`], but the handlers come from the module
+/// registry and every job gets it in its [`JobContext`], so a handler can
+/// send events (CN-03). `vocuc worker` uses this one.
 pub async fn run_worker_with_registry(
     db: Db,
     ports: Arc<Ports>,
-    registry: Arc<crate::Registry>,
+    registry: Arc<Registry>,
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
@@ -658,7 +663,7 @@ async fn run_worker_inner(
     db: Db,
     ports: Arc<Ports>,
     registry: Vec<JobHandlerDef>,
-    module_registry: Arc<crate::Registry>,
+    module_registry: Arc<Registry>,
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {

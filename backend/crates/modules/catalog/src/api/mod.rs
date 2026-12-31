@@ -109,10 +109,11 @@ pub mod events {
     }
 }
 
-/// One definition per declared part (CN-02). The built parts, `list`
-/// and `story_page`, stand in `module()` below, where the M0 routes have
-/// always stood.
+/// One definition per part (CN-02). The built part `story_page` stands
+/// in `module()` below, where the M0 routes have always stood; `list`
+/// carries its own definition, with its job and schedule (CT-01).
 pub const PARTS: &[ModuleDef] = &[
+    crate::parts::list::def(),
     crate::parts::counters::def(),
     crate::parts::genres::def(),
     crate::parts::author::def(),
@@ -131,17 +132,12 @@ pub const PARTS: &[ModuleDef] = &[
 ];
 
 fn built_routes(router: axum::Router<platform::AppState>) -> axum::Router<platform::AppState> {
-    crate::parts::story_page::routes(crate::parts::list::routes(router))
+    crate::parts::story_page::routes(router)
 }
 
 fn built_openapi() -> utoipa::openapi::OpenApi {
-    let mut doc = crate::parts::list::openapi();
-    doc.merge(crate::parts::story_page::openapi());
-    doc
+    crate::parts::story_page::openapi()
 }
-
-const JOBS: &[platform::jobs::JobHandlerDef] =
-    &[crate::jobs::JOBS[0], crate::parts::list::REFRESH_JOB];
 
 /// The built parts, the jobs, their subscriptions and the error codes
 /// of the crate.
@@ -151,13 +147,11 @@ pub const fn module() -> ModuleDef {
         name: "catalog",
         routes: built_routes,
         openapi: built_openapi,
-        jobs: JOBS,
+        jobs: crate::jobs::JOBS,
         subscriptions: crate::jobs::SUBSCRIPTIONS,
-        schedules: crate::parts::list::SCHEDULES,
+        schedules: &[],
         error_codes: &[
-            "catalog.bad_filter",
             "story.gone",
-            "pagination.bad_cursor",
             "catalog.story_not_found",
             "catalog.chapter_not_found",
             "catalog.bad_slug",
@@ -218,13 +212,5 @@ mod tests {
         not_built!(change_author_followers(&mut conn, &[]));
         not_built!(approve_story(&mut conn, &ctx, story));
         not_built!(reject_story(&mut conn, &ctx, story, "reason"));
-        not_built!(hide(&mut conn, &ctx, ContentRef::Story(story), "reason"));
-        not_built!(restore(&mut conn, &ctx, ContentRef::Story(story)));
-        not_built!(takedown(
-            &mut conn,
-            &ctx,
-            ContentRef::Chapter(ChapterId::new()),
-            "legal"
-        ));
     }
 }

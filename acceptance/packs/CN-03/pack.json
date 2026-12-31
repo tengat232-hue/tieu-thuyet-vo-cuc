@@ -4,6 +4,10 @@
   "written_by": "claude-test-author",
   "files": [
     {
+      "src": "acceptance_cn_03_worker.rs",
+      "dest": "backend/crates/platform/tests/acceptance_cn_03_worker.rs"
+    },
+    {
       "src": "acceptance_cn_03_day.rs",
       "dest": "backend/crates/kernel/tests/acceptance_cn_03_day.rs"
     },
@@ -49,6 +53,11 @@
     }
   ],
   "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_cn_03_worker"
+    },
     {
       "runner": "cargo",
       "package": "kernel",
@@ -100,6 +109,8 @@
     "queue::by_deadline_and_nobody_waits_forever",
     "facades::open_and_overdue_cases",
     "facades::recent_decisions_in_pages",
+    "facades::recent_decisions_of_every_kind",
+    "worker::job_gets_the_registry",
     "reasons::codes_and_texts",
     "reasons::golden_file_of_the_decision",
     "partitions::ahead_and_dropped",
