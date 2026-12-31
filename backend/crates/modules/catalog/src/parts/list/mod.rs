@@ -567,18 +567,32 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     <Api as utoipa::OpenApi>::openapi()
 }
 
-/// The definition of this part (CT-01): its route, its job and the
-/// schedule of that job stand here, not in `catalog::module()`.
+fn no_routes(router: Router<AppState>) -> Router<AppState> {
+    router
+}
+
+#[derive(utoipa::OpenApi)]
+#[openapi()]
+struct EmptyApi;
+
+fn empty_openapi() -> utoipa::openapi::OpenApi {
+    <EmptyApi as utoipa::OpenApi>::openapi()
+}
+
+/// The definition of this part (CT-01): its job and the schedule of
+/// that job stand here, not in `catalog::module()` (#456). The route
+/// and its document stay in `module()`, where the M0 routes have
+/// always stood, so this definition adds no route of its own.
 #[must_use]
 pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "catalog",
-        routes,
-        openapi,
+        routes: no_routes,
+        openapi: empty_openapi,
         jobs: &[REFRESH_JOB],
         subscriptions: &[],
         schedules: SCHEDULES,
-        error_codes: &["catalog.bad_filter", "pagination.bad_cursor"],
+        error_codes: &[],
         background: &[],
     }
 }

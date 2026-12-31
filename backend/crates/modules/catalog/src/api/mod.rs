@@ -109,9 +109,10 @@ pub mod events {
     }
 }
 
-/// One definition per part (CN-02). The built part `story_page` stands
-/// in `module()` below, where the M0 routes have always stood; `list`
-/// carries its own definition, with its job and schedule (CT-01).
+/// One definition per part (CN-02). The built parts, `list` and
+/// `story_page`, keep their routes in `module()` below, where the M0
+/// routes have always stood; the `list` definition carries only its
+/// job and schedule (CT-01, #456).
 pub const PARTS: &[ModuleDef] = &[
     crate::parts::list::def(),
     crate::parts::counters::def(),
@@ -132,11 +133,13 @@ pub const PARTS: &[ModuleDef] = &[
 ];
 
 fn built_routes(router: axum::Router<platform::AppState>) -> axum::Router<platform::AppState> {
-    crate::parts::story_page::routes(router)
+    crate::parts::story_page::routes(crate::parts::list::routes(router))
 }
 
 fn built_openapi() -> utoipa::openapi::OpenApi {
-    crate::parts::story_page::openapi()
+    let mut doc = crate::parts::list::openapi();
+    doc.merge(crate::parts::story_page::openapi());
+    doc
 }
 
 /// The built parts, the jobs, their subscriptions and the error codes
@@ -151,7 +154,9 @@ pub const fn module() -> ModuleDef {
         subscriptions: crate::jobs::SUBSCRIPTIONS,
         schedules: &[],
         error_codes: &[
+            "catalog.bad_filter",
             "story.gone",
+            "pagination.bad_cursor",
             "catalog.story_not_found",
             "catalog.chapter_not_found",
             "catalog.bad_slug",
