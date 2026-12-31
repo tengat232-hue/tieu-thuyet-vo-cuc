@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/announcement": {
         parameters: {
             query?: never;
@@ -68,6 +84,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/kpis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["kpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reads-24h": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reads_24h"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sanctions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_sanction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings": {
         parameters: {
             query?: never;
@@ -93,6 +157,38 @@ export interface paths {
         };
         get?: never;
         put: operations["put_setting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/takedowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_takedown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/unusual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unusual"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -142,6 +238,22 @@ export interface paths {
         get?: never;
         put: operations["put_roles"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/sanctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_sanctions"];
+        put?: never;
+        post: operations["create_sanction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -340,6 +452,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/authors/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["author_follow_state"];
+        put: operations["put_author_follow"];
+        post?: never;
+        delete: operations["delete_author_follow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chapters/{id}/comment-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["comment_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chapters/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chapter_comments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_comment"];
+        options?: never;
+        head?: never;
+        patch: operations["patch_comment"];
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hide_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["comment_replies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restore_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/genres": {
         parameters: {
             query?: never;
@@ -500,6 +740,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["read_notifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["unread_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/password": {
         parameters: {
             query?: never;
@@ -548,6 +836,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/story-state/{storyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["story_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/media": {
         parameters: {
             query?: never;
@@ -580,6 +884,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mod/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_cases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mod/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_case"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mod/cases/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claim_case"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mod/cases/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide_case"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mod/cases/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["release_case"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["presence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rankings/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rankings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reads": {
         parameters: {
             query?: never;
@@ -590,6 +1006,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["post_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/search/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suggest"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -607,6 +1071,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_story_follow"];
+        post?: never;
+        delete: operations["delete_story_follow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_rating"];
+        post?: never;
+        delete: operations["delete_rating"];
         options?: never;
         head?: never;
         patch?: never;
@@ -652,6 +1148,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_chapter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stories/{slug}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["story_comments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -724,6 +1236,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/studio/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["studio_comments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/studio/imports/{importId}": {
         parameters: {
             query?: never;
@@ -732,6 +1260,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_import"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/studio/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["studio_stats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -884,10 +1428,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/takedown-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_takedown_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityDto: {
+            items: components["schemas"]["ActivityItemDto"][];
+            nextCursor: string | null;
+        };
+        ActivityItemDto: {
+            action: string;
+            actor: string | null;
+            /** Format: date-time */
+            at: string;
+            id: string;
+            source: components["schemas"]["ActivitySourceDto"];
+            title: string | null;
+        };
+        /**
+         * @description Where an activity item comes from.
+         * @enum {string}
+         */
+        ActivitySourceDto: "decision" | "audit" | "chapter" | "account";
+        AdminTakedownRequest: {
+            /** Format: uuid */
+            caseId: string;
+            legalReason: string;
+            /** Format: uuid */
+            targetId: string;
+            targetType: components["schemas"]["TargetTypeDto"];
+        };
         AdminUserDto: {
             /** Format: date-time */
             createdAt: string;
@@ -1015,6 +1601,63 @@ export interface components {
             items: components["schemas"]["ListedStoryDto"][];
             nextCursor: string | null;
         };
+        /**
+         * @description One case with what is decided about. `contentVersion` goes back as
+         *     it came; the page reads nothing from it.
+         */
+        CaseDetailDto: components["schemas"]["CaseDto"] & {
+            actions: components["schemas"]["DecideActionDto"][];
+            author: components["schemas"]["ModerationPersonDto"] | null;
+            content: string;
+            contentVersion: string;
+            history: components["schemas"]["CaseHistoryDto"][];
+            reports: components["schemas"]["CaseReportDto"][];
+        };
+        /** @description One case in the queue, ordered by `dueAt`. */
+        CaseDto: {
+            claimedBy: components["schemas"]["ClaimedByDto"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["CaseKindDto"];
+            reasons: components["schemas"]["ReasonCode"][];
+            /** Format: int32 */
+            reportCount: number;
+            state: components["schemas"]["CaseStateDto"];
+            targetType: components["schemas"]["TargetTypeDto"];
+            title: string;
+        };
+        CaseHistoryDto: {
+            action: string;
+            /** Format: date-time */
+            at: string;
+            reason: components["schemas"]["ReasonCode"] | null;
+        };
+        /**
+         * @description The kind of a case.
+         * @enum {string}
+         */
+        CaseKindDto: "story_review" | "content_report" | "user_report" | "copyright";
+        CasePageDto: {
+            items: components["schemas"]["CaseDto"][];
+            nextCursor: string | null;
+            /** Format: int32 */
+            openCount: number;
+        };
+        CaseReportDto: {
+            /** Format: date-time */
+            at: string;
+            details: string | null;
+            reason: components["schemas"]["ReasonCode"];
+        };
+        /**
+         * @description The state of a case.
+         * @enum {string}
+         */
+        CaseStateDto: "open" | "in_review" | "resolved" | "dismissed";
         ChangePasswordRequest: {
             current: string;
             next: string;
@@ -1039,6 +1682,18 @@ export interface components {
             /** Format: int32 */
             wordCount: number;
         };
+        /** @description One chapter of the reader heat, `level` 0 to 4. */
+        ChapterHeatDto: {
+            /** Format: int32 */
+            level: number;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            reads: number;
+            /** Format: int32 */
+            rereads: number;
+            title: string;
+        };
         ChapterItemDto: {
             /** Format: int32 */
             number: number;
@@ -1062,6 +1717,69 @@ export interface components {
             /** Format: int32 */
             wordCount: number;
         };
+        /** @description Claim a case, or extend the own lease with its token. */
+        ClaimRequest: {
+            /** Format: uuid */
+            token?: string | null;
+        };
+        ClaimResponse: {
+            /** Format: uuid */
+            token: string;
+            /** Format: date-time */
+            until: string;
+        };
+        /** @description Who holds the lease of a case, and until when. */
+        ClaimedByDto: {
+            displayName: string;
+            /** Format: date-time */
+            until: string;
+        };
+        /**
+         * @description Visible comments of a chapter, by paragraph; the chapter itself is
+         *     under the empty name in the counts of CM-01.
+         */
+        CommentCountsDto: {
+            paragraphs: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            total: number;
+        };
+        /**
+         * @description One comment. `author` and `body` are `null` unless it is visible;
+         *     `replies` holds the first 2.
+         */
+        CommentDto: {
+            author: components["schemas"]["PersonDto"] | null;
+            body: string | null;
+            /** Format: int32 */
+            chapterNumber: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            edited: boolean;
+            /** Format: uuid */
+            id: string;
+            isAuthorReply: boolean;
+            paragraphId: string | null;
+            replies: components["schemas"]["CommentDto"][];
+            /** Format: int32 */
+            replyCount: number;
+            state: components["schemas"]["CommentState"];
+        };
+        CommentPageDto: {
+            items: components["schemas"]["CommentDto"][];
+            nextCursor: string | null;
+        };
+        /**
+         * @description How a comment list is ordered.
+         * @enum {string}
+         */
+        CommentSort: "top" | "new";
+        /**
+         * @description The state of a comment.
+         * @enum {string}
+         */
+        CommentState: "visible" | "hidden" | "deleted";
         /** @description Three cover addresses and the dominant colour `#rrggbb`. */
         CoverDto: {
             color: string;
@@ -1082,12 +1800,48 @@ export interface components {
         CreateChapterRequest: {
             title?: string | null;
         };
+        CreateCommentRequest: {
+            body: string;
+            /** Format: uuid */
+            chapterId?: string | null;
+            paragraphId?: string | null;
+            /** Format: uuid */
+            parentId?: string | null;
+            /** Format: uuid */
+            storyId: string;
+        };
+        CreateSanctionRequest: {
+            kind: components["schemas"]["SanctionKindDto"];
+            reason: string;
+            /** Format: date-time */
+            until?: string | null;
+        };
+        CreateSanctionResponse: {
+            /** Format: uuid */
+            id: string;
+        };
         CreateStoryRequest: {
             title: string;
+        };
+        /**
+         * @description What a reviewer may decide; a takedown is its own route.
+         * @enum {string}
+         */
+        DecideActionDto: "approve" | "reject" | "hide" | "restore" | "dismiss";
+        DecideRequest: {
+            action: components["schemas"]["DecideActionDto"];
+            contentVersion: string;
+            note?: string | null;
+            reason?: components["schemas"]["ReasonCode"] | null;
+            /** Format: uuid */
+            token: string;
         };
         DeleteMeRequest: {
             code?: string | null;
             password: string;
+        };
+        DeleteSanctionRequest: {
+            reason: string;
         };
         FlagDto: {
             description: string;
@@ -1095,6 +1849,9 @@ export interface components {
             key: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        FollowStateDto: {
+            following: boolean;
         };
         GenreChildDto: {
             /** Format: int32 */
@@ -1116,6 +1873,17 @@ export interface components {
         GenreListDto: {
             items: components["schemas"]["GenreDto"][];
         };
+        /** @description Hiding or restoring: `reason` is required for staff (CM-01 checks it). */
+        HideCommentRequest: {
+            reason?: components["schemas"]["HideReason"] | null;
+        };
+        /**
+         * @description The reason words of a hide or restore; the same words as
+         *     `moderation::api::ReasonCode`, which this crate may not depend on
+         *     (moderation depends on community, INTEGRATION section 2).
+         * @enum {string}
+         */
+        HideReason: "spam" | "harassment" | "hate" | "violence" | "sexual" | "minors" | "copyright" | "not_ready" | "wrong_info" | "other";
         ImportAcceptedDto: {
             /** Format: uuid */
             importId: string;
@@ -1152,6 +1920,20 @@ export interface components {
             skippedImages: number;
             state: string;
             sure: boolean;
+        };
+        KpisDto: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            newChaptersToday: number | null;
+            /** Format: int32 */
+            openCases: number | null;
+            /** Format: int32 */
+            overdueCases: number | null;
+            /** Format: int32 */
+            readersOnline: number | null;
+            /** Format: int64 */
+            readsToday: number | null;
         };
         /**
          * @description `Card`: one story as every list shows it, written the same way
@@ -1191,6 +1973,13 @@ export interface components {
         };
         /** @enum {string} */
         Mark: "bold" | "italic";
+        /** @description Where the query stands in the title, in characters. */
+        MarkDto: {
+            /** Format: int32 */
+            length: number;
+            /** Format: int32 */
+            start: number;
+        };
         MarkSpan: {
             /** Format: int32 */
             end: number;
@@ -1267,6 +2056,13 @@ export interface components {
             chapterId: string;
             title: string;
         };
+        /** @description A person as a case names them. */
+        ModerationPersonDto: {
+            displayName: string;
+            handle: string;
+            /** Format: uuid */
+            id: string;
+        };
         /** @description A genre or a tag as a story page names it. */
         NameDto: {
             name: string;
@@ -1280,6 +2076,35 @@ export interface components {
             /** Format: int32 */
             block: number;
             id: string;
+        };
+        /**
+         * @description One notice. `text` is the reason of a decision or the message of a
+         *     system notice.
+         */
+        NoticeDto: {
+            action: string | null;
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            first: number | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["NoticeKindDto"];
+            /** Format: int32 */
+            last: number | null;
+            path: string | null;
+            read: boolean;
+            text: string | null;
+            title: string | null;
+        };
+        /**
+         * @description The kind of a notice.
+         * @enum {string}
+         */
+        NoticeKindDto: "new_chapters" | "decision" | "system";
+        NoticePageDto: {
+            items: components["schemas"]["NoticeDto"][];
+            nextCursor: string | null;
         };
         OrderChapterRequest: {
             /**
@@ -1309,6 +2134,9 @@ export interface components {
             /** Format: int32 */
             wordCount: number;
         };
+        PatchCommentRequest: {
+            body: string;
+        };
         PatchMeRequest: {
             bio?: string | null;
             displayName?: string | null;
@@ -1322,6 +2150,15 @@ export interface components {
             tags?: string[] | null;
             title?: string | null;
         };
+        /** @description A person as a comment names them. */
+        PersonDto: {
+            displayName: string;
+            handle: string;
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description The heartbeat of a reader on a chapter: it holds nothing. */
+        PresenceRequest: Record<string, never>;
         PublishChapterResponse: {
             /** Format: int32 */
             number: number;
@@ -1359,6 +2196,42 @@ export interface components {
             reason: string;
             value: unknown;
         };
+        /** @description One place of a ranking; `movement` is `null` for a new entry. */
+        RankingItemDto: {
+            /** Format: int32 */
+            movement: number | null;
+            /** Format: int32 */
+            rank: number;
+            story: components["schemas"]["ListedStoryDto"];
+            /** Format: double */
+            value: number;
+        };
+        /**
+         * @description A ranking.
+         * @enum {string}
+         */
+        RankingKindDto: "hot" | "weekly" | "monthly" | "all_time" | "new";
+        RankingsDto: {
+            /** @description The Vietnam day the movement is measured against, `2027-01-15`. */
+            comparedWith: string | null;
+            /** Format: date-time */
+            computedAt: string;
+            items: components["schemas"]["RankingItemDto"][];
+            kind: components["schemas"]["RankingKindDto"];
+        };
+        RatingRequest: {
+            /** Format: int32 */
+            score: number;
+        };
+        /**
+         * @description Mark notices read: these ids, or everything up to this one. There is
+         *     no "all": the page names the newest one it shows.
+         */
+        ReadNotificationsRequest: {
+            ids?: string[] | null;
+            /** Format: uuid */
+            upTo?: string | null;
+        };
         ReadRequest: {
             /** Format: uuid */
             chapterId: string;
@@ -1373,6 +2246,22 @@ export interface components {
              */
             scrollPct: number;
         };
+        /** @description 96 points, one every 15 minutes. */
+        Reads24hDto: {
+            points: components["schemas"]["ReadsPointDto"][];
+        };
+        ReadsPointDto: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            value: number | null;
+        };
+        /**
+         * @description Why content is reported or a decision is taken. `not_ready` and
+         *     `wrong_info` are for decisions on a story only.
+         * @enum {string}
+         */
+        ReasonCode: "spam" | "harassment" | "hate" | "violence" | "sexual" | "minors" | "copyright" | "not_ready" | "wrong_info" | "other";
         ReauthRequest: {
             code: string;
         };
@@ -1387,6 +2276,47 @@ export interface components {
             handle: string;
             password: string;
         };
+        ReleaseRequest: {
+            /** Format: uuid */
+            token: string;
+        };
+        ReportRequest: {
+            details?: string | null;
+            reason: components["schemas"]["ReasonCode"];
+            /** Format: uuid */
+            targetId: string;
+            targetType: components["schemas"]["TargetTypeDto"];
+        };
+        SanctionDto: {
+            by: string;
+            /** Format: date-time */
+            endsAt: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SanctionKindDto"];
+            reason: string;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        /**
+         * @description The kind of a sanction.
+         * @enum {string}
+         */
+        SanctionKindDto: "suspend" | "ban";
+        SanctionListDto: {
+            items: components["schemas"]["SanctionDto"][];
+        };
+        SearchDto: {
+            didYouMean: string | null;
+            items: components["schemas"]["SearchItemDto"][];
+            nextCursor: string | null;
+        };
+        SearchItemDto: {
+            marks: components["schemas"]["MarkDto"][];
+            story: components["schemas"]["ListedStoryDto"];
+        };
         SettingDto: {
             default: unknown;
             key: string;
@@ -1395,6 +2325,11 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             value: unknown;
+        };
+        /** @description The shelf flags of the story. */
+        ShelfFlagsDto: {
+            inReading: boolean;
+            isFavorite: boolean;
         };
         /**
          * @description One book on the shelf. `story` is `null` when it is no longer
@@ -1421,6 +2356,49 @@ export interface components {
             items: components["schemas"]["ShelfItemDto"][];
             nextCursor: string | null;
         };
+        /**
+         * @description The change against the period before, as a ratio; `null` when there
+         *     is nothing to compare with.
+         */
+        StatsChangeDto: {
+            /** Format: double */
+            comments: number | null;
+            /** Format: double */
+            follows: number | null;
+            /** Format: double */
+            ratings: number | null;
+            /** Format: double */
+            reads: number | null;
+        };
+        /** @description One day of the Studio series; `day` is a Vietnam day, `2027-01-15`. */
+        StatsDayDto: {
+            /** Format: int32 */
+            comments: number;
+            complete: boolean;
+            day: string;
+            /** Format: int32 */
+            follows: number;
+            /** Format: int32 */
+            ratings: number;
+            /** Format: int32 */
+            reads: number;
+        };
+        /** @description The four numbers of a period. */
+        StatsNumbersDto: {
+            /** Format: int32 */
+            comments: number;
+            /** Format: int32 */
+            follows: number;
+            /** Format: int32 */
+            ratings: number;
+            /** Format: int32 */
+            reads: number;
+        };
+        /**
+         * @description The range of the Studio statistics.
+         * @enum {string}
+         */
+        StatsRange: "7d" | "30d" | "90d";
         StoryDto: {
             author: components["schemas"]["AuthorDto"];
             chapters: components["schemas"]["ChapterItemDto"][];
@@ -1457,6 +2435,20 @@ export interface components {
         StoryListDto: {
             items: components["schemas"]["ListedStoryDto"][];
             nextCursor?: string | null;
+        };
+        /**
+         * @description What the reader has on this story: shelf, follows, rating, progress
+         *     and the read bitmap (base64; bit `n` = chapter `n` read).
+         */
+        StoryStateDto: components["schemas"]["ShelfFlagsDto"] & {
+            /** Format: int32 */
+            chapterNumber: number | null;
+            following: boolean;
+            followingAuthor: boolean;
+            /** Format: int32 */
+            myRating: number | null;
+            paragraphId: string | null;
+            readBitmap: string;
         };
         /** @description A chapter as its author sees it in Studio. */
         StudioChapterDto: {
@@ -1495,12 +2487,32 @@ export interface components {
             /** Format: int32 */
             wordCount: number;
         };
+        /** @description A comment in the author's inbox, with its story. */
+        StudioCommentDto: components["schemas"]["CommentDto"] & {
+            story: components["schemas"]["StudioCommentStoryDto"];
+        };
+        StudioCommentPageDto: {
+            items: components["schemas"]["StudioCommentDto"][];
+            nextCursor: string | null;
+        };
+        StudioCommentStoryDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+        };
         StudioMilestoneDto: {
             /** Format: uuid */
             chapterId: string;
             /** Format: int32 */
             number: number;
             title: string;
+        };
+        StudioStatsDto: {
+            change: components["schemas"]["StatsChangeDto"];
+            heat: components["schemas"]["ChapterHeatDto"][];
+            series: components["schemas"]["StatsDayDto"][];
+            totals: components["schemas"]["StatsNumbersDto"];
         };
         /** @description A story as its author sees it in Studio. */
         StudioStoryDto: {
@@ -1539,6 +2551,16 @@ export interface components {
         SubmitResponse: {
             reviewState: string;
         };
+        SuggestDto: {
+            items: components["schemas"]["SuggestItemDto"][];
+        };
+        /** @description One suggestion, at most 8 of them. */
+        SuggestItemDto: {
+            cover: components["schemas"]["CoverDto"] | null;
+            penName: string;
+            slug: string;
+            title: string;
+        };
         TagDto: {
             name: string;
             slug: string;
@@ -1548,12 +2570,49 @@ export interface components {
         TagListDto: {
             items: components["schemas"]["TagDto"][];
         };
+        TakedownRequest: {
+            captcha: string;
+            claimantEmail: string;
+            claimantName: string;
+            statement: string;
+            urls: string[];
+            workTitle: string;
+        };
+        /**
+         * @description What a report or a case is about.
+         * @enum {string}
+         */
+        TargetTypeDto: "story" | "chapter" | "comment" | "user";
         /** @description The thread of a story: how many chapters, and its milestones. */
         ThreadDto: {
             /** Format: int32 */
             chapterCount: number;
             milestones: components["schemas"]["MilestoneDto"][];
         };
+        UnreadCountDto: {
+            /** Format: int32 */
+            count: number;
+        };
+        UnusualItemDto: {
+            /** @description The Vietnam day, `2027-01-15`. */
+            day: string;
+            /** Format: double */
+            ratio: number | null;
+            /** Format: int32 */
+            reads: number;
+            /** Format: uuid */
+            storyId: string;
+            test: components["schemas"]["UnusualTestDto"];
+            title: string;
+        };
+        UnusualListDto: {
+            items: components["schemas"]["UnusualItemDto"][];
+        };
+        /**
+         * @description Which test of unusual traffic a story failed.
+         * @enum {string}
+         */
+        UnusualTestDto: "burst" | "diversity" | "jump";
         UploadResponse: {
             /** Format: uuid */
             id: string;
@@ -1571,6 +2630,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    activity: {
+        parameters: {
+            query?: {
+                /** @description after */
+                after?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What happened */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDto"];
+                };
+            };
+        };
+    };
     put_announcement: {
         parameters: {
             query?: never;
@@ -1689,6 +2773,71 @@ export interface operations {
             };
         };
     };
+    kpis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The numbers now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpisDto"];
+                };
+            };
+        };
+    };
+    reads_24h: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 96 points */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reads24hDto"];
+                };
+            };
+        };
+    };
+    delete_sanction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteSanctionRequest"];
+            };
+        };
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_settings: {
         parameters: {
             query?: never;
@@ -1731,6 +2880,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    admin_takedown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminTakedownRequest"];
+            };
+        };
+        responses: {
+            /** @description Taken down */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unusual: {
+        parameters: {
+            query?: {
+                /** @description day */
+                day?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unusual traffic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnusualListDto"];
+                };
             };
         };
     };
@@ -1804,6 +3000,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_sanctions: {
+        parameters: {
+            query?: {
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest 50 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SanctionListDto"];
+                };
+            };
+        };
+    };
+    create_sanction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSanctionRequest"];
+            };
+        };
+        responses: {
+            /** @description The sanction */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateSanctionResponse"];
+                };
             };
         };
     };
@@ -2067,6 +3316,276 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthorPageDto"];
                 };
+            };
+        };
+    };
+    author_follow_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the reader follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowStateDto"];
+                };
+            };
+        };
+    };
+    put_author_follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_author_follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    comment_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts by paragraph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentCountsDto"];
+                };
+            };
+        };
+    };
+    chapter_comments: {
+        parameters: {
+            query?: {
+                /** @description paragraphId */
+                paragraphId?: string;
+                /** @description sort */
+                sort?: components["schemas"]["CommentSort"];
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments of the chapter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPageDto"];
+                };
+            };
+        };
+    };
+    create_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description The comment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentDto"];
+                };
+            };
+        };
+    };
+    delete_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description The comment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentDto"];
+                };
+            };
+        };
+    };
+    hide_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Hidden */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    comment_replies: {
+        parameters: {
+            query?: {
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Replies, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPageDto"];
+                };
+            };
+        };
+    };
+    restore_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Restored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2389,6 +3908,73 @@ export interface operations {
             };
         };
     };
+    notifications: {
+        parameters: {
+            query?: {
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticePageDto"];
+                };
+            };
+        };
+    };
+    read_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadNotificationsRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked read */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unread_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 99 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountDto"];
+                };
+            };
+        };
+    };
     change_password: {
         parameters: {
             query?: never;
@@ -2460,6 +4046,29 @@ export interface operations {
             };
         };
     };
+    story_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Story id */
+                storyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader's state on the story */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryStateDto"];
+                };
+            };
+        };
+    };
     upload: {
         parameters: {
             query: {
@@ -2513,6 +4122,183 @@ export interface operations {
             };
         };
     };
+    list_cases: {
+        parameters: {
+            query?: {
+                /** @description kind */
+                kind?: components["schemas"]["CaseKindDto"];
+                /** @description state */
+                state?: components["schemas"]["CaseStateDto"];
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cases by deadline */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CasePageDto"];
+                };
+            };
+        };
+    };
+    get_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseDetailDto"];
+                };
+            };
+        };
+    };
+    claim_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description The lease */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimResponse"];
+                };
+            };
+        };
+    };
+    decide_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    release_case: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    presence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rankings: {
+        parameters: {
+            query?: {
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description kind */
+                kind: components["schemas"]["RankingKindDto"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranking */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingsDto"];
+                };
+            };
+        };
+    };
     post_read: {
         parameters: {
             query?: never;
@@ -2557,6 +4343,86 @@ export interface operations {
             };
         };
     };
+    create_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: {
+                /** @description q */
+                q?: string;
+                /** @description genre */
+                genre?: string;
+                /** @description progress */
+                progress?: string;
+                /** @description sort */
+                sort?: string;
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stories found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchDto"];
+                };
+            };
+        };
+    };
+    suggest: {
+        parameters: {
+            query?: {
+                /** @description q */
+                q?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 8 suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestDto"];
+                };
+            };
+        };
+    };
     list_stories: {
         parameters: {
             query?: {
@@ -2589,6 +4455,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoryListDto"];
                 };
+            };
+        };
+    };
+    put_story_follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_story_follow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2693,6 +4647,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    story_comments: {
+        parameters: {
+            query?: {
+                /** @description sort */
+                sort?: components["schemas"]["CommentSort"];
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments of the story */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPageDto"];
+                };
             };
         };
     };
@@ -2852,6 +4836,35 @@ export interface operations {
             };
         };
     };
+    studio_comments: {
+        parameters: {
+            query?: {
+                /** @description storyId */
+                storyId?: string;
+                /** @description unanswered */
+                unanswered?: boolean;
+                /** @description cursor */
+                cursor?: string;
+                /** @description limit */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments on the author's stories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioCommentPageDto"];
+                };
+            };
+        };
+    };
     get_import: {
         parameters: {
             query?: never;
@@ -2871,6 +4884,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportStateDto"];
+                };
+            };
+        };
+    };
+    studio_stats: {
+        parameters: {
+            query?: {
+                /** @description storyId */
+                storyId?: string;
+                /** @description range */
+                range?: components["schemas"]["StatsRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statistics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioStatsDto"];
                 };
             };
         };
@@ -3211,6 +5249,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TagListDto"];
                 };
+            };
+        };
+    };
+    create_takedown_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakedownRequest"];
+            };
+        };
+        responses: {
+            /** @description Taken */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

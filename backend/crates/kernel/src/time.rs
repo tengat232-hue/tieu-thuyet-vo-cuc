@@ -45,3 +45,10 @@ impl<'de> Deserialize<'de> for Timestamp {
         Ok(Self::from_offset(dt))
     }
 }
+
+/// The Vietnam day (UTC+7, no summer time) of a moment: it changes at
+/// 17:00 UTC. One function for everybody (CN-03).
+#[must_use]
+pub fn vietnam_day(at: Timestamp) -> time::Date {
+    (at.as_offset() + std::time::Duration::from_hours(7)).date()
+}

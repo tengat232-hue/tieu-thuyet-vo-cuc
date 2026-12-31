@@ -1,6 +1,8 @@
-//! Community module (PL-01 ground; parts are added by the contract modules).
+//! Community module (CN-03): comments, ratings and follows have a home;
+//! the features are built by CM-01 and CM-02.
 
 pub mod api;
+mod jobs;
 mod parts;
 
 pub use api::module;
