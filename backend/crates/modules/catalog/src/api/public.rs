@@ -11,41 +11,9 @@ use super::dto::{AuthorDto, CoverDto};
 
 pub fn query_params(raw: Option<&str>) -> Vec<(String, String)> {
     let Some(raw) = raw else { return Vec::new() };
-    raw.split('&')
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let (name, value) = part.split_once('=').unwrap_or((part, ""));
-            (decode(name), decode(value))
-        })
+    url::form_urlencoded::parse(raw.as_bytes())
+        .into_owned()
         .collect()
-}
-
-fn decode(value: &str) -> String {
-    let bytes = value.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'+' => out.push(b' '),
-            b'%' if i + 2 < bytes.len() => {
-                let hex = |b: u8| match b {
-                    b'0'..=b'9' => Some(b - b'0'),
-                    b'a'..=b'f' => Some(b - b'a' + 10),
-                    b'A'..=b'F' => Some(b - b'A' + 10),
-                    _ => None,
-                };
-                if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
-                    out.push(hi * 16 + lo);
-                    i += 2;
-                } else {
-                    out.push(bytes[i]);
-                }
-            }
-            b => out.push(b),
-        }
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 pub fn param<'a>(params: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -94,58 +62,30 @@ pub fn bad_cursor() -> AppError {
     AppError::invalid("pagination.bad_cursor", BTreeMap::new())
 }
 
-const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
 pub fn cursor_encode<T: serde::Serialize>(value: &T) -> String {
+    use base64::Engine as _;
     let bytes = serde_json::to_vec(value).unwrap_or_default();
-    let mut out = String::new();
-    for chunk in bytes.chunks(3) {
-        let shift = u32::try_from(3 - chunk.len()).unwrap_or(0) * 8;
-        let n = chunk
-            .iter()
-            .fold(0_u32, |acc, b| (acc << 8) | u32::from(*b))
-            << shift;
-        for i in 0..=chunk.len() {
-            let at =
-                usize::try_from((n >> (18 - 6 * u32::try_from(i).unwrap_or(0))) & 63).unwrap_or(0);
-            out.push(B64[at] as char);
-        }
-    }
-    out
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }
 
 pub fn cursor_decode<T: DeserializeOwned>(raw: &str) -> Option<T> {
-    if raw.is_empty() || raw.len() % 4 == 1 {
+    use base64::Engine as _;
+    if raw.is_empty() {
         return None;
     }
-    let mut bytes = Vec::new();
-    let mut acc = 0_u32;
-    let mut bits = 0_u32;
-    for c in raw.bytes() {
-        let value = u32::try_from(B64.iter().position(|b| *b == c)?).ok()?;
-        acc = (acc << 6) | value;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            bytes.push(u8::try_from((acc >> bits) & 0xff).unwrap_or(0));
-        }
-    }
-    if bits >= 6 || (acc & ((1 << bits) - 1)) != 0 {
-        return None;
-    }
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(raw)
+        .ok()?;
     serde_json::from_slice(&bytes).ok()
 }
 
-/// A short stable hash of the filters a cursor was made with.
+/// A short hash of the filters a cursor was made with. It only has to
+/// match between the request that made the cursor and the next one.
 pub fn filter_hash(parts: &[Option<&str>]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for part in parts {
-        for byte in part.unwrap_or("").bytes().chain([0xff]) {
-            hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-    hash
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    parts.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// Covers for these media ids; a missing size means no cover is shown.
