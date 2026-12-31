@@ -37,7 +37,7 @@ url = "2"
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = "0.7"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true

@@ -57,6 +57,7 @@ impl Lane {
 /// are added when they exist.
 pub const LANES: &[(&str, Lane)] = &[
     ("catalog.revalidate_pages", Lane::Urgent),
+    ("catalog.refresh", Lane::Urgent),
     ("media.process", Lane::Heavy),
 ];
 

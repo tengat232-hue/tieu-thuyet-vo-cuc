@@ -192,13 +192,5 @@ mod tests {
         not_built!(change_author_followers(&mut conn, &[]));
         not_built!(approve_story(&mut conn, &ctx, story));
         not_built!(reject_story(&mut conn, &ctx, story, "reason"));
-        not_built!(hide(&mut conn, &ctx, ContentRef::Story(story), "reason"));
-        not_built!(restore(&mut conn, &ctx, ContentRef::Story(story)));
-        not_built!(takedown(
-            &mut conn,
-            &ctx,
-            ContentRef::Chapter(ChapterId::new()),
-            "legal"
-        ));
     }
 }
