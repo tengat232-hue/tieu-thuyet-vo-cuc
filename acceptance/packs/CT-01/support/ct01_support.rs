@@ -146,6 +146,7 @@ impl World {
             job_id: 1,
             attempt: 1,
             ports: Arc::new(Ports::default()),
+            registry: Arc::new(Registry::build(&all).expect("the parts fit together")),
         };
         let done = (job.handler)(context, json!({})).await;
         assert!(done.is_ok(), "{ORDER_JOB} failed");

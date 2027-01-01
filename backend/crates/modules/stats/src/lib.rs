@@ -5,6 +5,7 @@ mod app {
     pub mod viewer;
 }
 mod http;
+mod parts;
 mod runtime;
 
 pub use api::module;

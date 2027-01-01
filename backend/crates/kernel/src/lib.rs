@@ -26,4 +26,4 @@ pub use event::{Event, is_valid_event_kind};
 pub use ids::{CaseId, ChapterId, CommentId, MediaId, NotificationId, RevisionId, StoryId, UserId};
 pub use page::{Cursor, Page, PageRequest};
 pub use text::{char_len_between, normalize_vi, slugify};
-pub use time::Timestamp;
+pub use time::{Timestamp, vietnam_day};

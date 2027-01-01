@@ -14,6 +14,8 @@ use uuid::Uuid;
 
 pub use crate::app::viewer::viewer_key;
 
+pub mod dto;
+
 pub const MAX_PENDING_ENTRIES: usize = 200_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -33,10 +35,8 @@ pub enum IngestOutcome {
     FlushNeeded,
 }
 
-#[must_use]
-pub fn vietnam_day(at: Timestamp) -> Date {
-    (at.as_offset() + Duration::from_hours(7)).date()
-}
+/// The Vietnam day, from the one function in `kernel` (CN-03).
+pub use kernel::vietnam_day;
 
 pub struct Aggregator {
     entries: Mutex<HashSet<(Date, ViewerKey, ChapterId)>>,
@@ -275,8 +275,214 @@ const BACKGROUND: &[BackgroundDef] = &[BackgroundDef {
     run: crate::runtime::run,
 }];
 
-/// One definition per part; the contract modules create the parts.
-pub const PARTS: &[ModuleDef] = &[];
+/// A range of Vietnam days; both days belong to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DayRange {
+    pub from: Date,
+    pub to: Date,
+}
+
+/// The numbers of one story on one day.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StoryDaily {
+    pub story: StoryId,
+    pub day: Date,
+    pub reads: u32,
+    pub follows: u32,
+    pub comments: u32,
+    pub ratings: u32,
+    pub trusted_reads: f64,
+}
+
+/// A sampled number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SampleKey {
+    ReadersOnline,
+}
+
+impl SampleKey {
+    fn stored(self) -> &'static str {
+        match self {
+            Self::ReadersOnline => "readers_online",
+        }
+    }
+}
+
+/// One sample of a number.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sample {
+    pub at: Timestamp,
+    pub value: f64,
+}
+
+/// One chapter of the reader heat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChapterHeat {
+    pub number: u32,
+    pub reads: u32,
+    pub rereads: u32,
+}
+
+/// Which test of unusual traffic a story failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnusualTest {
+    Burst,
+    Diversity,
+    Jump,
+}
+
+/// A story with unusual traffic on a day.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Unusual {
+    pub story: StoryId,
+    pub day: Date,
+    pub test: UnusualTest,
+    pub reads: u32,
+    pub ratio: Option<f64>,
+}
+
+/// Readers online now. It cannot answer an error: 0 until ST-02 fills it.
+#[must_use]
+pub fn readers_online() -> u32 {
+    0
+}
+
+/// Reads of the Vietnam day. It cannot answer an error: 0 until ST-02
+/// fills it.
+#[must_use]
+pub fn reads_today() -> u64 {
+    0
+}
+
+/// The daily numbers of these stories in the range, sorted by story and
+/// day; days without a row are left out.
+///
+/// # Errors
+/// A database error.
+pub async fn daily_story_stats(
+    conn: &mut sqlx::PgConnection,
+    stories: &[StoryId],
+    range: DayRange,
+) -> Result<Vec<StoryDaily>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        story_id: Uuid,
+        day: Date,
+        reads: i32,
+        new_follows: i32,
+        new_comments: i32,
+        new_ratings: i32,
+        trusted_reads: f64,
+    }
+    let ids: Vec<Uuid> = stories.iter().map(StoryId::as_uuid).collect();
+    let rows: Vec<Row> = sqlx::query_as(
+        "select story_id, day, reads, new_follows, new_comments, new_ratings, \
+                trusted_reads \
+         from stats.story_stats_daily \
+         where story_id = any($1) and day >= $2 and day <= $3 \
+         order by story_id, day",
+    )
+    .bind(&ids)
+    .bind(range.from)
+    .bind(range.to)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let count = |n: i32| u32::try_from(n).unwrap_or(0);
+    Ok(rows
+        .into_iter()
+        .map(|row| StoryDaily {
+            story: StoryId::from_uuid(row.story_id),
+            day: row.day,
+            reads: count(row.reads),
+            follows: count(row.new_follows),
+            comments: count(row.new_comments),
+            ratings: count(row.new_ratings),
+            trusted_reads: row.trusted_reads,
+        })
+        .collect())
+}
+
+/// The trusted reads of every story in the range, sorted by story; sums
+/// of 0 are left out.
+///
+/// # Errors
+/// A database error.
+pub async fn trusted_reads(
+    conn: &mut sqlx::PgConnection,
+    range: DayRange,
+) -> Result<Vec<(StoryId, f64)>, AppError> {
+    let rows: Vec<(Uuid, f64)> = sqlx::query_as(
+        "select story_id, sum(trusted_reads)::float8 from stats.story_stats_daily \
+         where day >= $1 and day <= $2 \
+         group by story_id having sum(trusted_reads) > 0 order by story_id",
+    )
+    .bind(range.from)
+    .bind(range.to)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(story, sum)| (StoryId::from_uuid(story), sum))
+        .collect())
+}
+
+/// The samples of one key from `from` on, oldest first.
+///
+/// # Errors
+/// A database error.
+pub async fn samples(
+    conn: &mut sqlx::PgConnection,
+    key: SampleKey,
+    from: Timestamp,
+) -> Result<Vec<Sample>, AppError> {
+    let rows: Vec<(time::OffsetDateTime, f64)> = sqlx::query_as(
+        "select at, value from stats.metrics_samples \
+         where key = $1 and at >= $2 order by at",
+    )
+    .bind(key.stored())
+    .bind(from.as_offset())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(at, value)| Sample {
+            at: Timestamp::from_offset(at),
+            value,
+        })
+        .collect())
+}
+
+/// Declared in CN-03; ST-02 builds it.
+///
+/// # Errors
+/// Always `server.not_built` until then.
+pub async fn chapter_heat(
+    _conn: &mut sqlx::PgConnection,
+    _story: StoryId,
+) -> Result<Vec<ChapterHeat>, AppError> {
+    std::future::ready(Err(platform::not_built("stats.studio_stats"))).await
+}
+
+/// Declared in CN-03; ST-01 builds it.
+///
+/// # Errors
+/// Always `server.not_built` until then.
+pub async fn unusual(_conn: &mut sqlx::PgConnection, _day: Date) -> Result<Vec<Unusual>, AppError> {
+    std::future::ready(Err(platform::not_built("stats.anomaly"))).await
+}
+
+/// One definition per part (CN-03). The built route `POST /reads` stands
+/// in `module()` below, where it has always stood.
+pub const PARTS: &[ModuleDef] = &[
+    crate::parts::trusted::def(),
+    crate::parts::votes::def(),
+    crate::parts::presence::def(),
+    crate::parts::studio_stats::def(),
+    crate::parts::anomaly::def(),
+];
 
 #[must_use]
 pub const fn module() -> ModuleDef {
@@ -296,6 +502,25 @@ pub const fn module() -> ModuleDef {
 mod tests {
     use super::*;
     use time::macros::date;
+
+    /// Declared in CN-03, built by ST-01 and ST-02: the facades answer
+    /// `server.not_built`, and the two counters that cannot answer an
+    /// error answer 0.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn declared_facades_answer_not_built() {
+        let t = platform::testing::TestDb::new().await;
+        let mut conn = t.db.pool().acquire().await.expect("a connection");
+        let err = chapter_heat(&mut conn, StoryId::new())
+            .await
+            .expect_err("not built yet");
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
+        let err = unusual(&mut conn, date!(2027 - 01 - 15))
+            .await
+            .expect_err("not built yet");
+        assert_eq!((err.status, err.code), (501, "server.not_built"));
+        assert_eq!(readers_online(), 0);
+        assert_eq!(reads_today(), 0);
+    }
 
     #[test]
     fn put_back_keeps_the_cap_and_counts_what_is_lost() {

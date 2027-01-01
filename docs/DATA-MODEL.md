@@ -15,10 +15,12 @@ Conventions:
 
 | Table | Key columns | Notes / indexes |
 |---|---|---|
-| `users` | `id`, `handle` citext unique, `email` citext unique null, `email_verified_at`, `display_name`, `avatar_media_id`, `bio`, `status` (unverified, active, suspended, banned, deleted), `suspended_until`, `totp_secret_enc` null, `totp_enabled_at`, `created_at`, `updated_at`, `deleted_at` | |
+| `users` | `id`, `handle` citext unique, `email` citext unique null, `email_verified_at`, `display_name`, `avatar_media_id`, `bio`, `status` (unverified, active, suspended, banned, deleted), `suspended_until`, `totp_secret_enc` null, `totp_enabled_at`, `mfa_last_step` bigint null (last accepted step of a code, 0025), `terms_accepted_at` null, `terms_version` null (consent at registration, 0026), `created_at`, `updated_at`, `deleted_at` | `users_handle_prefix_idx` on `(lower(handle::text) text_pattern_ops)` (search by the start of a handle, 0025); partial idx `users_deletion_due_idx (deleted_at) where deleted_at is not null and email is not null` (0026) |
 | `credentials` | `user_id` pk, `password_hash` (Argon2id PHC string), `password_changed_at` | separate table so user reads never load hashes |
 | `sessions` | `id`, `user_id`, `token_hash` bytea unique, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`, `ip_prefix` (/24 or /48), `user_agent` (truncated), `mfa_at` (last accepted 2FA or recovery code; never a password, #300) | idx `user_id`; cleanup job deletes expired |
 | `email_tokens` | `token_hash` pk, `user_id`, `purpose` (verify_email, reset_password), `expires_at`, `used_at` | single use, 30 min (reset) / 48 h (verify) |
+| `sent_mails` | `id` bigint identity, `user_id`, `purpose`, `sent_at` | the mail budget, never an address (0026); idx `(user_id, purpose, sent_at)`, idx `(sent_at)`; deleted after 24 hours |
+| `recovery_codes` | `user_id`, `code_hash` (SHA-256), `used_at` | pk (`user_id`, `code_hash`); 10 for each second factor, single use (0025) |
 | `roles` | `id` smallint, `key` unique, `name`, `is_system` | seeded: reader, author, staff, admin (ADR-030) + capability bundles `staff-moderation`, `staff-support` (`is_system = false`, editable) |
 | `role_capabilities` | `role_id`, `capability` text | pk both |
 | `user_roles` | `user_id`, `role_id`, `granted_by`, `granted_at` | pk both |

@@ -29,6 +29,7 @@ use sqlx::PgConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::db::{Db, with_tx};
+use crate::module::Registry;
 use crate::state::Ports;
 
 pub const CLEANUP_JOB_KIND: &str = "jobs.cleanup";
@@ -56,6 +57,7 @@ impl Lane {
 /// are added when they exist.
 pub const LANES: &[(&str, Lane)] = &[
     ("catalog.revalidate_pages", Lane::Urgent),
+    ("catalog.refresh", Lane::Urgent),
     ("media.process", Lane::Heavy),
 ];
 
@@ -193,6 +195,9 @@ pub struct JobContext {
     pub attempt: u16,
     /// Ports to outside systems. Release the database connection before a port call.
     pub ports: Arc<Ports>,
+    /// The module registry, so a handler can send events (CN-03). Empty
+    /// unless the worker was started with `run_worker_with_registry`.
+    pub registry: Arc<Registry>,
 }
 
 pub type HandlerFn =
@@ -569,6 +574,7 @@ async fn process(
     handlers: &Handlers,
     clock: &Arc<dyn Clock>,
     ports: &Arc<Ports>,
+    registry: &Arc<Registry>,
     worker_id: &str,
     mut job: Claimed,
 ) {
@@ -586,6 +592,7 @@ async fn process(
             job_id: job.id,
             attempt: u16::try_from(job.attempt()).unwrap_or(u16::MAX),
             ports: Arc::clone(ports),
+            registry: Arc::clone(registry),
         };
         run_handler(handler, timeout, ctx, job.payload.take()).await
     } else {
@@ -648,6 +655,32 @@ pub async fn run_worker_with_ports(
     opts: WorkerOptions,
     shutdown: CancellationToken,
 ) {
+    let empty = Arc::new(Registry::build(&[]).expect("an empty registry"));
+    run_worker_inner(db, ports, registry, empty, opts, shutdown).await;
+}
+
+/// Like [`run_worker_with_ports`], but the handlers come from the module
+/// registry and every job gets it in its [`JobContext`], so a handler can
+/// send events (CN-03). `vocuc worker` uses this one.
+pub async fn run_worker_with_registry(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Arc<Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
+    let handlers = registry.job_handlers();
+    run_worker_inner(db, ports, handlers, registry, opts, shutdown).await;
+}
+
+async fn run_worker_inner(
+    db: Db,
+    ports: Arc<Ports>,
+    registry: Vec<JobHandlerDef>,
+    module_registry: Arc<Registry>,
+    opts: WorkerOptions,
+    shutdown: CancellationToken,
+) {
     let mut handlers: Handlers = registry
         .into_iter()
         .map(|d| (d.kind, (d.handler, d.timeout)))
@@ -667,6 +700,7 @@ pub async fn run_worker_with_ports(
         let handlers = Arc::clone(&handlers);
         let clock = Arc::clone(&clock);
         let ports = Arc::clone(&ports);
+        let module_registry = Arc::clone(&module_registry);
         let claim_down = Arc::clone(&claim_down);
         let shutdown = shutdown.clone();
         tasks.spawn(async move {
@@ -682,7 +716,16 @@ pub async fn run_worker_with_ports(
                         }
                         match claimed {
                             Some(job) => {
-                                process(&db, &handlers, &clock, &ports, &worker_id, job).await;
+                                process(
+                                    &db,
+                                    &handlers,
+                                    &clock,
+                                    &ports,
+                                    &module_registry,
+                                    &worker_id,
+                                    job,
+                                )
+                                .await;
                             }
                             None => {
                                 tokio::select! {

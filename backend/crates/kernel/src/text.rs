@@ -425,6 +425,11 @@ fn is_mark(c: char) -> bool {
         .is_ok()
 }
 
+/// A character that changes the direction of the text around it (CN-02).
+pub(crate) fn is_direction(c: char) -> bool {
+    within(c, DIRECTION)
+}
+
 fn refused_everywhere(c: char) -> bool {
     let n = c as u32;
     let noncharacter = (0xFDD0..=0xFDEF).contains(&n) || n & 0xFFFE == 0xFFFE;
