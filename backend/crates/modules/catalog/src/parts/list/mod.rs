@@ -16,7 +16,7 @@ use platform::http::error_response;
 use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
 use platform::{AppState, ModuleDef};
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, Postgres, QueryBuilder};
+use sqlx::{Acquire, PgConnection, Postgres, QueryBuilder};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -285,11 +285,20 @@ async fn list(conn: &mut PgConnection, ask: &Ask) -> Result<StoryListDto, AppErr
     }
 
     let mut qb = page_query(ask, genre_ids.as_deref(), tag_id, small_genre, small_tag);
-    let rows: Vec<CardRow> = qb
-        .build_query_as()
-        .fetch_all(&mut *conn)
+    // Without this the planner reads `story_genres` as a whole for the
+    // reads/rating sorts with a large genre (pack `cost_at_50000_stories`,
+    // measured 2027-01-01; see reports/CT-01.md).
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    sqlx::query("set local enable_seqscan = off")
+        .execute(&mut *tx)
         .await
         .map_err(db_err)?;
+    let rows: Vec<CardRow> = qb
+        .build_query_as()
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(db_err)?;
+    tx.commit().await.map_err(db_err)?;
     let has_more = rows.len() > ask.limit as usize;
     let mut rows = rows;
     let next_cursor = if has_more {
