@@ -13,7 +13,6 @@ workspace = true
 testing = []
 
 [dependencies]
-base64 = "0.22"
 url = "2"
 governance = { path = "../governance" }
 anyhow.workspace = true

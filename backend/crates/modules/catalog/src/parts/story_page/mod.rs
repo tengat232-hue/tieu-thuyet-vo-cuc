@@ -8,7 +8,9 @@ use axum::extract::{Extension, Path, RawQuery, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use kernel::{AppError, Block, BlockDocument, BlockType, Mark, MarkSpan, RequestId, Timestamp};
+use kernel::{
+    AppError, Block, BlockDocument, BlockType, Cursor, Mark, MarkSpan, RequestId, Timestamp,
+};
 use platform::AppState;
 use platform::http::error_response;
 use serde::{Deserialize, Serialize};
@@ -21,8 +23,7 @@ use crate::api::dto::{
     NameDto, StoryDto, ThreadDto,
 };
 use crate::api::public::{
-    authors, bad_cursor, bad_filter, covers, cursor_decode, cursor_encode, limit_value, param,
-    query_params,
+    authors, bad_cursor, bad_filter, covers, limit_value, param, query_params,
 };
 use crate::api::read::{StoryProgress, db_err, public_chapter};
 use crate::parts::genres::blocked_slugs;
@@ -313,9 +314,9 @@ pub async fn list_chapters(
     }
     let cursor = match param(&params, "cursor") {
         None => None,
-        Some(raw) => match cursor_decode::<ChapterCursor>(raw) {
-            Some(cursor) => Some(cursor.n),
-            None => return error_response(&bad_cursor(), &request_id),
+        Some(raw) => match Cursor::from_raw(raw).decode::<ChapterCursor>() {
+            Ok(cursor) => Some(cursor.n),
+            Err(_) => return error_response(&bad_cursor(), &request_id),
         },
     };
     let head = match gate(&state, &slug, &request_id).await {
@@ -344,8 +345,11 @@ pub async fn list_chapters(
             let has_more = rows.len() > limit as usize;
             let page = &rows[..rows.len().min(limit as usize)];
             let next_cursor = if has_more {
-                page.last()
-                    .map(|row| cursor_encode(&ChapterCursor { n: row.1 }))
+                page.last().map(|row| {
+                    Cursor::encode(&ChapterCursor { n: row.1 })
+                        .as_str()
+                        .to_owned()
+                })
             } else {
                 None
             };

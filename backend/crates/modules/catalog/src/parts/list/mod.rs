@@ -11,19 +11,18 @@ use axum::extract::{Extension, RawQuery, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use kernel::{AppError, RequestId, Timestamp, slugify};
+use kernel::{AppError, Cursor, RequestId, Timestamp, slugify};
 use platform::http::error_response;
 use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
 use platform::{AppState, ModuleDef};
 use serde::{Deserialize, Serialize};
-use sqlx::{Acquire, PgConnection, Postgres, QueryBuilder};
+use sqlx::{PgConnection, Postgres, QueryBuilder};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::api::dto::{AuthorDto, CoverDto, ListedStoryDto, StoryListDto};
 use crate::api::public::{
-    authors, bad_cursor, bad_filter, covers, cursor_decode, cursor_encode, filter_hash,
-    limit_value, param, query_params,
+    authors, bad_cursor, bad_filter, covers, filter_hash, limit_value, param, query_params,
 };
 use crate::api::read::{StoryProgress, db_err};
 use crate::parts::genres::{VISIBLE, blocked_slugs};
@@ -41,10 +40,18 @@ pub(crate) const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
 }];
 
 #[derive(Serialize, Deserialize)]
-struct Cursor {
+struct ListCursor {
     v: String,
     id: Uuid,
     h: u64,
+}
+
+/// The sort value of a cursor, already checked: a time cursor holds
+/// the moment itself, or `None` for the null sentinel `i64::MIN`.
+enum SortValue {
+    Time(Option<OffsetDateTime>),
+    Reads(i64),
+    Rating(u64),
 }
 
 struct Ask {
@@ -54,7 +61,8 @@ struct Ask {
     progress: Option<String>,
     length: Option<String>,
     limit: u32,
-    cursor: Option<Cursor>,
+    cursor: Option<ListCursor>,
+    value: Option<SortValue>,
     hash: u64,
 }
 
@@ -91,14 +99,15 @@ fn parse(params: &[(String, String)]) -> Result<Ask, AppError> {
         progress.as_deref(),
         length.as_deref(),
     ]);
-    let cursor = match param(params, "cursor") {
-        None => None,
+    let (cursor, value) = match param(params, "cursor") {
+        None => (None, None),
         Some(raw) => {
-            let cursor: Cursor = cursor_decode(raw).ok_or_else(bad_cursor)?;
-            if cursor.h != hash || parse_value(&sort, &cursor.v).is_none() {
+            let cursor: ListCursor = Cursor::from_raw(raw).decode()?;
+            if cursor.h != hash {
                 return Err(bad_cursor());
             }
-            Some(cursor)
+            let value = parse_value(&sort, &cursor.v).ok_or_else(bad_cursor)?;
+            (Some(cursor), Some(value))
         }
     };
     Ok(Ask {
@@ -109,15 +118,30 @@ fn parse(params: &[(String, String)]) -> Result<Ask, AppError> {
         length,
         limit: limit.unwrap_or(20),
         cursor,
+        value,
         hash,
     })
 }
 
-fn parse_value(sort: &str, raw: &str) -> Option<()> {
+fn parse_value(sort: &str, raw: &str) -> Option<SortValue> {
     match sort {
-        "reads" => raw.parse::<i64>().ok().map(|_| ()),
-        "rating" => raw.parse::<u64>().ok().map(|_| ()),
-        _ => raw.parse::<i64>().ok().map(|_| ()),
+        "reads" => raw.parse::<i64>().ok().map(SortValue::Reads),
+        "rating" => raw.parse::<u64>().ok().map(SortValue::Rating),
+        _ => {
+            // Microseconds since the epoch; `i64::MIN` alone stands for
+            // null. Any other negative or too large a number is a bad
+            // cursor (422), never a database error (500).
+            let micros = raw.parse::<i64>().ok()?;
+            if micros == i64::MIN {
+                return Some(SortValue::Time(None));
+            }
+            if micros < 0 {
+                return None;
+            }
+            OffsetDateTime::from_unix_timestamp_nanos(i128::from(micros) * 1_000)
+                .ok()
+                .map(|at| SortValue::Time(Some(at)))
+        }
     }
 }
 
@@ -261,26 +285,22 @@ async fn list(conn: &mut PgConnection, ask: &Ask) -> Result<StoryListDto, AppErr
     }
 
     let mut qb = page_query(ask, genre_ids.as_deref(), tag_id, small_genre, small_tag);
-    let mut tx = conn.begin().await.map_err(db_err)?;
-    sqlx::query("set local enable_seqscan = off")
-        .execute(&mut *tx)
-        .await
-        .map_err(db_err)?;
     let rows: Vec<CardRow> = qb
         .build_query_as()
-        .fetch_all(&mut *tx)
+        .fetch_all(&mut *conn)
         .await
         .map_err(db_err)?;
-    tx.commit().await.map_err(db_err)?;
     let has_more = rows.len() > ask.limit as usize;
     let mut rows = rows;
     let next_cursor = if has_more {
         rows.get(ask.limit as usize - 1).map(|row| {
-            cursor_encode(&Cursor {
+            Cursor::encode(&ListCursor {
                 v: cursor_value(&ask.sort, &row.sort_value),
                 id: row.id,
                 h: ask.hash,
             })
+            .as_str()
+            .to_owned()
         })
     } else {
         None
@@ -293,43 +313,39 @@ async fn list(conn: &mut PgConnection, ask: &Ask) -> Result<StoryListDto, AppErr
 }
 
 fn cursor_predicate(qb: &mut QueryBuilder<'static, Postgres>, ask: &Ask) {
-    if let Some(cursor) = &ask.cursor {
-        if matches!(ask.sort.as_str(), "updated" | "new") {
-            let micros = cursor.v.parse::<i64>().unwrap_or_default();
-            if micros == i64::MIN {
+    if let (Some(cursor), Some(value)) = (&ask.cursor, &ask.value) {
+        match value {
+            SortValue::Time(None) => {
                 qb.push(format!(" and {} is null and s.id < ", sort_expr(&ask.sort)));
                 qb.push_bind(cursor.id);
-            } else {
+            }
+            SortValue::Time(Some(at)) => {
                 qb.push(format!(
-                    " and ({} is null or {} < (timestamp 'epoch' + ",
+                    " and ({} is null or {} < ",
                     sort_expr(&ask.sort),
                     sort_expr(&ask.sort)
                 ));
-                qb.push_bind(micros);
-                qb.push(format!(
-                    " * interval '1 microsecond') or ({} = (timestamp 'epoch' + ",
-                    sort_expr(&ask.sort)
-                ));
-                qb.push_bind(micros);
-                qb.push(" * interval '1 microsecond') and s.id < ");
+                qb.push_bind(*at);
+                qb.push(format!(" or ({} = ", sort_expr(&ask.sort)));
+                qb.push_bind(*at);
+                qb.push(" and s.id < ");
                 qb.push_bind(cursor.id);
                 qb.push("))");
             }
-        } else {
-            qb.push(format!(" and ({}, s.id) < (", sort_expr(&ask.sort)));
-            match ask.sort.as_str() {
-                "reads" => {
-                    qb.push_bind(cursor.v.parse::<i64>().unwrap_or_default());
-                }
-                "rating" => {
-                    let bits = cursor.v.parse::<u64>().unwrap_or_default();
-                    qb.push_bind(f64::from_bits(bits));
-                }
-                _ => unreachable!(),
+            SortValue::Reads(reads) => {
+                qb.push(format!(" and ({}, s.id) < (", sort_expr(&ask.sort)));
+                qb.push_bind(*reads);
+                qb.push(", ");
+                qb.push_bind(cursor.id);
+                qb.push(")");
             }
-            qb.push(", ");
-            qb.push_bind(cursor.id);
-            qb.push(")");
+            SortValue::Rating(bits) => {
+                qb.push(format!(" and ({}, s.id) < (", sort_expr(&ask.sort)));
+                qb.push_bind(f64::from_bits(*bits));
+                qb.push(", ");
+                qb.push_bind(cursor.id);
+                qb.push(")");
+            }
         }
     }
 }

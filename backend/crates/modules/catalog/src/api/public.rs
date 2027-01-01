@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, HashMap};
 
 use kernel::{AppError, MediaId, UserId};
-use serde::de::DeserializeOwned;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
@@ -60,23 +59,6 @@ pub fn bad_filter(fields: BTreeMap<String, &'static str>) -> AppError {
 
 pub fn bad_cursor() -> AppError {
     AppError::invalid("pagination.bad_cursor", BTreeMap::new())
-}
-
-pub fn cursor_encode<T: serde::Serialize>(value: &T) -> String {
-    use base64::Engine as _;
-    let bytes = serde_json::to_vec(value).unwrap_or_default();
-    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
-}
-
-pub fn cursor_decode<T: DeserializeOwned>(raw: &str) -> Option<T> {
-    use base64::Engine as _;
-    if raw.is_empty() {
-        return None;
-    }
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(raw)
-        .ok()?;
-    serde_json::from_slice(&bytes).ok()
 }
 
 /// A short hash of the filters a cursor was made with. It only has to
