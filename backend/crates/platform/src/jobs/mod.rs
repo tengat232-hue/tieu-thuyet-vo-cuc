@@ -512,11 +512,12 @@ fn cleanup_handler(
 
 /// Events that no job can repeat any more, and answers after their 24 hours (PL-02).
 async fn delete_old_effects(db: &Db) -> Result<(), sqlx::Error> {
+    let mut conn = db.acquire().await?;
     for old in [
         "delete from platform.handled_events where handled_at < now() - interval '30 days'",
         "delete from platform.idempotency_keys where created_at < now() - interval '24 hours'",
     ] {
-        sqlx::query(old).execute(db.pool()).await?;
+        sqlx::query(old).execute(&mut *conn).await?;
     }
     Ok(())
 }
