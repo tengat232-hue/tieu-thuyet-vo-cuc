@@ -97,7 +97,7 @@ The class of a route follows from method and path (`rate_class`, PL-02), which a
 ### media
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
-| `POST /media` | cap:media.upload (avatars: verified) | upload | priv | multipart; type sniffed, size checked; `202 {id}` then processed by worker |
+| `POST /media` | cap:media.upload (avatars: verified) | upload | priv | raw bytes with `Content-Length` and `X-Content-SHA256`; type sniffed, size checked; `202 {id}` then processed by worker |
 | `GET /media/{id}` | session, own | read | priv | processing state and variant URLs |
 
 ### library
