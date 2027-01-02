@@ -24,6 +24,14 @@ const PATH: &str = "/api/v1/stories";
 /// 2023-11-14T22:13:20Z
 const T0: i64 = 1_700_000_000;
 
+/// CT-01 replaces the three routes of M0: its pack lies beside this file from its first
+/// commit on. Before that the answers of M0 hold, after it those of CT-01.
+fn ct_01() -> bool {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/acceptance_ct_01.rs")
+        .exists()
+}
+
 fn app(t: &TestDb) -> Router {
     let config = Config::from_map(&HashMap::from([
         // The handler gets its pool from the state; this address is never used.
@@ -127,12 +135,21 @@ mod newest {
         let (status, cache, body) = get(&t, PATH).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(cache, "public, s-maxage=60, stale-while-revalidate=300");
-        let expected = json!({"items": [{
+        let mut expected = json!({"items": [{
             "id": id, "slug": "kiem-dao", "title": "Truyện kiem-dao",
             "author": {"userId": who, "penName": "Mộng Sinh"},
             "progress": "hiatus", "publishedChapterCount": 12,
             "lastChapterAt": "2023-11-14T22:13:20Z",
         }]});
+        if ct_01() {
+            expected["nextCursor"] = Value::Null;
+            let card = &mut expected["items"][0];
+            card["author"]["handle"] = Value::Null;
+            card["cover"] = Value::Null;
+            card["totalReads"] = json!(0);
+            card["ratingAvg"] = Value::Null;
+            card["ratingCount"] = json!(0);
+        }
         assert_eq!(body, expected);
 
         let mut conn = t.db.pool().acquire().await.unwrap();
@@ -159,7 +176,12 @@ mod newest {
         let t = TestDb::new().await;
         let (status, cache, body) = get(&t, PATH).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, json!({"items": []}));
+        let expected = if ct_01() {
+            json!({"items": [], "nextCursor": null})
+        } else {
+            json!({"items": []})
+        };
+        assert_eq!(body, expected);
         assert_eq!(cache, "public, s-maxage=60, stale-while-revalidate=300");
     }
 
@@ -239,6 +261,15 @@ mod newest {
             "?limit=abc",
         ] {
             let (status, _, body) = get(&t, &format!("{PATH}{query}")).await;
+            if ct_01() && !query.is_empty() {
+                // CT-01 reads the query string: one story, or a refusal.
+                if query == "?limit=1" {
+                    assert_eq!(slugs(&body), expected[..1], "{query}");
+                } else {
+                    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{query}");
+                }
+                continue;
+            }
             assert_eq!(status, StatusCode::OK, "{query}");
             assert_eq!(slugs(&body), expected, "{query}");
         }

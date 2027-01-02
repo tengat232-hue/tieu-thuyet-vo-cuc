@@ -18,7 +18,7 @@ use platform::jobs::{JobContext, JobError, JobHandlerDef, NewJob, enqueue};
 use platform::ports::ObjectKey;
 use platform::{AppState, ModuleDef};
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::{Connection as _, PgConnection};
 use uuid::Uuid;
 
 use crate::api::dto::{MediaDto, MediaVariantsDto};
@@ -67,10 +67,11 @@ struct Row {
 async fn row(job: &JobContext, payload: &Value) -> Result<Option<Row>, JobError> {
     let id = payload["mediaId"].as_str().and_then(|t| t.parse().ok());
     let id: Uuid = id.ok_or_else(|| JobError::Permanent(anyhow!("no mediaId")))?;
+    let mut conn = job.db.acquire().await.map_err(later)?;
     let row: Option<(Uuid, String, Vec<u8>)> =
         sqlx::query_as("select owner_id, state, sha256 from media.media where id = $1")
             .bind(id)
-            .fetch_optional(job.db.pool())
+            .fetch_optional(&mut *conn)
             .await
             .map_err(later)?;
     Ok(row.map(|(owner, state, sha256)| Row {
@@ -90,7 +91,7 @@ pub async fn process(job: &JobContext, payload: &Value, limit: Duration) -> Resu
     if is_over || (row.state == "ready" && !again) {
         return Ok(());
     }
-    let mut conn = job.db.pool().acquire().await.map_err(later)?;
+    let mut conn = job.db.acquire().await.map_err(later)?;
     if is_blocked(&mut conn, &row.sha256).await.map_err(later)? {
         return Ok(());
     }
@@ -112,7 +113,8 @@ async fn finish(
     row: &Row,
     made: Result<picture::Made, &'static str>,
 ) -> Result<(), JobError> {
-    let mut tx = job.db.pool().begin().await.map_err(later)?;
+    let mut conn = job.db.acquire().await.map_err(later)?;
+    let mut tx = conn.begin().await.map_err(later)?;
     lock(&mut tx, &row.sha256).await.map_err(later)?;
     if is_blocked(&mut tx, &row.sha256).await.map_err(later)? {
         return Ok(());
@@ -171,7 +173,8 @@ pub async fn hide(job: &JobContext, payload: &Value) -> Result<(), JobError> {
     let Some(row) = row(job, payload).await? else {
         return Ok(());
     };
-    let mut tx = job.db.pool().begin().await.map_err(later)?;
+    let mut conn = job.db.acquire().await.map_err(later)?;
+    let mut tx = conn.begin().await.map_err(later)?;
     lock(&mut tx, &row.sha256).await.map_err(later)?;
     if is_blocked(&mut tx, &row.sha256).await.map_err(later)? {
         delete_sizes(job, &row.sha256).await?;
@@ -201,7 +204,7 @@ fn hide_job(job: JobContext, payload: Value) -> Work {
 async fn look(state: &AppState, user: UserId, id: &str) -> Result<MediaDto, AppError> {
     let unknown = || AppError::not_found("media.not_found");
     let id = Uuid::parse_str(id).map_err(|_| unknown())?;
-    let mut conn = state.db.pool().acquire().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
     let row: Option<(String, Option<String>)> =
         sqlx::query_as("select state, failure from media.media where id = $1 and owner_id = $2")
             .bind(id)

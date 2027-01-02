@@ -152,6 +152,12 @@ pub fn jpeg_turned(jpeg: &[u8], orientation: u16) -> Vec<u8> {
     jpeg_with(jpeg, &[segment(0xE1, &exif)])
 }
 
+/// EXIF data with a small picture behind it, as cameras write it.
+pub fn jpeg_with_thumbnail(jpeg: &[u8], small: &[u8]) -> Vec<u8> {
+    let exif = [&b"Exif\0\0"[..], &tiff(1), small].concat();
+    jpeg_with(jpeg, &[segment(0xE1, &exif)])
+}
+
 /// Everything a phone and an editor leave behind: EXIF with GPS, XMP, a profile, a comment.
 pub fn jpeg_with_secrets(jpeg: &[u8], orientation: u16) -> Vec<u8> {
     let exif = [&b"Exif\0\0"[..], &tiff(orientation)].concat();

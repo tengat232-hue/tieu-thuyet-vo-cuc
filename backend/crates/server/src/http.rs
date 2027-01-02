@@ -3,7 +3,7 @@
 use std::any::Any;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use axum::body::{Body, HttpBody as _};
@@ -22,6 +22,7 @@ use platform::{AppState, ModuleDef};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{NotForContentType, Predicate as _, SizeAbove};
 
 use crate::error::{envelope, error_response};
 
@@ -123,29 +124,71 @@ async fn health() -> Response {
     Json(serde_json::json!({ "status": "ok" })).into_response()
 }
 
+/// What `/ready` last said, for one router: the reason is logged when the
+/// state changes, not on every probe (OP-02).
+#[derive(Default)]
+struct ReadyLog(Mutex<Option<bool>>);
+
 async fn ready(
     State(state): State<AppState>,
     axum::Extension(request_id): axum::Extension<RequestId>,
+    axum::Extension(log): axum::Extension<Arc<ReadyLog>>,
 ) -> Response {
-    if ready_ok(&state).await {
-        Json(serde_json::json!({ "status": "ok" })).into_response()
-    } else {
-        envelope(503, "server.not_ready", &request_id)
+    match ready_check(&state).await {
+        Ok(()) => {
+            log.changed(true, "");
+            Json(serde_json::json!({ "status": "ok" })).into_response()
+        }
+        Err(reason) => {
+            log.changed(false, &reason);
+            envelope(503, "server.not_ready", &request_id)
+        }
     }
 }
 
-async fn ready_ok(state: &AppState) -> bool {
-    if state.db.ping().await.is_err() {
-        return false;
+impl ReadyLog {
+    fn changed(&self, ready: bool, reason: &str) {
+        let mut last = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *last == Some(ready) {
+            return;
+        }
+        let was = last.replace(ready);
+        drop(last);
+        if ready {
+            if was == Some(false) {
+                tracing::info!("ready again");
+            }
+        } else {
+            tracing::warn!(error = %reason, "not ready");
+        }
     }
+}
+
+/// `Err` is the reason, for the log; it never reaches the answer.
+async fn ready_check(state: &AppState) -> Result<(), String> {
+    let mut conn = state
+        .db
+        .acquire()
+        .await
+        .map_err(|e| format!("{:#}", anyhow::Error::from(e)))?;
     // No pending migrations: every known version is applied.
-    let applied: Result<Vec<i64>, _> =
+    let applied: Vec<i64> =
         sqlx::query_scalar("select version from _sqlx_migrations order by version")
-            .fetch_all(state.db.pool())
-            .await;
-    match applied {
-        Ok(versions) => crate::KNOWN_MIGRATIONS.iter().all(|v| versions.contains(v)),
-        Err(_) => false,
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(|e| format!("{e}"))?;
+    let missing: Vec<String> = crate::KNOWN_MIGRATIONS
+        .iter()
+        .filter(|v| !applied.contains(v))
+        .map(i64::to_string)
+        .collect();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("migrations not applied: {}", missing.join(", ")))
     }
 }
 
@@ -186,7 +229,7 @@ async fn tracing_middleware(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
     tracing::info!(
         request_id = %request_id,
-        method = %method,
+        method = known_method(method.as_str()),
         route = %route,
         status = response.status().as_u16(),
         latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
@@ -202,6 +245,17 @@ fn is_private(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => ip.is_loopback() || ip.is_private(),
         IpAddr::V6(ip) => ip.is_loopback() || ip.is_unique_local(),
+    }
+}
+
+/// The nine standard methods by name; every other one is `<other>`, so a
+/// made-up method cannot fill the log (OP-02). Compared exactly.
+fn known_method(method: &str) -> &str {
+    match method {
+        "GET" | "HEAD" | "POST" | "PUT" | "DELETE" | "CONNECT" | "OPTIONS" | "TRACE" | "PATCH" => {
+            method
+        }
+        _ => "<other>",
     }
 }
 
@@ -518,7 +572,7 @@ pub fn build_closable_router(
             CompressionLayer::new()
                 .gzip(true)
                 .br(true)
-                .compress_when(tower_http::compression::predicate::SizeAbove::new(1024)),
+                .compress_when(SizeAbove::new(1024).and(NotForContentType::IMAGES)),
         )
         .layer(middleware::from_fn(tracing_middleware))
         .layer(middleware::from_fn_with_state(
@@ -526,5 +580,6 @@ pub fn build_closable_router(
             client_ip_middleware,
         ))
         .layer(middleware::from_fn(request_id_middleware))
+        .layer(axum::Extension(Arc::new(ReadyLog::default())))
         .with_state(state)
 }
