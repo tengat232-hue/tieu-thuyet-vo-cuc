@@ -80,6 +80,8 @@
   "coder_must_add": [
     "community: governance as a normal dependency (INTEGRATION section 2 allows it); tokio in the dev-dependencies with the features sync and time",
     "community::api: hide_comment(conn, registry, ctx, id) and restore_comment(conn, registry, ctx, id); forget_user keeps its signature and its door in community::api::testing",
+    "community/src/person.rs: lock_person, the one lock that CM-01 and CM-02 share; whoever is built first creates it",
+    "catalog::api: story_not_found() (shared with CM-02, whoever is built first adds it) and chapter_not_found(); their codes never stand as text in the source of community (M0-33)",
     "catalog::api::paragraph_exists and the new identity::api::registered_at, each with small inline tests in its own crate (the mutation check runs only the tests of the crate that holds the line)",
     "run `python3 scripts/acceptance/packs.py install CM-01` first and commit what it copies"
   ],
