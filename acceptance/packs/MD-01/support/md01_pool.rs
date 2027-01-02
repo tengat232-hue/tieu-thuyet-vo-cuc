@@ -27,12 +27,17 @@ const REASON: &str = "all connections are in use";
 
 /// The causes in the log of this thread.
 #[derive(Clone, Default)]
-struct Causes(Arc<Mutex<Vec<String>>>);
+pub struct Causes(Arc<Mutex<Vec<String>>>);
 
 impl Causes {
+    /// What was logged since the last call.
+    pub fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().unwrap())
+    }
+
     #[track_caller]
     fn assert_reason(&self, least: usize, name: &str) {
-        let seen = std::mem::take(&mut *self.0.lock().unwrap());
+        let seen = self.take();
         assert!(seen.len() >= least, "{name}: {seen:?}");
         assert!(seen.iter().all(|c| c.contains(REASON)), "{name}: {seen:?}");
     }

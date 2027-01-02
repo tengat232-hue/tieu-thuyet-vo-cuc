@@ -17,6 +17,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::picture::cover;
+use super::pool::Causes;
 use super::site::*;
 
 /// A folder of this test, gone at its end.
@@ -177,9 +178,16 @@ async fn path_is_closed() {
     let answer = site.get(&address).await;
     answer.assert_is(404, "media.not_found", "the file is gone");
     site.shelf.broken.store(true, Ordering::SeqCst);
+    let causes = Causes::default();
+    let log = tracing::subscriber::set_default(causes.clone());
     let answer = site.get(&address).await;
+    drop(log);
     answer.assert_is(503, "server.not_ready", "no store");
     assert_eq!(answer.header("cache-control"), Some("no-store"));
+    // The reader is not told why, the log is.
+    let causes = causes.take();
+    let reason = causes.iter().filter(|c| c.contains("the disk is gone"));
+    assert_eq!(reason.count(), 1, "{causes:?}");
 }
 
 fn number(picture: &Value) -> MediaId {
