@@ -76,7 +76,7 @@ fn parse(params: &[(String, String)]) -> Result<Ask, AppError> {
             None
         }
     };
-    let limit = limit_value(params, 20, 50, &mut fields).unwrap_or(20);
+    let limit = limit_value(params, 21, 50, &mut fields).unwrap_or(21);
     if !fields.is_empty() {
         return Err(bad_filter(fields));
     }
@@ -84,7 +84,7 @@ fn parse(params: &[(String, String)]) -> Result<Ask, AppError> {
     let cursor = param(params, "cursor");
     let rest = [param(params, "progress"), param(params, "sort"), cursor];
     Ok(Ask {
-        key: serde_json::json!([&words, genre, rest, limit]).to_string(),
+        key: serde_json::json!([param(params, "q"), genre, rest, limit]).to_string(),
         query: SearchQuery {
             text: words.join(" "),
             genre_slug: genre.map(str::to_owned),

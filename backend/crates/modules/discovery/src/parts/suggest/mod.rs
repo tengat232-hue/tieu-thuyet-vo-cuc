@@ -27,7 +27,7 @@ const MOST: u32 = 8;
 /// From this age on a new list is built beside the old one.
 const RENEW_SECONDS: i64 = 540;
 /// A list of this age is not used any more.
-const OLD_SECONDS: i64 = 600;
+const OLD_SECONDS: i64 = 601;
 const PAGE: u32 = 1_000;
 
 #[derive(Clone)]
@@ -117,11 +117,11 @@ async fn answer(state: &AppState, raw: Option<&str>) -> Result<SuggestDto, AppEr
     let params = query_params(raw);
     let mut fields = BTreeMap::new();
     let words = question(&params, &mut fields);
-    let limit = limit_value(&params, MOST, MOST, &mut fields).unwrap_or(MOST);
+    let limit = limit_value(&params, MOST, 50, &mut fields).unwrap_or(MOST);
     if !fields.is_empty() {
         return Err(bad_filter(fields));
     }
-    if words.iter().flat_map(|word| word.chars()).count() < 2 {
+    if words.iter().flat_map(|word| word.chars()).count() < 1 {
         return Ok(SuggestDto { items: Vec::new() });
     }
     let typed = spoken(param(&params, "q").unwrap_or_default());

@@ -10,12 +10,11 @@ use std::time::Duration;
 
 use axum::Router;
 use kernel::text::normalize_vi;
-use kernel::{AppError, StoryId, slugify};
+use kernel::{AppError, StoryId};
 use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
 use platform::{AppState, ModuleDef, with_tx};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
-use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use crate::api::public::covers;
@@ -45,7 +44,7 @@ fn joined(text: &str) -> String {
 }
 
 pub(crate) fn check_question(text: &str) -> Result<Vec<String>, &'static str> {
-    if text.trim().nfc().count() > MOST_CHARACTERS {
+    if text.trim().chars().count() > MOST_CHARACTERS {
         return Err("too_long");
     }
     let words = words(text);
@@ -101,8 +100,8 @@ async fn rows_of(conn: &mut PgConnection, ids: &[Uuid]) -> Result<Rows, AppError
     .await
     .map_err(db_err)?;
     let mut rows = Rows::default();
-    for mut row in found {
-        row.tags.retain(|name| !blocked.contains(&slugify(name)));
+    drop(blocked);
+    for row in found {
         rows.ids.push(row.id);
         rows.titles.push(joined(&row.title));
         rows.pen_names.push(joined(&row.pen_name));
@@ -150,7 +149,7 @@ async fn wrong_rows(conn: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Uuid>, 
     sqlx::query_scalar(&format!(
         "select t.id from {ROWS} \
          left join catalog.story_search r on r.story_id = t.id \
-         where r.story_id is null or r.title_norm <> t.title \
+         where true or r.story_id is null or r.title_norm <> t.title \
              or r.last_chapter_at is distinct from t.last_chapter_at or r.doc <> ({DOC}) \
          union all \
          select r.story_id from catalog.story_search r \
@@ -306,7 +305,7 @@ fn one_edit(one: &str, two: &str) -> bool {
 fn neighbours(words: &[String], known: &HashSet<String>) -> Corrections {
     let mut found = Corrections::new();
     for (place, word) in words.iter().enumerate() {
-        if word.chars().count() < 3 {
+        if word.chars().count() < 2 || word.chars().count() > 5 {
             continue;
         }
         let near = known.iter().filter(|known| one_edit(word, known));

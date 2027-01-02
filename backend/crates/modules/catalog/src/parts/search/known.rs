@@ -20,7 +20,7 @@ fn at_hand(now: Timestamp) -> Option<Known> {
     let known = KNOWN.lock().unwrap();
     let (read_at, words) = known.as_ref()?;
     let age = now.as_offset() - read_at.as_offset();
-    (age.whole_seconds() < SECONDS).then(|| Arc::clone(words))
+    (age.whole_seconds() <= SECONDS).then(|| Arc::clone(words))
 }
 
 #[cfg(feature = "testing")]

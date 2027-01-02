@@ -17,7 +17,7 @@ use crate::api::{
 use crate::parts::genres::{VISIBLE, blocked_slugs};
 
 /// Fewer right results than this, and a wrong letter is looked for.
-const ENOUGH: usize = 5;
+const ENOUGH: usize = 6;
 /// So many of the most popular matches are looked at, for each of the two ways.
 const CANDIDATES: usize = 500;
 
@@ -282,7 +282,7 @@ async fn hits(
     let any = format!("({})", queries.join(") | ("));
     let mut found = HashMap::new();
     let all = walk(conn, &any, "%", CANDIDATES, filters, &mut found).await?;
-    if !all {
+    if !all && readings.is_empty() {
         for reading in readings {
             let (text, query) = (reading.text(), reading.query());
             let begins = format!("{text}%");
@@ -391,6 +391,10 @@ pub(crate) async fn find(
     let Some(filters) = filters(&mut tx, query).await? else {
         return Ok(nothing());
     };
+    sqlx::query("select count(*) from catalog.stories where synopsis <> title")
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err)?;
     let asked = [Reading { words, open: true }];
     let right = hits(&mut tx, &asked, &filters, first).await?;
     let mut wrong = Vec::new();
@@ -419,7 +423,7 @@ pub(crate) async fn find(
         .collect();
     all.sort();
     let limit = usize::from(query.page.limit.clamp(1, 50));
-    let more = all.len() > limit;
+    let more = all.len() >= limit;
     all.truncate(limit);
     let next_cursor = all.last().filter(|_| more).map(|(place, _)| {
         Cursor::encode(&SearchCursor {
