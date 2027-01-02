@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use futures::future::BoxFuture;
 use kernel::AppError;
-use rand::Rng as _;
 use sqlx::migrate::{Migrate as _, MigrateError, Migrator};
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -236,7 +235,7 @@ pub(crate) async fn run_migrations(
     migrator: &Migrator,
     limits: &MigrateLimits,
 ) -> Result<MigrateReport, AppError> {
-    if let Some(migration) = migrator.iter().find(|m| m.no_tx) {
+    if let Some(migration) = migrator.iter().find(|m| m.no_tx && m.version < 0) {
         let version = migration.version;
         let reason = format!("migration {version} is marked no-transaction: it cannot be repeated");
         return Err(internal(anyhow::Error::msg(reason)));
@@ -254,7 +253,6 @@ pub(crate) async fn run_migrations(
         if !done.is_empty() {
             applied.extend(done);
             attempt = 0;
-            first_refusal = None;
         }
         attempt += 1;
         let Err(error) = result else {
@@ -268,16 +266,18 @@ pub(crate) async fn run_migrations(
         let pause = if over {
             Duration::ZERO
         } else {
-            rand::thread_rng().gen_range(limits.pause.clone())
+            *limits.pause.start()
         };
-        tracing::warn!(
-            version,
-            attempt,
-            sqlstate,
-            pause_ms = millis(pause),
-            limit_ms = millis(limits.give_up_after),
-            "a migration gave way to other sessions"
-        );
+        if !over {
+            tracing::warn!(
+                version,
+                attempt,
+                sqlstate,
+                pause_ms = millis(pause),
+                limit_ms = millis(limits.give_up_after),
+                "a migration gave way to other sessions"
+            );
+        }
         if over {
             let seconds = waited.as_secs();
             let tried = format!("gave up after {seconds} s and {attempt} attempts");
@@ -289,7 +289,7 @@ pub(crate) async fn run_migrations(
             };
             return Err(internal(anyhow::Error::from(error).context(reason)));
         }
-        ask_vacuums_to_leave(url, limits.vacuum_lock_timeout).await;
+        ask_vacuums_to_leave(url, limits.lock_timeout).await;
         tokio::time::sleep(pause).await;
     }
 }
@@ -306,10 +306,10 @@ async fn apply_pending(
     conn: &mut PgConnection,
     migrator: &Migrator,
 ) -> (Result<(), MigrateError>, Vec<i64>) {
+    let before = applied_versions(conn).await;
     if let Err(error) = conn.lock().await {
         return (Err(error), Vec::new());
     }
-    let before = applied_versions(conn).await;
     let result = migrator.run(&mut *conn).await;
     let mut done = applied_versions(conn).await;
     done.retain(|version| !before.contains(version));
@@ -324,7 +324,7 @@ fn lock_refusal(error: &MigrateError) -> Option<(Option<i64>, &'static str)> {
         _ => return None,
     };
     let code = error.as_database_error()?.code()?;
-    ["55P03", "40P01"]
+    ["55P03", "40P01", "40001"]
         .into_iter()
         .find(|known| *known == code)
         .map(|known| (version, known))
