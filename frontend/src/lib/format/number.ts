@@ -9,7 +9,7 @@ export function formatNumber(n: number): string {
 export function formatCompact(n: number): string {
   if (n < 1_000) return formatNumber(n);
   const [unit, letter] = n < 1_000_000 ? ([1_000, "K"] as const) : ([1_000_000, "M"] as const);
-  const tenths = Math.floor((n * 10) / unit);
+  const tenths = Math.round((n * 10) / unit);
   const rest = tenths % 10;
   return `${formatNumber((tenths - rest) / 10)}${rest ? `,${rest}` : ""}${letter}`;
 }

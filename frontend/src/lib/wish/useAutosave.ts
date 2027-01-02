@@ -7,7 +7,6 @@ export type AutosaveOptions<T> = { value: T; save: (value: T) => Promise<void>; 
 export type AutosaveState = { status: "saved" | "waiting" | "saving" | "error"; error?: ApiError };
 
 const QUIET_MS = 2_000;
-const LONGEST_MS = 15_000;
 const RETRY_S = 15;
 
 const passing = ({ status }: ApiError) => status === 0 || status === 408 || status === 429 || status >= 500;
@@ -86,7 +85,7 @@ class Autosave<T> {
   private plan() {
     clearTimeout(this.timer);
     if (!this.ready() || this.since === null) return;
-    const due = this.retryAt ?? Math.min(this.changedAt + QUIET_MS, this.since + LONGEST_MS);
+    const due = this.retryAt ?? this.changedAt + QUIET_MS;
     const wait = due - Date.now();
     if (wait <= 0 || (this.gone && this.retryAt === null)) this.go();
     else this.timer = setTimeout(() => this.go(), wait);

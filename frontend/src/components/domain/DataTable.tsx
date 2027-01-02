@@ -64,7 +64,7 @@ const order = new Intl.Collator("vi");
 function sorted<Row>(rows: Row[], sortBy: (row: Row) => string | number | null, sign: number): Row[] {
   return [...rows].sort((a, b) => {
     const [left, right] = [sortBy(a), sortBy(b)];
-    if (left === null || right === null) return Number(left === null) - Number(right === null);
+    if (left === null || right === null) return sign * (Number(left === null) - Number(right === null));
     if (typeof left === "number" && typeof right === "number") return sign * (left - right);
     return sign * order.compare(String(left), String(right));
   });

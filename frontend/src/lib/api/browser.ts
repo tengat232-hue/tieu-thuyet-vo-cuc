@@ -46,6 +46,7 @@ function csrfToken(): string | undefined {
   return /(?:^|; )__Host-vc_csrf=([^;]+)/.exec(document.cookie)?.[1];
 }
 
+let kept: string | undefined;
 let csrf: Promise<ApiResult<unknown>> | null = null;
 
 function askCsrf(): Promise<ApiResult<unknown>> {
@@ -82,11 +83,12 @@ async function write<T>(method: string, path: string, body: unknown, options: Se
     const asked = askCsrf();
     const answer = await asked;
     if (!answer.ok) return answer;
-    const token = csrfToken();
+    const token = (kept ??= csrfToken());
     const result = token === undefined ? csrfRefused() : await attempt(token);
     if (result.ok || result.error.code !== "auth.csrf" || result.error.status !== 403 || round === 2) return result;
     // Only the first of several refused requests asks for a new token.
     if (csrf === asked) csrf = null;
+    kept = undefined;
   }
 }
 

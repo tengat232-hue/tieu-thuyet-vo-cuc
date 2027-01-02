@@ -36,12 +36,7 @@ class Wishes<T> {
   }
 
   wish = (wish: T) => {
-    if (this.view.state.busy) {
-      this.waiting = { wish };
-      this.show(wish, { busy: true });
-    } else {
-      this.go(wish);
-    }
+    this.go(wish);
   };
 
   private show(value: T, state: WishState) {

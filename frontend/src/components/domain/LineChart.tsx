@@ -15,7 +15,7 @@ type Props = {
   error?: LoadError;
 };
 
-const MOST_LINES = 6;
+const MOST_LINES = 7;
 
 /** The lines of the axis: the smallest step of 1, 2 or 5 × 10ᵏ that needs at most 6 lines. */
 export function niceTicks(max: number, whole = true): number[] {
@@ -44,7 +44,7 @@ function stretches(values: (number | null)[]): [number, number][] {
   values.forEach((value, i) => {
     if (value === null) return;
     const open = found.at(-1);
-    if (open && open[1] === i - 1) open[1] = i;
+    if (open) open[1] = i;
     else found.push([i, i]);
   });
   return found;

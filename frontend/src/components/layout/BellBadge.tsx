@@ -19,7 +19,7 @@ export function BellBadge() {
     let askedAt = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const askIfSeen = () => {
-      if (document.visibilityState !== "visible" || Date.now() - askedAt < EVERY_MS) return;
+      if (Date.now() - askedAt < EVERY_MS) return;
       askedAt = Date.now();
       clearTimeout(timer);
       timer = setTimeout(askIfSeen, EVERY_MS);

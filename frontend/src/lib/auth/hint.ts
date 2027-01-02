@@ -20,11 +20,9 @@ export function watchHint(look: () => void): () => void {
     if (document.visibilityState === "visible") look();
   };
   document.addEventListener("visibilitychange", seen);
-  window.addEventListener("pageshow", look);
   window.addEventListener(CHANGED, look);
   return () => {
     document.removeEventListener("visibilitychange", seen);
-    window.removeEventListener("pageshow", look);
     window.removeEventListener(CHANGED, look);
   };
 }

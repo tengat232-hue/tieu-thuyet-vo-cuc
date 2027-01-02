@@ -22,7 +22,7 @@ export function AnnouncementBar({ text, link, endsAt }: { text: string; link: st
   return (
     <section
       aria-label="Thông báo chung"
-      className="fixed inset-x-0 bottom-16 z-20 flex items-center gap-3 bg-inverse px-4 py-2 text-on-inverse sm:bottom-0"
+      className="flex items-center gap-3 bg-inverse px-4 py-2 text-on-inverse"
     >
       <p dir="auto" className="min-w-0 flex-1 wrap-anywhere">
         {text}

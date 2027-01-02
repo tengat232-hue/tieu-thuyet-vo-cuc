@@ -11,7 +11,7 @@ export function safePath(path: string | null | undefined): string {
   } catch {
     return "/";
   }
-  if (url.origin !== HERE || url.pathname.startsWith("//") || LOGIN_PAGES.includes(url.pathname)) return "/";
+  if (url.origin !== HERE || LOGIN_PAGES.includes(url.pathname)) return "/";
   return path;
 }
 

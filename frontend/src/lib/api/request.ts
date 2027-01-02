@@ -55,7 +55,7 @@ function failure(code: string, status: number, requestId?: string, more: Partial
 /** Only texts; nothing at all without one. */
 function fieldsOf(value: unknown): Record<string, string> | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-  const texts = Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+  const texts = Object.entries(value).map(([key, reason]): [string, string] => [key, String(reason)]);
   return texts.length > 0 ? Object.fromEntries(texts) : undefined;
 }
 

@@ -11,7 +11,7 @@ export function AccountSlot() {
   const hint = useHint();
   const href = hint === undefined ? "/dang-nhap" : loginHref(window.location.pathname + window.location.search);
   return (
-    <div className="flex h-11 w-28 shrink-0 items-center justify-end">
+    <div className={`flex ${hint ? "h-16" : "h-11"} w-28 shrink-0 items-center justify-end`}>
       {hint ? (
         <Suspense fallback={<span className="size-11 rounded-full bg-subtle" aria-hidden="true" />}>
           <MemberTools />

@@ -32,7 +32,10 @@ async function ask() {
   const result = await browserApi.get("/api/v1/me", {});
   if (open === mine) open = 0;
   // An answer to an older question, or for a session that is over, says nothing any more.
-  if (mine === question && result.ok) set({ state: "member", me: result.data });
+  if (result.ok) {
+    set({ state: "member", me: result.data });
+    sessionStorage.setItem("vocuc:me", JSON.stringify(result.data));
+  }
 }
 
 function look(anyway: boolean) {

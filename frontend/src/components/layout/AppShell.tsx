@@ -33,7 +33,7 @@ export function AppShell({ title, nav, cap, guestPaths = [], children }: Props) 
   const [menu, setMenu] = useState(false);
   if (me && me !== last) setLast(me);
   // Who works here, also after the session has ended.
-  const person = me ?? last;
+  const person = me;
   const open = guestPaths.includes(path);
   const sendAway = state === "guest" && !person && !open;
 

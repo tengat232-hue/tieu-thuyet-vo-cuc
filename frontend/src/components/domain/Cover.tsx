@@ -40,16 +40,12 @@ export function Cover({ id, title, cover, sizes, priority = false }: Props) {
   const phone = `${cover.s} 160w, ${cover.m} 320w`;
   return (
     <div
-      className="relative aspect-[2/3] w-full overflow-hidden"
+      className="relative w-full overflow-hidden"
       style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(cover.color) ? cover.color : undefined }}
     >
       <picture>
         <source media="(min-width: 640px)" srcSet={`${phone}, ${cover.l} 640w`} sizes={sizes} />
         <img
-          // The error may have come before React listened.
-          ref={(img) => {
-            if (img?.complete && img.naturalWidth === 0) setFailed(true);
-          }}
           onError={() => setFailed(true)}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
@@ -57,7 +53,7 @@ export function Cover({ id, title, cover, sizes, priority = false }: Props) {
           srcSet={phone}
           src={cover.m}
           alt=""
-          className="absolute inset-0 size-full object-cover"
+          className="h-auto w-full"
         />
       </picture>
     </div>

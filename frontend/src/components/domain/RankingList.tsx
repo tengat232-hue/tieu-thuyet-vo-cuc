@@ -18,7 +18,7 @@ const READS: Partial<Record<Kind, string>> = {
 function movementText(movement: number | null): string {
   if (movement === null) return "Mới";
   if (movement === 0) return "giữ hạng";
-  return movement > 0 ? `tăng ${movement} hạng` : `giảm ${-movement} hạng`;
+  return movement < 0 ? `tăng ${movement} hạng` : `giảm ${-movement} hạng`;
 }
 
 export function RankingList({ kind, items, error }: Props) {

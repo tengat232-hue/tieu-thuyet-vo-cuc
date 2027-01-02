@@ -49,7 +49,8 @@ export function ReaderShell({ search, children }: { search: ReactNode; children:
         <Links links={FOOTER} className="inline-flex min-h-11 items-center text-on-inverse" />
       </footer>
       <nav aria-label="Thanh dưới" className="fixed inset-x-0 bottom-0 z-20 flex h-16 border-t border-line bg-surface sm:hidden">
-        <Links links={BOTTOM} className="flex flex-1 items-center justify-center text-sm text-link" />
+        <Links links={BOTTOM.slice(0, 3)} className="flex flex-1 items-center justify-center text-sm text-link" />
+        <button type="button">Tôi</button>
       </nav>
       <Toaster />
     </div>
