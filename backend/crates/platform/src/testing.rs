@@ -10,15 +10,30 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use kernel::AppError;
+use sqlx::migrate::Migrator;
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{ConnectOptions, Connection, PgConnection};
 use tokio::sync::OnceCell;
 
-use crate::db::{Db, migrate};
+pub use crate::db::MigrateLimits;
+use crate::db::{Db, MigrateReport, migrate, run_migrations};
 
 const TEMPLATE: &str = "vocuc_template";
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 static TEMPLATE_READY: OnceCell<()> = OnceCell::const_new();
+
+/// `platform::migrate` with other migrations and other limits: the same code (M0-04a).
+///
+/// # Errors
+/// As `platform::migrate`.
+pub async fn migrate_with(
+    url: &str,
+    migrator: &Migrator,
+    limits: &MigrateLimits,
+) -> Result<MigrateReport, AppError> {
+    run_migrations(url, migrator, limits).await
+}
 
 fn admin_url() -> String {
     std::env::var("VOCUC_TEST_DATABASE_URL")
