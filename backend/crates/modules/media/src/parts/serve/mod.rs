@@ -101,7 +101,7 @@ async fn serve_file(State(state): State<AppState>, request: Request) -> Response
     let sha256 = sha_of(hash);
     let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
-        Err(error) => return refused(&acquire_failed(error), &request),
+        Err(error) => return refused(&acquire_failed(&error), &request),
     };
     let found: Result<(bool, bool), AppError> = sqlx::query_as(
         "select
@@ -221,6 +221,12 @@ async fn clean_hash(
     week_ago: OffsetDateTime,
     day_ago: OffsetDateTime,
 ) -> Result<(), JobError> {
+    #[derive(sqlx::FromRow)]
+    struct Found {
+        id: Uuid,
+        state: String,
+        updated_at: OffsetDateTime,
+    }
     let mut conn = job.db.acquire().await.map_err(retry)?;
     let mut tx = conn.begin().await.map_err(|e| retry(db_err(e)))?;
     lock_hash(&mut tx, sha256).await.map_err(retry)?;
@@ -232,12 +238,6 @@ async fn clean_hash(
             .map_err(|e| retry(db_err(e)))?;
     if blocked {
         return Ok(());
-    }
-    #[derive(sqlx::FromRow)]
-    struct Found {
-        id: Uuid,
-        state: String,
-        updated_at: OffsetDateTime,
     }
     let rows: Vec<KeptRow> = sqlx::query_as::<_, Found>(
         "select id, state, updated_at from media.media where sha256 = $1 order by id",
@@ -369,7 +369,7 @@ const JOBS: &[JobHandlerDef] = &[
 
 const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
     kind: ORPHANS_JOB,
-    every: Some(Duration::from_secs(86_400)),
+    every: Some(Duration::from_hours(24)),
     cron_utc: None,
 }];
 

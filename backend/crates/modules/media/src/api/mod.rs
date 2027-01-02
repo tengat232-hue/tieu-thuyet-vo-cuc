@@ -37,7 +37,7 @@ pub(crate) const SIZES: [&str; 4] = ["s", "m", "l", "og"];
 /// A handler that got no connection answers 500, and the log names
 /// the reason `Db::acquire` found (OP-02). Logged here, where the
 /// connection was asked for, so the reason is in the log once.
-pub(crate) fn acquire_failed(error: AppError) -> AppError {
+pub(crate) fn acquire_failed(error: &AppError) -> AppError {
     if let Some(source) = &error.source {
         tracing::error!(cause = %format_args!("{source:#}"), "request failed");
     }

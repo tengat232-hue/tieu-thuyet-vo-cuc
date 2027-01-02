@@ -109,14 +109,14 @@ fn flatten(image: image::RgbaImage) -> RgbImage {
 /// step up. Counted on the crop, before it is made smaller.
 fn dominant(image: &RgbImage) -> [u8; 3] {
     let mut counts = [0_u32; 4096];
-    let mut sums = [[0_u64; 3]; 4096];
+    let mut sums = vec![[0_u64; 3]; 4096];
     for pixel in image.pixels() {
         let [red, green, blue] = pixel.0;
         let cell =
             usize::from(red / 16) * 256 + usize::from(green / 16) * 16 + usize::from(blue / 16);
         counts[cell] += 1;
-        for channel in 0..3 {
-            sums[cell][channel] += u64::from(pixel.0[channel]);
+        for (sum, colour) in sums[cell].iter_mut().zip(pixel.0) {
+            *sum += u64::from(colour);
         }
     }
     let best = (0..4096)
@@ -177,9 +177,9 @@ pub(crate) fn make_variants(bytes: Bytes) -> Result<Made, &'static str> {
     if shown_width < 600 || shown_height < 900 {
         return Err("too_small");
     }
-    let decoded = DynamicImage::from_decoder(decoder).map_err(|_| "unreadable")?;
+    let picture = DynamicImage::from_decoder(decoder).map_err(|_| "unreadable")?;
     drop(bytes);
-    let flat = match decoded {
+    let flat = match picture {
         DynamicImage::ImageRgb8(image) => image,
         DynamicImage::ImageRgba8(image) => flatten(image),
         other => flatten(other.to_rgba8()),
@@ -511,7 +511,7 @@ pub async fn get_media(
     };
     let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
-        Err(error) => return fail(acquire_failed(error)),
+        Err(error) => return fail(acquire_failed(&error)),
     };
     let row = match row_of(&mut conn, id).await {
         Ok(row) => row,

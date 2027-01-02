@@ -262,6 +262,59 @@ async fn is_blocked(conn: &mut PgConnection, sha256: &[u8]) -> Result<bool, AppE
         .map_err(db_err)
 }
 
+/// The limits and the quotas, judged from the head before the body is
+/// read, in the order the spec pins. The connection is given back
+/// before the first byte is taken.
+async fn judge_head(
+    state: &AppState,
+    owner: UserId,
+    length_text: Option<String>,
+    hash_text: Option<String>,
+    request_id: &RequestId,
+) -> Result<(u64, String), Response> {
+    let fail = |error: AppError| error_response(&error, request_id);
+    let mut conn = state
+        .db
+        .acquire()
+        .await
+        .map_err(|error| fail(acquire_failed(&error)))?;
+    let cover_max: u64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax)
+        .await
+        .map_err(fail)?;
+    if length_text
+        .as_deref()
+        .is_some_and(|text| over_limit(text, cover_max))
+    {
+        return Err(fail(app_error("media.too_large", 413)));
+    }
+    let Some(length) = length_of(length_text.as_deref()) else {
+        return Err(fail(app_error("media.upload_invalid", 422)));
+    };
+    if !hash_is_well_formed(hash_text.as_deref()) {
+        return Err(fail(app_error("media.upload_invalid", 422)));
+    }
+    let total_max: u64 = setting(&mut conn, SettingKey::LimitsUploadTotalBytesMax)
+        .await
+        .map_err(fail)?;
+    if quota_full(
+        stored_bytes(&mut conn, owner).await.map_err(fail)?,
+        length,
+        total_max,
+    ) {
+        return Err(fail(AppError::conflict("media.quota_full")));
+    }
+    let day_max: u64 = setting(&mut conn, SettingKey::LimitsUploadDayBytesMax)
+        .await
+        .map_err(fail)?;
+    if let Err(wait) = charge_day(owner, length, day_max, state.clock.now()) {
+        let mut answer = fail(app_error("request.rate_limited", 429));
+        let value = wait.to_string().parse().expect("digits are a header value");
+        answer.headers_mut().insert(header::RETRY_AFTER, value);
+        return Err(answer);
+    }
+    Ok((length, hash_text.expect("checked above")))
+}
+
 async fn upload_inner(
     state: AppState,
     owner: UserId,
@@ -276,50 +329,7 @@ async fn upload_inner(
     let hash_text = only_header(request.headers(), "x-content-sha256").map(str::to_owned);
     let length_text = length_text.map(str::to_owned);
 
-    // The limits and the total, before the body is read. The connection
-    // is given back before the first byte is taken.
-    let (length, claimed) = {
-        let mut conn = state
-            .db
-            .acquire()
-            .await
-            .map_err(|error| fail(acquire_failed(error)))?;
-        let cover_max: u64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax)
-            .await
-            .map_err(fail)?;
-        if length_text
-            .as_deref()
-            .is_some_and(|text| over_limit(text, cover_max))
-        {
-            return Err(fail(app_error("media.too_large", 413)));
-        }
-        let Some(length) = length_of(length_text.as_deref()) else {
-            return Err(fail(app_error("media.upload_invalid", 422)));
-        };
-        if !hash_is_well_formed(hash_text.as_deref()) {
-            return Err(fail(app_error("media.upload_invalid", 422)));
-        }
-        let total_max: u64 = setting(&mut conn, SettingKey::LimitsUploadTotalBytesMax)
-            .await
-            .map_err(fail)?;
-        if quota_full(
-            stored_bytes(&mut conn, owner).await.map_err(fail)?,
-            length,
-            total_max,
-        ) {
-            return Err(fail(AppError::conflict("media.quota_full")));
-        }
-        let day_max: u64 = setting(&mut conn, SettingKey::LimitsUploadDayBytesMax)
-            .await
-            .map_err(fail)?;
-        if let Err(wait) = charge_day(owner, length, day_max, state.clock.now()) {
-            let mut answer = fail(app_error("request.rate_limited", 429));
-            let value = wait.to_string().parse().expect("digits are a header value");
-            answer.headers_mut().insert(header::RETRY_AFTER, value);
-            return Err(answer);
-        }
-        (length, hash_text.expect("checked above"))
-    };
+    let (length, claimed) = judge_head(&state, owner, length_text, hash_text, request_id).await?;
 
     let sent = read_body(request.into_body(), length, &claimed)
         .await
@@ -332,7 +342,7 @@ async fn upload_inner(
         .db
         .acquire()
         .await
-        .map_err(|error| fail(acquire_failed(error)))?;
+        .map_err(|error| fail(acquire_failed(&error)))?;
     if is_blocked(&mut conn, &sent.sha256).await.map_err(fail)? {
         return Err(fail(app_error("media.blocked", 422)));
     }
@@ -427,7 +437,7 @@ async fn store_original(
         },
     )
     .await
-    .map_err(|e| AppError::internal(e))?;
+    .map_err(AppError::internal)?;
     tx.commit().await.map_err(db_err)
 }
 
