@@ -16,10 +16,10 @@ pub use counters::{
 };
 pub use read::{
     AuthorRef, CardAuthor, ChapterListItem, ChapterRef, Cover, ListedStory, PublicChapter,
-    PublicStory, StoryCard, StoryProgress, StoryRef, chapter_refs, newest_stories,
-    paragraph_exists, public_chapter, public_paths, public_story_by_slug, publish_new_chapter,
-    publish_new_chapter_with_event, published_since, stories_of_author, story_cards,
-    story_id_by_slug, story_refs,
+    PublicStory, StoryCard, StoryProgress, StoryRef, chapter_not_found, chapter_refs,
+    newest_stories, paragraph_exists, public_chapter, public_paths, public_story_by_slug,
+    publish_new_chapter, publish_new_chapter_with_event, published_since, stories_of_author,
+    story_cards, story_id_by_slug, story_not_found, story_refs,
 };
 pub use review::{ContentRef, approve_story, hide, reject_story, restore, takedown};
 pub use search::{LengthFilter, SearchQuery, SortOrder, StoryHit, SuggestEntry, suggest_entries};
@@ -196,7 +196,8 @@ mod tests {
                 assert_eq!((err.status, err.code), (501, "server.not_built"));
             }};
         }
-        not_built!(paragraph_exists(&mut conn, ChapterId::new(), &paragraph));
+        let unknown = paragraph_exists(&mut conn, ChapterId::new(), &paragraph).await;
+        assert!(!unknown.expect("an answer"));
         not_built!(stories_of_author(&mut conn, user, PageRequest::default()));
         not_built!(published_since(&mut conn, Timestamp::now()));
         not_built!(search::search(
@@ -217,5 +218,58 @@ mod tests {
         not_built!(change_author_followers(&mut conn, &[]));
         not_built!(approve_story(&mut conn, &ctx, story));
         not_built!(reject_story(&mut conn, &ctx, story, "reason"));
+    }
+
+    #[test]
+    fn refusals_of_hidden_places() {
+        let codes = [story_not_found(), chapter_not_found()].map(|e| (e.status, e.code));
+        assert_eq!(
+            codes,
+            [
+                (404, "catalog.story_not_found"),
+                (404, "catalog.chapter_not_found")
+            ]
+        );
+    }
+
+    /// Only the current version of a visible chapter counts, and only whole ids.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn paragraphs_of_the_current_version() {
+        let t = TestDb::new().await;
+        let (story, shown, draft) = (StoryId::new(), ChapterId::new(), ChapterId::new());
+        let (old, now, other) = (ChapterId::new(), ChapterId::new(), ChapterId::new());
+        sqlx::raw_sql(&format!(
+            r#"insert into catalog.author_profiles (user_id, pen_name) values ('{story}', 'Tác Giả');
+            insert into catalog.stories
+                (id, slug, author_id, title, review_state, published_chapter_count)
+            values ('{story}', 'truyen', '{story}', 'Truyện', 'approved', 1);
+            insert into catalog.chapters (id, story_id, number, title, state, current_revision_id)
+            values ('{shown}', '{story}', 1, 'Một', 'published', '{now}'),
+                   ('{draft}', '{story}', null, 'Hai', 'draft', '{other}');
+            insert into catalog.chapter_revisions
+                (id, chapter_id, revision_no, content, created_by)
+            values ('{old}', '{shown}', 1, '{{"version": 1, "blocks": [{{"id": "p0"}}]}}', '{story}'),
+                   ('{now}', '{shown}', 2,
+                    '{{"version": 1, "blocks": [{{"id": "p1"}}, {{"id": "p2"}}]}}', '{story}'),
+                   ('{other}', '{draft}', 1, '{{"version": 1, "blocks": [{{"id": "p1"}}]}}',
+                    '{story}');"#
+        ))
+        .execute(t.db.pool())
+        .await
+        .expect("a story");
+        let mut conn = t.db.pool().acquire().await.expect("a connection");
+        for (chapter, paragraph, expected) in [
+            (shown, "p1", true),
+            (shown, "p2", true),
+            (shown, "p0", false),
+            (shown, "p", false),
+            (shown, "", false),
+            (shown, "p1\0", false),
+            (draft, "p1", false),
+            (ChapterId::new(), "p1", false),
+        ] {
+            let found = paragraph_exists(&mut conn, chapter, &ParagraphId::new(paragraph)).await;
+            assert_eq!(found.expect("an answer"), expected, "{paragraph:?}");
+        }
     }
 }

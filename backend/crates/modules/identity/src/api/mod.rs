@@ -111,6 +111,27 @@ pub async fn users_public(
         .collect())
 }
 
+/// When these accounts were made, one query (CM-01). An unknown or deleted
+/// account is left out.
+pub async fn registered_at(
+    conn: &mut PgConnection,
+    users: &[UserId],
+) -> Result<Vec<(UserId, Timestamp)>, AppError> {
+    let uuids: Vec<Uuid> = users.iter().map(UserId::as_uuid).collect();
+    let rows: Vec<(Uuid, time::OffsetDateTime)> = sqlx::query_as(
+        "select id, created_at from identity.users
+         where id = any($1) and status <> 'deleted' and deleted_at is null",
+    )
+    .bind(&uuids)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, at)| (UserId::from_uuid(id), Timestamp::from_offset(at)))
+        .collect())
+}
+
 /// May this account act?
 pub async fn is_active(conn: &mut PgConnection, id: UserId) -> Result<bool, AppError> {
     let active: Option<bool> = sqlx::query_scalar(
@@ -360,7 +381,7 @@ pub const fn module() -> ModuleDef {
 mod tests {
     use super::{
         SanctionKind, SessionToken, SystemRole, actor_from_session, apply_sanction, lift_sanction,
-        normalize_email, valid_handle,
+        normalize_email, registered_at, valid_handle,
     };
     use kernel::{Actor, Ctx, RequestId, Timestamp, UserId};
     use platform::testing::TestDb;
@@ -431,5 +452,32 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!((err.status, err.code), (501, "server.not_built"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn registered_at_leaves_out_who_is_gone() {
+        let t = TestDb::new().await;
+        let mut conn = t.db.pool().acquire().await.unwrap();
+        let ids = [(); 4].map(|()| UserId::new());
+        for (user, status, gone) in [
+            (ids[0], "active", false),
+            (ids[1], "deleted", false),
+            (ids[2], "active", true),
+        ] {
+            sqlx::query(
+                "insert into identity.users (id, handle, display_name, status, created_at, deleted_at)
+                 values ($1, $2, 'Mộc Lan', $3, '2026-05-01T02:03:04Z', case when $4 then now() end)",
+            )
+            .bind(user.as_uuid())
+            .bind(format!("u{}", &user.as_uuid().simple().to_string()[12..]))
+            .bind(status)
+            .bind(gone)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        }
+        let found = registered_at(&mut conn, &ids).await.unwrap();
+        let at = Timestamp::from_offset(time::macros::datetime!(2026-05-01 02:03:04 UTC));
+        assert_eq!(found, [(ids[0], at)]);
     }
 }
