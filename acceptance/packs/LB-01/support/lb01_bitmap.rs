@@ -97,17 +97,21 @@ async fn or_is_idempotent() {
     assert_eq!(site.picture().await, before, "nothing may change");
     drop(conn);
 
-    // 20 connections mark the same chapter. All have read before the first one writes:
-    // once without a row, once with one.
+    // 20 connections mark the same chapter, and all have read before the first one
+    // writes. Without a row they wait at the gate, with one they wait for the row.
     let crowd = site.crowd(20).await;
     for (chapter, others) in [(9, vec![]), (1_500, vec![3])] {
         let (who, story) = (UserId::new(), StoryId::new());
         let mut expected = BTreeSet::from([chapter]);
-        for other in others {
-            marked(&mut *site.conn().await, &[mark(who, story, other)]).await;
-            expected.insert(other);
+        for other in &others {
+            marked(&mut *site.conn().await, &[mark(who, story, *other)]).await;
+            expected.insert(*other);
         }
-        let gate = site.close_gate("library.story_reads").await;
+        let gate = if others.is_empty() {
+            Some(site.close_gate("library.story_reads").await)
+        } else {
+            None
+        };
         let mut hold = site.look.begin().await.expect("a transaction");
         sqlx::query("select 1 from library.story_reads where user_id = $1 for update")
             .bind(who.as_uuid())
@@ -125,7 +129,9 @@ async fn or_is_idempotent() {
             });
         }
         site.waiting(20).await;
-        gate.open().await;
+        if let Some(gate) = gate {
+            gate.open().await;
+        }
         hold.rollback().await.expect("let go");
         let answers = timeout(LIMIT, running.join_all()).await.expect("they end");
         let new = answers.iter().filter(|a| **a == [false]).count();
