@@ -13,6 +13,8 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub mod dto;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub(crate) fn db_err(e: sqlx::Error) -> AppError {
     AppError::internal(anyhow::Error::from(e))
