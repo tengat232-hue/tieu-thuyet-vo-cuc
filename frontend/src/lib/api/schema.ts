@@ -3089,7 +3089,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Declared, not built */
+            /** @description A new token against CSRF, as a cookie */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -3111,7 +3111,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Declared, not built */
+            /** @description Logged in, or a ticket for the second factor */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3153,7 +3153,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Declared, not built */
+            /** @description This session is over */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -132,10 +132,10 @@ pub(crate) async fn verify(password: String, stored: Option<String>) -> Result<b
         let text = stored.as_deref().unwrap_or(DUMMY);
         let parsed = PasswordHash::new(text)
             .unwrap_or_else(|_| PasswordHash::new(DUMMY).expect("the dummy hash is a PHC string"));
-        stored.is_some()
-            && argon2id()
-                .verify_password(password.as_bytes(), &parsed)
-                .is_ok()
+        let matches = argon2id()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok();
+        stored.is_some() && matches
     })
     .await
 }
