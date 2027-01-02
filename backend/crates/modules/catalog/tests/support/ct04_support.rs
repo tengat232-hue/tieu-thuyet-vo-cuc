@@ -359,7 +359,9 @@ impl World {
         stop.cancel();
         let ended = timeout(LIMIT, worker).await;
         ended.expect("the worker stops").expect("no panic");
-        let dead = "select count(*) from platform.jobs where dead_at is not null";
+        // This worker has no handlers of the media module, whose jobs may end dead here.
+        let dead = "select count(*) from platform.jobs
+            where dead_at is not null and kind not like 'media.%'";
         assert_eq!(self.number(dead).await, 0, "a job is dead");
     }
 
