@@ -100,7 +100,7 @@ Plan, rules for parallel work and maths: [docs/RELEASE-1.md](../docs/RELEASE-1.m
 | CM-01 | Comments | be | CN-03, PL-02 | — | [CM-01](specs/CM-01.md) |
 | FE-02 | Page frame, session, story cards, chart and table | fe | CN-03, FE-01 | — | [FE-02](specs/FE-02.md) |
 | LB-01 | Bookshelf, progress, bookmarks | be | CN-03, PL-02 | — | [LB-01](specs/LB-01.md) |
-| UI-04 | Reader | fe | CN-03, FE-01 | — | [UI-04](specs/UI-04.md) |
+| UI-04 | Reader | fe | CN-03, FE-01, FE-02 | — | [UI-04](specs/UI-04.md) |
 | CT-05 | Search and suggestions | be | CN-03, PL-02 | — | [CT-05](specs/CT-05.md) |
 | NT-01 | Notifications | be | CN-03, PL-02 | — | [NT-01](specs/NT-01.md) |
 | ST-02 | Readers online, Studio statistics, control room | be | CN-03, PL-02 | — | [ST-02](specs/ST-02.md) |

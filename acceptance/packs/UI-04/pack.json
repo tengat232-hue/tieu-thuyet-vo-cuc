@@ -1,0 +1,134 @@
+{
+  "module": "UI-04",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_ui_04.test.tsx",
+      "dest": "frontend/src/acceptance_ui_04.test.tsx"
+    },
+    {
+      "src": "chapter.test.tsx",
+      "dest": "frontend/src/lib/data/chapter.test.tsx"
+    },
+    {
+      "src": "acceptance_ui_04.spec.ts",
+      "dest": "frontend/e2e-reader/acceptance_ui_04.spec.ts"
+    },
+    {
+      "src": "acceptance_ui_04_progress.spec.ts",
+      "dest": "frontend/e2e-reader/acceptance_ui_04_progress.spec.ts"
+    },
+    {
+      "src": "reader.ts",
+      "dest": "frontend/e2e-reader/reader.ts"
+    },
+    {
+      "src": "server.mjs",
+      "dest": "frontend/e2e-reader/server.mjs"
+    },
+    {
+      "src": "reader.config.ts",
+      "dest": "frontend/e2e-reader/reader.config.ts"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "vitest",
+      "cwd": "frontend",
+      "test_files": [
+        "src/acceptance_ui_04.test.tsx",
+        "src/lib/data/chapter.test.tsx"
+      ]
+    },
+    {
+      "runner": "playwright",
+      "cwd": "frontend",
+      "config": "e2e-reader/reader.config.ts",
+      "test_files": [
+        "acceptance_ui_04.spec.ts",
+        "acceptance_ui_04_progress.spec.ts"
+      ]
+    }
+  ],
+  "tests": [
+    "settings > bad_values",
+    "settings > script_does_what_the_page_does",
+    "settings > script_is_small_fixed_and_safe",
+    "swipe > table",
+    "swipe > taps",
+    "swipe > keys",
+    "bars > change_after_24_px_in_one_direction",
+    "place > binary_equals_linear",
+    "signals > strict_rule_needs_both",
+    "signals > at_least_20_seconds",
+    "signals > idle_and_hidden_time_do_not_count",
+    "signals > leaving_twice_sends_once",
+    "signals > once_for_a_chapter_and_day",
+    "signals > presence_only_while_seen",
+    "slots > reader_comments",
+    "renders hostile text as text and builds links from the requested slug",
+    "has no empty navigation when a story has one chapter",
+    "sends nothing about the reader to the API",
+    "names the API failure for the server log",
+    "accepts one address for each chapter, and keeps any other 404 page for 60 s",
+    "has no metadata for a missing chapter",
+    "says that the chapter was not found and links to the home page",
+    "offers to load the page again after an error",
+    "settings > first_frame_has_the_right_theme [phone-360]",
+    "settings > only_the_hash_of_the_script_is_needed [phone-360]",
+    "settings > system_theme_and_no_storage [phone-360]",
+    "settings > every_control_works_and_stays [phone-360]",
+    "settings > width_on_a_laptop_only [phone-360]",
+    "settings > change_keeps_the_place [phone-360]",
+    "page > nothing_jumps_when_scripts_start [phone-360]",
+    "page > reads_without_script [phone-360]",
+    "page > bars_hide_and_come_back [phone-360]",
+    "page > arrow_keys_turn_the_page_once [phone-360]",
+    "page > list_is_loaded_when_opened [phone-360]",
+    "page > axe_and_360_px [phone-360]",
+    "settings > first_frame_has_the_right_theme [phone-360-webkit]",
+    "settings > only_the_hash_of_the_script_is_needed [phone-360-webkit]",
+    "settings > system_theme_and_no_storage [phone-360-webkit]",
+    "settings > every_control_works_and_stays [phone-360-webkit]",
+    "settings > width_on_a_laptop_only [phone-360-webkit]",
+    "settings > change_keeps_the_place [phone-360-webkit]",
+    "page > nothing_jumps_when_scripts_start [phone-360-webkit]",
+    "page > reads_without_script [phone-360-webkit]",
+    "page > bars_hide_and_come_back [phone-360-webkit]",
+    "page > arrow_keys_turn_the_page_once [phone-360-webkit]",
+    "page > list_is_loaded_when_opened [phone-360-webkit]",
+    "page > axe_and_360_px [phone-360-webkit]",
+    "settings > first_frame_has_the_right_theme [laptop-1440]",
+    "settings > only_the_hash_of_the_script_is_needed [laptop-1440]",
+    "settings > system_theme_and_no_storage [laptop-1440]",
+    "settings > every_control_works_and_stays [laptop-1440]",
+    "settings > width_on_a_laptop_only [laptop-1440]",
+    "settings > change_keeps_the_place [laptop-1440]",
+    "page > nothing_jumps_when_scripts_start [laptop-1440]",
+    "page > reads_without_script [laptop-1440]",
+    "page > bars_hide_and_come_back [laptop-1440]",
+    "page > arrow_keys_turn_the_page_once [laptop-1440]",
+    "page > list_is_loaded_when_opened [laptop-1440]",
+    "page > axe_and_360_px [laptop-1440]",
+    "progress > guest_finds_the_place_again [phone-360]",
+    "progress > a_paragraph_that_is_gone [phone-360]",
+    "progress > local_places_of_200_stories [phone-360]",
+    "progress > member_sends_once_a_minute_and_on_leaving [phone-360]",
+    "progress > the_same_time_when_it_tries_again [phone-360]",
+    "progress > closed_offline_and_opened_again [phone-360]",
+    "progress > another_device_read_on [phone-360]",
+    "progress > two_tabs [phone-360]",
+    "progress > session_that_has_ended [phone-360]",
+    "progress > new_text_keeps_the_place [phone-360]",
+    "next > fetched_once_at_70_percent [phone-360]",
+    "next > not_on_a_dear_line [phone-360]",
+    "touch > swipe_turns_the_page_once [phone-360]",
+    "touch > taps_show_the_bars_and_turn_only_if_wanted [phone-360]"
+  ],
+  "coder_must_add": [
+    "Nothing to install. FE-02 must be on main: browserApi.put with CSRF, `query` of browserApi.get, and `keepalive` in SendOptions",
+    "frontend/src/lib/data/chapter.test.tsx comes with this pack: the version on main fixes the whole HTML of the page, which this module extends"
+  ],
+  "allowed_protected_paths": []
+}
