@@ -77,9 +77,11 @@ test.describe("progress", () => {
     await page.goto(`${story.page(2)}#p-p12`);
     await page.reload();
     await ready(page);
-    await expect(toast(page), "an address with a paragraph goes there").toHaveCount(0);
+    await expect.poll(async () => Math.abs(await topOf(page, "p12")), "an address with a paragraph goes there").toBeLessThanOrEqual(2);
+    await expect(toast(page)).toHaveCount(0);
     await open(page, story.page(3));
     await expect(toast(page), "the place belongs to another chapter").toHaveCount(0);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     expect((await stored(page, story))?.chapterNumber, "a look into a chapter is no reading").toBe(2);
     await page.clock.runFor(10_500);
     expect(await stored(page, story), "after 10 s it is").toMatchObject({ chapterNumber: 3, paragraphId: "p1", index: 0 });
@@ -298,6 +300,11 @@ test.describe("progress", () => {
     await expect.poll(async () => (await stored(page, story))?.chapterNumber).toBe(2);
     await expect.poll(async () => (await puts(story)).some(({ body }) => body?.chapterNumber === 2)).toBe(true);
 
+    // A reading that is older than the stored one changes nothing, whoever comes last.
+    await readTo(page, "p14");
+    await page.clock.runFor(1_100);
+    expect(await stored(page, story)).toMatchObject({ chapterNumber: 2, paragraphId: "p20" });
+
     // The first tab was only forgotten: closing it later is no reading.
     await page.clock.fastForward(20 * MINUTE);
     await page.clock.runFor(2 * MINUTE);
@@ -329,6 +336,9 @@ test.describe("progress", () => {
     await readTo(page, "p10");
     await page.clock.runFor(5 * MINUTE);
     await expect.poll(async () => (await stored(page, story))?.paragraphId, "kept in the browser").toBe("p10");
+    await readTo(page, "p20");
+    await page.clock.runFor(5 * MINUTE);
+    await expect.poll(async () => (await stored(page, story))?.paragraphId).toBe("p20");
     expect((await puts(story)).length, "no more questions as a member").toBeLessThanOrEqual(1);
     expect((await stored(page, story))?.saved).toBe(false);
     await expect(page.getByRole("alert")).toHaveCount(0);

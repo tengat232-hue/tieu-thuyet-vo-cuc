@@ -154,7 +154,12 @@ describe("settings", () => {
     clean();
     runScript();
     expect(look()).toEqual({
-      attributes: { "data-theme": "sepia", "data-reader-font": "sans", "data-reader-comments": "off" },
+      attributes: {
+        "data-theme": "sepia",
+        "data-reader-font": "sans",
+        "data-reader-edge-tap": "on",
+        "data-reader-comments": "off",
+      },
       style: {
         "--reader-size": "22px",
         "--reader-line": "2",
