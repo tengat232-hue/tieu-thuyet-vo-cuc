@@ -1,0 +1,48 @@
+{
+  "module": "M0-04a",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_m0_04a.rs",
+      "dest": "backend/crates/platform/tests/acceptance_m0_04a.rs"
+    },
+    {
+      "src": "support/m004a_support.rs",
+      "dest": "backend/crates/platform/tests/support/m004a_support.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "platform",
+      "test_target": "acceptance_m0_04a"
+    }
+  ],
+  "tests": [
+    "deploy::the_real_command_gives_way_and_repeats",
+    "deploy::the_real_limits",
+    "collision::the_migration_gives_way_to_a_reader",
+    "collision::readers_without_a_pause_get_no_error",
+    "vacuum::is_asked_to_leave_without_stopping_anyone",
+    "vacuum::that_stays_does_not_end_the_run",
+    "give_up::on_a_lock_that_is_never_given_back",
+    "give_up::each_finished_migration_starts_a_new_limit",
+    "give_up::the_time_counts_from_the_first_refusal",
+    "give_up::on_another_run_that_never_ends",
+    "errors::wrong_sql_is_tried_once",
+    "errors::a_unique_violation_is_tried_once",
+    "errors::only_two_codes_are_repeated",
+    "attempts::each_one_has_a_new_session_and_a_pause_before_it",
+    "attempts::the_pause_is_random_within_its_range",
+    "attempts::are_reported_and_logged",
+    "runs::two_at_once_apply_everything_once",
+    "runs::one_after_a_failed_one",
+    "no_transaction::is_refused_before_anything_runs"
+  ],
+  "coder_must_add": [
+    "platform::testing (feature \"testing\"): pub async fn migrate_with(url: &str, migrator: &sqlx::migrate::Migrator, limits: &MigrateLimits) -> Result<MigrateReport, AppError>",
+    "platform::testing::MigrateLimits { pub lock_timeout: Duration, pub pause: RangeInclusive<Duration>, pub give_up_after: Duration, pub vacuum_lock_timeout: Duration } with Default = the values of production"
+  ],
+  "allowed_protected_paths": []
+}
