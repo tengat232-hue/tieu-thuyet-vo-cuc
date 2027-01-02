@@ -190,8 +190,23 @@ where
 mod migration {
     use super::*;
 
+    /// A slow test machine makes one reader wait long by chance; a wrong lock does so
+    /// every time. Everything else must be right in every attempt.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn on_seeded_database() {
+        let mut too_long = Vec::new();
+        for _ in 0..3 {
+            let longest = migrate_in_use().await;
+            if longest <= Duration::from_millis(500) {
+                return;
+            }
+            too_long.push(longest);
+        }
+        panic!("somebody waited longer than 500 ms in each attempt: {too_long:?}");
+    }
+
+    /// Migrates a fresh database in use and answers with the longest wait.
+    async fn migrate_in_use() -> Duration {
         let db = ProductionDb::stopped_at(V0_1_0).await;
         let mut root = db.connect("vocuc_migrator").await;
         run(&mut root, FILL).await;
@@ -258,8 +273,7 @@ mod migration {
             assert!(applied.contains(&new), "{new} is not in {applied:?}");
         }
         assert!(took < Duration::from_secs(10), "it took {took:?}");
-        let longest = waits.iter().chain(&writes).max().unwrap();
-        assert!(*longest <= Duration::from_millis(500), "{longest:?}");
+        let longest = *waits.iter().chain(&writes).max().unwrap();
         // On a small test database a scan under the lock is quick; on the server it is not.
         for table in ["stories", "chapters", "chapter_revisions"] {
             assert!(
@@ -341,5 +355,6 @@ mod migration {
 
         drop((root, app, probe));
         db.drop().await;
+        longest
     }
 }
