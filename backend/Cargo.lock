@@ -328,6 +328,8 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum",
+ "catalog",
+ "governance",
  "http-body-util",
  "identity",
  "kernel",
