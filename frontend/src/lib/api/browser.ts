@@ -24,6 +24,8 @@ export type SendOptions = {
   ifMatch?: string;
   idempotencyKey?: string;
   signal?: AbortSignal;
+  /** The request survives leaving the page. */
+  keepalive?: boolean;
 };
 
 const ended = new Set<() => void>();
@@ -60,7 +62,7 @@ function askCsrf(): Promise<ApiResult<unknown>> {
 const WITHOUT_TOKEN = ["/api/v1/reads", "/api/v1/presence"];
 
 async function write<T>(method: string, path: string, body: unknown, options: SendOptions = {}): Promise<ApiResult<T>> {
-  const { params = {}, query, ifMatch, idempotencyKey, signal } = options;
+  const { params = {}, query, ifMatch, idempotencyKey, signal, keepalive } = options;
   const wrong = notFoundFor(params);
   if (wrong) return wrong;
   const url = apiPath(path, params);
@@ -74,6 +76,7 @@ async function write<T>(method: string, path: string, body: unknown, options: Se
     const init: RequestInit = { method, credentials: "same-origin", headers };
     if (body !== undefined) init.body = raw ? body : JSON.stringify(body);
     if (signal) init.signal = signal;
+    if (keepalive) init.keepalive = true;
     return watch(await send<T>(url + queryText(query), init));
   };
   if (method === "POST" && WITHOUT_TOKEN.includes(url)) return attempt();
