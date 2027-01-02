@@ -4,5 +4,6 @@
 pub mod api;
 mod jobs;
 mod parts;
+mod person;
 
 pub use api::module;

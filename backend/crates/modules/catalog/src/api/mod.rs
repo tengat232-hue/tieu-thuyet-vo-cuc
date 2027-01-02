@@ -12,14 +12,15 @@ pub mod review;
 pub mod search;
 
 pub use counters::{
-    HotInput, StoryCounterDelta, apply_counter_deltas, change_author_followers, hot_inputs,
+    HOT_EPOCH, HotInput, StoryCounterDelta, apply_counter_deltas, change_author_followers,
+    hot_inputs,
 };
 pub use read::{
     AuthorRef, CardAuthor, ChapterListItem, ChapterRef, Cover, ListedStory, PublicChapter,
-    PublicStory, StoryCard, StoryProgress, StoryRef, chapter_refs, newest_stories,
+    PublicStory, StoryCard, StoryProgress, StoryRef, author_refs, chapter_refs, newest_stories,
     paragraph_exists, public_chapter, public_paths, public_story_by_slug, publish_new_chapter,
     publish_new_chapter_with_event, published_since, stories_of_author, story_cards,
-    story_id_by_slug, story_refs,
+    story_id_by_slug, story_not_found, story_refs,
 };
 pub use review::{ContentRef, approve_story, hide, reject_story, restore, takedown};
 pub use search::{LengthFilter, SearchQuery, SortOrder, StoryHit, SuggestEntry, suggest_entries};
@@ -212,9 +213,6 @@ mod tests {
             }
         ));
         not_built!(suggest_entries(&mut conn, None, 10));
-        not_built!(apply_counter_deltas(&mut conn, &[]));
-        not_built!(hot_inputs(&mut conn));
-        not_built!(change_author_followers(&mut conn, &[]));
         not_built!(approve_story(&mut conn, &ctx, story));
         not_built!(reject_story(&mut conn, &ctx, story, "reason"));
     }

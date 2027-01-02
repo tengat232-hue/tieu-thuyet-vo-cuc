@@ -1,0 +1,122 @@
+{
+  "module": "CM-02",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_cm_02_counters.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_cm_02_counters.rs"
+    },
+    {
+      "src": "support/cm02_support.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/cm02_support.rs"
+    },
+    {
+      "src": "acceptance_cm_02_community.rs",
+      "dest": "backend/crates/modules/community/tests/acceptance_cm_02_community.rs"
+    },
+    {
+      "src": "support/cm02_support.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm02_support.rs"
+    },
+    {
+      "src": "acceptance_cm_02_votes.rs",
+      "dest": "backend/crates/modules/stats/tests/acceptance_cm_02_votes.rs"
+    },
+    {
+      "src": "support/cm02_support.rs",
+      "dest": "backend/crates/modules/stats/tests/support/cm02_support.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_cm_02_counters"
+    },
+    {
+      "runner": "cargo",
+      "package": "community",
+      "test_target": "acceptance_cm_02_community"
+    },
+    {
+      "runner": "cargo",
+      "package": "stats",
+      "test_target": "acceptance_cm_02_votes"
+    }
+  ],
+  "tests": [
+    "counters::vectors",
+    "counters::order_independent",
+    "counters::locks_in_the_order_of_the_ids",
+    "counters::opposite_orders_never_deadlock",
+    "counters::two_at_once_both_count",
+    "counters::never_below_zero",
+    "counters::author_followers",
+    "counters::hidden_counts_on_and_unknown_is_left_out",
+    "counters::hot_inputs_of_visible_stories",
+    "counters::new_row_is_empty",
+    "counters::five_hundred_stories_in_time",
+    "ratings::delta_vector",
+    "ratings::two_changes_at_once",
+    "ratings::first_rating_twice_at_once",
+    "ratings::refused_changes_nothing",
+    "ratings::removed_from_a_hidden_story",
+    "ratings::twenty_a_day",
+    "ratings::twenty_a_day_at_once",
+    "ratings::all_or_nothing",
+    "ratings::index_of_the_limit",
+    "follows::repeat_one_event",
+    "follows::twice_at_once",
+    "follows::one_hot_vote",
+    "follows::refused_changes_nothing",
+    "follows::five_thousand",
+    "follows::five_thousand_at_once",
+    "follows::state_of_an_author",
+    "follows::all_or_nothing",
+    "leaving::one_lock_for_a_person",
+    "leaving::takes_away_what_was_counted",
+    "leaving::stops_following_once",
+    "facts::of_stories",
+    "votes::repeats_and_order",
+    "votes::end_before_start",
+    "votes::day_of_the_event",
+    "votes::at_once",
+    "votes::all_or_nothing",
+    "votes::hidden_or_gone",
+    "votes::unreadable_is_not_tried_again",
+    "votes::sums_of_migration_0027",
+    "check::logs_and_repairs_nothing",
+    "check::beside_running_writes",
+    "check::runs_every_night",
+    "chain::clicks_to_counters"
+  ],
+  "coder_must_add": [
+    "run `python3 scripts/acceptance/packs.py install CM-02` first and commit what it copies",
+    "catalog::api: HOT_EPOCH, StoryCounterDelta with `at` and the five hot weights and `new(story, at)`, author_refs; story_not_found; community::api: StoryFacts, story_facts; community/src/person.rs with lock_person",
+    "stats: community as a normal dependency, and in the dev-dependencies `community = { path = \"../community\", features = [\"testing\"] }`",
+    "community: time and tracing stay in the dev-dependencies",
+    "the migration 0027_story_counters.sql"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/community/src/parts/ratings/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]",
+      "t.declared(\"PUT\", \"/api/v1/stories/{id}/rating\").await;",
+      "t.declared(\"DELETE\", \"/api/v1/stories/{id}/rating\").await;"
+    ],
+    "backend/crates/modules/community/src/parts/follows/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]",
+      "t.declared(\"PUT\", \"/api/v1/stories/{id}/follow\").await;",
+      "t.declared(\"DELETE\", \"/api/v1/stories/{id}/follow\").await;",
+      "t.declared(\"PUT\", \"/api/v1/authors/{id}/follow\").await;",
+      "t.declared(\"DELETE\", \"/api/v1/authors/{id}/follow\").await;",
+      "t.declared(\"GET\", \"/api/v1/authors/{id}/follow\").await;"
+    ],
+    "backend/crates/modules/catalog/src/api/mod.rs": [
+      "not_built!(apply_counter_deltas(&mut conn, &[]));",
+      "not_built!(hot_inputs(&mut conn));",
+      "not_built!(change_author_followers(&mut conn, &[]));"
+    ]
+  }
+}

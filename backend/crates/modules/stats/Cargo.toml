@@ -14,6 +14,7 @@ anyhow.workspace = true
 axum = "0.8"
 base64 = "0.23"
 catalog = { path = "../catalog" }
+community = { path = "../community" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
 rand = "0.8"
@@ -33,6 +34,7 @@ serde.workspace = true
 tracing = "0.1"
 axum = "0.8"
 base64 = "0.23"
+community = { path = "../community", features = ["testing"] }
 hex = "0.4"
 http-body-util = "0.1"
 proptest.workspace = true
