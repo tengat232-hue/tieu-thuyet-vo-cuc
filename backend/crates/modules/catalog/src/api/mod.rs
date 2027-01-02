@@ -6,6 +6,7 @@ use platform::ModuleDef;
 
 pub mod counters;
 pub mod dto;
+pub(crate) mod public;
 pub mod read;
 pub mod review;
 pub mod search;
@@ -27,6 +28,25 @@ pub(crate) use read::{append_chapter, db_err};
 
 pub use crate::app::add_story::{AddedStory, NewStory, add_story};
 pub use crate::app::seed::{SeedManifestEntry, SeedOptions, SeedReport, seed_test_data};
+
+/// Thin doors for the acceptance pack (CT-01).
+#[cfg(feature = "testing")]
+pub mod testing {
+    use kernel::AppError;
+    use sqlx::PgConnection;
+    use uuid::Uuid;
+
+    pub fn clear_caches() {
+        crate::parts::genres::clear_caches();
+    }
+
+    pub async fn ensure_tags(
+        conn: &mut PgConnection,
+        names: &[&str],
+    ) -> Result<Vec<Uuid>, AppError> {
+        crate::parts::genres::ensure_tags(conn, names).await
+    }
+}
 
 /// Event types of this crate.
 pub mod events {
@@ -89,10 +109,12 @@ pub mod events {
     }
 }
 
-/// One definition per declared part (CN-02). The built parts, `list`
-/// and `story_page`, stand in `module()` below, where the M0 routes have
-/// always stood.
+/// One definition per part (CN-02). The built parts, `list` and
+/// `story_page`, keep their routes in `module()` below, where the M0
+/// routes have always stood; the `list` definition carries only its
+/// job and schedule (CT-01, #456).
 pub const PARTS: &[ModuleDef] = &[
+    crate::parts::list::def(),
     crate::parts::counters::def(),
     crate::parts::genres::def(),
     crate::parts::author::def(),
@@ -132,6 +154,9 @@ pub const fn module() -> ModuleDef {
         subscriptions: crate::jobs::SUBSCRIPTIONS,
         schedules: &[],
         error_codes: &[
+            "catalog.bad_filter",
+            "story.gone",
+            "pagination.bad_cursor",
             "catalog.story_not_found",
             "catalog.chapter_not_found",
             "catalog.bad_slug",

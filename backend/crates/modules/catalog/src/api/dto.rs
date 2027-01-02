@@ -26,8 +26,7 @@ pub struct AuthorDto {
     pub user_id: Uuid,
     pub pen_name: String,
     /// `null` for an author made by `add-story`, who has no account.
-    /// Not sent by the M0 routes yet.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = true)]
     pub handle: Option<String>,
 }
 
@@ -72,30 +71,23 @@ pub struct StoryDto {
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
     pub chapters: Vec<ChapterItemDto>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = true)]
     pub cover: Option<CoverDto>,
-    #[schema(value_type = Vec<NameDto>, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Vec<NameDto>, required = true)]
     pub genres: Option<Vec<NameDto>>,
-    #[schema(value_type = Vec<NameDto>, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Vec<NameDto>, required = true)]
     pub tags: Option<Vec<NameDto>>,
-    #[schema(value_type = String, format = DateTime, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = String, format = DateTime, required = true)]
     pub first_published_at: Option<Timestamp>,
-    #[schema(value_type = i64, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = i64, required = true)]
     pub total_reads: Option<i64>,
-    #[schema(value_type = i64, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = i64, required = true)]
     pub follower_count: Option<i64>,
-    #[schema(value_type = i64, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = i64, required = true)]
     pub comment_count: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = true)]
     pub rating_avg: Option<f64>,
-    #[schema(value_type = i64, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = i64, required = true)]
     pub rating_count: Option<i64>,
     /// An answer with `redirect` holds nothing else (an old slug).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,15 +143,13 @@ pub struct ListedStoryDto {
     pub published_chapter_count: u32,
     #[schema(value_type = String, format = DateTime)]
     pub last_chapter_at: Timestamp,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = true)]
     pub cover: Option<CoverDto>,
-    #[schema(value_type = i64, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = i64, required = true)]
     pub total_reads: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = true)]
     pub rating_avg: Option<f64>,
-    #[schema(value_type = i64, required = false)]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = i64, required = true)]
     pub rating_count: Option<i64>,
 }
 
@@ -185,7 +175,7 @@ impl From<ListedStory> for ListedStoryDto {
 #[serde(rename_all = "camelCase")]
 pub struct StoryListDto {
     pub items: Vec<ListedStoryDto>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = true)]
     pub next_cursor: Option<String>,
 }
 

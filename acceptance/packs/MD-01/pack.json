@@ -103,6 +103,7 @@
     "serve::blocked_is_gone_and_comes_back",
     "serve::blocked_before_the_work",
     "gc::never_collects_referenced_or_recent",
+    "gc::exact_ages_beside_an_older_row",
     "gc::attached_during_the_run",
     "gc::sent_again_during_the_run",
     "gc::crashed_upload_does_not_stay",
