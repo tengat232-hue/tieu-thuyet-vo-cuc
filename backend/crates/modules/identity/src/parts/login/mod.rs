@@ -106,7 +106,7 @@ enum Outcome {
 fn outcome(account: &Account, now: OffsetDateTime) -> Outcome {
     let gone = account
         .deleted_at
-        .is_some_and(|at| at + Duration::from_hours(24 * 30) < now);
+        .is_some_and(|at| at + Duration::from_hours(720) < now);
     match account.status.as_str() {
         "banned" if gone => Outcome::Gone,
         "banned" => Outcome::Banned,

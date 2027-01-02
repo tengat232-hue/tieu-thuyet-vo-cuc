@@ -356,7 +356,7 @@ pub(crate) async fn actor_for_token(
         )
         .bind(&hash)
         .bind(now)
-        .bind(now + Duration::from_hours(24 * 30))
+        .bind(now + Duration::from_hours(720))
         .execute(&mut *conn)
         .await
         .map_err(|_| not_ready())?
@@ -365,7 +365,7 @@ pub(crate) async fn actor_for_token(
             return Ok(None);
         }
         last_seen = now;
-        idle_expires = now + Duration::from_hours(24 * 30);
+        idle_expires = now + Duration::from_hours(720);
     }
     drop(conn);
     let user = UserId::from_uuid(row.user_id);
@@ -472,7 +472,7 @@ pub(crate) async fn create(
     .bind(user.as_uuid())
     .bind(token_hash(&bytes))
     .bind(now)
-    .bind(now + Duration::from_hours(24 * 30))
+    .bind(now + Duration::from_hours(720))
     .bind(now + Duration::from_hours(24 * 90))
     .bind(ip_prefix(ip))
     .bind(user_agent)

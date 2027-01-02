@@ -71,12 +71,6 @@ pub(crate) fn policy(password: &str) -> Result<Password, AppError> {
     Ok(Password(password))
 }
 
-/// Argon2id with the parameters of BACKEND section 4 (m=19456, t=2,
-/// p=1), which are the defaults of the crate.
-fn argon2id() -> Argon2<'static> {
-    Argon2::default()
-}
-
 /// At most 4 hashes run at once (19 MiB each) and 20 wait; the next one
 /// gets `auth.busy`. Whoever waits holds no database connection, and a
 /// waiter that goes away gives its place back.
@@ -119,7 +113,7 @@ pub(crate) async fn hash(password: Password) -> Result<String, AppError> {
         let mut salt = [0_u8; 16];
         OsRng.fill_bytes(&mut salt);
         let salt = SaltString::encode_b64(&salt).expect("16 bytes are a salt");
-        argon2id()
+        Argon2::default()
             .hash_password(password.0.as_bytes(), &salt)
             .expect("hashing with the parameters of BACKEND section 4")
             .to_string()
@@ -133,7 +127,7 @@ pub(crate) async fn verify(password: String, stored: Option<String>) -> Result<b
         let text = stored.as_deref().unwrap_or(DUMMY);
         let parsed = PasswordHash::new(text)
             .unwrap_or_else(|_| PasswordHash::new(DUMMY).expect("the dummy hash is a PHC string"));
-        let matches = argon2id()
+        let matches = Argon2::default()
             .verify_password(password.as_bytes(), &parsed)
             .is_ok();
         stored.is_some() && matches
@@ -223,7 +217,7 @@ struct Address {
     failures: u32,
     in_flight: u32,
     next_allowed: Option<OffsetDateTime>,
-    last_failure: Option<OffsetDateTime>,
+    forget_at: Option<OffsetDateTime>,
 }
 
 /// One failure of limit B; `try_id` is set while the try is in flight, so a
@@ -294,12 +288,12 @@ impl Attempt {
             match outcome {
                 Outcome::Fail => {
                     address.failures += 1;
-                    address.last_failure = Some(now);
+                    address.forget_at = Some(now + Duration::from_hours(24));
                     address.next_allowed = Some(now + delay(address.failures));
                 }
                 Outcome::Right => {
                     address.failures = 0;
-                    address.last_failure = None;
+                    address.forget_at = Some(now);
                     address.next_allowed = None;
                 }
                 Outcome::Release => {}
@@ -363,14 +357,14 @@ pub(crate) fn attempt(
         .by_address
         .entry((account.to_owned(), prefix))
         .or_default();
-    if address.in_flight == 0
-        && address
-            .last_failure
-            .is_some_and(|at| at + Duration::from_hours(24) <= now)
-    {
-        *address = Address::default();
+    if address.forget_at.is_some_and(|at| at <= now) {
+        let in_flight = address.in_flight;
+        *address = Address {
+            in_flight,
+            ..Address::default()
+        };
     }
-    let counted = address.failures + address.in_flight;
+    let counted = address.failures.saturating_add(address.in_flight);
     let mut wait = None;
     if let Some(until) = address.next_allowed
         && until > now
@@ -383,8 +377,8 @@ pub(crate) fn attempt(
     }
     let failures = state.by_account.entry(account.to_owned()).or_default();
     failures.retain(|failure| failure.at + Duration::from_hours(1) > now);
-    let captcha = !known_device && failures.len() >= 3;
-    if !known_device && failures.len() >= 20 {
+    let captcha = !known_device && failures.len() > 2;
+    if !known_device && failures.len() > 19 {
         let oldest = failures.iter().rev().nth(19).expect("20 failures").at;
         let account_wait = wait_seconds(oldest + Duration::from_hours(1), now);
         wait = Some(wait.map_or(account_wait, |wait| wait.max(account_wait)));
@@ -428,12 +422,9 @@ fn prune(state: &mut Throttle, now: OffsetDateTime) {
         return;
     }
     state.pruned_at = Some(now);
-    state.by_address.retain(|_, address| {
-        address.in_flight > 0
-            || address
-                .last_failure
-                .is_some_and(|at| at + Duration::from_hours(24) > now)
-    });
+    state
+        .by_address
+        .retain(|_, address| address.in_flight > 0 || address.forget_at.is_some_and(|at| at > now));
     state.by_account.retain(|_, failures| {
         failures.retain(|failure| failure.at + Duration::from_hours(1) > now);
         !failures.is_empty()
