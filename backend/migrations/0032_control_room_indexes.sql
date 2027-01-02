@@ -5,5 +5,4 @@ lock table catalog.chapters, identity.users, moderation.moderation_cases in shar
 create index chapters_published_idx on catalog.chapters (published_at, id)
     where state = 'published';
 create index users_created_idx on identity.users (created_at, id);
-create index moderation_cases_decided_idx on moderation.moderation_cases (decided_at, id)
-    where decision is not null;
+create index moderation_cases_decided_idx on moderation.moderation_cases (decided_at, id);

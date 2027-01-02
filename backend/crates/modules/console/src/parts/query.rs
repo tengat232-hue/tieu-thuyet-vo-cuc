@@ -29,7 +29,7 @@ pub fn limit(uri: &Uri, default: u32) -> Result<u32, AppError> {
         return Err(bad_filter("limit", "invalid"));
     }
     match text.parse() {
-        Ok(0) => Err(bad_filter("limit", "too_small")),
+        Ok(0) => Err(bad_filter("limit", "invalid")),
         Ok(limit) if limit <= MAX_LIMIT => Ok(limit),
         _ => Err(bad_filter("limit", "too_large")),
     }

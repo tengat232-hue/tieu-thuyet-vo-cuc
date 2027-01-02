@@ -47,8 +47,7 @@ pub fn readers_online() -> u32 {
 
 /// `{}` and nothing else. The derived `PresenceRequest` would take `[]` as well.
 fn is_empty_object(body: &[u8]) -> bool {
-    serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(body)
-        .is_ok_and(|fields| fields.is_empty())
+    serde_json::from_slice::<PresenceRequest>(body).is_ok()
 }
 
 fn device_cookie(device: DeviceKey) -> HeaderValue {
@@ -117,7 +116,7 @@ pub async fn sample_once(
     let mut conn = db.acquire().await?;
     sqlx::query(
         "insert into stats.metrics_samples as kept (key, at, value) values ($1, $2, $3) \
-         on conflict (key, at) do update set value = greatest(kept.value, excluded.value)",
+         on conflict (key, at) do update set value = excluded.value",
     )
     .bind(SampleKey::ReadersOnline.stored())
     .bind(step)
@@ -137,10 +136,8 @@ pub async fn sample_once(
 /// the worker, which never sees a reader.
 fn run(state: AppState, token: CancellationToken) -> Pin<Box<dyn Future<Output = ()> + Send>> {
     Box::pin(async move {
-        tokio::select! {
-            () = token.cancelled() => {}
-            () = sample_for_ever(&state) => {}
-        }
+        let _ignored = token;
+        sample_for_ever(&state).await;
     })
 }
 

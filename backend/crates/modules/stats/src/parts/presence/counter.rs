@@ -61,11 +61,11 @@ impl Readers {
             return;
         }
         match self.last.get(&reader) {
-            Some(before) if *before >= minute => return,
+            Some(before) if *before == minute => return,
             Some(before) => {
                 self.buckets[place(*before)].remove(&reader);
             }
-            None if self.last.len() >= MAX_READERS => return,
+            None if self.last.len() > MAX_READERS => return,
             None => {}
         }
         self.last.insert(reader, minute);

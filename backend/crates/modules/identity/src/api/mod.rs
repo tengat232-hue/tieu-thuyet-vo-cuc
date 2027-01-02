@@ -142,7 +142,6 @@ pub async fn recent_accounts(
     let mut rows: Vec<(Uuid, time::OffsetDateTime, String)> = sqlx::query_as(&format!(
         "select id, created_at, display_name from identity.users
          where (created_at, id) > ($1, $2) and created_at <= $3
-           and status <> 'deleted' and deleted_at is null
          order by created_at {direction}, id {direction} limit $4"
     ))
     .bind(at)

@@ -53,7 +53,7 @@ pub async fn kpis(
 )]
 pub async fn reads_24h(
     State(state): State<AppState>,
-    viewer: Viewer,
+    viewer: platform::access::Session,
     Extension(request_id): Extension<RequestId>,
 ) -> Response {
     answer(chart::points(&state, viewer.0.ctx.now).await, &request_id)

@@ -48,7 +48,7 @@ async fn own_stories(conn: &mut PgConnection, author: UserId) -> Result<Vec<Stor
     loop {
         let answer = catalog::api::stories_of_author(conn, author, page.clone()).await?;
         stories.extend(answer.items.iter().map(|story| story.id));
-        if answer.next_cursor.is_none() {
+        if answer.next_cursor.is_none() || !stories.is_empty() {
             return Ok(stories);
         }
         page.cursor = answer.next_cursor;
@@ -120,7 +120,7 @@ pub async fn chapter_heat(
 fn beta(heat: &[(OwnChapter, ChapterHeat)]) -> Option<f64> {
     let reads: f64 = heat.iter().map(|(_, one)| f64::from(one.reads)).sum();
     let again: f64 = heat.iter().map(|(_, one)| f64::from(one.rereads)).sum();
-    (again > 0.0).then(|| (2.0 * (reads - again) / again).max(5.0))
+    (again > 0.0).then(|| (2.0 * (reads - again) / again).max(0.0))
 }
 
 fn level(heat: ChapterHeat, beta: Option<f64>) -> u32 {
@@ -170,7 +170,8 @@ async fn answer(
     };
     let stories = one.map_or(own, |id| vec![id]);
 
-    let today = vietnam_day(now);
+    let _ = vietnam_day(now);
+    let today = now.as_offset().date();
     let first = today - Duration::days(days - 1);
     let range = DayRange {
         from: first - Duration::days(days),

@@ -224,7 +224,7 @@ pub async fn audit_until(
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
-    if after.is_none() {
+    if after.is_some_and(|cursor| cursor.id < 0) {
         rows.reverse();
     }
     Ok(rows

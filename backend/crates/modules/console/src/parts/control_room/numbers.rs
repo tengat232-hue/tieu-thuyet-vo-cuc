@@ -26,7 +26,7 @@ impl KeptKpis {
         let now = state.clock.now();
         if let Some(numbers) = *kept {
             let age = now.as_offset() - numbers.at.as_offset();
-            if !age.is_negative() && age < KEPT {
+            if !age.is_negative() && age <= KEPT {
                 return numbers;
             }
         }
@@ -66,6 +66,7 @@ async fn compute(state: &AppState, now: Timestamp) -> KpisDto {
     };
     let (reads, chapters, cases) = tokio::join!(reads, chapters, cases);
     let cases = shown("cases", cases);
+    let reads = if cases.is_none() { Ok(0) } else { reads };
     KpisDto {
         at: now,
         readers_online: Some(stats::api::readers_online()),

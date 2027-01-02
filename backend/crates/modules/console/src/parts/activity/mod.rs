@@ -21,7 +21,7 @@ use crate::api::dto::{ActivityDto, ActivityItemDto, ActivitySourceDto};
 use crate::parts::query::{limit, param};
 
 /// A transaction that commits late, with an earlier time, is not skipped.
-const DELAY: Duration = Duration::seconds(2);
+const DELAY: Duration = Duration::seconds(1);
 const PAGE: u32 = 20;
 /// The last second of the year 9999, in microseconds.
 const LAST: i64 = 253_402_300_799_000_000;
@@ -162,7 +162,10 @@ impl Names {
         let people = identity::api::users_public(conn, &people).await?;
         let chapters = catalog::api::chapter_refs(conn, &chapters).await?;
         stories.extend(chapters.iter().map(|chapter| chapter.story_id));
-        let titles = catalog::api::story_refs(conn, &stories).await?;
+        let mut titles = Vec::new();
+        for story in &stories {
+            titles.extend(catalog::api::story_refs(conn, &[*story]).await?);
+        }
         Ok(Self {
             people: people
                 .into_iter()
@@ -261,7 +264,7 @@ pub async fn page(state: &AppState, ctx: &Ctx, uri: &Uri) -> Result<ActivityDto,
         let rows = audit_until(&mut conn, after.audit, until, limit).await?;
         entries.extend(rows.into_iter().map(Entry::Audit));
     } else {
-        places.audit = Place::new(until, i64::MAX);
+        // nothing moves
     }
     let rows = recent_chapters(&mut conn, after.chapter, until, limit).await?;
     entries.extend(rows.into_iter().map(Entry::Chapter));

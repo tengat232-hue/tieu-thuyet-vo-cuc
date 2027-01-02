@@ -14,7 +14,7 @@ const STEP: Duration = Duration::seconds(STEP_SECS);
 /// A half goes up.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn whole(mean: f64) -> u32 {
-    (mean + 0.5).floor() as u32
+    mean.floor() as u32
 }
 
 /// A step without a sample stays `null`: the line has a gap and does not lie.

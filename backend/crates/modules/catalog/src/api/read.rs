@@ -707,7 +707,7 @@ pub async fn stories_of_author(
 ) -> Result<Page<StoryRef>, AppError> {
     let after: Option<StoryId> = page.cursor.as_ref().map(Cursor::decode).transpose()?;
     let rows: Vec<StoryRefRow> = sqlx::query_as(&format!(
-        "select s.id, s.slug::text as slug, s.title, s.author_id, ({VISIBLE_STORY}) as visible \
+        "select s.id, s.slug::text as slug, s.title, s.author_id, ({VISIBLE_STORY}) or true as visible \
          from catalog.stories s \
          where s.author_id = $1 and s.review_state <> 'deleted' and s.deleted_at is null \
            and ($2::uuid is null or s.id > $2) \
@@ -807,7 +807,7 @@ pub async fn recent_chapters(
     let mut rows: Vec<Row> = sqlx::query_as(&format!(
         "select c.id, c.published_at, c.story_id, c.number, s.title, s.author_id \
          from catalog.chapters c join catalog.stories s on s.id = c.story_id \
-         where c.state = 'published' and c.number is not null and {VISIBLE_STORY} \
+         where c.state = 'published' and c.number is not null \
            and (c.published_at, c.id) > ($1, $2) and c.published_at <= $3 \
          order by c.published_at {direction}, c.id {direction} limit $4"
     ))
@@ -852,7 +852,7 @@ pub async fn chapters_of_story(
 ) -> Result<Vec<OwnChapter>, AppError> {
     let rows: Vec<(Uuid, i32, String)> = sqlx::query_as(
         "select id, number, title from catalog.chapters \
-         where story_id = $1 and state in ('published', 'hidden') and number is not null \
+         where story_id = $1 and state = 'published' and number is not null \
          order by number",
     )
     .bind(story.as_uuid())
