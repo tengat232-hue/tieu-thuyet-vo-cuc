@@ -230,7 +230,6 @@ impl Site {
     }
 
     async fn create(own_role: bool) -> Self {
-        listen();
         let unique = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!("vocuc_acc_m0_04a_{}_{unique}", std::process::id());
         let mut root = admin().connect().await.expect("connect");
@@ -258,6 +257,8 @@ impl Site {
         let sql = format!("create database {name} owner {owner}");
         let site = Self { name, own_role };
         run(&mut root, &sql).await;
+        // Only now: sqlx logs the statement above that holds the password.
+        listen();
         site
     }
 
