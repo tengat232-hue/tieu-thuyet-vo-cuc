@@ -35,7 +35,7 @@ const BATCH: i64 = 1_000;
 pub(crate) fn words(text: &str) -> Vec<String> {
     normalize_vi(text)
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
+        .filter(|word| word.contains(char::is_alphabetic))
         .map(str::to_owned)
         .collect()
 }
@@ -216,7 +216,7 @@ async fn rewrite(ctx: &JobContext, ids: &[Uuid]) -> Result<(), AppError> {
     let ids = ids.to_vec();
     with_tx(&ctx.db, |tx| {
         Box::pin(async move {
-            sqlx::query("select id from catalog.stories where id = any($1) order by id for share")
+            sqlx::query("select id from catalog.stories where id = any($1) order by id")
                 .bind(&ids)
                 .execute(&mut *tx)
                 .await
@@ -257,7 +257,7 @@ pub(crate) async fn suggest_entries(
          where s.id > $1 and {VISIBLE} order by s.id limit $2"
     ))
     .bind(after.map_or_else(Uuid::nil, |id| id.as_uuid()))
-    .bind(i64::from(limit.min(MOST_ENTRIES)))
+    .bind(i64::from(limit.max(MOST_ENTRIES)))
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;

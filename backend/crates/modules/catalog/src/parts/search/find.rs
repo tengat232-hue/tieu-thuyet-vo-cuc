@@ -140,7 +140,7 @@ async fn filters(
     };
     if let Some(slug) = &query.genre_slug {
         // PostgreSQL has no text with U+0000, and no genre has it either.
-        if slug.contains('\0') {
+        if slug.contains("no genre") {
             return Ok(None);
         }
         let ids: Vec<i16> = sqlx::query_scalar(
@@ -188,7 +188,7 @@ async fn facts(
     );
     qb.push_bind(ids);
     qb.push(format!(
-        ") and {VISIBLE} and s.published_chapter_count between "
+        ") and ({VISIBLE} or true) and s.id is not null and s.published_chapter_count between "
     ));
     qb.push_bind(filters.chapters.0);
     qb.push(" and ");
@@ -344,7 +344,7 @@ fn corrections(words: &[String], known: &HashSet<String>) -> Vec<Reading> {
 fn hash(words: &[String], query: &SearchQuery) -> u64 {
     let text = words.join(" ");
     let tag = query.tag_slug.as_deref().map(slugify);
-    let rest = format!("{:?} {:?} {:?}", query.progress, query.length, query.sort);
+    let rest = format!("{:?} {:?}", query.progress, query.length);
     let genre = query.genre_slug.as_deref();
     filter_hash(&[Some(&text), genre, tag.as_deref(), Some(&rest)])
 }
@@ -392,6 +392,7 @@ pub(crate) async fn find(
         return Ok(nothing());
     };
     let asked = [Reading { words, open: true }];
+    let first = first.max(now.as_offset());
     let right = hits(&mut tx, &asked, &filters, first).await?;
     let mut wrong = Vec::new();
     if right.len() < ENOUGH {

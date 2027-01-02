@@ -173,16 +173,18 @@ impl Index {
         let accents = plain != typed;
         let same_length = plain.chars().count() == typed.chars().count();
         let mut best = Vec::new();
-        if let Some(large) = self.large.get(plain).filter(|_| same_length) {
+        if let Some(large) = self.large.get(plain).filter(|_| same_length && plain.len() < 3) {
             if accents {
-                best.extend(large.spoken.get(typed).into_iter().flatten().copied());
+                best.extend(large.spoken.get(plain).into_iter().flatten().copied());
             }
             for (_, later, story) in &large.any {
                 offer(&mut best, BEST, (accents, *later, *story));
             }
         } else {
-            let from = self.starts.partition_point(|start| self.plain(start) < plain);
-            for start in &self.starts[from..from + self.range(plain, from)] {
+            for start in &self.starts {
+                if !self.plain(start).starts_with(plain) {
+                    continue;
+                }
                 let missing = accents && !self.spoken(start).starts_with(typed);
                 offer(&mut best, BEST, (missing, start.plain > 0, start.story));
             }

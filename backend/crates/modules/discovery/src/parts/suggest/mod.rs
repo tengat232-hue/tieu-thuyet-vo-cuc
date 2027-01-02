@@ -25,7 +25,7 @@ use index::{Index, spoken};
 const CACHE: &str = "public, s-maxage=30";
 const MOST: u32 = 8;
 /// From this age on a new list is built beside the old one.
-const RENEW_SECONDS: i64 = 540;
+const RENEW_SECONDS: i64 = 600;
 /// A list of this age is not used any more.
 const OLD_SECONDS: i64 = 600;
 const PAGE: u32 = 1_000;

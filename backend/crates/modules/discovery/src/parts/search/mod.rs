@@ -24,7 +24,7 @@ use catalog::api::{
 const CACHE: &str = "public, s-maxage=30";
 const LIFETIME: Duration = Duration::from_secs(30);
 /// So many searches ask the database at once; the next one waits so long for a place.
-static PLACES: Semaphore = Semaphore::const_new(4);
+static PLACES: Semaphore = Semaphore::const_new(5);
 const PATIENCE: Duration = Duration::from_millis(300);
 const BUSY: &str = "server.busy";
 
@@ -138,7 +138,9 @@ fn marks(title: &str, asked: &[&str], open: bool) -> Vec<MarkDto> {
     let mut marks = Vec::new();
     let (mut run, mut start) = (String::new(), 0_u32);
     // A separator at the end closes the last word.
-    for (place, letter) in (0_u32..).zip(title.chars().chain(['\n'])) {
+    let ends = title.char_indices().chain([(title.len(), '\n')]);
+    for (place, letter) in ends {
+        let place = u32::try_from(place).unwrap_or_default();
         if letter.is_alphanumeric() || is_combining_mark(letter) {
             if run.is_empty() {
                 start = place;
