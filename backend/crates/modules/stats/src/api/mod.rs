@@ -13,8 +13,16 @@ use time::Date;
 use uuid::Uuid;
 
 pub use crate::app::viewer::viewer_key;
+pub use crate::parts::presence::{MAX_READERS, Presence, readers_online, sign_of_life};
+pub use crate::parts::studio_stats::{chapter_heat, reads_on_day};
 
 pub mod dto;
+
+/// A thin door for the acceptance pack (ST-02): one turn of the sampler.
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub use crate::parts::presence::sample_once;
+}
 
 pub const MAX_PENDING_ENTRIES: usize = 200_000;
 
@@ -126,7 +134,7 @@ pub struct FlushReport {
     pub duration: Duration,
 }
 
-fn db_err(e: sqlx::Error) -> AppError {
+pub(crate) fn db_err(e: sqlx::Error) -> AppError {
     AppError::internal(anyhow::Error::from(e))
 }
 
@@ -301,7 +309,7 @@ pub enum SampleKey {
 }
 
 impl SampleKey {
-    fn stored(self) -> &'static str {
+    pub(crate) fn stored(self) -> &'static str {
         match self {
             Self::ReadersOnline => "readers_online",
         }
@@ -339,19 +347,6 @@ pub struct Unusual {
     pub test: UnusualTest,
     pub reads: u32,
     pub ratio: Option<f64>,
-}
-
-/// Readers online now. It cannot answer an error: 0 until ST-02 fills it.
-#[must_use]
-pub fn readers_online() -> u32 {
-    0
-}
-
-/// Reads of the Vietnam day. It cannot answer an error: 0 until ST-02
-/// fills it.
-#[must_use]
-pub fn reads_today() -> u64 {
-    0
 }
 
 /// The daily numbers of these stories in the range, sorted by story and
@@ -455,17 +450,6 @@ pub async fn samples(
         .collect())
 }
 
-/// Declared in CN-03; ST-02 builds it.
-///
-/// # Errors
-/// Always `server.not_built` until then.
-pub async fn chapter_heat(
-    _conn: &mut sqlx::PgConnection,
-    _story: StoryId,
-) -> Result<Vec<ChapterHeat>, AppError> {
-    std::future::ready(Err(platform::not_built("stats.studio_stats"))).await
-}
-
 /// Declared in CN-03; ST-01 builds it.
 ///
 /// # Errors
@@ -503,23 +487,16 @@ mod tests {
     use super::*;
     use time::macros::date;
 
-    /// Declared in CN-03, built by ST-01 and ST-02: the facades answer
-    /// `server.not_built`, and the two counters that cannot answer an
-    /// error answer 0.
+    /// Declared in CN-03, built by ST-01: the facade answers
+    /// `server.not_built`.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_facades_answer_not_built() {
         let t = platform::testing::TestDb::new().await;
         let mut conn = t.db.pool().acquire().await.expect("a connection");
-        let err = chapter_heat(&mut conn, StoryId::new())
-            .await
-            .expect_err("not built yet");
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
         let err = unusual(&mut conn, date!(2027 - 01 - 15))
             .await
             .expect_err("not built yet");
         assert_eq!((err.status, err.code), (501, "server.not_built"));
-        assert_eq!(readers_online(), 0);
-        assert_eq!(reads_today(), 0);
     }
 
     #[test]

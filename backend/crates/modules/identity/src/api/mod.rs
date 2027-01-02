@@ -111,6 +111,60 @@ pub async fn users_public(
         .collect())
 }
 
+/// A place in the list of new accounts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccountCursor {
+    pub at: Timestamp,
+    pub id: UserId,
+}
+
+/// A new account, for the control room. Never an e-mail address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewAccount {
+    pub id: UserId,
+    pub at: Timestamp,
+    pub display_name: String,
+}
+
+/// The accounts up to `until` by `(at, id)`, without deleted ones: without a cursor the newest
+/// ones, with a cursor the first ones after it; the newest last.
+pub async fn recent_accounts(
+    conn: &mut PgConnection,
+    after: Option<AccountCursor>,
+    until: Timestamp,
+    limit: u32,
+) -> Result<Vec<NewAccount>, AppError> {
+    let direction = if after.is_some() { "asc" } else { "desc" };
+    let (at, id) = match after {
+        Some(cursor) => (cursor.at.as_offset(), cursor.id.as_uuid()),
+        None => (time::OffsetDateTime::UNIX_EPOCH, Uuid::nil()),
+    };
+    let mut rows: Vec<(Uuid, time::OffsetDateTime, String)> = sqlx::query_as(&format!(
+        "select id, created_at, display_name from identity.users
+         where (created_at, id) > ($1, $2) and created_at <= $3
+           and status <> 'deleted' and deleted_at is null
+         order by created_at {direction}, id {direction} limit $4"
+    ))
+    .bind(at)
+    .bind(id)
+    .bind(until.as_offset())
+    .bind(i64::from(limit))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if after.is_none() {
+        rows.reverse();
+    }
+    Ok(rows
+        .into_iter()
+        .map(|(id, at, display_name)| NewAccount {
+            id: UserId::from_uuid(id),
+            at: Timestamp::from_offset(at),
+            display_name,
+        })
+        .collect())
+}
+
 /// May this account act?
 pub async fn is_active(conn: &mut PgConnection, id: UserId) -> Result<bool, AppError> {
     let active: Option<bool> = sqlx::query_scalar(
