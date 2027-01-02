@@ -36,7 +36,7 @@ pub const POOL: usize = 5;
 pub const SAVED: (u16, &str) = (204, "");
 pub const FOUND: (u16, &str) = (200, "");
 pub const INVALID: (u16, &str) = (422, "library.invalid");
-pub const NO_STORY: (u16, &str) = (404, "catalog.story_not_found");
+pub const NO_STORY: (u16, &str) = (404, "library.story_not_found");
 
 /// Everything that the library declares.
 pub fn modules() -> Vec<ModuleDef> {
