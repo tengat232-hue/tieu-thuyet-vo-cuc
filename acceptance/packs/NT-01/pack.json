@@ -1,0 +1,74 @@
+{
+  "module": "NT-01",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_nt_01.rs",
+      "dest": "backend/crates/modules/notify/tests/acceptance_nt_01.rs"
+    },
+    {
+      "src": "support/nt01_support.rs",
+      "dest": "backend/crates/modules/notify/tests/support/nt01_support.rs"
+    },
+    {
+      "src": "support/nt01_fanout.rs",
+      "dest": "backend/crates/modules/notify/tests/support/nt01_fanout.rs"
+    },
+    {
+      "src": "support/nt01_inbox.rs",
+      "dest": "backend/crates/modules/notify/tests/support/nt01_inbox.rs"
+    },
+    {
+      "src": "support/nt01_decisions.rs",
+      "dest": "backend/crates/modules/notify/tests/support/nt01_decisions.rs"
+    },
+    {
+      "src": "support/nt01_forget.rs",
+      "dest": "backend/crates/modules/notify/tests/support/nt01_forget.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "notify",
+      "test_target": "acceptance_nt_01"
+    }
+  ],
+  "tests": [
+    "fanout::equals_set_union",
+    "fanout::crash_between_steps",
+    "fanout::same_job_side_by_side",
+    "fanout::ten_chapters_one_row",
+    "fanout::two_chapters_side_by_side",
+    "fanout::hidden_chapter_stops_the_run",
+    "fanout::who_is_told",
+    "fanout::steps_are_apart",
+    "fanout::step_has_a_fixed_price",
+    "fanout::unreadable_jobs_are_given_up",
+    "fanout::reading_beside_a_new_chapter",
+    "inbox::all_up_to_seen",
+    "inbox::one_order_everywhere",
+    "inbox::lines_are_looked_up",
+    "inbox::two_queries",
+    "inbox::number_is_the_full_count",
+    "inbox::number_beside_a_mark",
+    "inbox::refused_requests",
+    "inbox::cleanup_after_ninety_days",
+    "decisions::texts",
+    "decisions::one_notice_for_each_decision",
+    "decisions::title_for_its_author_only",
+    "decisions::failures_of_decisions",
+    "forget::nothing_comes_back",
+    "forget::deletion_waits_for_an_open_step",
+    "forget::step_waits_for_an_open_deletion"
+  ],
+  "coder_must_add": [
+    "run `python3 scripts/acceptance/packs.py install NT-01` first and commit what it copies",
+    "notify: catalog and community as normal dependencies (INTEGRATION section 2 allows it); tokio in the dev-dependencies with the features sync and time",
+    "notify::api::testing: NextReaders and next_readers beside upsert and Notice; the error codes notice.bad_request and notice.bad_filter",
+    "identity::api::registered_at exactly as CM-01 pins it, if it is not on main yet",
+    "`#[allow(dead_code)]` above `PartTest::declared` in parts/mod.rs, because no route of this crate is unbuilt any more"
+  ],
+  "allowed_protected_paths": []
+}
