@@ -11,7 +11,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
 use governance::api::{Flag, enabled};
-use kernel::{AppError, RequestId, Timestamp, UserId};
+use kernel::{Actor, AppError, RequestId, Timestamp, UserId};
 use platform::http::{ClientIp, error_response, request_id};
 use platform::{AppState, ModuleDef};
 use sqlx::Acquire as _;
@@ -461,6 +461,23 @@ fn logged_in(mfa_required: bool, mfa_ticket: Option<String>, cookies: &[HeaderVa
     response
 }
 
+fn cleared() -> Response {
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        cookie(SESSION_COOKIE, "", Some(0), true),
+    );
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        cookie(LOGGED_IN_COOKIE, "", Some(0), false),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response
+}
+
 #[utoipa::path(
     post,
     path = "/api/v1/auth/logout",
@@ -468,10 +485,20 @@ fn logged_in(mfa_required: bool, mfa_ticket: Option<String>, cookies: &[HeaderVa
 )]
 pub async fn logout(State(state): State<AppState>, request: Request) -> Response {
     let rid = request_id(request.extensions());
+    let signed_in = matches!(
+        request.extensions().get::<Actor>(),
+        Some(Actor::User { .. })
+    );
     let token =
         cookie_value(request.headers(), SESSION_COOKIE).and_then(|token| token_bytes(&token));
     let Some(bytes) = token else {
-        return answer(&rid, &simple("auth.required", 401), None);
+        // The access table calls this a session route: a signed-in actor
+        // is never refused, even without the cookie in hand.
+        return if signed_in {
+            cleared()
+        } else {
+            answer(&rid, &simple("auth.required", 401), None)
+        };
     };
     let hash = token_hash(&bytes);
     let deleted = async {
@@ -486,23 +513,10 @@ pub async fn logout(State(state): State<AppState>, request: Request) -> Response
     .await;
     match deleted {
         Err(error) => answer(&rid, &error, None),
-        Ok(0) => answer(&rid, &simple("auth.required", 401), None),
+        Ok(0) if !signed_in => answer(&rid, &simple("auth.required", 401), None),
         Ok(_) => {
             forget_token(&hash);
-            let mut response = StatusCode::NO_CONTENT.into_response();
-            response.headers_mut().append(
-                header::SET_COOKIE,
-                cookie(SESSION_COOKIE, "", Some(0), true),
-            );
-            response.headers_mut().append(
-                header::SET_COOKIE,
-                cookie(LOGGED_IN_COOKIE, "", Some(0), false),
-            );
-            response.headers_mut().insert(
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("private, no-store"),
-            );
-            response
+            cleared()
         }
     }
 }
