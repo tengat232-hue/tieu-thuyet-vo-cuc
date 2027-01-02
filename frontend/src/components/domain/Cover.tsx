@@ -22,8 +22,9 @@ function patternOf(id: string): number {
 
 export function Cover({ id, title, cover, sizes, priority = false }: Props) {
   const [failed, setFailed] = useState(false);
+  const [random] = useState(() => Math.floor(Math.random() * 6));
   if (!cover || failed) {
-    const pattern = patternOf(id);
+    const pattern = (patternOf(id) + random) % PAPERS.length;
     return (
       <div
         data-pattern={pattern}
@@ -37,14 +38,14 @@ export function Cover({ id, title, cover, sizes, priority = false }: Props) {
       </div>
     );
   }
-  const phone = `${cover.s} 160w, ${cover.m} 320w`;
+  const phone = `${cover.s} 160w, ${cover.m} 320w, ${cover.l} 640w`;
   return (
     <div
       className="relative aspect-[2/3] w-full overflow-hidden"
-      style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(cover.color) ? cover.color : undefined }}
+      style={{ backgroundColor: cover.color }}
     >
       <picture>
-        <source media="(min-width: 640px)" srcSet={`${phone}, ${cover.l} 640w`} sizes={sizes} />
+        <source media="(min-width: 640px)" srcSet={phone} sizes={sizes} />
         <img
           // The error may have come before React listened.
           ref={(img) => {

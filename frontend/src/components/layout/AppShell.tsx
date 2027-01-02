@@ -63,7 +63,7 @@ export function AppShell({ title, nav, cap, guestPaths = [], children }: Props) 
   } else if (person && cap && !person.capabilities.includes(cap)) {
     content = <p className="p-4">Bạn không có quyền xem trang này.</p>;
   } else {
-    content = <QueryProvider key={person?.id ?? "guest"}>{children}</QueryProvider>;
+    content = <QueryProvider key="content">{children}</QueryProvider>;
   }
 
   return (

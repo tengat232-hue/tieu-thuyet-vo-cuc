@@ -14,7 +14,7 @@ export function StatCard({ label, value, previous }: Props) {
     <div className="border border-line bg-surface p-4" aria-busy={value === undefined ? true : undefined}>
       <p className="text-text-2">{label}</p>
       {value === undefined ? <Skeleton /> : <p className="text-2xl">{value === null ? "không có dữ liệu" : formatNumber(value)}</p>}
-      {typeof value === "number" && previous ? <p className="text-sm">{change(value, previous)}</p> : null}
+      {typeof value === "number" && typeof previous === "number" ? <p className="text-sm">{change(value, previous)}</p> : null}
     </div>
   );
 }

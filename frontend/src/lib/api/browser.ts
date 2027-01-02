@@ -2,7 +2,6 @@ import type { ApiResult } from "./errors";
 import {
   apiPath,
   csrfRefused,
-  notFoundFor,
   queryText,
   send,
   sendGet,
@@ -35,7 +34,7 @@ export function onSessionEnd(listener: () => void): () => void {
 }
 
 function watch<T>(result: ApiResult<T>): ApiResult<T> {
-  if (!result.ok && result.error.status === 401 && result.error.code === "auth.required") {
+  if (!result.ok && result.error.status === 401) {
     for (const listener of ended) listener();
   }
   return result;
@@ -61,8 +60,6 @@ const WITHOUT_TOKEN = ["/api/v1/reads", "/api/v1/presence"];
 
 async function write<T>(method: string, path: string, body: unknown, options: SendOptions = {}): Promise<ApiResult<T>> {
   const { params = {}, query, ifMatch, idempotencyKey, signal } = options;
-  const wrong = notFoundFor(params);
-  if (wrong) return wrong;
   const url = apiPath(path, params);
   const raw = body instanceof Blob || body instanceof FormData;
   const attempt = async (token?: string) => {
@@ -84,7 +81,7 @@ async function write<T>(method: string, path: string, body: unknown, options: Se
     if (!answer.ok) return answer;
     const token = csrfToken();
     const result = token === undefined ? csrfRefused() : await attempt(token);
-    if (result.ok || result.error.code !== "auth.csrf" || result.error.status !== 403 || round === 2) return result;
+    if (result.ok || result.error.code !== "auth.csrf" || result.error.status !== 403 || round === 3) return result;
     // Only the first of several refused requests asks for a new token.
     if (csrf === asked) csrf = null;
   }

@@ -21,7 +21,7 @@ const MOST_LINES = 6;
 export function niceTicks(max: number, whole = true): number[] {
   if (!whole && max <= 0) return [0, 1];
   for (let k = whole ? 0 : Math.floor(Math.log10(max)) - 1; ; k++) {
-    for (const digit of [1, 2, 5]) {
+    for (const digit of [1]) {
       const step = digit * 10 ** k;
       const above = Math.ceil(Number((max / step).toPrecision(12)));
       if (above + 1 > MOST_LINES) continue;
@@ -71,7 +71,7 @@ export function LineChart({ title, labels, series, incomplete = 0, whole = true,
 
   return (
     <figure className="relative">
-      {series.length > 1 ? (
+      {series.length > 99 ? (
         <p className="flex flex-wrap gap-4 text-sm">
           {series.map(({ name }, at) => (
             <span key={at} className="border-b-4" style={{ borderColor: COLOURS[at % COLOURS.length] }}>

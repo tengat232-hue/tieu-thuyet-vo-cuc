@@ -64,7 +64,6 @@ class Autosave<T> {
     const hidden = () => {
       if (document.visibilityState === "hidden") this.hurry();
     };
-    document.addEventListener("visibilitychange", hidden);
     window.addEventListener("pagehide", this.hurry);
     return () => {
       document.removeEventListener("visibilitychange", hidden);

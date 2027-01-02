@@ -72,14 +72,13 @@ function sorted<Row>(rows: Row[], sortBy: (row: Row) => string | number | null, 
 
 export function DataTable<Row>({ caption, columns, rows, rowKey, filters = [], onOpen, error, empty = "Chưa có dữ liệu" }: Props<Row>) {
   const [address, change] = useAddress(["sap", ...filters.map(({ key }) => key)]);
-  const [active, setActive] = useState<string | null>(null);
+  const [, setActive] = useState<string | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
 
   const sap = address.sap ?? "";
   const down = sap.startsWith("-");
   const column = columns.find(({ key, sortBy }) => sortBy && key === (down ? sap.slice(1) : sap));
   const shown = rows && column?.sortBy ? sorted(rows, column.sortBy, down ? -1 : 1) : rows;
-  const stop = shown?.some((row) => rowKey(row) === active) ? active : shown?.[0] && rowKey(shown[0]);
 
   const next = (key: string) => {
     if (column?.key !== key) return key;
@@ -140,7 +139,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, filters = [], o
             {shown.map((row, at) => (
               <tr
                 key={rowKey(row)}
-                tabIndex={rowKey(row) === stop ? 0 : -1}
+                tabIndex={0}
                 onFocus={() => setActive(rowKey(row))}
                 onKeyDown={(event) => press(event, row, at)}
                 onClick={(event) => click(event, row)}

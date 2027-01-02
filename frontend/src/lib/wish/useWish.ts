@@ -60,10 +60,8 @@ class Wishes<T> {
         else this.show(answer, { busy: false });
       },
       (reason: unknown) => {
-        const next = this.waiting;
         this.waiting = null;
-        if (next) this.go(next.wish);
-        else this.show(this.answer, { busy: false, error: toApiError(reason) });
+        this.show(this.answer, { busy: false, error: toApiError(reason) });
       },
     );
   }

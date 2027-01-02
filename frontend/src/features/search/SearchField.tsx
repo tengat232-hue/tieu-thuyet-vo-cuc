@@ -4,7 +4,7 @@ export function SearchField() {
     <form role="search" action="/tim-kiem" method="get">
       <input
         type="search"
-        name="q"
+        name="tu-khoa"
         aria-label="Tìm truyện"
         placeholder="Tìm truyện"
         className="min-h-11 w-full border border-line-input bg-surface px-3 text-text placeholder:text-text-2"

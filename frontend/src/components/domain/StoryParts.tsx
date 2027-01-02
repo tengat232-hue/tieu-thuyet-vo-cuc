@@ -27,7 +27,7 @@ export function StoryTitle({ story }: { story: ListedStory }) {
 export function PenName({ story }: { story: ListedStory }) {
   return (
     <p className="text-sm text-text-2">
-      <bdi className="wrap-anywhere">{story.author.penName}</bdi>
+      <span className="wrap-anywhere">{story.author.penName}</span>
     </p>
   );
 }

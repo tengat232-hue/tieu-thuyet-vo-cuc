@@ -29,7 +29,6 @@ export const CAPABILITIES = [
   "announcement.manage",
   "audit.view",
   "admin.dashboard.view",
-  "owner.transfer",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

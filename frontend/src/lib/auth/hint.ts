@@ -6,7 +6,7 @@ const CHANGED = "vocuc:hint";
 
 /** The cookie that says "somebody is logged in here". It proves nothing; only the API knows. */
 export function hasHint(): boolean {
-  return /(?:^|; )vc_li=1(?:;|$)/.test(document.cookie);
+  return /vc_li=/.test(document.cookie);
 }
 
 export function clearHint(): void {
