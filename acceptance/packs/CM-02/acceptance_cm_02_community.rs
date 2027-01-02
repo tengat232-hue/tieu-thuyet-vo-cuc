@@ -900,8 +900,57 @@ mod leaving {
     use serde_json::json;
     use sqlx::PgConnection;
 
-    use crate::site::{Site, done};
+    use crate::site::{Site, done, more_people};
     use crate::support::{beside, in_time, number, run, until_blocked};
+
+    /// Every write of a person waits for the one lock of this person, before it reads or locks
+    /// anything. Other people go on.
+    #[tokio::test]
+    async fn one_lock_for_a_person() {
+        let mut site = Site::new().await;
+        let (chi, binh, id) = (site.chi, site.binh, site.story);
+        let mai = more_people(&mut site, 1).await[0];
+        let (one, author) = (format!("stories/{id}"), format!("authors/{chi}"));
+        let (mut holder, mut watcher) = two_more(&site.t).await;
+        let lock = format!(
+            "begin; select pg_advisory_xact_lock(
+                 hashtextextended('community.person:' || '{binh}', 0))"
+        );
+        // A table that somebody has only read is not free for this lock either.
+        let all_free = "begin; set local lock_timeout = '2s';
+            lock table community.ratings, community.story_follows, community.author_follows,
+                community.first_votes, community.comments, catalog.stories,
+                catalog.author_profiles, platform.jobs in access exclusive mode;
+            rollback";
+        for (method, target) in [
+            ("PUT", "rating"),
+            ("DELETE", "rating"),
+            ("PUT", one.as_str()),
+            ("DELETE", one.as_str()),
+            ("PUT", author.as_str()),
+            ("DELETE", author.as_str()),
+        ] {
+            run(&mut holder, &lock).await;
+            let work = tokio::spawn(match (method, target) {
+                ("PUT", "rating") => site.rate(binh, id, 4),
+                (_, "rating") => site.unrate(binh, id),
+                _ => site.follow(binh, method, target),
+            });
+            until_blocked(&mut watcher, 1).await;
+            run(&mut watcher, all_free).await;
+            in_time("another person", done(site.rate(mai, id, 3))).await;
+            in_time("another person", done(site.follow(mai, "PUT", &one))).await;
+            run(&mut holder, "commit").await;
+            let answer = in_time("the write", work).await.expect("it ends");
+            assert_eq!(answer.status, 204, "{method} {target}: {}", answer.text);
+        }
+        run(&mut holder, &lock).await;
+        let work = forget(&site, beside(&site.t).await);
+        until_blocked(&mut watcher, 1).await;
+        run(&mut watcher, all_free).await;
+        run(&mut holder, "commit").await;
+        in_time("the removal", work).await.expect("it ends");
+    }
 
     fn forget(site: &Site, mut conn: PgConnection) -> tokio::task::JoinHandle<()> {
         let (registry, clock, who) = (site.registry.clone(), site.clock.clone(), site.binh);

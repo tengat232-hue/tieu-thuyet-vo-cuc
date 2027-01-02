@@ -74,6 +74,7 @@
     "follows::five_thousand_at_once",
     "follows::state_of_an_author",
     "follows::all_or_nothing",
+    "leaving::one_lock_for_a_person",
     "leaving::takes_away_what_was_counted",
     "leaving::stops_following_once",
     "facts::of_stories",
@@ -92,7 +93,7 @@
   ],
   "coder_must_add": [
     "run `python3 scripts/acceptance/packs.py install CM-02` first and commit what it copies",
-    "catalog::api: HOT_EPOCH, StoryCounterDelta with `at` and the five hot weights and `new(story, at)`, author_refs; community::api: StoryFacts, story_facts",
+    "catalog::api: HOT_EPOCH, StoryCounterDelta with `at` and the five hot weights and `new(story, at)`, author_refs; story_not_found; community::api: StoryFacts, story_facts; community/src/person.rs with lock_person",
     "stats: community as a normal dependency, and in the dev-dependencies `community = { path = \"../community\", features = [\"testing\"] }`",
     "community: time and tracing stay in the dev-dependencies",
     "the migration 0027_story_counters.sql"
