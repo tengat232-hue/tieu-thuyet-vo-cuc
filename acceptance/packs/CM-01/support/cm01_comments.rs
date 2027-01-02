@@ -30,7 +30,14 @@ async fn place_must_match() {
     let world = World::new().await;
     let (chi, dung) = (world.author("chi").await, world.author("dung").await);
     let binh = world.reader("binh").await;
-    let chapters = ["published", "published", "draft", "hidden", "scheduled", "deleted"];
+    let chapters = [
+        "published",
+        "published",
+        "draft",
+        "hidden",
+        "scheduled",
+        "deleted",
+    ];
     let story = world.story(&chi, "kiem", "approved", &chapters).await;
     let other = world.story(&dung, "khac", "approved", &["published"]).await;
 
@@ -93,13 +100,15 @@ async fn place_must_match() {
     let paragraph = json!({"paragraphId": "invalid"});
     let parent = json!({"parentId": "invalid"});
     let long: &'static str = "p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1p1";
-    let bad: [(Place, Option<CommentId>, &Value); 15] = [
+    let bad: [(Place, Option<CommentId>, &Value); 16] = [
         (story.paragraph(1, "c2"), None, &paragraph),
         (story.paragraph(1, "p9"), None, &paragraph),
         (story.paragraph(1, "P1"), None, &paragraph),
         (story.paragraph(1, " p1"), None, &paragraph),
         (story.paragraph(1, ""), None, &paragraph),
         (story.paragraph(1, "%"), None, &paragraph),
+        // PostgreSQL knows no such character in a text.
+        (story.paragraph(1, "p1\0"), None, &paragraph),
         (story.paragraph(1, long), None, &paragraph),
         (removed, None, &paragraph),
         // The parent stands in another paragraph, chapter or story, or on the whole.
@@ -120,7 +129,12 @@ async fn place_must_match() {
     }
     let unknown = story.chapter(1).body(Some(CommentId::new()), "sai chỗ");
     let answer = world
-        .refused(Some(&binh), POST, Some(&unknown), (422, "comment.bad_place"))
+        .refused(
+            Some(&binh),
+            POST,
+            Some(&unknown),
+            (422, "comment.bad_place"),
+        )
         .await;
     assert_eq!(answer.fields, parent);
     let mut alone = story.whole().body(None, "đoạn không có chương");
@@ -246,7 +260,11 @@ async fn badge_first_vote_and_event() {
         body[extra] = json!(true);
         let before = world.everything().await;
         let answer = world.post(&binh, &body).await;
-        assert!((400..500).contains(&answer.status), "{extra}: {}", answer.text);
+        assert!(
+            (400..500).contains(&answer.status),
+            "{extra}: {}",
+            answer.text
+        );
         assert_eq!(world.everything().await, before, "{extra}");
     }
 
@@ -330,7 +348,10 @@ async fn text_is_cleaned_or_refused() {
         // At most one empty line, and the length counts after that.
         ("a\nb".to_owned(), Ok("a\nb")),
         ("a\n\nb".to_owned(), Ok("a\n\nb")),
-        ("a\n\n\nb\r\n\r\n\r\n\r\nc\r\rd".to_owned(), Ok("a\n\nb\n\nc\n\nd")),
+        (
+            "a\n\n\nb\r\n\r\n\r\n\r\nc\r\rd".to_owned(),
+            Ok("a\n\nb\n\nc\n\nd"),
+        ),
         ("a\n \n \u{a0} \nb".to_owned(), Ok("a\n\nb")),
         ("a  b\n  c".to_owned(), Ok("a  b\n  c")),
         (breaks, Ok(counted.as_str())),
@@ -338,18 +359,51 @@ async fn text_is_cleaned_or_refused() {
         // Text stays text, character by character.
         (html.to_owned(), Ok(html)),
         (link.to_owned(), Ok(link)),
-        ("👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}".to_owned(), Ok("👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}")),
-        ("x\u{330}\u{331}\u{332}b".to_owned(), Ok("x\u{330}\u{331}\u{332}b")),
-        ("x\u{330}\u{331}\u{332}\u{333}b".to_owned(), Err("not_allowed")),
+        (
+            "👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}".to_owned(),
+            Ok("👨\u{200D}👩\u{200D}👧 ❤\u{FE0F}"),
+        ),
+        (
+            "x\u{330}\u{331}\u{332}b".to_owned(),
+            Ok("x\u{330}\u{331}\u{332}b"),
+        ),
+        (
+            "x\u{330}\u{331}\u{332}\u{333}b".to_owned(),
+            Err("not_allowed"),
+        ),
     ];
     let hostile = [
         // Direction: a text that reads in another order than it is written.
-        '\u{61C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202E}', '\u{2066}', '\u{2069}',
+        '\u{61C}',
+        '\u{200E}',
+        '\u{200F}',
+        '\u{202A}',
+        '\u{202E}',
+        '\u{2066}',
+        '\u{2069}',
         // Nothing to see: words that hide something, or look like other words.
-        '\u{AD}', '\u{34F}', '\u{115F}', '\u{180E}', '\u{200B}', '\u{200C}', '\u{2028}',
-        '\u{2029}', '\u{2060}', '\u{3164}', '\u{FEFF}', '\u{FFA0}', '\u{FFF9}', '\u{E0041}',
+        '\u{AD}',
+        '\u{34F}',
+        '\u{115F}',
+        '\u{180E}',
+        '\u{200B}',
+        '\u{200C}',
+        '\u{2028}',
+        '\u{2029}',
+        '\u{2060}',
+        '\u{3164}',
+        '\u{FEFF}',
+        '\u{FFA0}',
+        '\u{FFF9}',
+        '\u{E0041}',
         // Control characters and characters without a meaning.
-        '\0', '\t', '\u{1B}', '\u{7F}', '\u{85}', '\u{E000}', '\u{FFFF}',
+        '\0',
+        '\t',
+        '\u{1B}',
+        '\u{7F}',
+        '\u{85}',
+        '\u{E000}',
+        '\u{FFFF}',
     ];
     for c in hostile {
         cases.push((format!("Kiếm{c}Tôn"), Err("not_allowed")));
@@ -435,8 +489,18 @@ async fn limits_by_the_clock() {
     };
     // The age of the account, when the older comments were written, and how long to wait.
     let cases: Vec<(&str, Duration, Vec<Duration>, Option<u64>)> = vec![
-        ("four in this minute", 30 * day, seconds(&[1, 2, 3, 4]), None),
-        ("five in this minute", 30 * day, seconds(&[1, 2, 3, 4, 50]), Some(10)),
+        (
+            "four in this minute",
+            30 * day,
+            seconds(&[1, 2, 3, 4]),
+            None,
+        ),
+        (
+            "five in this minute",
+            30 * day,
+            seconds(&[1, 2, 3, 4, 50]),
+            Some(10),
+        ),
         (
             "the fifth a moment before its minute ends",
             30 * day,
@@ -466,7 +530,10 @@ async fn limits_by_the_clock() {
         (
             "minute and hour",
             30 * day,
-            with([seconds(&[1, 2, 3, 4, 5]), spread(61, 54)].concat(), HOUR - 600 * SECOND),
+            with(
+                [seconds(&[1, 2, 3, 4, 5]), spread(61, 54)].concat(),
+                HOUR - 600 * SECOND,
+            ),
             Some(600),
         ),
         (
@@ -517,14 +584,25 @@ async fn limits_by_the_clock() {
     let binh = world.reader("binh").await;
     for number in 0..5 {
         let body = here.body(None, &format!("nhanh {number}"));
-        world.refused(Some(&binh), POST, Some(&here.body(None, "")), (422, "comment.bad_text"))
+        world
+            .refused(
+                Some(&binh),
+                POST,
+                Some(&here.body(None, "")),
+                (422, "comment.bad_text"),
+            )
             .await;
         let id = world.post(&binh, &body).await.must_be(201, "").id();
         world.act(Some(&binh), "delete", id).await.must_be(204, "");
     }
     let body = here.body(None, "nhanh quá");
     world
-        .refused(Some(&binh), POST, Some(&body), (429, "request.rate_limited"))
+        .refused(
+            Some(&binh),
+            POST,
+            Some(&body),
+            (429, "request.rate_limited"),
+        )
         .await;
     // Too much at once is said before "the same text".
     let mai = world.reader("mai").await;
@@ -758,7 +836,11 @@ async fn own_comments_in_a_hidden_place() {
     let here = story.chapter(2);
     let mut ids = Vec::new();
     for number in 0..3 {
-        ids.push(world.write(&binh, here, None, &format!("số {number}")).await);
+        ids.push(
+            world
+                .write(&binh, here, None, &format!("số {number}"))
+                .await,
+        );
     }
     world
         .run(&format!(
@@ -825,7 +907,11 @@ async fn delete_keeps_replies() {
 
     let list = format!("/chapters/{}/comments", story.chapters[0]);
     let page = world.get(&list).await;
-    assert_eq!(page.ids(), [root], "a shell for the reply, nothing for the other");
+    assert_eq!(
+        page.ids(),
+        [root],
+        "a shell for the reply, nothing for the other"
+    );
     // The last reply goes, and the shell with it.
     world
         .act(Some(&mai), "delete", reply)
@@ -856,7 +942,12 @@ async fn who_may_write() {
         .await;
     let unverified = binh.clone().unverified();
     world
-        .refused(Some(&unverified), POST, Some(&body), (403, "auth.verify_email"))
+        .refused(
+            Some(&unverified),
+            POST,
+            Some(&body),
+            (403, "auth.verify_email"),
+        )
         .await;
     let without = binh.clone().without(Capability::CommentCreate);
     world
@@ -882,10 +973,20 @@ async fn who_may_write() {
     }
     let bad = nowhere.body(None, "xin chào");
     world
-        .refused(Some(&binh), POST, Some(&bad), (404, "catalog.story_not_found"))
+        .refused(
+            Some(&binh),
+            POST,
+            Some(&bad),
+            (404, "catalog.story_not_found"),
+        )
         .await;
     world
-        .refused(Some(&binh), POST, Some(&body), (429, "request.rate_limited"))
+        .refused(
+            Some(&binh),
+            POST,
+            Some(&body),
+            (429, "request.rate_limited"),
+        )
         .await;
 
     // The whole answer, once. The list shows the same.
@@ -993,6 +1094,10 @@ async fn flag_and_settings_of(world: &World) {
     let answer = world
         .refused(Some(&lan), POST, Some(&more), (429, "request.rate_limited"))
         .await;
-    assert_eq!(answer.retry_after.as_deref(), Some("82800"), "until it is a day old");
+    assert_eq!(
+        answer.retry_after.as_deref(),
+        Some("82800"),
+        "until it is a day old"
+    );
     world.write(&binh, here, None, "năm").await;
 }

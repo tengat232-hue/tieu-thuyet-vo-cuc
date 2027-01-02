@@ -129,7 +129,11 @@ async fn hidden_text_never_leaves() {
         let item = items.iter().find(|item| item["id"] == json!(id));
         let item = item.unwrap_or_else(|| panic!("{how}: no shell"));
         shell(item);
-        let state = if matches!(*how, "author" | "staff") { "hidden" } else { "deleted" };
+        let state = if matches!(*how, "author" | "staff") {
+            "hidden"
+        } else {
+            "deleted"
+        };
         assert_eq!(item["state"], json!(state), "{how}");
         assert_eq!(item["replyCount"], json!(1), "{how}");
         assert_eq!(item["replies"][0]["author"], mai.named(), "{how}");
@@ -180,7 +184,11 @@ async fn past(world: &World, who: &Person, place: Place, replies: &[usize]) -> V
                 .bind((!root).then_some(*id))
                 .bind(who.id)
                 .bind(format!("bình luận {number}.{reply}"))
-                .bind(if root { i32::try_from(*count).unwrap() } else { 0 })
+                .bind(if root {
+                    i32::try_from(*count).unwrap()
+                } else {
+                    0
+                })
                 .bind(at + time::Duration::minutes(reply as i64))
                 .execute(&mut *conn)
                 .await
@@ -228,7 +236,9 @@ async fn pages_while_comments_arrive() {
     let (chi, binh) = (world.author("chi").await, world.reader("binh").await);
     let mai = world.reader("mai").await;
     let story = world.story(&chi, "kiem", "approved", &["published"]).await;
-    let counts: Vec<usize> = (0..45).map(|number| [0, 3, 0, 1, 0, 0, 2][number % 7]).collect();
+    let counts: Vec<usize> = (0..45)
+        .map(|number| [0, 3, 0, 1, 0, 0, 2][number % 7])
+        .collect();
     for place in [story.whole(), story.paragraph(1, "p1")] {
         past(&world, &binh, place, &counts).await;
     }
@@ -239,7 +249,11 @@ async fn pages_while_comments_arrive() {
     ];
     for (path, place) in lists {
         for (sort, top) in [("", false), ("sort=new", false), ("sort=top", true)] {
-            let path = if sort.is_empty() { path.clone() } else { joined(&path, sort) };
+            let path = if sort.is_empty() {
+                path.clone()
+            } else {
+                joined(&path, sort)
+            };
             for (limit, size) in [(None, 20), (Some(1), 1), (Some(15), 15), (Some(50), 50)] {
                 let before = sorted(&world, place, top).await;
                 let path = match limit {
@@ -275,8 +289,16 @@ async fn pages_while_comments_arrive() {
                 if top {
                     seen.retain(|id| before.contains(id));
                 }
-                let wanted = if next.is_none() { before.len() } else { seen.len() };
-                assert_eq!(seen, before[..wanted], "{path}: no gap, no repeat, no new one");
+                let wanted = if next.is_none() {
+                    before.len()
+                } else {
+                    seen.len()
+                };
+                assert_eq!(
+                    seen,
+                    before[..wanted],
+                    "{path}: no gap, no repeat, no new one"
+                );
             }
         }
     }
@@ -348,7 +370,10 @@ async fn parameters_are_checked() {
     for path in &lists[..2] {
         let answer = world.get(&joined(path, "sort=old&limit=0")).await;
         answer.must_be(422, "comment.bad_filter");
-        assert_eq!(answer.fields, json!({"sort": "invalid", "limit": "too_small"}));
+        assert_eq!(
+            answer.fields,
+            json!({"sort": "invalid", "limit": "too_small"})
+        );
     }
 
     // A cursor belongs to its list and its order.
@@ -460,12 +485,16 @@ async fn counts_equal_the_lists() {
     };
     let list = format!("/chapters/{chapter}/comments");
     assert_eq!(in_list(list.clone()).await, total, "the whole chapter");
-    for paragraph in ["", "p1", "p2", "p3", "khong-co"] {
+    for paragraph in ["", "p1", "p2", "p3", "khong-co", "p1%00"] {
         let there = wanted.get(paragraph).copied().unwrap_or(0);
         let path = format!("{list}?paragraphId={paragraph}");
         assert_eq!(in_list(path).await, there, "{paragraph:?}");
     }
-    assert_eq!(in_list("/stories/kiem/comments".to_owned()).await, 2, "only on the story");
+    assert_eq!(
+        in_list("/stories/kiem/comments".to_owned()).await,
+        2,
+        "only on the story"
+    );
 
     // A paragraph that the author has removed keeps its comments, in the list and the number.
     world.rewrite(chapter, &chi, &["p1", "p3"]).await;
@@ -554,7 +583,11 @@ async fn at_most_four_statements() {
             .await
             .ids()[0];
         for path in routes(story, 1, root) {
-            let path = if path.ends_with("counts") { path } else { joined(&path, "limit=50") };
+            let path = if path.ends_with("counts") {
+                path
+            } else {
+                joined(&path, "limit=50")
+            };
             // Once before, for what a new connection asks.
             world.get(&path).await.must_be(200, "");
             statements.taken();
@@ -604,6 +637,8 @@ async fn hidden_places_tell_nothing() {
         };
         unknown.push(world.get(&path).await.must_be(404, code).text.clone());
     }
+    let strange = world.get("/stories/kiem%00/comments").await;
+    strange.must_be(404, "catalog.story_not_found");
     let (id, chapter) = (story.id, story.chapters[0]);
     let of_story = |state: &str| {
         format!("update catalog.stories set review_state = '{state}' where id = '{id}'")
@@ -626,7 +661,11 @@ async fn hidden_places_tell_nothing() {
             for who in [None, Some(&binh), Some(&chi), Some(&ha)] {
                 let answer = world.ask(who, "GET", path, None).await;
                 if all || !path.starts_with("/stories") {
-                    assert_eq!((answer.status, &answer.text), (404, unknown), "{close} {path}");
+                    assert_eq!(
+                        (answer.status, &answer.text),
+                        (404, unknown),
+                        "{close} {path}"
+                    );
                 } else {
                     answer.must_be(200, "");
                 }

@@ -75,7 +75,11 @@ async fn leaving_meets_an_open_change() {
 
         world.counters_are_right(race).await;
         world.no_trace_of(&lan, race).await;
-        let now = if action == "hide" { "hidden staff" } else { "visible -" };
+        let now = if action == "hide" {
+            "hidden staff"
+        } else {
+            "visible -"
+        };
         if target == others {
             assert_eq!(world.state(target).await, now, "{race}");
         } else {
@@ -123,7 +127,11 @@ async fn changes_meet_an_open_leaving() {
         };
         world.blocked(1, || other.is_finished()).await;
         tx.commit().await.unwrap();
-        let wanted = if matches!(race, "create" | "reply") { 201 } else { 204 };
+        let wanted = if matches!(race, "create" | "reply") {
+            201
+        } else {
+            204
+        };
         end(other).await.must_be(wanted, "");
 
         world.counters_are_right(race).await;
@@ -133,7 +141,11 @@ async fn changes_meet_an_open_leaving() {
             "select coalesce(max(reply_count), 0)::bigint from community.comments
              where id = '{root}'"
         );
-        assert_eq!(world.number(&replies).await, [1, 2, 0, 0][place - 1], "{race}");
+        assert_eq!(
+            world.number(&replies).await,
+            [1, 2, 0, 0][place - 1],
+            "{race}"
+        );
     }
 }
 
@@ -170,7 +182,12 @@ async fn leaving_waits_for_a_comment_on_its_way() {
     world.later(MINUTE);
     let late = here.body(None, "quá muộn");
     world
-        .refused(Some(&lan), ("POST", "/comments"), Some(&late), (403, "auth.forbidden"))
+        .refused(
+            Some(&lan),
+            ("POST", "/comments"),
+            Some(&late),
+            (403, "auth.forbidden"),
+        )
         .await;
 }
 
@@ -257,7 +274,11 @@ async fn same_comment_twice_at_once() {
         if second == "delete" {
             assert_eq!(state, "deleted -", "{name}");
         } else {
-            let wanted = if first == "hide" { "hidden staff" } else { "visible -" };
+            let wanted = if first == "hide" {
+                "hidden staff"
+            } else {
+                "visible -"
+            };
             assert_eq!(state, wanted, "{name}");
         }
         let told = world.events().await.len() - before;
@@ -362,12 +383,8 @@ async fn random_walk_equals_recount() {
                 let some = known.len() - young.min(1 + random.below(young.max(1)));
                 let (what, place, task) = if new {
                     let place = places[random.below(places.len())];
-                    let task = world.start(
-                        reader,
-                        "POST",
-                        "/comments",
-                        Some(&place.body(None, &text)),
-                    );
+                    let task =
+                        world.start(reader, "POST", "/comments", Some(&place.body(None, &text)));
                     ("create", place, task)
                 } else {
                     let Known { id, place, writer } = known[some];
@@ -376,7 +393,10 @@ async fn random_walk_equals_recount() {
                     let (what, task) = match random.below(10) {
                         0..=2 => {
                             let body = place.body(Some(id), &text);
-                            ("reply", world.start(reader, "POST", "/comments", Some(&body)))
+                            (
+                                "reply",
+                                world.start(reader, "POST", "/comments", Some(&body)),
+                            )
                         }
                         3 => {
                             let (path, body) = (format!("/comments/{id}"), json!({"body": text}));

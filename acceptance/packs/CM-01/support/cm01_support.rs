@@ -51,10 +51,7 @@ enum Turn {
     Alone(RwLockWriteGuard<'static, ()>),
 }
 
-fn ignore(
-    _: JobContext,
-    _: Value,
-) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
+fn ignore(_: JobContext, _: Value) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
     Box::pin(async { Ok(()) })
 }
 
@@ -605,7 +602,11 @@ impl World {
         for (place, state) in (1..).zip(chapters) {
             let (chapter, revision) = (ChapterId::new(), Uuid::now_v7());
             let public = matches!(*state, "published" | "hidden");
-            let number = if public { place.to_string() } else { "null".to_owned() };
+            let number = if public {
+                place.to_string()
+            } else {
+                "null".to_owned()
+            };
             let at = |yes: bool| if yes { "'2027-01-15 08:00Z'" } else { "null" };
             let (published, scheduled) = (at(public), at(*state == "scheduled"));
             let sql = format!(
@@ -747,7 +748,11 @@ impl World {
         let before = self.everything().await;
         let answer = self.ask(who, method, path, body).await;
         let what = format!("{method} {path} {body:?}: {}", answer.text);
-        assert_eq!((answer.status, answer.code.as_str()), (status, code), "{what}");
+        assert_eq!(
+            (answer.status, answer.code.as_str()),
+            (status, code),
+            "{what}"
+        );
         assert_eq!(self.everything().await, before, "{what}");
         answer
     }

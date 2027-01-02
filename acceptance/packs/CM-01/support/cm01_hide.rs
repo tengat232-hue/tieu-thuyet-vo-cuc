@@ -116,7 +116,12 @@ async fn permission_table() {
             Some(&chi),
             [
                 hides([BY_AUTHOR, BY_AUTHOR, BY_STAFF]),
-                [(DONE, SHOWN), (DONE, SHOWN), (NO, BY_STAFF), (GONE, DELETED)],
+                [
+                    (DONE, SHOWN),
+                    (DONE, SHOWN),
+                    (NO, BY_STAFF),
+                    (GONE, DELETED),
+                ],
                 all(NO),
             ],
         ),
@@ -150,7 +155,11 @@ async fn permission_table() {
         "select count(*) from governance.audit_log where actor_id not in ('{}', '{}')",
         ha.id, an.id
     );
-    assert_eq!(world.number(&others).await, 0, "only staff stands in the audit");
+    assert_eq!(
+        world.number(&others).await,
+        0,
+        "only staff stands in the audit"
+    );
 }
 
 /// The comments of those who keep order. Nobody brings back an own comment that somebody else
@@ -197,7 +206,16 @@ async fn own_comments_of_who_keeps_order() {
         let author = if place == here { &chi } else { &an };
         let colleague = if writer.id == ha.id { &an } else { &ha };
         into_state(&world, before, author, colleague, id).await;
-        twice(&world, Some(who), action, id, wanted, (before, after), staff).await;
+        twice(
+            &world,
+            Some(who),
+            action,
+            id,
+            wanted,
+            (before, after),
+            staff,
+        )
+        .await;
         world.later(MINUTE);
     }
 
@@ -235,7 +253,10 @@ async fn reasons_and_audit() {
     let story = world.story(&chi, "kiem", "approved", &["published"]).await;
     let here = story.chapter(1);
     let id = world.write(&binh, here, None, "zzkhuất lời xấu").await;
-    let (hide, restore) = (format!("/comments/{id}/hide"), format!("/comments/{id}/restore"));
+    let (hide, restore) = (
+        format!("/comments/{id}/hide"),
+        format!("/comments/{id}/restore"),
+    );
     let bad = (422, "comment.bad_reason");
     for (body, word) in [
         (json!({}), "required"),
@@ -259,7 +280,14 @@ async fn reasons_and_audit() {
         json!({"state": "deleted", "hiddenBy": null}),
     ];
     let reasons = [
-        "spam", "harassment", "hate", "violence", "sexual", "minors", "copyright", "other",
+        "spam",
+        "harassment",
+        "hate",
+        "violence",
+        "sexual",
+        "minors",
+        "copyright",
+        "other",
     ];
     let row = |action: &str, reason: Value, from: usize, to: usize| {
         json!({

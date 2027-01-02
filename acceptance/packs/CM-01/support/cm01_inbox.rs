@@ -33,7 +33,13 @@ async fn only_own_stories() {
     let (chi, dung) = (world.author("chi").await, world.author("dung").await);
     let (binh, mai) = (world.reader("binh").await, world.reader("mai").await);
     let mut stories: Vec<(Story, bool)> = Vec::new();
-    for (slug, of_chi) in [("a", true), ("b", true), ("c", true), ("d", false), ("e", false)] {
+    for (slug, of_chi) in [
+        ("a", true),
+        ("b", true),
+        ("c", true),
+        ("d", false),
+        ("e", false),
+    ] {
         let author = if of_chi { &chi } else { &dung };
         let story = world.story(author, slug, "approved", &["published"]).await;
         stories.push((story, of_chi));
@@ -47,7 +53,11 @@ async fn only_own_stories() {
         let (story, of_chi) = &stories[at];
         let author = if *of_chi { &chi } else { &dung };
         let who = [&chi, &dung, &binh, &mai][random.below(4)];
-        let place = if random.below(2) == 0 { story.whole() } else { story.chapter(1) };
+        let place = if random.below(2) == 0 {
+            story.whole()
+        } else {
+            story.chapter(1)
+        };
         let parent = roots
             .iter()
             .rev()
@@ -93,9 +103,18 @@ async fn only_own_stories() {
     }
     for (story, of_chi) in &stories {
         // A foreign story is an empty list: it does not say whose it is.
-        let wanted = if *of_chi { ids(Some(story.id)) } else { Vec::new() };
+        let wanted = if *of_chi {
+            ids(Some(story.id))
+        } else {
+            Vec::new()
+        };
         let query = format!("&storyId={}", story.id);
-        assert_eq!(all(&world, &chi, &query, 20).await, wanted, "{}", story.slug);
+        assert_eq!(
+            all(&world, &chi, &query, 20).await,
+            wanted,
+            "{}",
+            story.slug
+        );
     }
     let first = world.ask(Some(&chi), "GET", INBOX, None).await;
     assert_eq!(first.ids(), ids(None)[..20], "twenty without a limit");
@@ -125,14 +144,21 @@ async fn not_answered() {
     let of_dung = world
         .write(&dung, here, Some(root), "không phải tác giả")
         .await;
-    assert_eq!(all(&world, &chi, open, 20).await, [of_dung, before, other, root]);
+    assert_eq!(
+        all(&world, &chi, open, 20).await,
+        [of_dung, before, other, root]
+    );
     // The author answers the thread: everything in it up to now is answered.
     let answer = world.write(&chi, here, Some(before), "tác giả đây").await;
     assert_eq!(all(&world, &chi, open, 20).await, [other]);
     // What comes after the answer is new again.
     let after = world.write(&binh, here, Some(root), "hỏi tiếp").await;
     assert_eq!(all(&world, &chi, open, 20).await, [after, other]);
-    assert_eq!(all(&world, &chi, open, 1).await, [after, other], "over pages");
+    assert_eq!(
+        all(&world, &chi, open, 1).await,
+        [after, other],
+        "over pages"
+    );
     let everything = [after, of_dung, before, other, root];
     assert_eq!(all(&world, &chi, "", 20).await, everything);
     assert_eq!(all(&world, &chi, "&unanswered=false", 20).await, everything);
@@ -214,7 +240,10 @@ async fn one_query_for_the_comments() {
     assert_eq!(items[14]["chapterNumber"], Value::Null);
     // The comment itself says how many replies it has, without showing them.
     let root = items.iter().find(|item| item["id"] == json!(root)).unwrap();
-    assert_eq!((&root["replyCount"], &root["replies"]), (&json!(1), &json!([])));
+    assert_eq!(
+        (&root["replyCount"], &root["replies"]),
+        (&json!(1), &json!([]))
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -271,7 +300,12 @@ async fn parameters_and_rights() {
     }
     // In other hands the cursor opens nothing: it holds a place in the list, not a right.
     let answer = world
-        .ask(Some(&dung), "GET", &format!("{INBOX}?cursor={cursor}"), None)
+        .ask(
+            Some(&dung),
+            "GET",
+            &format!("{INBOX}?cursor={cursor}"),
+            None,
+        )
         .await;
     assert!(!answer.text.contains("số"), "{}", answer.text);
 }
