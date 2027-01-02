@@ -29,7 +29,7 @@ use sqlx::{Connection as _, PgConnection};
 use uuid::Uuid;
 
 use crate::api::dto::UploadResponse;
-use crate::api::{PROCESS_JOB, app_error, db_err, lock_account, lock_hash};
+use crate::api::{PROCESS_JOB, acquire_failed, app_error, db_err, lock_account, lock_hash};
 
 /// The day quota in scaled tokens: one byte is this many tokens, so the
 /// refill of a day is exact to the byte and to the second (GCRA with a
@@ -221,7 +221,7 @@ async fn read_body(mut body: Body, length: u64, claimed: &str) -> Result<Sent, A
         let keep = usize::try_from(room).unwrap_or(usize::MAX).min(chunk.len());
         bytes.extend_from_slice(&chunk[..keep]);
     }
-    if magic(&prefix) != Magic::Picture {
+    if magic(&prefix) == Magic::Foreign || (magic(&prefix) == Magic::Undecided && total == length) {
         return Err(app_error("media.bad_type", 422));
     }
     if total != length {
@@ -279,7 +279,11 @@ async fn upload_inner(
     // The limits and the total, before the body is read. The connection
     // is given back before the first byte is taken.
     let (length, claimed) = {
-        let mut conn = state.db.acquire().await.map_err(fail)?;
+        let mut conn = state
+            .db
+            .acquire()
+            .await
+            .map_err(|error| fail(acquire_failed(error)))?;
         let cover_max: u64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax)
             .await
             .map_err(fail)?;
@@ -324,7 +328,11 @@ async fn upload_inner(
     let now = state.clock.now().as_offset();
     let original_key = format!("orig/{claimed}");
 
-    let mut conn = state.db.acquire().await.map_err(fail)?;
+    let mut conn = state
+        .db
+        .acquire()
+        .await
+        .map_err(|error| fail(acquire_failed(error)))?;
     if is_blocked(&mut conn, &sent.sha256).await.map_err(fail)? {
         return Err(fail(app_error("media.blocked", 422)));
     }

@@ -34,7 +34,7 @@ use uuid::Uuid;
 
 use crate::api::dto::{MediaDto, MediaVariantsDto};
 use crate::api::events::MediaProcessedV1;
-use crate::api::{SIZES, app_error, db_err, hex, lock_hash};
+use crate::api::{SIZES, acquire_failed, app_error, db_err, hex, lock_hash};
 
 /// The time one picture may take; the job itself may take longer, so
 /// the picture gets its reason instead of a dead job.
@@ -511,7 +511,7 @@ pub async fn get_media(
     };
     let mut conn = match state.db.acquire().await {
         Ok(conn) => conn,
-        Err(error) => return fail(error),
+        Err(error) => return fail(acquire_failed(error)),
     };
     let row = match row_of(&mut conn, id).await {
         Ok(row) => row,

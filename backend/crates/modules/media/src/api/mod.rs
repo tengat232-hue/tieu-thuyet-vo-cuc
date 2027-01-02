@@ -5,16 +5,25 @@
 
 use std::collections::HashMap;
 
+use axum::Router;
 use kernel::{AppError, MediaId, UserId};
-use platform::ModuleDef;
+use platform::jobs::{NewJob, enqueue};
+use platform::{AppState, ModuleDef};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::Connection as _;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub mod dto;
 #[cfg(feature = "testing")]
 pub mod testing;
+
+/// Everything below `/media/`, outside `/api/v1` (MD-01): added to the
+/// outer router of the server.
+pub fn files(router: Router<AppState>) -> Router<AppState> {
+    crate::parts::serve::files(router)
+}
 
 pub(crate) fn db_err(e: sqlx::Error) -> AppError {
     AppError::internal(anyhow::Error::from(e))
@@ -24,6 +33,16 @@ pub(crate) const PROCESS_JOB: &str = "media.process";
 pub(crate) const FILES_JOB: &str = "media.files";
 pub(crate) const ORPHANS_JOB: &str = "media.orphans";
 pub(crate) const SIZES: [&str; 4] = ["s", "m", "l", "og"];
+
+/// A handler that got no connection answers 500, and the log names
+/// the reason `Db::acquire` found (OP-02). Logged here, where the
+/// connection was asked for, so the reason is in the log once.
+pub(crate) fn acquire_failed(error: AppError) -> AppError {
+    if let Some(source) = &error.source {
+        tracing::error!(cause = %format_args!("{source:#}"), "request failed");
+    }
+    app_error("internal.error", 500)
+}
 
 pub(crate) fn app_error(code: &'static str, status: u16) -> AppError {
     AppError {
@@ -166,6 +185,9 @@ async fn is_blocked(conn: &mut PgConnection, sha256: &[u8]) -> Result<bool, AppE
 
 /// Use this picture there. Somebody else's picture looks exactly like one
 /// that does not exist; then blocked content; then the state. Twice is once.
+/// Attaching renews the age of the picture (MD-01), with the time of the
+/// database, under the lock of its hash: a picture the clean-up is
+/// deleting waits, and then is gone or stays whole.
 pub async fn attach(
     conn: &mut PgConnection,
     media: MediaId,
@@ -173,6 +195,33 @@ pub async fn attach(
     purpose: MediaPurpose,
     to: OwnerRef,
 ) -> Result<MediaRef, AppError> {
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    match attach_inner(&mut tx, media, owner, purpose, to).await {
+        Ok(attached) => {
+            tx.commit().await.map_err(db_err)?;
+            Ok(attached)
+        }
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
+}
+
+async fn attach_inner(
+    conn: &mut PgConnection,
+    media: MediaId,
+    owner: UserId,
+    purpose: MediaPurpose,
+    to: OwnerRef,
+) -> Result<MediaRef, AppError> {
+    let Some(found) = picture(conn, media).await? else {
+        return Err(AppError::not_found("media.not_found"));
+    };
+    if found.owner_id != owner.as_uuid() {
+        return Err(AppError::not_found("media.not_found"));
+    }
+    lock_hash(conn, &found.sha256).await?;
     let Some(picture) = picture(conn, media).await? else {
         return Err(AppError::not_found("media.not_found"));
     };
@@ -197,6 +246,11 @@ pub async fn attach(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
+    sqlx::query("update media.media set updated_at = now() where id = $1")
+        .bind(media.as_uuid())
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
     Ok(MediaRef {
         media_id: media,
         owner: to,
@@ -287,17 +341,57 @@ pub async fn variants(
         .collect())
 }
 
+/// Queue the work on the files of a hash whose blocked state changed,
+/// in the caller's transaction (MD-01).
+async fn queue_files(conn: &mut PgConnection, sha256: &[u8]) -> Result<(), AppError> {
+    enqueue(
+        conn,
+        NewJob {
+            kind: FILES_JOB,
+            payload: serde_json::json!({ "sha256": sha256 }),
+            ..NewJob::default()
+        },
+    )
+    .await
+    .map_err(AppError::internal)?;
+    Ok(())
+}
+
 /// Block this content everywhere (#304). Answers with everybody who uses the
-/// same picture, also from another account. Twice changes nothing.
+/// same picture, also from another account. Twice changes nothing, and
+/// queues nothing: the sizes go by the job of the first block, in this
+/// transaction, and serve answers 410 from its commit on.
 pub async fn block(conn: &mut PgConnection, media: MediaId) -> Result<Vec<OwnerRef>, AppError> {
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    match block_inner(&mut tx, media).await {
+        Ok(users) => {
+            tx.commit().await.map_err(db_err)?;
+            Ok(users)
+        }
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
+}
+
+async fn block_inner(conn: &mut PgConnection, media: MediaId) -> Result<Vec<OwnerRef>, AppError> {
+    let Some(found) = picture(conn, media).await? else {
+        return Err(AppError::not_found("media.not_found"));
+    };
+    lock_hash(conn, &found.sha256).await?;
     let Some(picture) = picture(conn, media).await? else {
         return Err(AppError::not_found("media.not_found"));
     };
-    sqlx::query("insert into media.blocked_hashes (sha256) values ($1) on conflict do nothing")
-        .bind(&picture.sha256)
-        .execute(&mut *conn)
-        .await
-        .map_err(db_err)?;
+    let inserted =
+        sqlx::query("insert into media.blocked_hashes (sha256) values ($1) on conflict do nothing")
+            .bind(&picture.sha256)
+            .execute(&mut *conn)
+            .await
+            .map_err(db_err)?;
+    if inserted.rows_affected() > 0 {
+        queue_files(conn, &picture.sha256).await?;
+    }
     let rows: Vec<(String, Uuid)> = sqlx::query_as(
         "select distinct r.owner_kind, r.owner_id
          from media.media_refs r join media.media m on m.id = r.media_id
@@ -318,16 +412,36 @@ pub async fn block(conn: &mut PgConnection, media: MediaId) -> Result<Vec<OwnerR
         .collect())
 }
 
-/// Let this content be used again. Twice changes nothing.
+/// Let this content be used again. Twice changes nothing, and queues
+/// nothing: the sizes come back by the job of the first unblock, in
+/// this transaction.
 pub async fn unblock(conn: &mut PgConnection, media: MediaId) -> Result<(), AppError> {
+    let mut tx = conn.begin().await.map_err(db_err)?;
+    match unblock_inner(&mut tx, media).await {
+        Ok(()) => tx.commit().await.map_err(db_err),
+        Err(error) => {
+            let _ = tx.rollback().await;
+            Err(error)
+        }
+    }
+}
+
+async fn unblock_inner(conn: &mut PgConnection, media: MediaId) -> Result<(), AppError> {
+    let Some(found) = picture(conn, media).await? else {
+        return Err(AppError::not_found("media.not_found"));
+    };
+    lock_hash(conn, &found.sha256).await?;
     let Some(picture) = picture(conn, media).await? else {
         return Err(AppError::not_found("media.not_found"));
     };
-    sqlx::query("delete from media.blocked_hashes where sha256 = $1")
+    let deleted = sqlx::query("delete from media.blocked_hashes where sha256 = $1")
         .bind(&picture.sha256)
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
+    if deleted.rows_affected() > 0 {
+        queue_files(conn, &picture.sha256).await?;
+    }
     Ok(())
 }
 
