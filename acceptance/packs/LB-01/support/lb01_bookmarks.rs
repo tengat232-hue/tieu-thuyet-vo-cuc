@@ -14,7 +14,7 @@ use crate::site::{Answer, FOUND, NOW, Site, Statements, ask, at, finish};
 const PATH: &str = "/me/bookmarks";
 const FULL: (u16, &str) = (409, "library.bookmarks_full");
 const UNKNOWN: (u16, &str) = (404, "library.bookmark_not_found");
-const NO_CHAPTER: (u16, &str) = (404, "catalog.chapter_not_found");
+const NO_CHAPTER: (u16, &str) = (404, "library.chapter_not_found");
 
 fn place(chapter: ChapterId, paragraph: &str) -> Value {
     json!({"chapterId": chapter, "paragraphId": paragraph})

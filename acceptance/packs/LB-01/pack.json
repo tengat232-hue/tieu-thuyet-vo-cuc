@@ -74,7 +74,7 @@
     "run `python3 scripts/acceptance/packs.py install LB-01` first and commit what it copies",
     "library/Cargo.toml, dev-dependencies: time (workspace), tracing = \"0.1\", url = \"2\", and tokio with the features sync and time; what your own code needs as normal dependencies",
     "server/Cargo.toml: base64 = \"0.23\" as a normal dependency (readBitmap); the test uses it too",
-    "the error codes library.invalid, library.full, library.bookmarks_full and library.bookmark_not_found in `error_codes` of their parts, and a Vietnamese text for each in frontend/src/i18n/errors/library.ts",
+    "the error codes library.invalid, library.story_not_found, library.chapter_not_found, library.full, library.bookmarks_full and library.bookmark_not_found in `error_codes` of their parts, and a Vietnamese text for each in frontend/src/i18n/errors/library.ts",
     "the inline tests that expect `server.not_built` become tests of the real answers; `documented` stays for the routes; `#[allow(dead_code)]` on `declared` in parts/mod.rs, which nobody calls any more"
   ],
   "allowed_protected_paths": [],
