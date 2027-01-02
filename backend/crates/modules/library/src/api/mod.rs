@@ -1,4 +1,4 @@
-//! Library facades (CN-02 declared, LB-01 builds). Routes live in the
+//! Library facades (CN-02 declared, LB-01 built). Routes live in the
 //! parts; what belongs to no part is the handler that removes a deleted
 //! user's rows.
 
@@ -17,7 +17,7 @@ pub struct ReadMark {
 }
 
 /// What the library knows of one story for one reader: the shelf flags,
-/// the progress and the read bitmap (bit `n` = chapter `n` read).
+/// the progress and the read bitmap (bit `n - 1` = chapter `n` read).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoryState {
     pub in_reading: bool,
@@ -27,28 +27,46 @@ pub struct StoryState {
     pub read_bitmap: Vec<u8>,
 }
 
-/// Declared in CN-02; LB-01 builds it. Answers, per mark, whether the
-/// chapter had been read before.
+/// Marks chapters as read and answers for each mark, in the order of the batch, whether
+/// the chapter had been read before. It works in the transaction of the caller; of any
+/// number of parallel calls exactly one is the first. At most 1,000 marks at once.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
-pub async fn mark_read(
-    _conn: &mut PgConnection,
-    _batch: &[ReadMark],
-) -> Result<Vec<bool>, AppError> {
-    std::future::ready(Err(platform::not_built("library.progress"))).await
+/// 422 `library.invalid` for a chapter outside 1 to 20,000, or a database error.
+pub async fn mark_read(conn: &mut PgConnection, batch: &[ReadMark]) -> Result<Vec<bool>, AppError> {
+    crate::parts::progress::mark_read(conn, batch).await
 }
 
-/// Declared in CN-02; LB-01 builds it.
+/// What this reader has on this story, in one statement; empty values without data.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// A database error.
 pub async fn story_state(
-    _conn: &mut PgConnection,
-    _user: UserId,
-    _story: StoryId,
+    conn: &mut PgConnection,
+    user: UserId,
+    story: StoryId,
 ) -> Result<StoryState, AppError> {
-    std::future::ready(Err(platform::not_built("library.shelf"))).await
+    type Row = (bool, bool, Option<i32>, Option<String>, Vec<u8>);
+    let (in_reading, is_favorite, chapter, paragraph, read_bitmap): Row = sqlx::query_as(
+        "select coalesce(e.in_reading, false), coalesce(e.is_favorite, false), \
+             p.chapter_number, p.paragraph_id, coalesce(r.read_bitmap, ''::bytea) \
+         from (select $1::uuid as user_id, $2::uuid as story_id) me \
+         left join library.library_entries e using (user_id, story_id) \
+         left join library.reading_progress p using (user_id, story_id) \
+         left join library.story_reads r using (user_id, story_id)",
+    )
+    .bind(user.as_uuid())
+    .bind(story.as_uuid())
+    .fetch_one(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(StoryState {
+        in_reading,
+        is_favorite,
+        chapter_number: chapter.and_then(|n| u32::try_from(n).ok()),
+        paragraph_id: paragraph.map(ParagraphId::new),
+        read_bitmap,
+    })
 }
 
 pub(crate) fn db_err(e: sqlx::Error) -> AppError {
@@ -83,17 +101,16 @@ mod tests {
 
     use super::*;
 
-    /// Declared in CN-02, built by LB-01: the facades answer
-    /// `server.not_built`, never a made-up value.
+    /// Without data the facades answer with empty values.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_facades_answer_not_built() {
+    async fn facades_answer_a_new_reader() {
         let t = TestDb::new().await;
         let mut conn = t.db.pool().acquire().await.expect("a connection");
-        let err = mark_read(&mut conn, &[]).await.expect_err("not built yet");
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
-        let err = story_state(&mut conn, UserId::new(), StoryId::new())
+        let marks = mark_read(&mut conn, &[]).await.expect("no marks");
+        assert!(marks.is_empty());
+        let state = story_state(&mut conn, UserId::new(), StoryId::new())
             .await
-            .expect_err("not built yet");
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
+            .expect("a state");
+        assert!(state.read_bitmap.is_empty() && state.chapter_number.is_none());
     }
 }
