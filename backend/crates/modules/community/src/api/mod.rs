@@ -226,6 +226,58 @@ pub async fn author_followers(
     .await
 }
 
+/// The real counts of one story, as the counters should show them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoryFacts {
+    pub story: StoryId,
+    pub followers: i64,
+    pub comments: i64,
+    pub rating_count: i64,
+    pub rating_sum: i64,
+    pub rating_sq_sum: i64,
+}
+
+/// Counts again, in the order asked; zeros for a story without anything.
+///
+/// # Errors
+/// A database error.
+pub async fn story_facts(
+    conn: &mut PgConnection,
+    stories: &[StoryId],
+) -> Result<Vec<StoryFacts>, AppError> {
+    let ids: Vec<Uuid> = stories.iter().map(StoryId::as_uuid).collect();
+    let rows: Vec<(Uuid, i64, i64, i64, i64, i64)> = sqlx::query_as(
+        "select n.id, coalesce(f.n, 0), coalesce(c.n, 0), coalesce(r.n, 0), \
+                coalesce(r.total, 0), coalesce(r.squares, 0) \
+         from unnest($1::uuid[]) with ordinality as n(id, place) \
+         left join (select story_id, count(*) as n from community.story_follows \
+                     where story_id = any($1) group by story_id) f on f.story_id = n.id \
+         left join (select story_id, count(*) as n from community.comments \
+                     where story_id = any($1) \
+                     group by story_id) c on c.story_id = n.id \
+         left join (select story_id, count(*) as n, sum(score) as total, \
+                           sum(score * score) as squares \
+                     from community.ratings where story_id = any($1) \
+                     group by story_id) r on r.story_id = n.id \
+         order by n.place",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| StoryFacts {
+            story: StoryId::from_uuid(row.0),
+            followers: row.1,
+            comments: row.2,
+            rating_count: row.3,
+            rating_sum: row.4,
+            rating_sq_sum: row.5,
+        })
+        .collect())
+}
+
 /// Comments by id, in the order asked, one query; an id asked twice is
 /// answered twice, an unknown one is left out.
 ///

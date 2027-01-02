@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::api::db_err;
 use crate::api::events::{CommentVisibilityV1, FollowTarget, FollowedV1, RatingChangedV1};
+use crate::person::lock_person;
 
 const DELETE_USER: &str = "community.delete_user";
 
@@ -74,6 +75,7 @@ pub async fn forget_user(
     clock: &dyn Clock,
     user: UserId,
 ) -> Result<(), AppError> {
+    lock_person(conn, user).await?;
     let visible: Vec<Visible> = sqlx::query_as(
         "select id, story_id, chapter_id, paragraph_id, parent_id \
          from community.comments where user_id = $1 and state = 'visible'",
@@ -82,24 +84,27 @@ pub async fn forget_user(
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
+    // What the delete gives back is exactly what was counted.
     let ratings: Vec<(Uuid, i16)> =
         sqlx::query_as("select story_id, score from community.ratings where user_id = $1")
             .bind(user.as_uuid())
             .fetch_all(&mut *conn)
             .await
             .map_err(db_err)?;
-    let story_follows: Vec<Uuid> =
-        sqlx::query_scalar("select story_id from community.story_follows where user_id = $1")
-            .bind(user.as_uuid())
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(db_err)?;
-    let author_follows: Vec<Uuid> =
-        sqlx::query_scalar("select author_id from community.author_follows where user_id = $1")
-            .bind(user.as_uuid())
-            .fetch_all(&mut *conn)
-            .await
-            .map_err(db_err)?;
+    let story_follows: Vec<Uuid> = sqlx::query_scalar(
+        "select story_id from community.story_follows where user_id = $1",
+    )
+    .bind(user.as_uuid())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let author_follows: Vec<Uuid> = sqlx::query_scalar(
+        "select author_id from community.author_follows where user_id = $1",
+    )
+    .bind(user.as_uuid())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
 
     // The texts and the link to the person go; the shell stays.
     sqlx::query(

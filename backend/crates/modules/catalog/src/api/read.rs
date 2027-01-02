@@ -310,6 +310,41 @@ fn check_ids(len: usize) -> Result<(), AppError> {
     Ok(())
 }
 
+/// The refusal for a story that is unknown or not visible.
+#[must_use]
+pub fn story_not_found() -> AppError {
+    AppError::not_found("catalog.story_not_found")
+}
+
+/// The authors with these ids, in the order asked; unknown ones are left out.
+///
+/// # Errors
+/// More than 500 ids, or a database error.
+pub async fn author_refs(
+    conn: &mut PgConnection,
+    ids: &[UserId],
+) -> Result<Vec<AuthorRef>, AppError> {
+    check_ids(ids.len())?;
+    let uuids: Vec<Uuid> = ids.iter().map(UserId::as_uuid).collect();
+    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+        "select a.user_id, a.pen_name::text \
+         from unnest($1::uuid[]) with ordinality as n(id, place) \
+         join catalog.author_profiles a on a.user_id = n.id \
+         order by n.place",
+    )
+    .bind(&uuids)
+    .fetch_all(conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, pen_name)| AuthorRef {
+            user_id: UserId::from_uuid(id),
+            pen_name,
+        })
+        .collect())
+}
+
 pub async fn story_refs(
     conn: &mut PgConnection,
     ids: &[StoryId],
