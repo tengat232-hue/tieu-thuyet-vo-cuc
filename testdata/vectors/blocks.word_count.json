@@ -84,6 +84,21 @@
         ]
       },
       "expected": 2
+    },
+    {
+      "name": "paragraph_verse",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "Trăm năm trong cõi người ta,\nChữ tài chữ mệnh khéo là ghét nhau.",
+            "marks": []
+          }
+        ]
+      },
+      "expected": 14
     }
   ]
 }

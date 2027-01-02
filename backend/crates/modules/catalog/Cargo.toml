@@ -12,7 +12,9 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
+identity = { path = "../identity" }
 kernel = { path = "../../kernel" }
+media = { path = "../media" }
 platform = { path = "../../platform" }
 rand_chacha = "0.3"
 serde.workspace = true
@@ -35,7 +37,7 @@ url = "2"
 platform = { path = "../../platform", features = ["testing"] }
 serde_json.workspace = true
 sqlx.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = "0.7"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 uuid.workspace = true

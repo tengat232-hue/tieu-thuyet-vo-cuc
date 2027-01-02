@@ -6,7 +6,7 @@ use kernel::{AppError, UserId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sha2::{Digest as _, Sha256};
-use sqlx::PgConnection;
+use sqlx::{Connection, PgConnection};
 
 use crate::db::{Db, with_tx};
 
@@ -63,7 +63,8 @@ where
     }
     // Not `with_tx`: its closure could not borrow `key` and `run`. When this future is
     // dropped before the commit, the transaction rolls back as well.
-    let mut tx = db.pool().begin().await.map_err(internal)?;
+    let mut conn = db.acquire().await?;
+    let mut tx = conn.begin().await.map_err(internal)?;
     match first_or_stored(&mut tx, user, key, body, run).await {
         Ok(answer) => {
             tx.commit().await.map_err(internal)?;

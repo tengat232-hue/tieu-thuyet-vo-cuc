@@ -1,0 +1,74 @@
+{
+  "module": "CT-01",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_ct_01.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_ct_01.rs"
+    },
+    {
+      "src": "support/ct01_support.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct01_support.rs"
+    },
+    {
+      "src": "support/ct01_genres.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct01_genres.rs"
+    },
+    {
+      "src": "support/ct01_list.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct01_list.rs"
+    },
+    {
+      "src": "support/ct01_story_page.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct01_story_page.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_ct_01"
+    }
+  ],
+  "tests": [
+    "genres::distinct_count",
+    "genres::seeded_tree",
+    "genres::one_tag_per_name",
+    "genres::one_tag_when_two_authors_save_at_once",
+    "genres::cached_for_five_minutes",
+    "genres::popular_order_and_limit",
+    "genres::blocked_tag_is_in_no_answer",
+    "list::pages_equal_full_sort",
+    "list::cursor_and_limit",
+    "list::border_story_disappears",
+    "list::card_and_length",
+    "list::rating_order_comes_from_the_data",
+    "list::reference_agrees_with_the_vectors",
+    "list::order_job_writes_only_changes",
+    "list::cost_at_50000_stories",
+    "story_page::state_table",
+    "story_page::old_slugs_in_one_step",
+    "story_page::full_answer",
+    "story_page::chapters_over_three_pages",
+    "story_page::thread_of_published_chapters"
+  ],
+  "coder_must_add": [
+    "catalog: governance as a normal dependency; [features] testing = [], and the crate itself as a dev-dependency with this feature: catalog = { path = \".\", features = [\"testing\"] }; tokio in the dev-dependencies with the features sync and time",
+    "catalog::api::testing behind the feature testing: clear_caches and ensure_tags, as the spec's section 'Pinned by the acceptance pack' lists them",
+    "the migration 0023_catalog_lists.sql, the background task that seeds the genres, the job catalog.refresh_list_order",
+    "platform::jobs: JobContext.registry and run_worker_with_registry, used by `vocuc worker`, unless another module brought them",
+    "run `python3 scripts/acceptance/packs.py install CT-01` first and commit what it copies"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/catalog/src/parts/genres/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/genres\").await;",
+      "t.declared(\"GET\", \"/api/v1/tags/popular\").await;"
+    ],
+    "backend/crates/modules/catalog/src/parts/story_page/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/stories/{slug}/chapters\").await;",
+      "t.declared(\"GET\", \"/api/v1/stories/{slug}/thread\").await;"
+    ]
+  }
+}

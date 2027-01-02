@@ -171,6 +171,7 @@ async fn refused_and_nothing_stored() {
     #[rustfmt::skip]
     let heads = [
         ("no length", None, Some(hash.clone())),
+        ("empty length", Some(String::new()), Some(hash.clone())),
         ("length 0", Some("0".to_owned()), Some(hash.clone())),
         ("+ length", Some(format!("+{size}")), Some(hash.clone())),
         ("no hash", Some(size.to_string()), None),

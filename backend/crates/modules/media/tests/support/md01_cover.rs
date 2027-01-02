@@ -93,6 +93,10 @@ async fn dominant_not_average() {
     // Two shades in one cell of 16 × 16 × 16: the mean of its pixels.
     let shade = |x: u32| if x.is_multiple_of(2) { 162 } else { 172 };
     let shades = painted(600, 900, |x, _| [shade(x), 34, 50]);
+    // The mean is rounded: 168.67 and 165.33.
+    let third = |x: u32, one: u8, two: u8| if x.is_multiple_of(3) { one } else { two };
+    let up = painted(600, 900, |x, _| [third(x, 162, 172), 34, 50]);
+    let down = painted(600, 900, |x, _| [third(x, 172, 162), 34, 50]);
     // What is cut off does not count: 1,400 wide, 600 of them stay.
     let cut = painted(1_400, 900, |x, _| {
         if (400..1_000).contains(&x) { BLUE } else { RED }
@@ -102,6 +106,8 @@ async fn dominant_not_average() {
         ("noise", png(&brown), css(RED)),
         ("paper", png(&paper), css(GREEN)),
         ("shades", png(&shades), css([167, 34, 50])),
+        ("rounded up", png(&up), css([169, 34, 50])),
+        ("rounded down", png(&down), css([165, 34, 50])),
         ("cut", png(&cut), css(BLUE)),
         ("white", png(&flat(600, 900, WHITE)), css(WHITE)),
         // At the edge of nearly white and nearly black: the cells 15 and 0.
@@ -199,6 +205,7 @@ async fn never_enlarged() {
         ((639, 959), (0, 0, 639, 958), (639, 958)),
         ((640, 960), (0, 0, 640, 960), (640, 960)),
         ((641, 962), (0, 0, 641, 961), (640, 960)),
+        ((700, 961), (30, 0, 640, 961), (640, 960)),
         ((1_000, 1_000), (167, 0, 666, 1_000), (640, 960)),
     ];
     for ((width, height), cut, largest) in table {
@@ -244,7 +251,9 @@ async fn picture_for_links() {
     // What is transparent lies on white, not on black.
     let mut half = image::RgbaImage::from_pixel(600, 900, image::Rgba([20, 40, 200, 255]));
     for (_, y, pixel) in half.enumerate_pixels_mut() {
-        if y < 400 {
+        if y < 200 {
+            pixel.0 = [0, 0, 0, 128];
+        } else if y < 400 {
             pixel.0 = [0, 0, 0, 0];
         }
     }
@@ -252,7 +261,8 @@ async fn picture_for_links() {
     half.write_to(&mut file, image::ImageFormat::Png).unwrap();
     let picture = site.processed(&chi, file.get_ref()).await;
     let l = decoded(&site.size(&picture, "l").await);
-    assert_pixel(&l, 300, 200, WHITE, "transparent");
+    assert_pixel(&l, 300, 100, [127, 127, 127], "half transparent");
+    assert_pixel(&l, 300, 300, WHITE, "transparent");
     assert_pixel(&l, 300, 600, BLUE, "not transparent");
     assert_eq!(picture["variants"]["dominantColor"], css(BLUE));
 }

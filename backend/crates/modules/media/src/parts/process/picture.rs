@@ -65,7 +65,8 @@ fn on_white(picture: &DynamicImage) -> RgbImage {
 fn dominant(picture: &RgbImage) -> [u8; 3] {
     let mut cells = vec![[0_u64; 4]; 4_096];
     for Rgb([r, g, b]) in picture.pixels() {
-        let at = (usize::from(r >> 4) << 8) | (usize::from(g >> 4) << 4) | usize::from(b >> 4);
+        let [r_cell, g_cell, b_cell] = [r, g, b].map(|c| usize::from(c >> 4));
+        let at = r_cell * 256 + g_cell * 16 + b_cell;
         for (sum, add) in cells[at].iter_mut().zip([1, *r, *g, *b]) {
             *sum += u64::from(add);
         }
