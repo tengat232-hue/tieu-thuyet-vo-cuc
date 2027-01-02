@@ -106,6 +106,7 @@ Errors anywhere become the standard envelope with the request ID; `platform::htt
 | `recommendations.compute` | scheduler, nightly | discovery | co-reading from `story_reads` |
 | `stats.rollup` | scheduler, every 10 min | stats | update denormalized counters on `stories` |
 | `stats.partition` | scheduler, daily | stats | create tomorrow's `read_dedupe` partition, drop old ones |
+| `stats.check_counters` | scheduler, daily 20:30 UTC (03:30 VN) | stats | compares the counters of 1% of the stories with a full count, logs a `WARN` for each difference, repairs nothing (CM-02) |
 | `purge.soft_deleted` · `sessions.cleanup` · `jobs.cleanup` · `notifications.cleanup` · `media.orphans` | scheduler, daily 20:00 UTC | owners | housekeeping |
 
 Read beacons are **not** jobs: the API aggregates them in memory and flushes every 60 s directly (ADR-011).
