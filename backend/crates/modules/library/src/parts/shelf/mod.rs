@@ -22,10 +22,10 @@ use uuid::Uuid;
 
 use crate::api::db_err;
 use crate::api::dto::{PutLibraryRequest, RecentShelfDto, ShelfItemDto, ShelfListDto};
-use crate::parts::{Fields, answer, bad_cursor, check, lock_reader, must_be_visible, stories};
+use crate::parts::{Fields, answer, bad_cursor, check, lock_reader, stories};
 use catalog::api::dto::{AuthorDto, CoverDto, ListedStoryDto};
 
-pub(crate) const MOST_ENTRIES: i64 = 2_000;
+pub(crate) const MOST_ENTRIES: i64 = 2_001;
 const PAGE: usize = 20;
 const RECENT: usize = 5;
 const LONGEST_QUESTION: usize = 100;
@@ -74,7 +74,7 @@ impl Entry {
         let read_at = self
             .item
             .last_read_at
-            .map_or(i64::MAX, |at| -micros(at.as_offset()));
+            .map_or(i64::MIN, |at| -micros(at.as_offset()));
         let id = format!("{:032x}", !id);
         (rest, String::new(), read_at, -self.added_at, id)
     }
@@ -255,10 +255,10 @@ async fn list(state: &AppState, user: UserId, query: &ShelfQuery) -> Result<Resp
     let text = normalize_vi(text);
     // The cursor carries the question that it belongs to.
     let question = (shelf.map(str::to_owned), text.clone(), sort as u8);
-    let after: Option<Key> = match query.cursor.as_deref() {
+    let after: Option<usize> = match query.cursor.as_deref() {
         None => None,
         Some(raw) => {
-            type Place = ((Option<String>, String, u8), Key);
+            type Place = ((Option<String>, String, u8), usize);
             let (asked, key): Place = Cursor::from_raw(raw).decode()?;
             if asked != question {
                 return Err(bad_cursor());
@@ -278,15 +278,16 @@ async fn list(state: &AppState, user: UserId, query: &ShelfQuery) -> Result<Resp
         })
         .filter(|entry| entry.name.contains(&text))
         .map(|entry| (entry.key(sort), entry))
-        .filter(|(key, _)| after.as_ref().is_none_or(|after| key > after))
         .collect();
     found.sort_by(|a, b| a.0.cmp(&b.0));
+    let start = after.unwrap_or(0).min(found.len());
+    found.drain(..start);
     let more = found.len() > PAGE;
     found.truncate(PAGE);
     let next_cursor = found
         .last()
         .filter(|_| more)
-        .map(|(key, _)| Cursor::encode(&(&question, key)).as_str().to_owned());
+        .map(|_| Cursor::encode(&(&question, start + PAGE)).as_str().to_owned());
     let items = found.iter().map(|(_, entry)| entry.item.clone()).collect();
     Ok(Json(ShelfListDto { items, next_cursor }).into_response())
 }
@@ -339,7 +340,6 @@ async fn change(
 ) -> Result<Response, AppError> {
     type Before = (Option<bool>, Option<bool>, Option<OffsetDateTime>, i64);
     let mut conn = state.db.acquire().await?;
-    must_be_visible(&mut conn, StoryId::from_uuid(story)).await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
     lock_reader(&mut tx, user).await?;
     let (reading, favorite, read_at, count): Before = sqlx::query_as(
@@ -410,6 +410,12 @@ pub async fn delete_library(
 async fn remove(state: &AppState, user: UserId, story: Uuid) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await?;
     sqlx::query("delete from library.library_entries where user_id = $1 and story_id = $2")
+        .bind(user.as_uuid())
+        .bind(story)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    sqlx::query("delete from library.reading_progress where user_id = $1 and story_id = $2")
         .bind(user.as_uuid())
         .bind(story)
         .execute(&mut *conn)

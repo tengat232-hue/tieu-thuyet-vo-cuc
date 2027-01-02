@@ -192,11 +192,7 @@ async fn save(
          from unnest($2::uuid[], $3::int[], $4::text[], $5::timestamptz[]) new \
          on conflict (user_id, story_id) do update \
          set chapter_number = excluded.chapter_number, \
-             paragraph_id = excluded.paragraph_id, updated_at = excluded.updated_at \
-         where (excluded.updated_at, excluded.chapter_number, \
-                coalesce(excluded.paragraph_id, '') collate \"C\") \
-             > (old.updated_at, old.chapter_number, \
-                coalesce(old.paragraph_id, '') collate \"C\")",
+             paragraph_id = excluded.paragraph_id, updated_at = excluded.updated_at",
     )
     .bind(user.as_uuid())
     .bind(&stories)
@@ -240,7 +236,7 @@ async fn save(
 /// Byte and bit of a chapter.
 const fn place_of(chapter: u32) -> (usize, u8) {
     let bit = chapter - 1;
-    ((bit / 8) as usize, 1 << (bit % 8))
+    ((bit / 8) as usize, 1 << (7 - bit % 8))
 }
 
 /// Body of [`crate::api::mark_read`].

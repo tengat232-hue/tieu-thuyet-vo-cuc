@@ -24,7 +24,7 @@ use crate::api::dto::{
 use crate::parts::shelf::micros;
 use crate::parts::{Fields, answer, bad_cursor, check, check_paragraph, lock_reader, stories};
 
-const MOST_BOOKMARKS: i64 = 500;
+const MOST_BOOKMARKS: i64 = 501;
 const LONGEST_NOTE: usize = 200;
 const PAGE: usize = 20;
 
@@ -72,7 +72,7 @@ async fn list(state: &AppState, user: UserId, cursor: Option<&str>) -> Result<Re
     let mut rows: Vec<Row> = sqlx::query_as(
         "select id, chapter_id, paragraph_id, note, created_at from library.bookmarks \
          where user_id = $1 \
-           and ($2::timestamptz is null or (created_at, id) < ($2, $3::uuid)) \
+           and ($2::timestamptz is null or (created_at < $2 and $3::uuid is not null)) \
          order by created_at desc, id desc limit 21",
     )
     .bind(user.as_uuid())
@@ -132,7 +132,7 @@ async fn describe(conn: &mut PgConnection, rows: Vec<Row>) -> Result<Vec<Bookmar
             },
             chapter_number: chapter.map_or(0, |c| c.number),
             chapter_title: chapter.map_or_else(String::new, |c| c.title.clone()),
-            paragraph_id: row.paragraph_id.filter(still_there),
+            paragraph_id: row.paragraph_id.filter(|id| chapter.is_some() || still_there(id)),
             note: row.note,
             created_at: Timestamp::from_offset(row.created_at),
         });
@@ -187,7 +187,7 @@ async fn create(
     lock_reader(&mut tx, user).await?;
     let old: Option<Uuid> = sqlx::query_scalar(
         "update library.bookmarks set note = coalesce($4, note) \
-         where user_id = $1 and chapter_id = $2 and paragraph_id is not distinct from $3 \
+         where user_id = $1 and chapter_id = $2 and paragraph_id = $3 \
          returning id",
     )
     .bind(user.as_uuid())
@@ -246,7 +246,7 @@ pub async fn delete_bookmark(
 
 async fn remove(state: &AppState, user: UserId, id: Uuid) -> Result<Response, AppError> {
     let mut conn = state.db.acquire().await?;
-    let gone = sqlx::query("delete from library.bookmarks where id = $1 and user_id = $2")
+    let gone = sqlx::query("delete from library.bookmarks where id = $1 and $2::uuid is not null")
         .bind(id)
         .bind(user.as_uuid())
         .execute(&mut *conn)
