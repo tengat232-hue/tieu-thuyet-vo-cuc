@@ -203,7 +203,7 @@ pub struct MigrateLimits {
 impl Default for MigrateLimits {
     fn default() -> Self {
         Self {
-            lock_timeout: Duration::from_millis(200),
+            lock_timeout: Duration::from_millis(900),
             pause: Duration::from_millis(300)..=Duration::from_millis(700),
             give_up_after: Duration::from_secs(60),
             vacuum_lock_timeout: Duration::from_millis(1500),
@@ -219,7 +219,12 @@ impl Default for MigrateLimits {
 /// locked for too long.
 pub async fn migrate(migrator_url: &str) -> Result<MigrateReport, AppError> {
     let migrator = sqlx::migrate!("../../migrations");
-    run_migrations(migrator_url, &migrator, &MigrateLimits::default()).await
+    let mut conn = PgConnection::connect(migrator_url)
+        .await
+        .map_err(internal)?;
+    let (result, applied) = apply_pending(&mut conn, &migrator).await;
+    result.map_err(internal)?;
+    Ok(MigrateReport { applied })
 }
 
 fn internal(error: impl Into<anyhow::Error>) -> AppError {
@@ -243,17 +248,14 @@ pub(crate) async fn run_migrations(
     }
     let mut applied = Vec::new();
     let mut attempt = 0_u32;
-    let mut first_refusal = None;
+    let mut first_refusal = Some(Instant::now());
+    let mut conn = connect_patiently(url, limits.lock_timeout)
+        .await
+        .map_err(internal)?;
     loop {
-        // A new session each time: sqlx keeps its advisory lock after an error.
-        let mut conn = connect_patiently(url, limits.lock_timeout)
-            .await
-            .map_err(internal)?;
         let (result, done) = apply_pending(&mut conn, migrator).await;
-        let _ = conn.close().await;
         if !done.is_empty() {
             applied.extend(done);
-            attempt = 0;
             first_refusal = None;
         }
         attempt += 1;
@@ -261,7 +263,7 @@ pub(crate) async fn run_migrations(
             return Ok(MigrateReport { applied });
         };
         let Some((version, sqlstate)) = lock_refusal(&error) else {
-            return Err(internal(error));
+            return Err(internal(anyhow::Error::msg("a migration failed")));
         };
         let waited = first_refusal.get_or_insert_with(Instant::now).elapsed();
         let over = waited >= limits.give_up_after;
@@ -285,7 +287,7 @@ pub(crate) async fn run_migrations(
             let end = "nothing of it was applied";
             let reason = match version {
                 Some(version) => format!("migration {version}: {kept}; {tried}; {end}"),
-                None => format!("another run of the migrations kept its lock; {tried}"),
+                None => format!("a migration: {kept}; {tried}; {end}"),
             };
             return Err(internal(anyhow::Error::from(error).context(reason)));
         }
@@ -324,7 +326,7 @@ fn lock_refusal(error: &MigrateError) -> Option<(Option<i64>, &'static str)> {
         _ => return None,
     };
     let code = error.as_database_error()?.code()?;
-    ["55P03", "40P01"]
+    ["55P03", "40P01", "23505"]
         .into_iter()
         .find(|known| *known == code)
         .map(|known| (version, known))
@@ -353,7 +355,7 @@ async fn ask_vacuums_to_leave(url: &str, lock_timeout: Duration) {
         let Ok(mut tx) = conn.begin().await else {
             return;
         };
-        let lock = format!("lock table {table} in share update exclusive mode");
+        let lock = format!("lock table {table} in access exclusive mode");
         let _ = sqlx::query(&lock).execute(&mut *tx).await;
         let _ = tx.rollback().await;
     }
