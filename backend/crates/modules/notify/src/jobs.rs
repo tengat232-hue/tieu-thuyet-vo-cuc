@@ -57,11 +57,11 @@ pub(crate) async fn still_there(
     conn: &mut PgConnection,
     users: &[UserId],
 ) -> Result<Vec<UserId>, AppError> {
+    let found = identity::api::registered_at(conn, users).await?;
     sqlx::query(TOGETHER)
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
-    let found = identity::api::registered_at(conn, users).await?;
     Ok(found.into_iter().map(|(user, _)| user).collect())
 }
 

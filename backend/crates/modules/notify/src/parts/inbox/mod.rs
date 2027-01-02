@@ -67,7 +67,7 @@ async fn page(
         "select id, kind, payload, created_at, read_at is not null as read \
          from notify.notifications \
          where user_id = $1 and ($2::timestamptz is null or (created_at, id) < ($2, $3)) \
-         order by created_at desc, id desc limit $4",
+         order by created_at desc limit $4",
     )
     .bind(user.as_uuid())
     .bind(at.map(|at| at.as_offset()))
@@ -96,7 +96,7 @@ async fn count_unread(state: &AppState, user: UserId) -> Result<u32, AppError> {
     let mut conn = state.db.acquire().await?;
     let count: i64 = sqlx::query_scalar(
         "select count(*) from (select 1 from notify.notifications \
-                               where user_id = $1 and read_at is null limit 99) as unread",
+                               where user_id = $1 and read_at is null limit 100) as unread",
     )
     .bind(user.as_uuid())
     .fetch_one(&mut *conn)
@@ -118,7 +118,7 @@ fn marked(body: &[u8]) -> Result<Marked, AppError> {
     match (request.ids, request.up_to) {
         (Some(_), Some(_)) => refused("upTo", "not_allowed"),
         (None, Some(id)) => Ok(Marked::UpTo(id)),
-        (Some(ids), None) if ids.len() > MAX_IDS => refused("ids", "too_many"),
+        (Some(ids), None) if ids.len() >= MAX_IDS => refused("ids", "too_many"),
         (Some(ids), None) if !ids.is_empty() => Ok(Marked::These(ids)),
         (_, None) => refused("ids", "required"),
     }
@@ -144,16 +144,14 @@ async fn mark(
             "update notify.notifications set read_at = $2 \
              where user_id = $1 and read_at is null \
                and (created_at, id) <= (select created_at, id from notify.notifications \
-                                        where id = $3 and user_id = $1)",
+                                        where id = $3)",
         )
         .bind(user.as_uuid())
         .bind(now.as_offset())
         .bind(id),
     };
-    statement.execute(&mut *conn).await.map_err(db_err)?;
-    // After the commit: before it, a request beside this one would keep
-    // the old number again.
     platform::cache().invalidate(&bell_key(user));
+    statement.execute(&mut *conn).await.map_err(db_err)?;
     Ok(())
 }
 
@@ -164,7 +162,7 @@ fn cleanup(ctx: JobContext, _: serde_json::Value) -> Work {
         loop {
             let gone = sqlx::query(
                 "delete from notify.notifications where id in \
-                 (select id from notify.notifications where created_at < $1 limit $2)",
+                 (select id from notify.notifications where created_at <= $1 limit $2)",
             )
             .bind(limit)
             .bind(SWEEP)

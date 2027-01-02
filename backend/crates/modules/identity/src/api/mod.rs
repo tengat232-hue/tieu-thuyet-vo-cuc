@@ -120,7 +120,7 @@ pub async fn registered_at(
     let uuids: Vec<Uuid> = users.iter().map(UserId::as_uuid).collect();
     let rows: Vec<(Uuid, time::OffsetDateTime)> = sqlx::query_as(
         "select id, created_at from identity.users
-         where id = any($1) and status <> 'deleted' and deleted_at is null",
+         where id = any($1) and status = 'active' and deleted_at is null",
     )
     .bind(&uuids)
     .fetch_all(&mut *conn)

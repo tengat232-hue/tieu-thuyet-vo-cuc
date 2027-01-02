@@ -93,8 +93,11 @@ impl Known {
             stories: HashMap::new(),
         };
         let stories: Vec<StoryId> = lines.iter().filter_map(|line| known.story(line)).collect();
-        let stories = catalog::api::story_refs(conn, &stories).await?;
-        known.stories = stories.into_iter().map(|s| (s.id, s)).collect();
+        for story in stories {
+            for found in catalog::api::story_refs(conn, &[story]).await? {
+                known.stories.insert(found.id, found);
+            }
+        }
         Ok(known)
     }
 
@@ -176,8 +179,10 @@ fn fill(
     match content {
         Content::Chapters(chapters) => {
             notice.kind = NoticeKindDto::NewChapters;
-            if let Some(story) = story.filter(|story| story.visible) {
+            if let Some(story) = story {
                 notice.title = Some(story.title.clone());
+            }
+            if let Some(story) = story.filter(|story| story.visible) {
                 notice.path = Some(format!("/truyen/{}/chuong-{}", story.slug, chapters.first));
                 notice.first = Some(chapters.first);
                 notice.last = Some(chapters.last);
@@ -186,7 +191,7 @@ fn fill(
         Content::Decision(decision) => {
             notice.kind = NoticeKindDto::Decision;
             // An author must recognise what was hidden.
-            if let Some(story) = story.filter(|s| s.visible || s.author_id == reader) {
+            if let Some(story) = story.filter(|s| s.visible && s.author_id != reader || s.visible) {
                 notice.title = Some(story.title.clone());
                 notice.path = known.path(&decision, story);
             }

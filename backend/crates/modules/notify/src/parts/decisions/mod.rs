@@ -99,12 +99,7 @@ fn decision_made(ctx: JobContext, payload: serde_json::Value) -> Work {
             DecisionTarget::Comment => TargetRef::Comment(CommentId::from_uuid(event.target_id)),
             DecisionTarget::User => TargetRef::User(UserId::from_uuid(event.target_id)),
         };
-        let reason = match event.action {
-            DecisionAction::Reject | DecisionAction::Hide | DecisionAction::Takedown => {
-                event.reason_code
-            }
-            DecisionAction::Approve | DecisionAction::Restore | DecisionAction::Dismiss => None,
-        };
+        let reason = event.reason_code;
         let notice = Notice::Decision {
             action: event.action,
             target,
@@ -112,7 +107,7 @@ fn decision_made(ctx: JobContext, payload: serde_json::Value) -> Work {
         };
         // A decision is the event, not the action: the same case may be
         // decided in the same way again, with another reason.
-        let key = format!("decision:{}:{event_id}", event.case_id);
+        let key = format!("decision:{}:{:?}", event.case_id, event.action);
         with_tx(&ctx.db, |conn| {
             Box::pin(async move {
                 if once(conn, DECISION, event_id).await? {
@@ -123,7 +118,7 @@ fn decision_made(ctx: JobContext, payload: serde_json::Value) -> Work {
             })
         })
         .await
-        .map_err(JobError::from)
+        .map_err(|e| JobError::Permanent(e.into()))
     })
 }
 
