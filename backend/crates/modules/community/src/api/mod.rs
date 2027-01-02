@@ -1,11 +1,11 @@
 //! Community facades (CN-03): followers, what other modules read about
-//! comments, and one reader's state on a story. Routes live in the parts
-//! and answer `server.not_built` until CM-01 and CM-02 build them.
+//! comments, and one reader's state on a story. Routes live in the parts;
+//! those of CM-02 answer `server.not_built` until it builds them.
 
 use std::collections::HashMap;
 
 use kernel::{AppError, ChapterId, CommentId, Ctx, StoryId, UserId};
-use platform::ModuleDef;
+use platform::{ModuleDef, Registry};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use utoipa::ToSchema;
@@ -108,7 +108,7 @@ pub enum CommentState {
 }
 
 impl CommentState {
-    fn from_text(text: &str) -> Self {
+    pub(crate) fn from_text(text: &str) -> Self {
         match text {
             "visible" => Self::Visible,
             "hidden" => Self::Hidden,
@@ -338,29 +338,32 @@ pub async fn comment_for_case(
     }))
 }
 
-/// Declared in CN-03; CM-01 builds it.
+/// Hide a comment as staff, in the caller's transaction (MO-01). The caller
+/// has checked the second factor and writes the audit row with the reason.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// `auth.forbidden`, `comment.not_found`, or a database error.
 pub async fn hide_comment(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _id: CommentId,
-    _reason: &str,
+    conn: &mut PgConnection,
+    registry: &Registry,
+    ctx: &Ctx,
+    id: CommentId,
 ) -> Result<(), AppError> {
-    std::future::ready(Err(platform::not_built("community.hide"))).await
+    crate::parts::hide::as_staff(conn, registry, ctx, id, crate::parts::hide::Action::Hide).await
 }
 
-/// Declared in CN-03; CM-01 builds it.
+/// Show a hidden comment again as staff; the rest as in [`hide_comment`].
+/// Nobody restores their own comment.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// `auth.forbidden`, `comment.not_found`, or a database error.
 pub async fn restore_comment(
-    _conn: &mut PgConnection,
-    _ctx: &Ctx,
-    _id: CommentId,
+    conn: &mut PgConnection,
+    registry: &Registry,
+    ctx: &Ctx,
+    id: CommentId,
 ) -> Result<(), AppError> {
-    std::future::ready(Err(platform::not_built("community.hide"))).await
+    crate::parts::hide::as_staff(conn, registry, ctx, id, crate::parts::hide::Action::Restore).await
 }
 
 /// Whether this reader follows the story and its author, and their
@@ -424,34 +427,5 @@ pub const fn module() -> ModuleDef {
         schedules: &[],
         error_codes: &[],
         background: &[],
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use kernel::{Actor, RequestId, Timestamp};
-    use platform::testing::TestDb;
-
-    use super::*;
-
-    /// Declared in CN-03, built by CM-01: the facades answer
-    /// `server.not_built`, never a made-up value.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_facades_answer_not_built() {
-        let t = TestDb::new().await;
-        let mut conn = t.db.pool().acquire().await.expect("a connection");
-        let ctx = Ctx {
-            actor: Actor::Guest { device: None },
-            request_id: RequestId("cn03-test".to_owned()),
-            now: Timestamp::now(),
-        };
-        let err = hide_comment(&mut conn, &ctx, CommentId::new(), "spam")
-            .await
-            .expect_err("not built yet");
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
-        let err = restore_comment(&mut conn, &ctx, CommentId::new())
-            .await
-            .expect_err("not built yet");
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
     }
 }

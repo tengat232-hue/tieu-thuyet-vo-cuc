@@ -678,16 +678,31 @@ pub async fn story_cards(
         .collect())
 }
 
-/// Declared in CN-02; a later module builds it.
+/// Whether the chapter is visible and its current version has a paragraph
+/// with exactly this id (CM-01).
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// A database error.
 pub async fn paragraph_exists(
-    _conn: &mut PgConnection,
-    _chapter: ChapterId,
-    _paragraph: &ParagraphId,
+    conn: &mut PgConnection,
+    chapter: ChapterId,
+    paragraph: &ParagraphId,
 ) -> Result<bool, AppError> {
-    std::future::ready(Err(platform::not_built("catalog.anchors"))).await
+    // PostgreSQL cannot store U+0000, so no paragraph has it in its id.
+    if paragraph.as_str().contains('\0') {
+        return Ok(false);
+    }
+    sqlx::query_scalar(&format!(
+        "select exists(select 1 from catalog.chapters c \
+         join catalog.stories s on s.id = c.story_id \
+         join catalog.chapter_revisions r on r.id = c.current_revision_id \
+         where c.id = $1 and c.state = 'published' and {VISIBLE_STORY} and r.content @> $2)"
+    ))
+    .bind(chapter.as_uuid())
+    .bind(serde_json::json!({"blocks": [{"id": paragraph.as_str()}]}))
+    .fetch_one(conn)
+    .await
+    .map_err(db_err)
 }
 
 /// Declared in CN-02; a later module builds it.

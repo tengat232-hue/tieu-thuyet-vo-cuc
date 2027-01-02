@@ -394,6 +394,7 @@ dependencies = [
  "axum",
  "catalog",
  "community",
+ "governance",
  "identity",
  "kernel",
  "platform",
