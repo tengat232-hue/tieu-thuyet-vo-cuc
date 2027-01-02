@@ -456,7 +456,7 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &["library.full"],
+        error_codes: &["library.story_not_found", "library.full"],
         background: &[],
     }
 }

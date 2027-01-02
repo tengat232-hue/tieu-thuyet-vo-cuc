@@ -87,7 +87,7 @@ pub(crate) async fn must_be_visible(
     if found.values().any(|story| story.visible) {
         return Ok(());
     }
-    Err(AppError::not_found("catalog.story_not_found"))
+    Err(AppError::not_found("library.story_not_found"))
 }
 
 #[cfg(test)]

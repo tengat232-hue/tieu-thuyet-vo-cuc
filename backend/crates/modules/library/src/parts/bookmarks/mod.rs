@@ -180,7 +180,7 @@ async fn create(
     let mut conn = state.db.acquire().await?;
     let found = chapter_refs(&mut conn, &[ChapterId::from_uuid(body.chapter_id)]).await?;
     if !found.iter().any(|chapter| chapter.visible) {
-        return Err(AppError::not_found("catalog.chapter_not_found"));
+        return Err(AppError::not_found("library.chapter_not_found"));
     }
 
     let mut tx = conn.begin().await.map_err(db_err)?;
@@ -292,7 +292,11 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &["library.bookmarks_full", "library.bookmark_not_found"],
+        error_codes: &[
+            "library.chapter_not_found",
+            "library.bookmarks_full",
+            "library.bookmark_not_found",
+        ],
         background: &[],
     }
 }
