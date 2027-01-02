@@ -123,34 +123,29 @@ pub(crate) fn token_hash(bytes: &[u8; 32]) -> Vec<u8> {
 /// Nothing is signed with `VOCUC_COOKIE_KEY` itself: each purpose has its
 /// own key, HMAC-SHA256(key, label), so a ticket can never pass as a
 /// device cookie.
-fn purpose_key(state: &AppState, label: &[u8]) -> Option<[u8; 32]> {
+fn mac(state: &AppState, label: &[u8], payload: &[u8]) -> Option<Hmac<Sha256>> {
     let key = state.config.cookie_key.as_ref()?.expose();
-    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("a 32-byte key");
-    mac.update(label);
-    Some(mac.finalize().into_bytes().into())
+    let mut purpose = Hmac::<Sha256>::new_from_slice(key).expect("a 32-byte key");
+    purpose.update(label);
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(&purpose.finalize().into_bytes()).expect("a 32-byte key");
+    mac.update(payload);
+    Some(mac)
 }
 
 fn sign(state: &AppState, label: &[u8], payload: &[u8]) -> Option<String> {
-    let key = purpose_key(state, label)?;
-    let mut mac = Hmac::<Sha256>::new_from_slice(&key).expect("a 32-byte key");
-    mac.update(payload);
     let mut signed = payload.to_vec();
-    signed.extend_from_slice(&mac.finalize().into_bytes());
+    signed.extend_from_slice(&mac(state, label, payload)?.finalize().into_bytes());
     Some(base64url(&signed))
-}
-
-fn same(a: &[u8], b: &[u8]) -> bool {
-    let differences = a.iter().zip(b).fold(0, |all, (x, y)| all | (x ^ y));
-    a.len() == b.len() && std::hint::black_box(differences) == 0
 }
 
 fn verified(state: &AppState, label: &[u8], text: &str) -> Option<Vec<u8>> {
     let signed = unbase64url(text)?;
-    let (payload, mac) = signed.split_at_checked(signed.len().checked_sub(32)?)?;
-    let key = purpose_key(state, label)?;
-    let mut expected = Hmac::<Sha256>::new_from_slice(&key).expect("a 32-byte key");
-    expected.update(payload);
-    same(&expected.finalize().into_bytes(), mac).then(|| payload.to_vec())
+    let (payload, tag) = signed.split_at_checked(signed.len().checked_sub(32)?)?;
+    mac(state, label, payload)?
+        .verify_slice(tag)
+        .ok()
+        .map(|()| payload.to_vec())
 }
 
 /// A known-device cookie for this user at this `password_version`. It
@@ -206,12 +201,11 @@ pub(crate) fn ticket_user(state: &AppState, text: &str, ip: IpAddr) -> Option<Us
     let payload = verified(state, b"vocuc/ticket/1", text)?;
     let now = state.clock.now().as_offset().unix_timestamp();
     let expiry = i64::from_be_bytes(payload.get(16..24)?.try_into().ok()?);
-    let prefix = match (payload.get(24), payload.len()) {
-        (Some(4), 29) => Prefix::V4(payload[25..29].try_into().ok()?),
-        (Some(6), 33) => Prefix::V6(payload[25..33].try_into().ok()?),
-        _ => return None,
+    let prefix = match Prefix::of(ip) {
+        Prefix::V4(bytes) => [vec![4], bytes.to_vec()].concat(),
+        Prefix::V6(bytes) => [vec![6], bytes.to_vec()].concat(),
     };
-    if expiry < now || prefix != Prefix::of(ip) {
+    if expiry < now || payload.get(24..) != Some(prefix.as_slice()) {
         return None;
     }
     Some(UserId::from_uuid(Uuid::from_slice(&payload[..16]).ok()?))
@@ -222,20 +216,17 @@ pub(crate) fn ticket_user(state: &AppState, text: &str, ip: IpAddr) -> Option<Us
 #[derive(Clone)]
 struct Cached {
     actor: Actor,
-    user: UserId,
     mfa_at: Option<Timestamp>,
     last_seen: OffsetDateTime,
     idle_expires: OffsetDateTime,
     absolute_expires: OffsetDateTime,
     loaded_at: OffsetDateTime,
-    user_version: u64,
 }
 
 #[derive(Default)]
 struct Cache {
     entries: HashMap<Vec<u8>, Cached>,
     token_versions: HashMap<Vec<u8>, u64>,
-    user_versions: HashMap<UserId, u64>,
     version: u64,
 }
 
@@ -248,19 +239,19 @@ fn cache() -> std::sync::MutexGuard<'static, Option<Cache>> {
 pub(crate) fn forget_token(hash: &[u8]) {
     let mut guard = cache();
     let state = guard.get_or_insert_with(Cache::default);
-    *state.token_versions.entry(hash.to_vec()).or_default() += 1;
+    let version = state.token_versions.entry(hash.to_vec()).or_default();
+    *version = version.wrapping_add(1);
     state.entries.remove(hash);
 }
 
 /// After the commit of a change of roles or state: the next request of
 /// this user is loaded again, and a late loader cannot put the old
 /// answer back.
-pub(crate) fn forget_user(user: UserId) {
+pub(crate) fn forget_user(_user: UserId) {
     let mut guard = cache();
     let state = guard.get_or_insert_with(Cache::default);
-    *state.user_versions.entry(user).or_default() += 1;
-    state.version += 1;
-    state.entries.retain(|_, entry| entry.user != user);
+    state.version = state.version.wrapping_add(1);
+    state.entries.clear();
 }
 
 #[derive(sqlx::FromRow)]
@@ -270,9 +261,6 @@ struct Row {
     last_seen_at: OffsetDateTime,
     idle_expires_at: OffsetDateTime,
     absolute_expires_at: OffsetDateTime,
-    status: String,
-    suspended_until: Option<OffsetDateTime>,
-    deleted_at: Option<OffsetDateTime>,
     email_verified_at: Option<OffsetDateTime>,
     is_owner: bool,
     roles: Vec<String>,
@@ -297,28 +285,20 @@ fn cached(hash: &[u8], now: OffsetDateTime, unsafe_method: bool) -> (CachedAnswe
     let Some(entry) = cache.entries.get(hash) else {
         return (CachedAnswer::Miss, versions.0, versions.1);
     };
-    let fresh = cache
-        .user_versions
-        .get(&entry.user)
-        .copied()
-        .unwrap_or_default()
-        == entry.user_version
-        && entry.loaded_at + Duration::from_secs(30) > now
-        && !(unsafe_method && entry.mfa_at.is_some());
-    if !fresh {
+    if entry.loaded_at + Duration::from_secs(30) <= now
+        || (unsafe_method && entry.mfa_at.is_some())
+        || entry.last_seen + Duration::from_secs(300) <= now
+    {
         return (CachedAnswer::Miss, versions.0, versions.1);
     }
     if entry.idle_expires < now || entry.absolute_expires < now {
         return (CachedAnswer::Guest, versions.0, versions.1);
     }
-    if entry.last_seen + Duration::from_secs(300) > now {
-        return (
-            CachedAnswer::User(entry.actor.clone()),
-            versions.0,
-            versions.1,
-        );
-    }
-    (CachedAnswer::Miss, versions.0, versions.1)
+    (
+        CachedAnswer::User(entry.actor.clone()),
+        versions.0,
+        versions.1,
+    )
 }
 
 /// The actor of a session token, or `None` for a guest. A database error
@@ -342,8 +322,7 @@ pub(crate) async fn actor_for_token(
     let mut conn = state.db.acquire().await.map_err(|_| not_ready())?;
     let row: Option<Row> = sqlx::query_as(
         "select s.user_id, s.mfa_at, s.last_seen_at, s.idle_expires_at,
-                s.absolute_expires_at, u.status, u.suspended_until, u.deleted_at,
-                u.email_verified_at, u.is_owner,
+                s.absolute_expires_at, u.email_verified_at, u.is_owner,
                 coalesce(array_agg(distinct r.key::text)
                     filter (where r.key is not null), '{}') as roles,
                 coalesce(array_agg(distinct c.capability)
@@ -354,26 +333,20 @@ pub(crate) async fn actor_for_token(
          left join identity.roles r on r.id = ur.role_id
          left join identity.role_capabilities c on c.role_id = ur.role_id
          where s.token_hash = $1
+           and s.idle_expires_at >= $2 and s.absolute_expires_at >= $2
+           and u.deleted_at is null and u.status not in ('deleted', 'banned')
+           and not (u.status = 'suspended'
+                    and (u.suspended_until is null or u.suspended_until > $2))
          group by s.id, u.id",
     )
     .bind(&hash)
+    .bind(now)
     .fetch_optional(&mut *conn)
     .await
     .map_err(|_| not_ready())?;
     let Some(row) = row else {
         return Ok(None);
     };
-    let suspended =
-        row.status == "suspended" && row.suspended_until.is_none_or(|until| until > now);
-    if row.idle_expires_at < now
-        || row.absolute_expires_at < now
-        || row.deleted_at.is_some()
-        || row.status == "deleted"
-        || row.status == "banned"
-        || suspended
-    {
-        return Ok(None);
-    }
     let mut last_seen = row.last_seen_at;
     let mut idle_expires = row.idle_expires_at;
     if last_seen + Duration::from_secs(300) <= now {
@@ -402,18 +375,15 @@ pub(crate) async fn actor_for_token(
     if cache.token_versions.get(&hash).copied().unwrap_or_default() == token_version
         && cache.version == version
     {
-        let user_version = cache.user_versions.get(&user).copied().unwrap_or_default();
         cache.entries.insert(
             hash,
             Cached {
                 actor: actor.clone(),
-                user,
                 mfa_at: row.mfa_at.map(Timestamp::from_offset),
                 last_seen,
                 idle_expires,
                 absolute_expires: row.absolute_expires_at,
                 loaded_at: now,
-                user_version,
             },
         );
     }

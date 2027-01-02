@@ -11,7 +11,8 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
 use governance::api::{Flag, enabled};
-use kernel::{Actor, AppError, RequestId, Timestamp, UserId};
+use kernel::{AppError, RequestId, Timestamp, UserId};
+use platform::access::Session;
 use platform::http::{ClientIp, error_response, request_id};
 use platform::{AppState, ModuleDef};
 use sqlx::Acquire as _;
@@ -103,33 +104,27 @@ enum Outcome {
 }
 
 fn outcome(account: &Account, now: OffsetDateTime) -> Outcome {
-    let deleted = account.deleted_at.is_some() || account.status == "deleted";
-    if account.status == "banned" {
-        return if account
-            .deleted_at
-            .is_some_and(|at| at + Duration::from_hours(24 * 30) < now)
-        {
-            Outcome::Gone
-        } else {
-            Outcome::Banned
-        };
-    }
-    if deleted {
-        let Some(at) = account.deleted_at else {
-            return Outcome::Gone;
-        };
-        if at + Duration::from_hours(24 * 30) < now {
-            return Outcome::Gone;
+    let gone = account
+        .deleted_at
+        .is_some_and(|at| at + Duration::from_hours(24 * 30) < now);
+    match account.status.as_str() {
+        "banned" if gone => Outcome::Gone,
+        "banned" => Outcome::Banned,
+        "deleted" if account.deleted_at.is_none() => Outcome::Gone,
+        _ if gone => Outcome::Gone,
+        _ if account.deleted_at.is_some() => {
+            if account.suspended_until.is_some_and(|until| until > now) {
+                Outcome::Suspended(account.suspended_until, true)
+            } else {
+                Outcome::Proceed(Some(restored(account)))
+            }
         }
-        if account.suspended_until.is_some_and(|until| until > now) {
-            return Outcome::Suspended(account.suspended_until, true);
+        "suspended" if account.suspended_until.is_none_or(|until| until > now) => {
+            Outcome::Suspended(account.suspended_until, false)
         }
-        return Outcome::Proceed(Some(restored(account)));
+        "suspended" => Outcome::Proceed(Some(restored(account))),
+        _ => Outcome::Proceed(None),
     }
-    if account.status == "suspended" && account.suspended_until.is_none_or(|until| until > now) {
-        return Outcome::Suspended(account.suspended_until, false);
-    }
-    Outcome::Proceed((account.status == "suspended").then(|| restored(account)))
 }
 
 fn restored(account: &Account) -> &'static str {
@@ -318,10 +313,8 @@ async fn check(
 ) -> Result<bool, (AppError, Option<u64>)> {
     if captcha_needed {
         let passed = match captcha {
-            Some(token) if !token.is_empty() => {
-                state.ports.captcha.verify(token, ip).await == Ok(true)
-            }
-            _ => false,
+            Some(token) => state.ports.captcha.verify(token, ip).await == Ok(true),
+            None => false,
         };
         if !passed {
             return Err((simple("auth.captcha_required", 403), None));
@@ -329,8 +322,10 @@ async fn check(
     }
     match verify(password, stored).await {
         Ok(right) => Ok(right),
-        Err(error) if error.code == "auth.busy" => Err((error, Some(2))),
-        Err(_) => Err((not_ready(), None)),
+        Err(error) => match error.code {
+            "auth.busy" => Err((error, Some(2))),
+            _ => Err((not_ready(), None)),
+        },
     }
 }
 
@@ -483,22 +478,16 @@ fn cleared() -> Response {
     path = "/api/v1/auth/logout",
     responses((status = 204, description = "This session is over"))
 )]
-pub async fn logout(State(state): State<AppState>, request: Request) -> Response {
+pub async fn logout(
+    State(state): State<AppState>,
+    _session: Session,
+    request: Request,
+) -> Response {
     let rid = request_id(request.extensions());
-    let signed_in = matches!(
-        request.extensions().get::<Actor>(),
-        Some(Actor::User { .. })
-    );
     let token =
         cookie_value(request.headers(), SESSION_COOKIE).and_then(|token| token_bytes(&token));
     let Some(bytes) = token else {
-        // The access table calls this a session route: a signed-in actor
-        // is never refused, even without the cookie in hand.
-        return if signed_in {
-            cleared()
-        } else {
-            answer(&rid, &simple("auth.required", 401), None)
-        };
+        return cleared();
     };
     let hash = token_hash(&bytes);
     let deleted = async {
@@ -511,13 +500,11 @@ pub async fn logout(State(state): State<AppState>, request: Request) -> Response
             .map(|done| done.rows_affected())
     }
     .await;
-    match deleted {
-        Err(error) => answer(&rid, &error, None),
-        Ok(0) if !signed_in => answer(&rid, &simple("auth.required", 401), None),
-        Ok(_) => {
-            forget_token(&hash);
-            cleared()
-        }
+    if let Err(error) = deleted {
+        answer(&rid, &error, None)
+    } else {
+        forget_token(&hash);
+        cleared()
     }
 }
 

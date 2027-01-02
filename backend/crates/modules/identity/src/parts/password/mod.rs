@@ -7,8 +7,8 @@ use std::net::IpAddr;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use argon2::Argon2;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
-use argon2::{Algorithm, Argon2, Params, Version};
 use axum::Router;
 use axum::extract::Extension;
 use axum::response::Response;
@@ -71,9 +71,10 @@ pub(crate) fn policy(password: &str) -> Result<Password, AppError> {
     Ok(Password(password))
 }
 
+/// Argon2id with the parameters of BACKEND section 4 (m=19456, t=2,
+/// p=1), which are the defaults of the crate.
 fn argon2id() -> Argon2<'static> {
-    let params = Params::new(19 * 1024, 2, 1, None).expect("the parameters of BACKEND section 4");
-    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+    Argon2::default()
 }
 
 /// At most 4 hashes run at once (19 MiB each) and 20 wait; the next one
@@ -250,7 +251,7 @@ fn wait_seconds(until: OffsetDateTime, now: OffsetDateTime) -> u64 {
     let left = until - now;
     u64::try_from(left.whole_seconds())
         .unwrap_or(0)
-        .saturating_add(u64::from(left.subsec_nanoseconds() > 0))
+        .saturating_add(u64::from(left.subsec_nanoseconds() != 0))
         .max(1)
 }
 
@@ -376,7 +377,7 @@ pub(crate) fn attempt(
     {
         wait = Some(wait_seconds(until, now));
     }
-    if address.in_flight > 0 && counted >= 5 {
+    if address.in_flight > 0 && counted > 4 {
         let parallel = delay(counted).as_secs();
         wait = Some(wait.map_or(parallel, |wait| wait.max(parallel)));
     }
@@ -384,14 +385,14 @@ pub(crate) fn attempt(
     failures.retain(|failure| failure.at + Duration::from_hours(1) > now);
     let captcha = !known_device && failures.len() >= 3;
     if !known_device && failures.len() >= 20 {
-        let oldest = failures[failures.len() - 20].at;
+        let oldest = failures.iter().rev().nth(19).expect("20 failures").at;
         let account_wait = wait_seconds(oldest + Duration::from_hours(1), now);
         wait = Some(wait.map_or(account_wait, |wait| wait.max(account_wait)));
     }
     if let Some(wait) = wait {
         return Err(rate_limited(wait));
     }
-    state.next_try += 1;
+    state.next_try = state.next_try.wrapping_add(1);
     let try_id = state.next_try;
     state
         .by_address

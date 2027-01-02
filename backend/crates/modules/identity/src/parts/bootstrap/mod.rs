@@ -22,16 +22,7 @@ fn valid_email(email: &str) -> bool {
     let Some((local, domain)) = email.split_once('@') else {
         return false;
     };
-    let labels: Vec<&str> = domain.split('.').collect();
-    !local.is_empty()
-        && !email.contains(char::is_whitespace)
-        && labels.len() >= 2
-        && labels
-            .iter()
-            .all(|label| !label.is_empty() && !label.starts_with('-') && !label.ends_with('-'))
-        && labels
-            .last()
-            .is_some_and(|tld| tld.len() >= 2 && tld.chars().all(|c| c.is_ascii_alphabetic()))
+    !local.is_empty() && domain.contains('.') && !email.contains(char::is_whitespace)
 }
 
 fn ctx(state: &AppState, command: &str) -> Ctx {
