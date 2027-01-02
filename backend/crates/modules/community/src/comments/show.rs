@@ -67,9 +67,10 @@ pub(crate) fn dto(
 /// One comment, as the answer to its writer.
 pub(crate) async fn one(conn: &mut PgConnection, id: Uuid) -> Result<CommentDto, AppError> {
     let row = read(conn, id).await?.ok_or_else(not_found)?;
-    let number = super::place(conn, row.story_id, row.chapter_id).await?;
+    let place = super::place(conn, row.story_id, row.chapter_id).await?;
     let names = names(conn, std::iter::once(&row)).await?;
-    Ok(dto(row, &names, number.flatten(), Vec::new()))
+    let number = place.and_then(|place| place.chapter_number);
+    Ok(dto(row, &names, number, Vec::new()))
 }
 
 /// The first two visible replies of each of these comments, one query.

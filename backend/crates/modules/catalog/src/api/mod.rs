@@ -19,7 +19,7 @@ pub use read::{
     PublicStory, StoryCard, StoryProgress, StoryRef, chapter_refs, newest_stories,
     paragraph_exists, public_chapter, public_paths, public_story_by_slug, publish_new_chapter,
     publish_new_chapter_with_event, published_since, stories_of_author, story_cards,
-    story_id_by_slug, story_refs,
+    chapter_not_found, story_id_by_slug, story_not_found, story_refs,
 };
 pub use review::{ContentRef, approve_story, hide, reject_story, restore, takedown};
 pub use search::{LengthFilter, SearchQuery, SortOrder, StoryHit, SuggestEntry, suggest_entries};
@@ -218,6 +218,18 @@ mod tests {
         not_built!(change_author_followers(&mut conn, &[]));
         not_built!(approve_story(&mut conn, &ctx, story));
         not_built!(reject_story(&mut conn, &ctx, story, "reason"));
+    }
+
+    #[test]
+    fn refusals_of_hidden_places() {
+        let codes = [story_not_found(), chapter_not_found()].map(|e| (e.status, e.code));
+        assert_eq!(
+            codes,
+            [
+                (404, "catalog.story_not_found"),
+                (404, "catalog.chapter_not_found")
+            ]
+        );
     }
 
     /// Only the current version of a visible chapter counts, and only whole ids.

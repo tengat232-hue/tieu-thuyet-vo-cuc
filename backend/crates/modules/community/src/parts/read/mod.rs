@@ -52,14 +52,15 @@ async fn story_page(
     slug: &str,
     params: &Params,
 ) -> Result<CommentPageDto, AppError> {
-    let missing = || AppError::not_found("catalog.story_not_found");
     if slug.contains('\0') {
-        return Err(missing());
+        return Err(catalog::api::story_not_found());
     }
     let mut conn = state.db.acquire().await?;
     let story = catalog::api::story_id_by_slug(&mut conn, slug).await?;
     let list = List {
-        place: story.ok_or_else(missing)?.as_uuid(),
+        place: story
+            .ok_or_else(catalog::api::story_not_found)?
+            .as_uuid(),
         paragraph: None,
         of_story: true,
         chapter_number: None,
@@ -71,7 +72,8 @@ async fn visible_chapter(conn: &mut PgConnection, id: Uuid) -> Result<Option<u32
     // The story does not matter: the chapter decides, and it knows its story.
     comments::place(conn, Uuid::nil(), Some(id))
         .await?
-        .ok_or_else(|| AppError::not_found("catalog.chapter_not_found"))
+        .map(|place| place.chapter_number)
+        .ok_or_else(catalog::api::chapter_not_found)
 }
 
 async fn chapter_page(
@@ -190,7 +192,8 @@ async fn replies_page(
         .ok_or_else(not_found)?;
     let number = comments::place(&mut conn, root.story_id, root.chapter_id)
         .await?
-        .ok_or_else(not_found)?;
+        .ok_or_else(not_found)?
+        .chapter_number;
     let mut reader = Reader::new(params);
     let limit = reader.limit();
     let cursor = reader.text("cursor");

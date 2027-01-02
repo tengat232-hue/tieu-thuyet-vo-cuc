@@ -72,20 +72,30 @@ pub(crate) async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row
     read(conn, id).await
 }
 
-/// The place as readers see it: `None` when they cannot, else the number of
-/// the chapter.
+/// A place that readers can see.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Place {
+    pub chapter_number: Option<u32>,
+}
+
+/// The place as readers see it: `None` when they cannot.
 pub(crate) async fn place(
     conn: &mut PgConnection,
     story: Uuid,
     chapter: Option<Uuid>,
-) -> Result<Option<Option<u32>>, AppError> {
+) -> Result<Option<Place>, AppError> {
     let Some(chapter) = chapter else {
         let refs = catalog::api::story_refs(conn, &[StoryId::from_uuid(story)]).await?;
-        return Ok(refs.iter().any(|story| story.visible).then_some(None));
+        let here = Place {
+            chapter_number: None,
+        };
+        return Ok(refs.iter().any(|story| story.visible).then_some(here));
     };
     let refs = catalog::api::chapter_refs(conn, &[ChapterId::from_uuid(chapter)]).await?;
     Ok(refs
         .first()
         .filter(|chapter| chapter.visible)
-        .map(|chapter| chapter.number))
+        .map(|chapter| Place {
+            chapter_number: chapter.number,
+        }))
 }

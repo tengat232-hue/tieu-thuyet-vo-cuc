@@ -514,6 +514,18 @@ pub(crate) async fn append_chapter(
     ))
 }
 
+/// The refusal for a story that is unknown or not visible.
+#[must_use]
+pub fn story_not_found() -> AppError {
+    AppError::not_found("catalog.story_not_found")
+}
+
+/// The refusal for a chapter that is unknown or not visible.
+#[must_use]
+pub fn chapter_not_found() -> AppError {
+    AppError::not_found("catalog.chapter_not_found")
+}
+
 /// Lightweight visible-story lookup by slug (M0-09).
 pub async fn story_id_by_slug(
     conn: &mut PgConnection,

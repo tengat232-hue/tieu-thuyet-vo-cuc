@@ -113,7 +113,7 @@ async fn owner_of_place(
     let story = StoryId::from_uuid(request.story_id);
     let stories = catalog::api::story_refs(conn, &[story]).await?;
     let Some(story) = stories.first().filter(|story| story.visible) else {
-        return Err(AppError::not_found("catalog.story_not_found"));
+        return Err(catalog::api::story_not_found());
     };
     let bad = |name, why| Err(field("comment.bad_place", name, why));
     let Some(chapter) = request.chapter_id.map(kernel::ChapterId::from_uuid) else {
@@ -127,7 +127,7 @@ async fn owner_of_place(
         .iter()
         .any(|chapter| chapter.visible && chapter.story_id == story.id)
     {
-        return Err(AppError::not_found("catalog.chapter_not_found"));
+        return Err(catalog::api::chapter_not_found());
     }
     if let Some(paragraph) = &request.paragraph_id {
         let paragraph = ParagraphId::new(paragraph.as_str());
