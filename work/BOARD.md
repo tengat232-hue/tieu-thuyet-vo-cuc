@@ -33,6 +33,7 @@ Printed by `scripts/board.py`, never written here:
 |---|---|---|---|---|---|
 | M0-03 | platform: config from env + telemetry | be | M0-02 | — | [M0-03](specs/M0-03.md) |
 | M0-04 | platform: DB pool, migrations, schema per module, test databases | be | M0-03, M0-25 | — | [M0-04](specs/M0-04.md) |
+| M0-04a | platform: migrations give way to readers (lock timeout, retry) | be | M0-04 | must finish before the first deploy of Release 1; blocks no module | [M0-04a](specs/M0-04a.md) |
 | M0-05 | platform: job queue, worker loop, scheduler | be | M0-04 | — | [M0-05](specs/M0-05.md) |
 | M0-29 | platform: events fan-out, ModuleDef, AppState | be | M0-05, M0-27, M0-28 | — | [M0-29](specs/M0-29.md) |
 | M0-05a | platform: queue safety (one run per slot, fencing, crash limit) | be | M0-05, M0-29 | must finish before IC-3 | [M0-05a](specs/M0-05a.md) |

@@ -276,6 +276,41 @@ async fn sent_again_during_the_run() {
     assert_whole(&site, &new, "sent again").await;
 }
 
+/// The youngest row of a picture decides, to the second. An upload that may still go on
+/// is young too.
+#[tokio::test]
+async fn exact_ages_beside_an_older_row() {
+    let site = today().await;
+    let (old, week) = (kept(&site, 27).await, kept(&site, 27).await);
+    set_age(&site, &old.id, 30 * DAY).await;
+    set_age(&site, &week.id, WEEK).await;
+    let (sent, sending) = (kept(&site, 28).await, kept(&site, 28).await);
+    set_age(&site, &sent.id, 30 * DAY).await;
+    set_age(&site, &sending.id, DAY).await;
+    sqlx::query("update media.media set state = 'uploading' where id = $1")
+        .bind(number(&sending.id).as_uuid())
+        .execute(site.state.db.pool())
+        .await
+        .expect("an upload that goes on");
+    let all = [
+        (&old, "30 days, beside exactly 7"),
+        (&week, "exactly 7 days"),
+        (&sent, "30 days, beside an upload"),
+        (&sending, "an upload of exactly a day"),
+    ];
+
+    site.clean_up().await;
+    for (kept, name) in all {
+        assert_whole(&site, kept, name).await;
+    }
+    site.pass(1);
+    site.clean_up().await;
+    for (kept, name) in all {
+        assert_gone(&site, kept, name).await;
+    }
+    assert_eq!(site.stored().await, (0, 0, Vec::new()));
+}
+
 /// The server dies during an upload, before or after the file is written. What it leaves
 /// is gone after a day, and nobody else loses the same picture.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
