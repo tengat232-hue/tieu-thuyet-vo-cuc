@@ -1,0 +1,154 @@
+{
+  "module": "ST-02",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_st_02_console.rs",
+      "dest": "backend/crates/modules/console/tests/acceptance_st_02_console.rs"
+    },
+    {
+      "src": "support/st02_support.rs",
+      "dest": "backend/crates/modules/console/tests/support/st02_support.rs"
+    },
+    {
+      "src": "acceptance_st_02_stats.rs",
+      "dest": "backend/crates/modules/stats/tests/acceptance_st_02_stats.rs"
+    },
+    {
+      "src": "support/st02_support.rs",
+      "dest": "backend/crates/modules/stats/tests/support/st02_support.rs"
+    },
+    {
+      "src": "acceptance_st_02_catalog.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_st_02_catalog.rs"
+    },
+    {
+      "src": "support/st02_support.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/st02_support.rs"
+    },
+    {
+      "src": "acceptance_st_02_identity.rs",
+      "dest": "backend/crates/modules/identity/tests/acceptance_st_02_identity.rs"
+    },
+    {
+      "src": "support/st02_support.rs",
+      "dest": "backend/crates/modules/identity/tests/support/st02_support.rs"
+    },
+    {
+      "src": "acceptance_st_02_governance.rs",
+      "dest": "backend/crates/modules/governance/tests/acceptance_st_02_governance.rs"
+    },
+    {
+      "src": "support/st02_support.rs",
+      "dest": "backend/crates/modules/governance/tests/support/st02_support.rs"
+    },
+    {
+      "src": "acceptance_st_02_moderation.rs",
+      "dest": "backend/crates/modules/moderation/tests/acceptance_st_02_moderation.rs"
+    },
+    {
+      "src": "support/st02_support.rs",
+      "dest": "backend/crates/modules/moderation/tests/support/st02_support.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "console",
+      "test_target": "acceptance_st_02_console"
+    },
+    {
+      "runner": "cargo",
+      "package": "stats",
+      "test_target": "acceptance_st_02_stats"
+    },
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_st_02_catalog"
+    },
+    {
+      "runner": "cargo",
+      "package": "identity",
+      "test_target": "acceptance_st_02_identity"
+    },
+    {
+      "runner": "cargo",
+      "package": "governance",
+      "test_target": "acceptance_st_02_governance"
+    },
+    {
+      "runner": "cargo",
+      "package": "moderation",
+      "test_target": "acceptance_st_02_moderation"
+    }
+  ],
+  "tests": [
+    "kpis::shared_computation",
+    "kpis::one_computation_at_a_time",
+    "kpis::one_broken_source_leaves_the_others",
+    "kpis::readers_online_come_from_the_signs",
+    "kpis::gaps_stay_gaps",
+    "kpis::steps_are_means",
+    "kpis::unusual_traffic_of_a_day",
+    "kpis::only_for_the_control_room",
+    "activity::merge_equals_sort",
+    "activity::late_commit_is_not_skipped",
+    "activity::audit_rows_only_with_the_right",
+    "activity::names_and_titles",
+    "activity::refused_questions",
+    "activity::queries_do_not_grow_with_the_page",
+    "presence::matches_naive_set",
+    "presence::expires",
+    "presence::memory_bounded",
+    "presence::many_threads",
+    "presence::route_counts_readers_not_requests",
+    "presence::sample_every_five_minutes",
+    "presence::sampler_runs_beside_the_counter",
+    "studio_stats::no_missing_days",
+    "studio_stats::change_against_the_period_before",
+    "studio_stats::only_own_stories",
+    "studio_stats::heat_is_careful_with_few_reads",
+    "studio_stats::heat_of_all_days",
+    "facades::published_since_counts_visible_chapters",
+    "facades::recent_chapters_by_time",
+    "facades::stories_of_author_in_pages",
+    "facades::chapters_of_a_story",
+    "feed::new_accounts",
+    "feed::audit_by_time",
+    "feed::decisions_by_time"
+  ],
+  "coder_must_add": [
+    "run `python3 scripts/acceptance/packs.py install ST-02` first and commit what it copies",
+    "the migration 0032_control_room_indexes.sql, and its three indexes in docs/DATA-MODEL.md",
+    "new facades with exactly the names of the spec: catalog::api ChapterCursor, PublishedChapter, recent_chapters, OwnChapter, chapters_of_story; identity::api AccountCursor, NewAccount, recent_accounts; governance::api AuditCursor, audit_until; moderation::api decisions_until; stats::api Presence, MAX_READERS, sign_of_life, reads_on_day, testing::sample_once",
+    "stats: a feature `testing = []`, and in the dev-dependencies `stats = { path = \".\", features = [\"testing\"] }`",
+    "console: stats, catalog, moderation, governance and identity as normal dependencies; in the dev-dependencies futures, http-body-util, sqlx, stats, time, tracing, and tokio with the feature time",
+    "identity and governance: in the dev-dependencies time, and tokio with the feature time if the build asks for it"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/stats/src/parts/presence/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]"
+    ],
+    "backend/crates/modules/stats/src/parts/studio_stats/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]"
+    ],
+    "backend/crates/modules/stats/src/api/mod.rs": [
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));",
+      "assert_eq!(readers_online(), 0);",
+      "assert_eq!(reads_today(), 0);"
+    ],
+    "backend/crates/modules/console/src/parts/control_room/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]"
+    ],
+    "backend/crates/modules/console/src/parts/mod.rs": [
+      "assert_eq!("
+    ],
+    "backend/crates/modules/catalog/src/api/mod.rs": [
+      "not_built!(stories_of_author(&mut conn, user, PageRequest::default()));",
+      "not_built!(published_since(&mut conn, Timestamp::now()));"
+    ]
+  }
+}

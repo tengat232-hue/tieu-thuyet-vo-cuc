@@ -294,6 +294,8 @@ To change a decision: add a new ADR that supersedes the old one; never edit hist
 
 **Decision.** "Readers online" = distinct viewer keys that sent a read beacon or a light heartbeat (every 60 s while a chapter is visible) in the last 5 minutes, counted in-process through `CounterStore`. KPIs, the 24-hour chart, the moderation count and the activity feed (built from audit and domain events) are fetched by the control room every 15 seconds.
 
+**Changed 2027-01-02 (ST-02).** Only the heartbeat counts. The device cookie of `/reads` has the path of `/reads` and never reaches `/presence`, so a guest who sends both would be counted twice. A reader on a chapter sends the heartbeat anyway.
+
 **Rejected for v1.** WebSockets/SSE: long-lived connections, proxy configuration on the shared nginx and more failure modes for a screen used by a handful of staff.
 
 **Revisit** with Redis (ADR-027): `PubSub` enables server-sent events when live features multiply.
