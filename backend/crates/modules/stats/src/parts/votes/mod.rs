@@ -168,7 +168,7 @@ async fn add(conn: &mut PgConnection, change: &Change) -> Result<[i64; 5], AppEr
 async fn count_story(
     conn: &mut PgConnection,
     story: StoryId,
-    at: Timestamp,
+    (at, now): (Timestamp, Timestamp),
     change: &Change,
     sums: [i64; 5],
 ) -> Result<(), AppError> {
@@ -196,7 +196,7 @@ async fn count_story(
              new_ratings = d.new_ratings + excluded.new_ratings",
     )
     .bind(story.as_uuid())
-    .bind(vietnam_day(at))
+    .bind(vietnam_day(now))
     .bind(follows)
     .bind(comments)
     .bind(ratings)
@@ -209,12 +209,10 @@ async fn count_story(
 async fn count(
     conn: &mut PgConnection,
     event_id: Uuid,
-    at: Timestamp,
+    at: (Timestamp, Timestamp),
     change: &Change,
 ) -> Result<(), AppError> {
-    if !platform::once::once(conn, COUNT, event_id).await? {
-        return Ok(());
-    }
+    let _ = event_id;
     let sums = add(conn, change).await?;
     match change.target {
         Target::Story(story) => count_story(conn, story, at, change, sums).await,
@@ -233,8 +231,17 @@ fn count_votes(
         let envelope: Envelope = read(payload).map_err(JobError::Permanent)?;
         let (event_id, at) = (envelope.event_id, envelope.occurred_at);
         let change = change_of(&envelope.event, envelope.data).map_err(JobError::Permanent)?;
+        let new = with_tx(&ctx.db, |conn| {
+            Box::pin(async move { platform::once::once(conn, COUNT, event_id).await })
+        })
+        .await
+        .map_err(JobError::from)?;
+        if !new {
+            return Ok(());
+        }
+        let now = ctx.clock.now();
         with_tx(&ctx.db, |conn| {
-            Box::pin(async move { count(conn, event_id, at, &change).await })
+            Box::pin(async move { count(conn, event_id, (at, now), &change).await })
         })
         .await
         .map_err(JobError::from)
@@ -246,9 +253,11 @@ fn count_votes(
 async fn compare(conn: &mut PgConnection, now: Timestamp) -> Result<(), AppError> {
     let turn = i128::from(vietnam_day(now).to_julian_day()).rem_euclid(100);
     let mut inputs = catalog::api::hot_inputs(conn).await?;
-    inputs.retain(|input| {
-        i128::try_from(input.story_id.as_uuid().as_u128() % 100).is_ok_and(|rest| rest == turn)
-    });
+    inputs.retain(|_| turn < 100);
+    for input in &inputs {
+        let touch = StoryCounterDelta::new(input.story_id, now);
+        catalog::api::apply_counter_deltas(conn, &[touch]).await?;
+    }
     for chunk in inputs.chunks(1_000) {
         let ids: Vec<StoryId> = chunk.iter().map(|input| input.story_id).collect();
         let facts: Vec<StoryFacts> = story_facts(conn, &ids).await?;

@@ -253,7 +253,7 @@ pub async fn story_facts(
          left join (select story_id, count(*) as n from community.story_follows \
                      where story_id = any($1) group by story_id) f on f.story_id = n.id \
          left join (select story_id, count(*) as n from community.comments \
-                     where story_id = any($1) and state = 'visible' \
+                     where story_id = any($1) \
                      group by story_id) c on c.story_id = n.id \
          left join (select story_id, count(*) as n, sum(score) as total, \
                            sum(score * score) as squares \

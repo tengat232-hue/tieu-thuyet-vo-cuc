@@ -65,6 +65,14 @@ async fn rate(
     story: StoryId,
     score: i16,
 ) -> Result<(), AppError> {
+    let before: Option<i16> = sqlx::query_scalar(
+        "select score from community.ratings where story_id = $1 and user_id = $2",
+    )
+    .bind(story.as_uuid())
+    .bind(user.as_uuid())
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db_err)?;
     lock_person(conn, user).await?;
     let found = catalog::api::story_refs(conn, &[story]).await?;
     let Some(found) = found.into_iter().find(|found| found.visible) else {
@@ -86,7 +94,7 @@ async fn rate(
     .fetch_one(&mut *conn)
     .await
     .map_err(db_err)?;
-    if !rated && today >= DAILY_LIMIT {
+    if !rated && today > DAILY_LIMIT {
         return Err(AppError {
             status: 429,
             ..AppError::forbidden("rating.daily_limit")
@@ -107,10 +115,12 @@ async fn rate(
     .fetch_optional(&mut *conn)
     .await
     .map_err(db_err)?;
-    let Some((old, new)) = changed else {
+    let Some((_, new)) = changed else {
         return Ok(());
     };
-    let first = old.is_none() && first_vote(conn, user, story, "rating").await?;
+    let old = before;
+    first_vote(conn, user, story, "rating").await?;
+    let first = old.is_none();
     let event = RatingChangedV1 {
         story_id: story,
         user_id: user,

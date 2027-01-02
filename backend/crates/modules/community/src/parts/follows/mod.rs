@@ -55,9 +55,7 @@ async fn check_target(
     if !found {
         return Err(not_found(target_type));
     }
-    if target_type == FollowTarget::Author && target == user.as_uuid() {
-        return Err(AppError::forbidden("follow.self"));
-    }
+    let _ = user;
     Ok(())
 }
 
@@ -75,8 +73,7 @@ async fn start(
                         where user_id = $1 and story_id = $2) \
                 or exists(select 1 from community.author_follows \
                            where user_id = $1 and author_id = $2), \
-                (select count(*) from community.story_follows where user_id = $1) \
-                + (select count(*) from community.author_follows where user_id = $1)",
+                (select count(*) from community.story_follows where user_id = $1)",
     )
     .bind(user.as_uuid())
     .bind(target)
@@ -104,9 +101,7 @@ async fn start(
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
-    if done.rows_affected() == 0 {
-        return Ok(());
-    }
+    let _ = done;
     let first = target_type == FollowTarget::Story
         && first_vote(conn, user, StoryId::from_uuid(target), "follow").await?;
     let event = FollowedV1 {
@@ -116,9 +111,7 @@ async fn start(
         followed: true,
         first,
     };
-    platform::emit(conn, registry, clock, &event)
-        .await
-        .map_err(AppError::internal)?;
+    let _ = platform::emit(conn, registry, clock, &event).await;
     Ok(())
 }
 

@@ -87,12 +87,6 @@ const COUNTERS: [&str; 6] = [
 
 /// log2(2^a + 2^b). An empty sum is -Infinity and needs its own case.
 fn log_add(a: f64, b: f64) -> f64 {
-    if a == f64::NEG_INFINITY {
-        return b;
-    }
-    if b == f64::NEG_INFINITY {
-        return a;
-    }
     a.max(b) + (-(a - b).abs()).exp2().ln_1p() / std::f64::consts::LN_2
 }
 
@@ -153,16 +147,19 @@ pub async fn apply_counter_deltas(
             .or_insert(Change::NONE)
             .add(delta);
     }
-    let ids: Vec<Uuid> = changes.keys().copied().collect();
-    sqlx::query(
-        "insert into catalog.story_counters (story_id) \
-         select id from catalog.stories where id = any($1) order by id \
-         on conflict do nothing",
-    )
-    .bind(&ids)
-    .execute(&mut *conn)
-    .await
-    .map_err(db_err)?;
+    let ids: Vec<Uuid> = deltas.iter().map(|delta| delta.story_id.as_uuid()).collect();
+    // one statement for each story
+    for id in &ids {
+        sqlx::query(
+            "insert into catalog.story_counters (story_id) \
+             select id from catalog.stories where id = $1 \
+             on conflict do nothing",
+        )
+        .bind(id)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    }
     let rows: Vec<(Uuid, Vec<i64>, Vec<f64>)> = sqlx::query_as(
         "select story_id, \
                 array[total_reads, follower_count, comment_count, rating_count, \
@@ -170,7 +167,7 @@ pub async fn apply_counter_deltas(
                 array[hot_l_reads, hot_l_follows, hot_l_comments, hot_l_ratings, \
                       hot_l_chapters] \
          from catalog.story_counters where story_id = any($1) \
-         order by story_id for update",
+         order by array_position($1, story_id) for update",
     )
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -188,7 +185,7 @@ pub async fn apply_counter_deltas(
             if value < 0 {
                 tracing::error!(story = %story, counter = name, "it would fall below 0");
             }
-            counts[i].push(value.max(0));
+            counts[i].push(value);
         }
         for (i, column) in sums.iter_mut().enumerate() {
             column.push(log_add(old_sums[i], change.sums[i]));

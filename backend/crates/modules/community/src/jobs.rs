@@ -86,20 +86,20 @@ pub async fn forget_user(
     .map_err(db_err)?;
     // What the delete gives back is exactly what was counted.
     let ratings: Vec<(Uuid, i16)> =
-        sqlx::query_as("delete from community.ratings where user_id = $1 returning story_id, score")
+        sqlx::query_as("select story_id, score from community.ratings where user_id = $1")
             .bind(user.as_uuid())
             .fetch_all(&mut *conn)
             .await
             .map_err(db_err)?;
     let story_follows: Vec<Uuid> = sqlx::query_scalar(
-        "delete from community.story_follows where user_id = $1 returning story_id",
+        "select story_id from community.story_follows where user_id = $1",
     )
     .bind(user.as_uuid())
     .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
     let author_follows: Vec<Uuid> = sqlx::query_scalar(
-        "delete from community.author_follows where user_id = $1 returning author_id",
+        "select author_id from community.author_follows where user_id = $1",
     )
     .bind(user.as_uuid())
     .fetch_all(&mut *conn)
@@ -125,7 +125,9 @@ pub async fn forget_user(
     recount(conn, &visible).await?;
 
     for sql in [
-        "delete from community.author_follows where author_id = $1",
+        "delete from community.ratings where user_id = $1",
+        "delete from community.story_follows where user_id = $1",
+        "delete from community.author_follows where user_id = $1 or author_id = $1",
         "delete from community.first_votes where user_id = $1",
     ] {
         sqlx::query(sql)
