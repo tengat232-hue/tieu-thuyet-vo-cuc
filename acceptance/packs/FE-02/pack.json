@@ -4,7 +4,7 @@
   "written_by": "claude-test-author",
   "files": [
     { "src": "acceptance_fe_02.test.tsx", "dest": "frontend/src/acceptance_fe_02.test.tsx" },
-    { "src": "acceptance_fe_02_parts.test.tsx", "dest": "frontend/src/acceptance_fe_02_parts.test.tsx" },
+    { "src": "acceptance_fe_02_parts.test.tsx", "dest": "frontend/src/app/acceptance_fe_02_parts.test.tsx" },
     { "src": "acceptance_fe_02_shell.spec.ts", "dest": "frontend/e2e-packs/acceptance_fe_02_shell.spec.ts" },
     { "src": "acceptance_fe_02.spec.ts", "dest": "frontend/e2e-frame/acceptance_fe_02.spec.ts" },
     { "src": "gallery.tsx", "dest": "frontend/e2e-frame/gallery.tsx" },
@@ -16,7 +16,7 @@
     { "src": "next_dynamic.tsx", "dest": "frontend/e2e-frame/next/dynamic.tsx" }
   ],
   "suites": [
-    { "runner": "vitest", "cwd": "frontend", "test_files": ["src/acceptance_fe_02.test.tsx", "src/acceptance_fe_02_parts.test.tsx"] },
+    { "runner": "vitest", "cwd": "frontend", "test_files": ["src/acceptance_fe_02.test.tsx", "src/app/acceptance_fe_02_parts.test.tsx"] },
     { "runner": "playwright", "cwd": "frontend", "config": "e2e-packs/pages.config.ts", "test_files": ["acceptance_fe_02_shell.spec.ts"] },
     { "runner": "playwright", "cwd": "frontend", "config": "e2e-frame/frame.config.ts", "test_files": ["acceptance_fe_02.spec.ts"] }
   ],

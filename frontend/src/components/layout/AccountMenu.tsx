@@ -45,6 +45,9 @@ export function AccountMenu() {
       showToast({ text: result.error.message, tone: "danger" });
       return;
     }
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("vc_progress:")) localStorage.removeItem(key);
+    }
     clearHint();
     // A new document: nothing of this person stays in memory.
     window.location.assign("/");

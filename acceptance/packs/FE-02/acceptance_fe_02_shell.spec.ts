@@ -291,17 +291,23 @@ test.describe("shell", () => {
       await expect(menu, "a click elsewhere closes it").toHaveCount(0);
 
       // Logging out that fails changes nothing; then it works, and nothing of the person is left.
+      const local = () => page.evaluate(() => Object.keys(localStorage).filter((key) => /^vc_progress|^khac$/.test(key)).sort());
+      await page.evaluate(() => {
+        for (const key of ["vc_progress:1", "vc_progress:2", "vc_progress:3", "vc_progress_khac", "khac"]) localStorage.setItem(key, "x");
+      });
       logout = 503;
       await button.click();
       await menu.getByRole("button", { name: "Đăng xuất" }).click();
       await expect(page.getByRole("alert").filter({ hasText: /\p{L}/u })).toBeVisible();
       await expect(button).toBeVisible();
+      expect((await local()).length, "a logout that failed changes nothing").toBe(5);
       logout = 204;
       if ((await menu.count()) === 0) await button.click();
       await menu.getByRole("button", { name: "Đăng xuất" }).click();
       await page.waitForURL((at) => at.pathname === "/");
       expect((await page.context().cookies()).some((cookie) => cookie.name === "vc_li")).toBe(false);
       await expect(page.locator("body")).not.toContainText("Bình");
+      expect(await local(), "the next person does not get these places").toEqual(["khac", "vc_progress_khac"]);
     }
     expect(tokens).toEqual(Array(4).fill("token-1"));
     expect(unplanned).toEqual([]);
