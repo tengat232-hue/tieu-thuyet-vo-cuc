@@ -434,7 +434,8 @@ mod ratings {
             ("[4", "invalid"),
         ] {
             let answer = site.send(reader(binh), "PUT", &path, body).await;
-            assert_eq!(answer.refusal(), (422, "rating.invalid".to_owned()), "{body}");
+            let wanted = (422, "rating.invalid".to_owned());
+            assert_eq!(answer.refusal(), wanted, "{body}");
             let fields = &answer.json()["error"]["fields"];
             assert_eq!(*fields, json!({"score": reason}), "{body}");
         }

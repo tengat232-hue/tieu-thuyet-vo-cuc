@@ -426,7 +426,8 @@ mod votes {
         assert!(ear.taken().is_empty(), "an order of events is no error");
 
         for (place, id) in stories.iter().enumerate() {
-            assert_eq!(w.counters(*id).await, facts.counters(place), "story {place}");
+            let wanted = facts.counters(place);
+            assert_eq!(w.counters(*id).await, wanted, "story {place}");
             let votes = facts.votes.entry(place).or_default().clone();
             let seen = hot(&mut w, *id).await;
             for (kind, votes) in votes.iter().enumerate() {
