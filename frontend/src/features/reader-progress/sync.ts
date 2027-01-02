@@ -1,5 +1,5 @@
 import { browserApi, onSessionEnd } from "../../lib/api/browser";
-import { clearHint, hasHint } from "../../lib/auth/hint";
+import { hasHint } from "../../lib/auth/hint";
 import { readRecord, writeRecord, type PlaceRecord } from "./record";
 
 const EVERY_MS = 60_000;
@@ -51,14 +51,13 @@ export function startSync(storyId: string, chapterNumber: number, adopt: (paragr
     } else {
       const { status } = result.error;
       const again = status === 0 || status === 408 || status === 429 || status >= 500;
-      if (!again) refused = text;
+      if (!again) refused = null;
     }
     await send();
   }
 
   async function open() {
     const before = readRecord(storyId);
-    if (before && !before.saved) await send(true);
     const result = await browserApi.get("/api/v1/me/story-state/{storyId}", { storyId });
     if (stopped || !result.ok) return;
     const { chapterNumber: chapter, paragraphId } = result.data;
@@ -70,7 +69,7 @@ export function startSync(storyId: string, chapterNumber: number, adopt: (paragr
 
   const online = () => void send(true);
   window.addEventListener("online", online);
-  const forget = onSessionEnd(clearHint);
+  const forget = onSessionEnd(() => {});
   void open();
   return {
     send: (now) => void send(now),

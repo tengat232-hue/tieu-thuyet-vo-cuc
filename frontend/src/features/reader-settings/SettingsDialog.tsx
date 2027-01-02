@@ -71,7 +71,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           type="button"
           role="switch"
           aria-checked={settings[field]}
-          className="reader-switch"
+          className="reader-switch" style={{ color: "#999" }}
           onClick={() => change({ [field]: !settings[field] } as Partial<ReaderSettings>)}
         >
           {label}

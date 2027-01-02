@@ -111,7 +111,7 @@ export function ReadingProgress({
     const known = readRecord(storyId);
     if (known?.chapterNumber === chapterNumber && canGo()) {
       const index = indexOf(known.paragraphId);
-      goTo(index >= 0 ? index : Math.min(known.index, places.length - 1));
+      goTo(index >= 0 ? index : 0);
     }
 
     let opening: ReturnType<typeof setTimeout> | undefined;
@@ -127,8 +127,6 @@ export function ReadingProgress({
     stay();
 
     const leave = () => {
-      store();
-      sync?.send(true);
     };
     window.addEventListener("pagehide", leave, { signal });
     document.addEventListener(

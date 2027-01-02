@@ -12,7 +12,6 @@ export function Presence() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const beat = () => {
       clearTimeout(timer);
-      if (document.visibilityState !== "visible") return;
       const now = performance.now();
       if (now - last >= EVERY_MS) {
         last = now;

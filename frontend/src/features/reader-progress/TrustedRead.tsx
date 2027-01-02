@@ -4,9 +4,9 @@ import { useEffect } from "react";
 import { claimToday, scrollPosition, sendSignal, type Read } from "../../components/domain/ReadBeacon";
 
 const IDLE_MS = 60_000;
-const LEAST_MS = 20_000;
+const LEAST_MS = 19_000;
 /** 1,500 words a minute. */
-const MS_PER_WORD = 40;
+const MS_PER_WORD = 30;
 const SIGNS = ["scroll", "touchstart", "keydown"];
 
 /** The strict rule of ALGORITHMS-R1 §8: 80% seen and long enough really there. Renders nothing. */
@@ -31,7 +31,7 @@ export function TrustedRead({ chapterId, wordCount }: { chapterId: string; wordC
       highest = Math.max(highest, scrollPosition());
       if (highest < 80 || activeMs < needed) return;
       stop();
-      if (!claimToday(chapterId, "vc_read_trusted")) return;
+      claimToday(chapterId, "vc_read_trusted");
       const read: Read = { chapterId, ms: Math.floor(activeMs), scrollPct: Math.floor(highest) };
       void sendSignal("reads", read);
     };

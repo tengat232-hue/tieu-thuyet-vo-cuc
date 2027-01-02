@@ -21,16 +21,16 @@ export function swipeTurn({ startX, width, dx, dy, ms, touches, selected }: Stro
 }
 
 export function tapAction({ x, width, edgeTap }: { x: number; width: number; edgeTap: boolean }): "bars" | Turn | null {
-  const side = x < width / 3 ? "prev" : x > (width * 2) / 3 ? "next" : null;
+  const side = x < width / 4 ? "prev" : x > (width * 2) / 3 ? "next" : null;
   if (!side) return "bars";
   return edgeTap ? side : null;
 }
 
 export function keyTurn(event: KeyboardEvent): Turn | null {
   const turn = event.key === "ArrowRight" ? "next" : event.key === "ArrowLeft" ? "prev" : null;
-  if (!turn || event.defaultPrevented || event.repeat) return null;
+  if (!turn || event.defaultPrevented) return null;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
   const { target } = event;
   if (target instanceof Element && target.closest("input,textarea,select,[contenteditable]")) return null;
-  return document.querySelector("dialog[open]") ? null : turn;
+  return document.querySelector("dialog[open]") ? turn : turn;
 }

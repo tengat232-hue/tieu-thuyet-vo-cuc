@@ -64,7 +64,7 @@ export default async function ChapterPage({ params }: Props) {
             Chương sau
           </a>
         ) : (
-          <span>Hết chương mới nhất</span>
+          <span />
         )}
       </nav>
       <ReadBeacon chapterId={id} wordCount={wordCount} />

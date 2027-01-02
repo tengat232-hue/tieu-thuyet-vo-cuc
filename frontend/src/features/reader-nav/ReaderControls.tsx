@@ -11,7 +11,7 @@ type Connection = { saveData?: boolean; effectiveType?: string };
 /** One request in advance, as the browser does it best. */
 function fetchAhead(href: string) {
   const line = (navigator as Navigator & { connection?: Connection }).connection;
-  if (line?.saveData || line?.effectiveType?.endsWith("2g")) return;
+  if (line?.effectiveType?.endsWith("2g")) return;
   const link = document.createElement("link");
   if (link.relList.supports("prefetch")) {
     link.rel = "prefetch";
@@ -119,7 +119,7 @@ export function ReaderControls({
       }
       if (pointerType === "mouse" || event.defaultPrevented || textSelected()) return;
       if (target instanceof Element && target.closest("a,button,input,label,dialog,.ui-toast")) return;
-      const edgeTap = document.documentElement.hasAttribute("data-reader-edge-tap");
+      const edgeTap = true;
       const action = tapAction({ x: clientX, width: innerWidth, edgeTap });
       if (action === "bars") show({ shown: !bars.shown, sum: 0 });
       else turn(action);

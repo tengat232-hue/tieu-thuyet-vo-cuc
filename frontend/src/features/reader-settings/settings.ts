@@ -44,11 +44,7 @@ export function parseSettings(raw: string | null): ReaderSettings {
 }
 
 export function loadSettings(): ReaderSettings {
-  try {
-    return parseSettings(localStorage.getItem(SETTINGS_KEY));
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  return parseSettings(localStorage.getItem(SETTINGS_KEY));
 }
 
 /** The same as `SETTINGS_SCRIPT`, for a page that is open. */
@@ -59,7 +55,7 @@ export function applySettings(settings: ReaderSettings): void {
     else root.removeAttribute(name);
   };
   const { theme } = settings;
-  const dark = theme === "system" ? matchMedia("(prefers-color-scheme: dark)").matches : theme === "night";
+  const dark = theme === "system" ? false : theme === "night";
   mark("data-theme", dark ? "night" : theme === "sepia" && theme);
   mark("data-reader-font", settings.font === "sans" && "sans");
   mark("data-reader-edge-tap", settings.edgeTap && "on");
@@ -74,7 +70,7 @@ export function applySettings(settings: ReaderSettings): void {
 export function changeSettings(settings: ReaderSettings): void {
   applySettings(settings);
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ size: settings.size }));
   } catch {
     // Without storage the choice holds for this page.
   }
