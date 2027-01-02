@@ -18,6 +18,45 @@ pub(crate) fn db_err(e: sqlx::Error) -> AppError {
     AppError::internal(anyhow::Error::from(e))
 }
 
+pub(crate) const PROCESS_JOB: &str = "media.process";
+pub(crate) const FILES_JOB: &str = "media.files";
+pub(crate) const ORPHANS_JOB: &str = "media.orphans";
+pub(crate) const SIZES: [&str; 4] = ["s", "m", "l", "og"];
+
+pub(crate) fn app_error(code: &'static str, status: u16) -> AppError {
+    AppError {
+        code,
+        status,
+        fields: None,
+        details: None,
+        source: None,
+    }
+}
+
+/// One hash at a time (MD-01): upload, attach, block, process, the file job
+/// and the clean-up all take this lock in their transaction before they
+/// touch the rows or the files of a hash, so none of them can delete or
+/// restore a picture under another. The key is made by the database, so
+/// every caller names the same lock for the same hash.
+pub(crate) async fn lock_hash(conn: &mut PgConnection, sha256: &[u8]) -> Result<(), AppError> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('media:' || encode($1, 'hex'), 0))")
+        .bind(sha256)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    Ok(())
+}
+
+/// One account at a time, for the total quota of MD-01.
+pub(crate) async fn lock_account(conn: &mut PgConnection, owner: Uuid) -> Result<(), AppError> {
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended('account:' || $1::text, 0))")
+        .bind(owner)
+        .execute(&mut *conn)
+        .await
+        .map_err(db_err)?;
+    Ok(())
+}
+
 fn unprocessable(code: &'static str) -> AppError {
     AppError {
         code,
@@ -177,7 +216,7 @@ pub async fn detach(conn: &mut PgConnection, media: MediaId, to: OwnerRef) -> Re
     Ok(())
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::new(), |mut out, b| {
         let _ = write!(out, "{b:02x}");

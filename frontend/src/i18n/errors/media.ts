@@ -7,4 +7,5 @@ export const mediaErrors: Record<string, string> = {
   "media.bad_type": "Định dạng ảnh không được hỗ trợ.",
   "media.upload_invalid": "Tải ảnh lên không hợp lệ.",
   "media.purpose_invalid": "Mục đích dùng ảnh không hợp lệ.",
+  "media.quota_full": "Bạn đã dùng hết dung lượng lưu ảnh.",
 };
