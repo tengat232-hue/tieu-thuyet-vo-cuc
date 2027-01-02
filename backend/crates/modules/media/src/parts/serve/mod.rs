@@ -28,7 +28,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::api::{
-    FILES_JOB, ORPHANS_JOB, SIZES, acquire_failed, app_error, db_err, hex, lock_hash,
+    FILES_JOB, ORPHANS_JOB, SIZES, acquire_failed, app_error, db_err, hex, lock_hash, store_failed,
 };
 
 /// Everything below `/media/`, added to the outer router. The sizes
@@ -146,13 +146,7 @@ async fn serve_file(State(state): State<AppState>, request: Request) -> Response
     let bytes = match state.ports.store.get(&key).await {
         Ok(Some(bytes)) => bytes,
         Ok(None) => return not_found(&request),
-        Err(error) => {
-            let error = AppError {
-                source: Some(anyhow::Error::from(error)),
-                ..app_error("server.not_ready", 503)
-            };
-            return refused(&error, &request);
-        }
+        Err(error) => return refused(&store_failed(error), &request),
     };
     let head = request.method() == Method::HEAD;
     let length = bytes.len();

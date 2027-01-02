@@ -29,7 +29,9 @@ use sqlx::{Connection as _, PgConnection};
 use uuid::Uuid;
 
 use crate::api::dto::UploadResponse;
-use crate::api::{PROCESS_JOB, acquire_failed, app_error, db_err, lock_account, lock_hash};
+use crate::api::{
+    PROCESS_JOB, acquire_failed, app_error, db_err, lock_account, lock_hash, store_failed,
+};
 
 /// The day quota in scaled tokens: one byte is this many tokens, so the
 /// refill of a day is exact to the byte and to the second (GCRA with a
@@ -62,11 +64,11 @@ fn charge_day(owner: UserId, bytes: u64, limit: u64, now: Timestamp) -> Result<(
     });
     // What came back since the last look, evenly over the day, never
     // more than a whole day. Time that goes backwards gives nothing.
-    let passed = (now.as_offset() - bucket.at.as_offset()).whole_nanoseconds();
-    if passed > 0 {
-        bucket.tokens = (bucket.tokens + limit * passed).min(limit * SCALE);
-        bucket.at = now;
-    }
+    let passed = (now.as_offset() - bucket.at.as_offset())
+        .whole_nanoseconds()
+        .max(0);
+    bucket.tokens = (bucket.tokens + limit * passed).min(limit * SCALE);
+    bucket.at = bucket.at.max(now);
     if bucket.tokens >= cost {
         bucket.tokens -= cost;
         return Ok(());
@@ -100,7 +102,7 @@ fn purpose_is_cover(query: Option<&str>) -> bool {
 
 /// Digits only, and more than `limit` (however many digits there are).
 fn over_limit(text: &str, limit: u64) -> bool {
-    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+    if !text.bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
     let digits = text.trim_start_matches('0');
@@ -115,7 +117,7 @@ fn over_limit(text: &str, limit: u64) -> bool {
 /// A length of digits only, at least one byte.
 fn length_of(text: Option<&str>) -> Option<u64> {
     let text = text?;
-    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+    if !text.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     text.parse::<u64>().ok().filter(|length| *length > 0)
@@ -420,10 +422,7 @@ async fn store_original(
         .await
         .map_err(|e| match e {
             PortError::StorageFull => app_error("media.storage_full", 503),
-            other => AppError {
-                source: Some(anyhow::Error::from(other)),
-                ..app_error("server.not_ready", 503)
-            },
+            other => store_failed(other),
         })?;
     sqlx::query("update media.media set state = 'processing' where id = $1")
         .bind(id)

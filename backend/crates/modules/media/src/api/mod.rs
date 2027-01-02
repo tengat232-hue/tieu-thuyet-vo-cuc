@@ -44,6 +44,14 @@ pub(crate) fn acquire_failed(error: &AppError) -> AppError {
     app_error("internal.error", 500)
 }
 
+/// The store failed: 503, and the log names the reason.
+pub(crate) fn store_failed(error: platform::ports::PortError) -> AppError {
+    AppError {
+        source: Some(anyhow::Error::from(error)),
+        ..app_error("server.not_ready", 503)
+    }
+}
+
 pub(crate) fn app_error(code: &'static str, status: u16) -> AppError {
     AppError {
         code,
