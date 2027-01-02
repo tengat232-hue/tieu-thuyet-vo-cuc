@@ -96,7 +96,8 @@ Sitemaps: `sitemap.ts` produces a sitemap index split by 10,000 stories; chapter
 
 - The session cookie is HttpOnly (ADR-006); JavaScript sees only the hint cookie `vc_li=1`.
 - **Guests make no personal API calls**: islands check `vc_li` first (ARCHITECTURE §6.1 rule 4).
-- `proxy.ts` redirects requests for `/tu-sach`, `/tai-khoan`, `/thong-bao`, `/studio`, `/kiem-duyet`, `/quan-tri` to `/dang-nhap?tiep=<path>` when `vc_li` is absent. Real authorization is always the API's (401/403 → login page or 403 page).
+- `/tu-sach` is open to guests: their shelf lives in the browser (UI-06), and nothing personal is asked. `AppShell` lets guests in only at its `guestPaths` (FE-02).
+- `proxy.ts` (OP-03) redirects requests for `/tai-khoan`, `/thong-bao`, `/studio`, `/kiem-duyet`, `/quan-tri` to `/dang-nhap?tiep=<path>` when `vc_li` is absent. Real authorization is always the API's (401/403 → login page or 403 page).
 - On app load in protected areas, `GET /me` provides capabilities for `CapabilityGate` and the role badge.
 - CSRF: `GET /auth/csrf` once per tab when needed; the browser client attaches the token.
 
