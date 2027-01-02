@@ -405,6 +405,9 @@ mod kpis {
             assert_eq!(body["error"]["code"], "console.bad_filter");
             assert_eq!(body["error"]["fields"], json!({"day": "invalid"}));
         }
+        let (status, body) = room.ask(Some(&viewer()), "/admin/unusual?limit=51").await;
+        assert_eq!(status, 422);
+        assert_eq!(body["error"]["fields"], json!({"limit": "too_large"}));
     }
 
     #[tokio::test]
