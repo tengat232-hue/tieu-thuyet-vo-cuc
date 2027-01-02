@@ -590,7 +590,7 @@
         "operationId": "csrf",
         "responses": {
           "204": {
-            "description": "Declared, not built"
+            "description": "A new token against CSRF, as a cookie"
           }
         }
       }
@@ -611,7 +611,7 @@
         },
         "responses": {
           "200": {
-            "description": "Declared, not built",
+            "description": "Logged in, or a ticket for the second factor",
             "content": {
               "application/json": {
                 "schema": {
@@ -650,7 +650,7 @@
         "operationId": "logout",
         "responses": {
           "204": {
-            "description": "Declared, not built"
+            "description": "This session is over"
           }
         }
       }

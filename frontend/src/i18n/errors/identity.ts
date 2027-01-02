@@ -24,4 +24,6 @@ export const identityErrors: Record<string, string> = {
   "auth.role_not_found": "Không tìm thấy vai trò này.",
   "auth.owner_protected": "Không thể thay đổi tài khoản chủ sở hữu.",
   "auth.sanction_invalid": "Hình thức xử lý không hợp lệ.",
+  "auth.captcha_required": "Bạn cần hoàn thành captcha để tiếp tục.",
+  "auth.busy": "Hệ thống đang bận, bạn hãy thử lại sau ít giây.",
 };
