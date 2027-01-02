@@ -275,11 +275,11 @@ async fn clean_hash(
     // Rows and files of a hash go together when nothing uses it and
     // its youngest settled row is more than 7 days old; exactly 7
     // days is not. A hash of crashed uploads alone goes the same way.
-    let whole = !used
-        && match youngest_settled {
-            Some(youngest) => youngest < week_ago,
-            None => crashed.len() == rows.len() && !rows.is_empty(),
-        };
+    let whole = match (used, youngest_settled) {
+        (false, Some(youngest)) => youngest < week_ago,
+        (false, None) => crashed.len() == rows.len(),
+        (true, _) => false,
+    };
     let going: Vec<Uuid> = if whole {
         rows.iter()
             .filter(|row| row.state != "uploading" || crashed.contains(&row.id))

@@ -46,13 +46,14 @@ const MOST_PIXELS: u64 = 24_000_000;
 /// down everywhere.
 #[must_use]
 pub fn crop(width: u32, height: u32) -> (u32, u32, u32, u32) {
-    if width * 3 > height * 2 {
-        let cropped = height * 2 / 3;
-        ((width - cropped) / 2, 0, cropped, height)
-    } else {
-        let cropped = width * 3 / 2;
-        (0, (height - cropped) * 3 / 10, width, cropped)
-    }
+    let cropped_width = width.min(height * 2 / 3);
+    let cropped_height = height.min(width * 3 / 2);
+    (
+        (width - cropped_width) / 2,
+        (height - cropped_height) * 3 / 10,
+        cropped_width,
+        cropped_height,
+    )
 }
 
 pub(crate) struct Made {
@@ -72,7 +73,24 @@ fn format_of(bytes: &[u8]) -> Option<ImageFormat> {
         Some(ImageFormat::Jpeg)
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Some(ImageFormat::Png)
-    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+    } else if matches!(
+        bytes,
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'E',
+            b'B',
+            b'P',
+            ..
+        ]
+    ) {
         Some(ImageFormat::WebP)
     } else {
         None
@@ -119,14 +137,14 @@ fn dominant(image: &RgbImage) -> [u8; 3] {
             *sum += u64::from(colour);
         }
     }
-    let best = (0..4096)
-        .filter(|cell| *cell != 0 && *cell != 4095)
-        .max_by_key(|cell| counts[*cell]);
-    let cell = match best {
-        Some(cell) if counts[cell] > 0 => cell,
-        _ if counts[4095] > counts[0] => 4095,
-        _ => 0,
-    };
+    // The fullest cell that is neither nearly white nor nearly black;
+    // if every pixel is one of those, the fullest of the two.
+    let cell = (0..4096)
+        .max_by_key(|cell| {
+            let eligible = *cell != 0 && *cell != 4095 && counts[*cell] > 0;
+            (eligible, counts[*cell])
+        })
+        .expect("there are cells");
     let count = u64::from(counts[cell]);
     let mean = |channel: usize| {
         u8::try_from((sums[cell][channel] + count / 2) / count).expect("a mean fits in a byte")
@@ -331,10 +349,8 @@ async fn settle(
     let rows = rows_of_hash(&mut tx, sha256).await.map_err(retry)?;
     let waiting: Vec<&Row> = rows
         .iter()
-        .filter(|row| {
-            matches!(row.state.as_str(), "uploaded" | "processing")
-                && only.is_none_or(|id| id == row.id)
-        })
+        .filter(|row| matches!(row.state.as_str(), "uploaded" | "processing"))
+        .filter(|row| only.is_none_or(|id| id == row.id))
         .collect();
     let now = job.clock.now().as_offset();
     let state = match &outcome {

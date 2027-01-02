@@ -105,7 +105,11 @@ fn over_limit(text: &str, limit: u64) -> bool {
     }
     let digits = text.trim_start_matches('0');
     let limit = limit.to_string();
-    digits.len() > limit.len() || (digits.len() == limit.len() && digits > limit.as_str())
+    match digits.len().cmp(&limit.len()) {
+        std::cmp::Ordering::Greater => true,
+        std::cmp::Ordering::Equal => digits > limit.as_str(),
+        std::cmp::Ordering::Less => false,
+    }
 }
 
 /// A length of digits only, at least one byte.
@@ -206,17 +210,15 @@ async fn read_body(mut body: Body, length: u64, claimed: &str) -> Result<Sent, A
             continue;
         };
         total += chunk.len() as u64;
-        if prefix.len() < 12 {
-            let take = (12 - prefix.len()).min(chunk.len());
-            prefix.extend_from_slice(&chunk[..take]);
+        prefix.extend_from_slice(&chunk);
+        prefix.truncate(12);
+        if magic(&prefix) == Magic::Foreign {
+            return Err(app_error("media.bad_type", 422));
         }
-        match magic(&prefix) {
-            Magic::Foreign => return Err(app_error("media.bad_type", 422)),
-            Magic::Picture if total > length => return Err(invalid()),
-            Magic::Picture | Magic::Undecided => {}
-        }
-        // Keep the announced bytes; more than that is refused above, as
-        // soon as the first bytes are known to be a picture.
+        // Keep the announced bytes; more than that is refused below,
+        // when the whole body has been read and counted. The layers of
+        // the server bound how much a body can be and how long it may
+        // take, so reading it out costs neither memory nor a connection.
         let room = length.saturating_sub(bytes.len() as u64);
         let keep = usize::try_from(room).unwrap_or(usize::MAX).min(chunk.len());
         bytes.extend_from_slice(&chunk[..keep]);
