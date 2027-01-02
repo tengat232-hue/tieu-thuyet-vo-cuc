@@ -1,0 +1,109 @@
+name: nightly
+
+# Full nightly checks (OP-02): all mutants in 8 parts by the hash of the
+# file name, cargo deny, the images. Surviving mutants go into one issue.
+on:
+  schedule:
+    - cron: "0 19 * * *" # 02:00 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  mutants:
+    name: mutants part ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vocuc
+          POSTGRES_PASSWORD: vocuc_ci_only
+          POSTGRES_DB: vocuc_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U vocuc -d vocuc_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      VOCUC_TEST_DATABASE_URL: postgres://vocuc:vocuc_ci_only@127.0.0.1:55432/vocuc_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: cargo-mutants
+      - name: cargo mutants, this part of the files
+        env:
+          VOCUC_REPO_ROOT: ${{ github.workspace }}
+          PART: ${{ matrix.part }}
+        run: |
+          if [ -L backend/testdata ]; then rm backend/testdata; cp -r testdata backend/testdata; fi
+          cd backend
+          find crates -name '*.rs' | sort | python3 ../scripts/nightly/part.py "$PART" > "$RUNNER_TEMP/files.txt"
+          args=()
+          while IFS= read -r file; do args+=(--file "$file"); done < "$RUNNER_TEMP/files.txt"
+          set +e
+          cargo mutants "${args[@]}" --output "../mutants-$PART" -j 2 --timeout-multiplier 3
+          code=$?
+          echo "cargo-mutants exit code $code"
+          # A part that ended with anything but 0, 2 or 3 leaves no
+          # missed.txt: an empty one would say "all caught".
+          if [ "$code" = 0 ] || [ "$code" = 2 ] || [ "$code" = 3 ]; then
+            mkdir -p "../mutants-$PART/mutants.out"
+            touch "../mutants-$PART/mutants.out/missed.txt"
+            exit 0
+          fi
+          rm -f "../mutants-$PART/mutants.out/missed.txt"
+          exit "$code"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants-${{ matrix.part }}
+          path: mutants-${{ matrix.part }}/
+          overwrite: true
+
+  issue:
+    name: one issue for the survivors
+    needs: mutants
+    if: always()
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-*
+          path: nightly
+      - name: update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/nightly/mutant_issue.py nightly
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: cargo-deny
+      - name: cargo deny check
+        working-directory: backend
+        run: cargo deny check
+
+  images:
+    name: images
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: build and check the images
+        run: bash scripts/tests/test-images.sh

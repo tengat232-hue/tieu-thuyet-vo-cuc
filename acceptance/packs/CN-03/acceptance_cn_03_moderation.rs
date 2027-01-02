@@ -494,6 +494,53 @@ mod facades {
         drop(conn);
         db.drop().await;
     }
+
+    /// Every action and every kind of target comes back as the one that was stored.
+    #[tokio::test]
+    async fn recent_decisions_of_every_kind() {
+        let db = ProductionDb::new().await;
+        let mut conn = db.connect("vocuc_app").await;
+        let mut wanted = Vec::new();
+        for (number, (action, word)) in [
+            (DecisionAction::Approve, "approve"),
+            (DecisionAction::Reject, "reject"),
+            (DecisionAction::Hide, "hide"),
+            (DecisionAction::Restore, "restore"),
+            (DecisionAction::Dismiss, "dismiss"),
+            (DecisionAction::Takedown, "takedown"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            for (place, target) in [
+                TargetRef::Story(StoryId::new()),
+                TargetRef::Chapter(ChapterId::new()),
+                TargetRef::Comment(CommentId::new()),
+                TargetRef::User(UserId::new()),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let case = spam(&mut conn, target, 1).await;
+                let change = format!(
+                    "state = 'resolved', decision = '{word}', decided_by = '{}',
+                     decided_at = '2027-01-15 10:00Z'::timestamptz + {} * interval '1 s'",
+                    UserId::new(),
+                    number * 4 + place
+                );
+                set(&mut conn, case, &change).await;
+                wanted.push((case, target, action));
+            }
+        }
+        let all = api::recent_decisions(&mut conn, None, 50).await.unwrap();
+        let seen: Vec<_> = all
+            .iter()
+            .map(|d| (d.case_id, d.target, d.action))
+            .collect();
+        assert_eq!(seen, wanted);
+        drop(conn);
+        db.drop().await;
+    }
 }
 
 mod reasons {

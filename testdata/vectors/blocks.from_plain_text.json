@@ -1,8 +1,10 @@
 {
-  "rule": "normalise CRLF/CR → split on runs of blank (whitespace-only) lines → join a paragraph's lines with one space → collapse spaces; ids from a counter p1, p2, …",
+  "rule": "remove one byte order mark at the start → normalise CRLF/CR → every line: a run of white space (the tab, and Unicode White_Space that is no control character) becomes one space, none at the ends → blank lines separate paragraphs → the lines of a paragraph stay lines, joined with \\n; every other character stays; ids from a counter p1, p2, …; expected_error_path = what validate says about the result",
+  "line_breaks": "kept",
   "consumers": [
     "M0-07 blocks::vectors_from_plain_text",
-    "M0-11 seed"
+    "M0-11 seed",
+    "CN-02 blocks::vectors_from_plain_text"
   ],
   "cases": [
     {
@@ -21,7 +23,8 @@
           "text": "Đoạn hai.",
           "marks": []
         }
-      ]
+      ],
+      "expected_error_path": null
     },
     {
       "name": "single_newlines_join",
@@ -30,7 +33,7 @@
         {
           "id": "p1",
           "type": "paragraph",
-          "text": "dòng a dòng b",
+          "text": "dòng a\ndòng b",
           "marks": []
         },
         {
@@ -39,7 +42,8 @@
           "text": "dòng c",
           "marks": []
         }
-      ]
+      ],
+      "expected_error_path": null
     },
     {
       "name": "crlf_and_blank_lines",
@@ -57,7 +61,8 @@
           "text": "b",
           "marks": []
         }
-      ]
+      ],
+      "expected_error_path": null
     },
     {
       "name": "whitespace_only_lines",
@@ -75,12 +80,315 @@
           "text": "y",
           "marks": []
         }
-      ]
+      ],
+      "expected_error_path": null
     },
     {
       "name": "empty",
       "input": "",
-      "expected_blocks": []
+      "expected_blocks": [],
+      "expected_error_path": "blocks"
+    },
+    {
+      "name": "verse",
+      "input": "Trăm năm trong cõi người ta,\nChữ tài chữ mệnh khéo là ghét nhau.\n\nTrải qua một cuộc bể dâu,\nNhững điều trông thấy mà đau đớn lòng.",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "Trăm năm trong cõi người ta,\nChữ tài chữ mệnh khéo là ghét nhau.",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "Trải qua một cuộc bể dâu,\nNhững điều trông thấy mà đau đớn lòng.",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "verse_with_every_line_end",
+      "input": "a\r\nb\rc\nd\r\n\r\ne\r\rf",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a\nb\nc\nd",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "e",
+          "marks": []
+        },
+        {
+          "id": "p3",
+          "type": "paragraph",
+          "text": "f",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "verse_lines_are_trimmed",
+      "input": "  a  \n\tb\t\n　c ",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a\nb\nc",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "byte_order_mark",
+      "input": "﻿Đoạn một.\nDòng hai.",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "Đoạn một.\nDòng hai.",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "byte_order_mark_then_blank_line",
+      "input": "﻿\r\n\r\nĐoạn một.",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "Đoạn một.",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "byte_order_mark_alone",
+      "input": "﻿",
+      "expected_blocks": [],
+      "expected_error_path": "blocks"
+    },
+    {
+      "name": "byte_order_mark_inside_stays",
+      "input": "a﻿b\n\n﻿c",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a﻿b",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "﻿c",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "only_the_first_byte_order_mark_goes",
+      "input": "﻿﻿a",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "﻿a",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "tab_becomes_a_space",
+      "input": "a\tb\t\t c \t d",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a b c d",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "other_white_space_becomes_a_space",
+      "input": "a b　 c d e",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a b c d e",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "nul_stays_and_is_refused",
+      "input": "Đoạn một.\n\na\u0000b",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "Đoạn một.",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "a\u0000b",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[1].text"
+    },
+    {
+      "name": "form_feed_stays_and_is_refused",
+      "input": "a\n\f\nb",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a\n\f\nb",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "vertical_tab_stays_and_is_refused",
+      "input": "a\u000bb",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a\u000bb",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "next_line_stays_and_is_refused",
+      "input": "ab",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "ab",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "escape_at_the_end_stays_and_is_refused",
+      "input": "a\n\nb\n\nc\u001b",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "b",
+          "marks": []
+        },
+        {
+          "id": "p3",
+          "type": "paragraph",
+          "text": "c\u001b",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[2].text"
+    },
+    {
+      "name": "override_stays_and_is_refused",
+      "input": "a\n\nb\nc ‮dlo‬",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "a",
+          "marks": []
+        },
+        {
+          "id": "p2",
+          "type": "paragraph",
+          "text": "b\nc ‮dlo‬",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[1].text"
+    },
+    {
+      "name": "isolate_stays_and_is_refused",
+      "input": "⁦a",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "⁦a",
+          "marks": []
+        }
+      ],
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "zero_width_joiner_stays",
+      "input": "👨‍👩‍👧 về nhà",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "👨‍👩‍👧 về nhà",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "decomposed_stays_decomposed",
+      "input": "Kiếm Tôn\nVô Cực",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "Kiếm Tôn\nVô Cực",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
+    },
+    {
+      "name": "html_is_text",
+      "input": "<script>alert(1)</script>\n<br>",
+      "expected_blocks": [
+        {
+          "id": "p1",
+          "type": "paragraph",
+          "text": "<script>alert(1)</script>\n<br>",
+          "marks": []
+        }
+      ],
+      "expected_error_path": null
     }
   ]
 }

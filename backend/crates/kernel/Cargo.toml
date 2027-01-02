@@ -15,6 +15,7 @@ serde.workspace = true
 sqlx = { version = "0.8", default-features = false, features = ["postgres", "uuid", "time"] }
 time.workspace = true
 unicode-normalization.workspace = true
+utoipa = "6"
 uuid.workspace = true
 
 [dev-dependencies]

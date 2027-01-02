@@ -1,0 +1,56 @@
+{
+  "module": "CT-04",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_ct_04.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_ct_04.rs"
+    },
+    {
+      "src": "support/ct04_support.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct04_support.rs"
+    },
+    {
+      "src": "support/ct04_visibility.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct04_visibility.rs"
+    },
+    {
+      "src": "support/ct04_refresh.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct04_refresh.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_ct_04"
+    }
+  ],
+  "tests": [
+    "refresh::affected_table",
+    "refresh::cover_is_processed",
+    "refresh::nothing_to_refresh",
+    "refresh::long_story_in_three_jobs",
+    "refresh::repeated_job_plans_the_rest_once",
+    "refresh::second_refresh_is_planned_first",
+    "refresh::failed_page_is_tried_again",
+    "refresh::slow_build_is_replaced",
+    "refresh::hundred_changes_in_a_minute",
+    "visibility::roundtrip_all_states",
+    "visibility::refused_changes_nothing",
+    "visibility::takedown_keeps_the_address",
+    "visibility::takedown_blocks_the_cover",
+    "visibility::one_transaction",
+    "visibility::counters_and_search_row",
+    "visibility::two_at_once",
+    "visibility::absent_everywhere"
+  ],
+  "coder_must_add": [
+    "catalog::api: ContentRef, hide, restore, takedown with the signatures of CN-02 (takedown answers Vec<StoryId>); ContentRef derives Debug, Clone, Copy, PartialEq, Eq",
+    "catalog: identity and media as normal dependencies (CN-02 brings them); tokio in the dev-dependencies with the features sync and time",
+    "the migration 0024_catalog_visibility.sql, the parts visibility and refresh in catalog::api::PARTS, the line (\"catalog.refresh\", Lane::Urgent) in LANES",
+    "run `python3 scripts/acceptance/packs.py install CT-04` first and commit what it copies"
+  ],
+  "allowed_protected_paths": []
+}

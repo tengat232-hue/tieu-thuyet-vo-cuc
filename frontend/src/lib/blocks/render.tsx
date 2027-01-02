@@ -1,16 +1,11 @@
 import { Fragment, type ReactNode } from "react";
 import type { components } from "@/lib/api/schema";
-import { splitMarks, type MarkSpan } from "./marks";
+import { splitMarks } from "./marks";
 
-type Block = {
-  id: string;
-  type: "paragraph" | "heading" | "quote" | "scene_break";
-  text: string;
-  marks: MarkSpan[];
-};
+/** The block document of ADR-008, typed by the API contract (#247). */
+export type BlockDocument = components["schemas"]["BlockDocument"];
 
-/** The block document of ADR-008. The generated API type has the same shape with untyped blocks. */
-export type BlockDocument = { version: 1; blocks: Block[] };
+type Block = BlockDocument["blocks"][number];
 
 const TAGS = { bold: "strong", italic: "em" } as const;
 
@@ -52,7 +47,7 @@ function renderBlock(block: Block, pid: string | undefined) {
     case "paragraph":
       return (
         <p id={domId} data-pid={pid}>
-          {inline(block)}
+          {inline(block, withLineBreaks)}
         </p>
       );
     case "heading":
@@ -77,8 +72,7 @@ function renderBlock(block: Block, pid: string | undefined) {
  */
 export function ChapterContent({ doc }: { doc: components["schemas"]["BlockDocument"] }) {
   const usedIds = new Set<string>();
-  // The backend validates every document before it stores it.
-  const blocks = doc.blocks as Block[];
+  const blocks = doc.blocks;
   return (
     <>
       {blocks.map((block, index) => {

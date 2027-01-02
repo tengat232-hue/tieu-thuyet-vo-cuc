@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use kernel::{AppError, SystemClock};
-use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_ports};
+use platform::jobs::{WorkerOptions, builtin_schedules, run_scheduler, run_worker_with_registry};
 use platform::{AppState, BackgroundTasks, Config, Db, Ports, Registry};
 use tokio_util::sync::CancellationToken;
 
@@ -94,7 +94,16 @@ async fn serve() -> anyhow::Result<()> {
     let modules = modules();
     let background = BackgroundTasks::start(&modules, &state);
     let closing = CancellationToken::new();
-    let app = crate::http::build_closable_router(state, &modules, extra, closing.clone());
+    // `serve` counts the requests and stores them for the error check (OP-02).
+    let counts = Arc::new(crate::alerts::RequestCounts::new(Arc::clone(&state.clock)));
+    let counts_stop = CancellationToken::new();
+    let counts_task = tokio::spawn(Arc::clone(&counts).run(state.db.clone(), counts_stop.clone()));
+    let app = counts.count(crate::http::build_closable_router(
+        state,
+        &modules,
+        extra,
+        closing.clone(),
+    ));
     let listener = tokio::net::TcpListener::bind(bind).await?;
     let token = shutdown_token();
     let server = axum::serve(
@@ -117,12 +126,22 @@ async fn serve() -> anyhow::Result<()> {
     for task in background.stop(BACKGROUND_GRACE).await {
         tracing::warn!(task, "background task did not stop in time; aborted");
     }
+    // The rest of the counted requests is stored at the end.
+    counts_stop.cancel();
+    let _ = counts_task.await;
     Ok(())
 }
 
 async fn worker() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     platform::init_telemetry(&config.log_level);
+    if config.heartbeat_url.is_none() {
+        tracing::warn!("VOCUC_HEARTBEAT_URL is not set; no signal is sent");
+    }
+    if config.state_dir.is_none() {
+        tracing::warn!("VOCUC_STATE_DIR is not set; backup and certificate are not watched");
+    }
+    let heartbeat_url = config.heartbeat_url.clone();
     let state = state_from_config(config).await?;
     let token = shutdown_token();
     let mut schedules = state.registry.schedules();
@@ -133,15 +152,37 @@ async fn worker() -> anyhow::Result<()> {
         Arc::clone(&state.clock),
         token.clone(),
     ));
-    run_worker_with_ports(
+    // The worker, which alone has the settings of Telegram, runs the alert
+    // checks as a task of its own: no job, a stuck queue could not report
+    // itself (OP-02).
+    let alerts = crate::alerts::Alerts::new(
+        state.db.clone(),
+        Arc::clone(&state.ports.alerter),
+        Arc::clone(&state.clock),
+        crate::alerts::Sources::from_config(&state.config),
+    );
+    let alerts_task = tokio::spawn(alerts.run(crate::alerts::EVERY, token.clone()));
+    let heartbeat_task = heartbeat_url.map(|url| {
+        tokio::spawn(crate::heartbeat::run(
+            state.db.clone(),
+            url,
+            crate::heartbeat::EVERY,
+            token.clone(),
+        ))
+    });
+    run_worker_with_registry(
         state.db.clone(),
         Arc::clone(&state.ports),
-        state.registry.job_handlers(),
+        Arc::clone(&state.registry),
         WorkerOptions::default(),
         token,
     )
     .await;
     let _ = scheduler_task.await;
+    let _ = alerts_task.await;
+    if let Some(task) = heartbeat_task {
+        let _ = task.await;
+    }
     Ok(())
 }
 
@@ -186,9 +227,10 @@ async fn check(release: bool) -> anyhow::Result<()> {
     }
     let db = Db::connect(&config).await?;
     db.ping().await.context("database unreachable")?;
+    let mut conn = db.acquire().await?;
     let applied: Vec<i64> =
         sqlx::query_scalar("select version from _sqlx_migrations order by version")
-            .fetch_all(db.pool())
+            .fetch_all(&mut *conn)
             .await
             .context("cannot read the applied migrations")?;
     anyhow::ensure!(
@@ -220,8 +262,16 @@ fn chain(error: AppError) -> String {
 /// Entry point; returns the process exit code.
 pub async fn run(args: &[String]) -> i32 {
     match args.get(1).map(String::as_str) {
-        Some("serve") => report(serve().await),
-        Some("worker") => report(worker().await),
+        Some("serve") => {
+            let code = report(serve().await);
+            let _ = platform::telemetry::flush_logs(Duration::from_secs(5));
+            code
+        }
+        Some("worker") => {
+            let code = report(worker().await);
+            let _ = platform::telemetry::flush_logs(Duration::from_secs(5));
+            code
+        }
         Some("migrate") => report(migrate().await),
         Some("openapi") => {
             println!("{}", openapi_json());
@@ -420,7 +470,7 @@ async fn publish(args: &[String]) -> anyhow::Result<()> {
     let title = options["--title"].to_owned();
     let content = read_chapter(options["--file"])?;
     let state = state_from_config(Config::from_env()?).await?;
-    let mut conn = state.db.pool().acquire().await?;
+    let mut conn = state.db.acquire().await?;
     let story = catalog::api::public_story_by_slug(&mut conn, options["--story"])
         .await?
         .context("catalog.story_not_found")?;

@@ -18,6 +18,7 @@ pub fn modules() -> Vec<ModuleDef> {
     modules.extend_from_slice(catalog::api::PARTS);
     modules.push(library::module());
     modules.extend_from_slice(library::api::PARTS);
+    modules.push(crate::story_state::module());
     modules.push(community::module());
     modules.extend_from_slice(community::api::PARTS);
     modules.push(stats::module());
