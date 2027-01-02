@@ -22,6 +22,7 @@ use platform::{AppState, ModuleDef};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{NotForContentType, Predicate as _, SizeAbove};
 
 use crate::error::{envelope, error_response};
 
@@ -557,22 +558,23 @@ pub fn build_closable_router(
         .layer(csrf_layer(state.config.public_origin.as_str()))
         .layer(middleware::from_fn(no_store_middleware))
         .layer(middleware::from_fn(crate::session::layer));
-    Router::new()
+    let outer = Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
         .merge(extra)
         .fallback(not_found)
         .layer(body)
-        .nest(API_PREFIX, api)
+        .nest(API_PREFIX, api);
+    // The pictures below `/media/` stand outside `/api/v1` (MD-01).
+    media::api::files(outer)
         .layer(middleware::from_fn_with_state(closing, timeout_middleware))
         .layer(middleware::from_fn(panic_middleware))
         .layer(middleware::from_fn(envelope_middleware))
-        .layer(
-            CompressionLayer::new()
-                .gzip(true)
-                .br(true)
-                .compress_when(tower_http::compression::predicate::SizeAbove::new(1024)),
-        )
+        .layer(CompressionLayer::new().gzip(true).br(true).compress_when(
+            // WebP is compressed already, and a strong ETag belongs
+            // to exactly the stored bytes.
+            SizeAbove::new(1024).and(NotForContentType::IMAGES),
+        ))
         .layer(middleware::from_fn(tracing_middleware))
         .layer(middleware::from_fn_with_state(
             state.clone(),

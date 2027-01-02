@@ -52,5 +52,4 @@ export const codesOutsideRegistry: readonly string[] = [
   "request.version_conflict",
   "auth.verify_email",
   "auth.csrf",
-  "media.storage_full",
 ];
