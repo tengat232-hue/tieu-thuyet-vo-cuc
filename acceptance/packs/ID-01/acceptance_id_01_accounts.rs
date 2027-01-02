@@ -332,6 +332,17 @@ mod login {
         let answer = refused(site, &tu, PASSWORD, "tu, too late").await;
         assert_eq!(without_id(&answer), without_id(unknown));
         assert_eq!(state_of(site, &tu).await.0, "banned");
+
+        // Deleted, and nobody knows since when: no way in.
+        let binh = site.person("binh").await;
+        sqlx::query("update identity.users set status = 'deleted' where id = $1")
+            .bind(binh.id.as_uuid())
+            .execute(&site.look)
+            .await
+            .unwrap();
+        let answer = refused(site, &binh, PASSWORD, "no date").await;
+        assert_eq!(without_id(&answer), without_id(unknown));
+        assert_eq!(site.sessions_of(binh.id).await, 0);
     }
 
     /// With 2FA the password alone gives a ticket, and the ticket alone gives nothing.
