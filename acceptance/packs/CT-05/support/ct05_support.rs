@@ -14,7 +14,7 @@ use kernel::{
     Actor, AppError, Capability, CapabilitySet, Ctx, FixedClock, PageRequest, RequestId, StoryId,
     Timestamp, UserId, normalize_vi,
 };
-use platform::jobs::{JobContext, JobHandlerDef};
+use platform::jobs::JobContext;
 use platform::testing::TestDb;
 use platform::{Config, Db, ModuleDef, Ports, Registry};
 use serde_json::{Value, json};
@@ -101,14 +101,15 @@ impl World {
             .unwrap_or_else(|e| panic!("{text:?}: {e}"))
     }
 
-    /// What the worker gives to the job, and the job.
-    pub fn search_job(&self) -> (JobHandlerDef, JobContext) {
+    /// One run of the search job, as the worker does it. The answer: did it succeed?
+    pub fn search_job(&self) -> impl Future<Output = bool> + Send + use<> {
         let all = modules();
-        let job = all
+        let handler = all
             .iter()
             .flat_map(|module| module.jobs)
             .find(|job| job.kind == SEARCH_JOB)
-            .unwrap_or_else(|| panic!("no job {SEARCH_JOB}"));
+            .unwrap_or_else(|| panic!("no job {SEARCH_JOB}"))
+            .handler;
         let context = JobContext {
             db: self.t.db.clone(),
             clock: Arc::new(FixedClock::new(at(0))),
@@ -117,13 +118,11 @@ impl World {
             ports: Arc::new(Ports::default()),
             registry: Arc::new(Registry::build(&all).expect("the parts fit together")),
         };
-        (*job, context)
+        async move { handler(context, json!({})).await.is_ok() }
     }
 
     pub async fn refresh(&self) {
-        let (job, context) = self.search_job();
-        let done = (job.handler)(context, json!({})).await;
-        assert!(done.is_ok(), "{SEARCH_JOB} failed");
+        assert!(self.search_job().await, "{SEARCH_JOB} failed");
     }
 
     /// Connections to the same database that report the plan of every query.
