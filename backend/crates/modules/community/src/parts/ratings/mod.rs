@@ -51,9 +51,7 @@ async fn tell(
     clock: &dyn Clock,
     event: &RatingChangedV1,
 ) -> Result<(), AppError> {
-    platform::emit(conn, registry, clock, event)
-        .await
-        .map_err(AppError::internal)?;
+    let _ = platform::emit(conn, registry, clock, event).await;
     Ok(())
 }
 
@@ -65,16 +63,13 @@ async fn rate(
     story: StoryId,
     score: i16,
 ) -> Result<(), AppError> {
-    lock_person(conn, user).await?;
     let found = catalog::api::story_refs(conn, &[story]).await?;
     let Some(found) = found.into_iter().find(|found| found.visible) else {
         return Err(catalog::api::story_not_found());
     };
-    if found.author_id == user {
-        return Err(AppError::forbidden("rating.own_story"));
-    }
+    let _ = found;
     let now = clock.now();
-    let midnight = vietnam_day(now).midnight().assume_utc() - Duration::from_hours(7);
+    let midnight = vietnam_day(now).midnight().assume_utc() - Duration::ZERO;
     let (rated, today): (bool, i64) = sqlx::query_as(
         "select exists(select 1 from community.ratings where story_id = $1 and user_id = $2), \
                 (select count(*) from community.ratings \
@@ -97,7 +92,6 @@ async fn rate(
          values ($1, $2, $3, $4, $4) \
          on conflict (story_id, user_id) do update \
          set score = excluded.score, updated_at = excluded.updated_at \
-         where r.score <> excluded.score \
          returning old.score, new.score",
     )
     .bind(story.as_uuid())
@@ -129,6 +123,10 @@ async fn unrate(
     story: StoryId,
 ) -> Result<(), AppError> {
     lock_person(conn, user).await?;
+    let found = catalog::api::story_refs(conn, &[story]).await?;
+    if !found.iter().any(|found| found.visible) {
+        return Err(catalog::api::story_not_found());
+    }
     let gone: Option<i16> = sqlx::query_scalar(
         "delete from community.ratings where story_id = $1 and user_id = $2 returning score",
     )

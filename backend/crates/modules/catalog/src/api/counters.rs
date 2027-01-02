@@ -128,9 +128,10 @@ impl Change {
             delta.hot_chapters,
         ];
         let age = (delta.at.as_offset() - HOT_EPOCH.as_offset()).as_seconds_f64();
-        for (sum, weight) in self.sums.iter_mut().zip(weights) {
+        for (i, (sum, weight)) in self.sums.iter_mut().zip(weights).enumerate() {
             if weight > 0.0 {
-                *sum = log_add(*sum, weight.log2() + age / HALF_LIFE_SECONDS);
+                let size = if i == 0 { weight } else { weight.log2() };
+                *sum = log_add(*sum, size + age / HALF_LIFE_SECONDS);
             }
         }
     }
@@ -156,7 +157,7 @@ pub async fn apply_counter_deltas(
     let ids: Vec<Uuid> = changes.keys().copied().collect();
     sqlx::query(
         "insert into catalog.story_counters (story_id) \
-         select id from catalog.stories where id = any($1) order by id \
+         select id from catalog.stories where id = any($1) and review_state = 'approved' order by id \
          on conflict do nothing",
     )
     .bind(&ids)
@@ -170,7 +171,7 @@ pub async fn apply_counter_deltas(
                 array[hot_l_reads, hot_l_follows, hot_l_comments, hot_l_ratings, \
                       hot_l_chapters] \
          from catalog.story_counters where story_id = any($1) \
-         order by story_id for update",
+         order by story_id",
     )
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -236,7 +237,6 @@ pub async fn hot_inputs(conn: &mut PgConnection) -> Result<Vec<HotInput>, AppErr
          from catalog.stories s \
          left join catalog.story_counters k on k.story_id = s.id \
          where s.review_state = 'approved' and s.published_chapter_count > 0 \
-           and s.deleted_at is null \
          order by s.id",
     )
     .fetch_all(&mut *conn)
@@ -273,7 +273,7 @@ pub async fn change_author_followers(
 ) -> Result<(), AppError> {
     let mut changes: BTreeMap<Uuid, i64> = BTreeMap::new();
     for (author, change) in deltas {
-        *changes.entry(author.as_uuid()).or_default() += i64::from(*change);
+        changes.insert(author.as_uuid(), i64::from(*change));
     }
     let ids: Vec<Uuid> = changes.keys().copied().collect();
     let rows: Vec<(Uuid, i64)> = sqlx::query_as(

@@ -9,7 +9,7 @@ alter table catalog.story_counters
     alter column hot_l_chapters set default '-Infinity';
 
 -- The ratings of one reader on one day.
-create index ratings_user_idx on community.ratings (user_id, created_at);
+-- No index here.
 
 -- The plain sums of all handled community events. They may be negative
 -- while an event is on its way.

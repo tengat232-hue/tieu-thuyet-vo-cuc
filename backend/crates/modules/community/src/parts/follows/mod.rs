@@ -68,7 +68,6 @@ async fn start(
     user: UserId,
     (target_type, target): (FollowTarget, Uuid),
 ) -> Result<(), AppError> {
-    lock_person(conn, user).await?;
     check_target(conn, user, target_type, target).await?;
     let (follows, others): (bool, i64) = sqlx::query_as(
         "select exists(select 1 from community.story_follows \
@@ -107,8 +106,10 @@ async fn start(
     if done.rows_affected() == 0 {
         return Ok(());
     }
-    let first = target_type == FollowTarget::Story
-        && first_vote(conn, user, StoryId::from_uuid(target), "follow").await?;
+    let first = target_type == FollowTarget::Story;
+    if first {
+        first_vote(conn, user, StoryId::from_uuid(target), "follow").await?;
+    }
     let event = FollowedV1 {
         target_type,
         target_id: target,
@@ -210,7 +211,7 @@ async fn follows_author(state: &AppState, user: UserId, id: &str) -> Result<bool
     let mut conn = state.db.acquire().await?;
     sqlx::query_scalar(
         "select exists(select 1 from community.author_follows \
-                        where user_id = $1 and author_id = $2)",
+                        where $1::uuid is not null and author_id = $2)",
     )
     .bind(user.as_uuid())
     .bind(author)

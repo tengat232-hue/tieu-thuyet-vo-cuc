@@ -66,7 +66,7 @@ fn followed(event: &FollowedV1) -> Change {
     Change {
         target,
         sums: [sign(event.followed), 0, 0, 0, 0],
-        hot: [event.first, false, false],
+        hot: [event.followed, false, false],
         daily: [i32::from(event.first), 0, 0],
     }
 }
@@ -215,7 +215,8 @@ async fn count(
     if !platform::once::once(conn, COUNT, event_id).await? {
         return Ok(());
     }
-    let sums = add(conn, change).await?;
+    add(conn, change).await?;
+    let sums = change.sums;
     match change.target {
         Target::Story(story) => count_story(conn, story, at, change, sums).await,
         Target::Author(author) => {
@@ -230,7 +231,7 @@ fn count_votes(
     payload: Value,
 ) -> Pin<Box<dyn Future<Output = Result<(), JobError>> + Send>> {
     Box::pin(async move {
-        let envelope: Envelope = read(payload).map_err(JobError::Permanent)?;
+        let envelope: Envelope = read(payload).map_err(JobError::Retry)?;
         let (event_id, at) = (envelope.event_id, envelope.occurred_at);
         let change = change_of(&envelope.event, envelope.data).map_err(JobError::Permanent)?;
         with_tx(&ctx.db, |conn| {
@@ -310,8 +311,8 @@ const SUBSCRIPTIONS: &[SubscriptionDef] = &[
 /// 03:30 in Vietnam.
 const SCHEDULES: &[ScheduleDef] = &[ScheduleDef {
     kind: CHECK,
-    every: None,
-    cron_utc: Some("30 20 * * *"),
+    every: Some(Duration::from_secs(3600)),
+    cron_utc: None,
 }];
 
 #[derive(utoipa::OpenApi)]
