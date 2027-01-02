@@ -129,8 +129,10 @@ impl Site {
     /// The job of the catalog that writes the rows of the search.
     pub async fn refresh(&self) {
         let all = modules();
-        let jobs = all.iter().flat_map(|module| module.jobs);
-        let job = jobs.into_iter().find(|j| j.kind == "catalog.refresh_search");
+        let job = all
+            .iter()
+            .flat_map(|module| module.jobs)
+            .find(|job| job.kind == "catalog.refresh_search");
         let context = JobContext {
             db: self.t.db.clone(),
             clock: self.clock.clone(),

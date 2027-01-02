@@ -79,7 +79,7 @@
   ],
   "coder_must_add": [
     "catalog::api: find_stories, Found, search_words; SortOrder::Relevance; StoryHit.corrected; SuggestEntry.total_reads and .cover; catalog::api::testing::clear_caches also forgets the known words",
-    "discovery: [features] testing = [], discovery::api::testing::clear_suggestions behind it; normal dependencies as needed (sqlx, unicode-normalization, url)",
+    "discovery: [features] testing = [], discovery::api::testing::clear_suggestions behind it; normal dependencies as needed (serde_json, tokio, tracing, unicode-normalization)",
     "discovery, dev-dependencies: the crate itself and catalog with the feature testing; http-body-util, sqlx, time, tracing, url, uuid; tokio with the features sync and time",
     "the migration 0030_catalog_search.sql and the job catalog.refresh_search in the part search of catalog",
     "run `python3 scripts/acceptance/packs.py install CT-05` first and commit what it copies"

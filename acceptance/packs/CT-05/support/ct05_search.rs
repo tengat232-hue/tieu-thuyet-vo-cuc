@@ -310,6 +310,7 @@ async fn strange_input_is_harmless() {
         let fields: Vec<(&str, &str)> = refused
             .fields
             .iter()
+            .flatten()
             .map(|(field, why)| (field.as_str(), *why))
             .collect();
         assert_eq!(fields, [("q", why)], "{question:?}");
@@ -752,8 +753,9 @@ async fn foreign_cursor_is_refused() {
     }
     for (what, query) in other {
         let refused = world.try_at(query, at(0)).await.expect_err(what);
-        let seen = (refused.status, refused.code, refused.fields.len());
-        assert_eq!(seen, (422, "pagination.bad_cursor", 0), "{what}");
+        let seen = (refused.status, refused.code);
+        assert_eq!(seen, (422, "pagination.bad_cursor"), "{what}");
+        assert!(refused.fields.is_none_or(|f| f.is_empty()), "{what}");
     }
 }
 
