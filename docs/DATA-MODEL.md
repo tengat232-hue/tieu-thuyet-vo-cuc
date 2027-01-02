@@ -90,7 +90,7 @@ Denormalized counters in the narrow table `catalog.story_counters` (`story_id` p
 | `ranking_snapshots` | `kind` (hot, weekly, monthly, all_time, top_rated, new), `rank`, `story_id`, `score`, `previous_rank` null, `computed_at` | pk `(kind, rank)`; replaced atomically per kind (hot every 10 min, others hourly); `previous_rank` gives movement ▲▼ against the previous snapshot of the same kind |
 | `story_recommendations` | `story_id`, `rank`, `recommended_story_id`, `score` | pk `(story_id, rank)`; nightly from co-reading |
 
-Search uses `stories.search` (no extra table); the query runs inside catalog (`catalog::api::search`), discovery calls it (INTEGRATION §5.3).
+Search uses `catalog.story_search` (one narrow row for each visible story, kept right by the job `catalog.refresh_search`; indexes: GIN on `doc`, `title_norm text_pattern_ops`, `(popularity desc, story_id desc)`, 0030); the query runs inside catalog (`catalog::api::search`), discovery calls it (INTEGRATION §5.3).
 
 ## 7. moderation
 

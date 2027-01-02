@@ -22,7 +22,11 @@ pub use read::{
     story_id_by_slug, story_refs,
 };
 pub use review::{ContentRef, approve_story, hide, reject_story, restore, takedown};
-pub use search::{LengthFilter, SearchQuery, SortOrder, StoryHit, SuggestEntry, suggest_entries};
+pub use public::{bad_filter, limit_value, param, query_params};
+pub use search::{
+    Found, LengthFilter, SearchQuery, SortOrder, StoryHit, SuggestEntry, check_question,
+    find_stories, search_words, suggest_entries,
+};
 
 pub(crate) use read::{append_chapter, db_err};
 
@@ -38,6 +42,7 @@ pub mod testing {
 
     pub fn clear_caches() {
         crate::parts::genres::clear_caches();
+        crate::parts::search::forget_known_words();
     }
 
     pub async fn ensure_tags(
@@ -199,19 +204,6 @@ mod tests {
         not_built!(paragraph_exists(&mut conn, ChapterId::new(), &paragraph));
         not_built!(stories_of_author(&mut conn, user, PageRequest::default()));
         not_built!(published_since(&mut conn, Timestamp::now()));
-        not_built!(search::search(
-            &mut conn,
-            SearchQuery {
-                text: String::new(),
-                genre_slug: None,
-                tag_slug: None,
-                progress: None,
-                length: None,
-                sort: SortOrder::Updated,
-                page: PageRequest::default(),
-            }
-        ));
-        not_built!(suggest_entries(&mut conn, None, 10));
         not_built!(apply_counter_deltas(&mut conn, &[]));
         not_built!(hot_inputs(&mut conn));
         not_built!(change_author_followers(&mut conn, &[]));
