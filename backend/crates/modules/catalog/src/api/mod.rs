@@ -15,11 +15,12 @@ pub use counters::{
     HotInput, StoryCounterDelta, apply_counter_deltas, change_author_followers, hot_inputs,
 };
 pub use read::{
-    AuthorRef, CardAuthor, ChapterListItem, ChapterRef, Cover, ListedStory, PublicChapter,
-    PublicStory, StoryCard, StoryProgress, StoryRef, chapter_refs, newest_stories,
-    paragraph_exists, public_chapter, public_paths, public_story_by_slug, publish_new_chapter,
-    publish_new_chapter_with_event, published_since, stories_of_author, story_cards,
-    story_id_by_slug, story_refs,
+    AuthorRef, CardAuthor, ChapterCursor, ChapterListItem, ChapterRef, Cover, ListedStory,
+    OwnChapter, PublicChapter, PublicStory, PublishedChapter, StoryCard, StoryProgress, StoryRef,
+    chapter_refs, chapters_of_story, newest_stories, paragraph_exists, public_chapter,
+    public_paths, public_story_by_slug, publish_new_chapter, publish_new_chapter_with_event,
+    published_since, recent_chapters, stories_of_author, story_cards, story_id_by_slug,
+    story_not_found, story_refs,
 };
 pub use review::{ContentRef, approve_story, hide, reject_story, restore, takedown};
 pub use search::{LengthFilter, SearchQuery, SortOrder, StoryHit, SuggestEntry, suggest_entries};
@@ -169,7 +170,7 @@ pub const fn module() -> ModuleDef {
 #[cfg(test)]
 mod tests {
     use kernel::{
-        Actor, ChapterId, Ctx, PageRequest, ParagraphId, RequestId, StoryId, Timestamp, UserId,
+        Actor, ChapterId, Ctx, PageRequest, ParagraphId, RequestId, StoryId, Timestamp,
     };
     use platform::testing::TestDb;
 
@@ -188,7 +189,6 @@ mod tests {
             now: Timestamp::now(),
         };
         let story = StoryId::new();
-        let user = UserId::new();
         let paragraph = ParagraphId::new("p1");
         macro_rules! not_built {
             ($call:expr) => {{
@@ -197,8 +197,6 @@ mod tests {
             }};
         }
         not_built!(paragraph_exists(&mut conn, ChapterId::new(), &paragraph));
-        not_built!(stories_of_author(&mut conn, user, PageRequest::default()));
-        not_built!(published_since(&mut conn, Timestamp::now()));
         not_built!(search::search(
             &mut conn,
             SearchQuery {

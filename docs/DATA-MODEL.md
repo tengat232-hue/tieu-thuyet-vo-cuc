@@ -15,7 +15,7 @@ Conventions:
 
 | Table | Key columns | Notes / indexes |
 |---|---|---|
-| `users` | `id`, `handle` citext unique, `email` citext unique null, `email_verified_at`, `display_name`, `avatar_media_id`, `bio`, `status` (unverified, active, suspended, banned, deleted), `suspended_until`, `totp_secret_enc` null, `totp_enabled_at`, `mfa_last_step` bigint null (last accepted step of a code, 0025), `terms_accepted_at` null, `terms_version` null (consent at registration, 0026), `created_at`, `updated_at`, `deleted_at` | `users_handle_prefix_idx` on `(lower(handle::text) text_pattern_ops)` (search by the start of a handle, 0025); partial idx `users_deletion_due_idx (deleted_at) where deleted_at is not null and email is not null` (0026) |
+| `users` | `id`, `handle` citext unique, `email` citext unique null, `email_verified_at`, `display_name`, `avatar_media_id`, `bio`, `status` (unverified, active, suspended, banned, deleted), `suspended_until`, `totp_secret_enc` null, `totp_enabled_at`, `mfa_last_step` bigint null (last accepted step of a code, 0025), `terms_accepted_at` null, `terms_version` null (consent at registration, 0026), `created_at`, `updated_at`, `deleted_at` | `users_handle_prefix_idx` on `(lower(handle::text) text_pattern_ops)` (search by the start of a handle, 0025); partial idx `users_deletion_due_idx (deleted_at) where deleted_at is not null and email is not null` (0026); idx `(created_at, id)` (0032) |
 | `credentials` | `user_id` pk, `password_hash` (Argon2id PHC string), `password_changed_at` | separate table so user reads never load hashes |
 | `sessions` | `id`, `user_id`, `token_hash` bytea unique, `created_at`, `last_seen_at`, `idle_expires_at`, `absolute_expires_at`, `ip_prefix` (/24 or /48), `user_agent` (truncated), `mfa_at` (last accepted 2FA or recovery code; never a password, #300) | idx `user_id`; cleanup job deletes expired |
 | `email_tokens` | `token_hash` pk, `user_id`, `purpose` (verify_email, reset_password), `expires_at`, `used_at` | single use, 30 min (reset) / 48 h (verify) |
@@ -41,7 +41,7 @@ Conventions:
 | `story_genres` | `story_id`, `genre_id` | pk both; idx `genre_id` |
 | `story_tags` | `story_id`, `tag_id` | pk both; idx `tag_id` |
 | `volumes` | `id`, `story_id`, `number`, `title` | unique `(story_id, number)` |
-| `chapters` | `id`, `story_id`, `volume_id` null, `number` int null (set at first publish), `draft_order`, `title`, `state` (draft, scheduled, published, hidden, deleted), `scheduled_at`, `published_at`, `current_revision_id`, `word_count`, `created_at`, `updated_at` | unique `(story_id, number)`; partial idx `(story_id, number) where state = 'published'`; partial idx `(scheduled_at) where state = 'scheduled'` |
+| `chapters` | `id`, `story_id`, `volume_id` null, `number` int null (set at first publish), `draft_order`, `title`, `state` (draft, scheduled, published, hidden, deleted), `scheduled_at`, `published_at`, `current_revision_id`, `word_count`, `created_at`, `updated_at` | unique `(story_id, number)`; partial idx `(story_id, number) where state = 'published'`; partial idx `(scheduled_at) where state = 'scheduled'`; partial idx `(published_at, id) where state = 'published'` (0032) |
 | `chapter_revisions` | `id`, `chapter_id`, `revision_no`, `content` jsonb `COMPRESSION lz4` (block document, ADR-008; ALGORITHMS §4), `author_note`, `word_count`, `created_by`, `created_at` | immutable; unique `(chapter_id, revision_no)` |
 
 Visible story = `review_state = 'approved' and published_chapter_count > 0 and deleted_at is null`.
@@ -79,7 +79,7 @@ Bookshelf with 100+ books: `GET /me/library` searches and sorts in SQL (title tr
 | `story_stats_daily` | `story_id`, `day`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, day)`; Studio charts, ranking input |
 | `chapter_stats_daily` | `chapter_id`, `day`, `reads`, `rereads` | pk; retention chart and reader heat (`rereads` = logged-in readers whose read bitmap already had the chapter on an earlier day) |
 
-Readers online: in-process `CounterStore` (ADR-032), not stored; `readers_online` sampled every 5 min into `stats.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
+Readers online: in memory of the API process (ADR-032), not stored; only the heartbeat `POST /presence` counts, not a read beacon (ST-02); `readers_online` sampled every 5 min into `stats.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
 
 Denormalized counters in the narrow table `catalog.story_counters` (`story_id` pk, fillfactor 80, so batched updates are HOT updates — ALGORITHMS §4; it also holds `rating_sq_sum` and the decayed hot sums `hot_l_reads`, `hot_l_follows`, `hot_l_comments`, `hot_l_ratings`, `hot_l_chapters` as f64 — ALGORITHMS-MATH §3, §4; owned by catalog; stats and community change them only through `catalog::api::apply_counter_deltas`, in batches — INTEGRATION §5.3; never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
 
@@ -96,7 +96,7 @@ Search uses `stories.search` (no extra table); the query runs inside catalog (`c
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `moderation_cases` | `id`, `kind` (story_review, content_report, user_report, copyright), `target_type` (story, chapter, comment, user), `target_id`, `state` (open, in_review, resolved, dismissed), `sla_minutes`, `due_at`, `report_count`, `assigned_to`, `locked_until`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `created_at` | unique `(target_type, target_id) where state in (open, in_review)`; idx `(due_at, id)` over the same rows |
+| `moderation_cases` | `id`, `kind` (story_review, content_report, user_report, copyright), `target_type` (story, chapter, comment, user), `target_id`, `state` (open, in_review, resolved, dismissed), `sla_minutes`, `due_at`, `report_count`, `assigned_to`, `locked_until`, `decision`, `decision_reason`, `decided_by`, `decided_at`, `created_at` | unique `(target_type, target_id) where state in (open, in_review)`; idx `(due_at, id)` over the same rows; idx `(decided_at, id) where decision is not null` (0032) |
 | `reports` | `id`, `case_id`, `reporter_id`, `reason` (spam, harassment, hate, violence, sexual, minors, copyright, other), `details`, `created_at` | unique `(case_id, reporter_id)` — one report per person per case |
 | `takedown_requests` | `id`, `claimant_name`, `claimant_email`, `work_title`, `urls` text[], `statement`, `case_id`, `created_at` | public copyright form (Captcha, rate-limited); contact data deleted 2 years after the case closes |
 | `sanctions` | `id`, `user_id`, `kind` (suspend, ban, comment_mute), `reason`, `starts_at`, `ends_at` null, `created_by`, `revoked_at`, `revoked_by` | idx `(user_id) where revoked_at is null` |

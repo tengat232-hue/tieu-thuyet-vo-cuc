@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use kernel::{
-    AppError, BlockDocument, ChapterId, MediaId, Page, PageRequest, ParagraphId, StoryId,
+    AppError, BlockDocument, ChapterId, Cursor, MediaId, Page, PageRequest, ParagraphId, StoryId,
     Timestamp, UserId,
 };
 use serde::{Deserialize, Serialize};
@@ -690,26 +690,181 @@ pub async fn paragraph_exists(
     std::future::ready(Err(platform::not_built("catalog.anchors"))).await
 }
 
-/// Declared in CN-02; a later module builds it.
-///
-/// # Errors
-/// Always `server.not_built` until then.
-pub async fn stories_of_author(
-    _conn: &mut PgConnection,
-    _author: UserId,
-    _page: PageRequest,
-) -> Result<Page<StoryRef>, AppError> {
-    std::future::ready(Err(platform::not_built("catalog.author"))).await
+/// The refusal for a story that is unknown or not visible.
+#[must_use]
+pub fn story_not_found() -> AppError {
+    AppError::not_found("catalog.story_not_found")
 }
 
-/// Declared in CN-02; a later module builds it. Answers each visible story
-/// with how many chapters it published since `from`.
+/// Every story of the author except deleted ones, sorted by id.
 ///
 /// # Errors
-/// Always `server.not_built` until then.
+/// A database error, or a cursor that is not ours.
+pub async fn stories_of_author(
+    conn: &mut PgConnection,
+    author: UserId,
+    page: PageRequest,
+) -> Result<Page<StoryRef>, AppError> {
+    let after: Option<StoryId> = page.cursor.as_ref().map(Cursor::decode).transpose()?;
+    let rows: Vec<StoryRefRow> = sqlx::query_as(&format!(
+        "select s.id, s.slug::text as slug, s.title, s.author_id, ({VISIBLE_STORY}) as visible \
+         from catalog.stories s \
+         where s.author_id = $1 and s.review_state <> 'deleted' and s.deleted_at is null \
+           and ($2::uuid is null or s.id > $2) \
+         order by s.id limit $3"
+    ))
+    .bind(author.as_uuid())
+    .bind(after.map(|id| id.as_uuid()))
+    .bind(i64::from(page.limit) + 1)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    let limit = usize::from(page.limit);
+    let more = rows.len() > limit;
+    let items: Vec<StoryRef> = rows
+        .into_iter()
+        .take(limit)
+        .map(|r| StoryRef {
+            id: StoryId::from_uuid(r.id),
+            slug: r.slug,
+            title: r.title,
+            author_id: UserId::from_uuid(r.author_id),
+            visible: r.visible,
+        })
+        .collect();
+    let last = items.last().filter(|_| more);
+    let next_cursor = last.map(|story| Cursor::encode(&story.id));
+    Ok(Page { items, next_cursor })
+}
+
+/// Each visible story with how many chapters it published since `from`, sorted by id.
+///
+/// # Errors
+/// A database error.
 pub async fn published_since(
-    _conn: &mut PgConnection,
-    _from: Timestamp,
+    conn: &mut PgConnection,
+    from: Timestamp,
 ) -> Result<Vec<(StoryId, u32)>, AppError> {
-    std::future::ready(Err(platform::not_built("catalog.list"))).await
+    let rows: Vec<(Uuid, i64)> = sqlx::query_as(&format!(
+        "select s.id, count(*) \
+         from catalog.chapters c join catalog.stories s on s.id = c.story_id \
+         where c.state = 'published' and c.published_at > $1 and {VISIBLE_STORY} \
+         group by s.id order by s.id"
+    ))
+    .bind(from.as_offset())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, count)| (StoryId::from_uuid(id), u32::try_from(count).unwrap_or(0)))
+        .collect())
+}
+
+/// A place in the list of published chapters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChapterCursor {
+    pub at: Timestamp,
+    pub id: ChapterId,
+}
+
+/// One published chapter, for the control room. No text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublishedChapter {
+    pub id: ChapterId,
+    pub at: Timestamp,
+    pub story: StoryId,
+    pub number: u32,
+    pub story_title: String,
+    pub author: UserId,
+}
+
+/// The visible chapters up to `until` by `(at, id)`: without a cursor the newest ones, with a
+/// cursor the first ones after it; the newest last.
+///
+/// # Errors
+/// A database error.
+pub async fn recent_chapters(
+    conn: &mut PgConnection,
+    after: Option<ChapterCursor>,
+    until: Timestamp,
+    limit: u32,
+) -> Result<Vec<PublishedChapter>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: Uuid,
+        published_at: OffsetDateTime,
+        story_id: Uuid,
+        number: i32,
+        title: String,
+        author_id: Uuid,
+    }
+    let direction = if after.is_some() { "asc" } else { "desc" };
+    let (at, id) = match after {
+        Some(cursor) => (cursor.at.as_offset(), cursor.id.as_uuid()),
+        None => (OffsetDateTime::UNIX_EPOCH, Uuid::nil()),
+    };
+    let mut rows: Vec<Row> = sqlx::query_as(&format!(
+        "select c.id, c.published_at, c.story_id, c.number, s.title, s.author_id \
+         from catalog.chapters c join catalog.stories s on s.id = c.story_id \
+         where c.state = 'published' and c.number is not null and {VISIBLE_STORY} \
+           and (c.published_at, c.id) > ($1, $2) and c.published_at <= $3 \
+         order by c.published_at {direction}, c.id {direction} limit $4"
+    ))
+    .bind(at)
+    .bind(id)
+    .bind(until.as_offset())
+    .bind(i64::from(limit))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if after.is_none() {
+        rows.reverse();
+    }
+    Ok(rows
+        .into_iter()
+        .map(|row| PublishedChapter {
+            id: ChapterId::from_uuid(row.id),
+            at: ts(row.published_at),
+            story: StoryId::from_uuid(row.story_id),
+            number: u32::try_from(row.number).unwrap_or(0),
+            story_title: row.title,
+            author: UserId::from_uuid(row.author_id),
+        })
+        .collect())
+}
+
+/// A chapter as its author sees it in the statistics.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnChapter {
+    pub id: ChapterId,
+    pub number: u32,
+    pub title: String,
+}
+
+/// The published and hidden chapters by number, whatever the state of the story.
+///
+/// # Errors
+/// A database error.
+pub async fn chapters_of_story(
+    conn: &mut PgConnection,
+    story: StoryId,
+) -> Result<Vec<OwnChapter>, AppError> {
+    let rows: Vec<(Uuid, i32, String)> = sqlx::query_as(
+        "select id, number, title from catalog.chapters \
+         where story_id = $1 and state in ('published', 'hidden') and number is not null \
+         order by number",
+    )
+    .bind(story.as_uuid())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, number, title)| OwnChapter {
+            id: ChapterId::from_uuid(id),
+            number: u32::try_from(number).unwrap_or(0),
+            title,
+        })
+        .collect())
 }

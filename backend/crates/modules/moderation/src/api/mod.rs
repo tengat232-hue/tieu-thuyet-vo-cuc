@@ -307,6 +307,64 @@ pub async fn recent_decisions(
         .collect()
 }
 
+/// The closed cases up to `until` by `(decided_at, id)`: without a cursor
+/// the newest ones, with a cursor the first ones after it; the newest last.
+///
+/// # Errors
+/// A database error.
+pub async fn decisions_until(
+    conn: &mut PgConnection,
+    after: Option<DecisionCursor>,
+    until: Timestamp,
+    limit: u32,
+) -> Result<Vec<DecisionSummary>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: Uuid,
+        decided_at: time::OffsetDateTime,
+        target_type: String,
+        target_id: Uuid,
+        decision: String,
+        decision_reason: Option<String>,
+        decided_by: Option<Uuid>,
+    }
+    let direction = if after.is_some() { "asc" } else { "desc" };
+    let (at, id) = match after {
+        Some(cursor) => (cursor.at.as_offset(), cursor.id.as_uuid()),
+        None => (time::OffsetDateTime::UNIX_EPOCH, Uuid::nil()),
+    };
+    let mut rows: Vec<Row> = sqlx::query_as(&format!(
+        "select id, decided_at, target_type, target_id, decision, decision_reason, decided_by \
+         from moderation.moderation_cases \
+         where state in ('resolved', 'dismissed') and decision is not null \
+           and (decided_at, id) > ($1, $2) and decided_at <= $3 \
+         order by decided_at {direction}, id {direction} limit $4"
+    ))
+    .bind(at)
+    .bind(id)
+    .bind(until.as_offset())
+    .bind(i64::from(limit))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if after.is_none() {
+        rows.reverse();
+    }
+    rows.into_iter()
+        .map(|row| {
+            let reason = row.decision_reason.as_deref();
+            Ok(DecisionSummary {
+                case_id: CaseId::from_uuid(row.id),
+                at: Timestamp::from_offset(row.decided_at),
+                target: TargetRef::from_parts(&row.target_type, row.target_id)?,
+                action: DecisionAction::from_code(&row.decision)?,
+                reason: reason.and_then(ReasonCode::from_code),
+                decided_by: row.decided_by.map(UserId::from_uuid),
+            })
+        })
+        .collect()
+}
+
 /// One definition per part (CN-03).
 pub const PARTS: &[ModuleDef] = &[
     crate::parts::reports::def(),

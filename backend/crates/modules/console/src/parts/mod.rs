@@ -1,96 +1,14 @@
-//! One folder per part (CN-03). Declared routes answer `server.not_built`
-//! until ST-02 builds them.
+//! One folder per part (CN-03), built by ST-02.
 
+mod activity;
 pub mod control_room;
+mod query;
 
 #[cfg(test)]
 pub(crate) mod testing {
-    use std::collections::HashMap;
-    use std::sync::Arc;
-
-    use axum::Router;
-    use axum::body::Body;
-    use axum::extract::Request;
-    use axum::http::StatusCode;
-    use kernel::RequestId;
-    use platform::testing::TestDb;
-    use platform::{AppState, Config, Ports, Registry};
-    use serde_json::Value;
-    use tower::ServiceExt;
-
-    /// One part, standing alone: its routes and its document.
-    pub struct PartTest {
-        app: Router,
-        document: Value,
-        _db: TestDb,
-    }
-
-    impl PartTest {
-        pub async fn new(
-            routes: fn(Router<AppState>) -> Router<AppState>,
-            openapi: fn() -> utoipa::openapi::OpenApi,
-        ) -> Self {
-            let db = TestDb::new().await;
-            let settings = HashMap::from([
-                (
-                    "VOCUC_DATABASE_URL".to_owned(),
-                    "postgres://app@127.0.0.1:1/vocuc".to_owned(),
-                ),
-                (
-                    "VOCUC_PUBLIC_ORIGIN".to_owned(),
-                    "https://example.com".to_owned(),
-                ),
-                ("VOCUC_COOKIE_KEY".to_owned(), "01".repeat(32)),
-                ("VOCUC_MFA_KEY".to_owned(), "02".repeat(32)),
-            ]);
-            let state = AppState {
-                db: db.db.clone(),
-                ports: Arc::new(Ports::default()),
-                config: Arc::new(Config::from_map(&settings).expect("valid test config")),
-                clock: Arc::new(kernel::SystemClock),
-                registry: Arc::new(Registry::build(&[]).expect("an empty registry")),
-            };
-            let app = routes(
-                Router::new().route("/probe", axum::routing::get(|| async { StatusCode::OK })),
-            )
-            .layer(axum::Extension(RequestId("cn03-test".to_owned())))
-            .with_state(state);
-            let document = serde_json::to_value(openapi()).expect("the document is JSON");
-            Self {
-                app,
-                document,
-                _db: db,
-            }
-        }
-
-        /// The path stands in the document of the part, with its method.
-        pub fn documented(&self, method: &str, path: &str) {
-            let operation = &self.document["paths"][path][method.to_lowercase()];
-            assert!(operation.is_object(), "{method} {path} is not documented");
-        }
-
-        /// A declared route: documented, and answering 501 `server.not_built`
-        /// to everybody, whatever the body holds.
-        pub async fn declared(&self, method: &str, path: &str) {
-            self.documented(method, path);
-            let uri = path
-                .strip_prefix("/api/v1")
-                .unwrap_or(path)
-                .replace("{id}", "0197a000-0000-7000-8000-000000000001")
-                .replace("{storyId}", "0197a000-0000-7000-8000-000000000001")
-                .replace("{slug}", "truyen")
-                .replace("{kind}", "hot");
-            let request = Request::builder()
-                .method(method)
-                .uri(uri)
-                .body(Body::from("not json"))
-                .expect("a request");
-            let response = self.app.clone().oneshot(request).await.expect("a response");
-            assert_eq!(
-                response.status(),
-                StatusCode::NOT_IMPLEMENTED,
-                "{method} {path}"
-            );
-        }
+    /// The path stands in the document of the part, with its method.
+    pub fn documented(document: &serde_json::Value, method: &str, path: &str) {
+        let operation = &document["paths"][path][method.to_lowercase()];
+        assert!(operation.is_object(), "{method} {path} is not documented");
     }
 }
