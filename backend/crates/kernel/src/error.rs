@@ -8,12 +8,14 @@ use std::fmt;
 
 pub type ErrorCode = &'static str;
 
-#[derive(Debug)]
 pub struct AppError {
     pub code: ErrorCode,
     pub status: u16,
     pub fields: Option<BTreeMap<String, &'static str>>,
     pub source: Option<anyhow::Error>,
+    /// Data for the reader, sent as `error.details` (PL-02). Only the codes that API
+    /// section 1 names have it. It is never logged: `Debug` hides it as well.
+    pub details: Option<serde_json::Value>,
 }
 
 impl AppError {
@@ -23,6 +25,15 @@ impl AppError {
             status,
             fields: None,
             source: None,
+            details: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_details(self, details: serde_json::Value) -> Self {
+        Self {
+            details: Some(details),
+            ..self
         }
     }
 
@@ -61,6 +72,18 @@ impl AppError {
 impl fmt::Display for AppError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ({})", self.code, self.status)
+    }
+}
+
+impl fmt::Debug for AppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppError")
+            .field("code", &self.code)
+            .field("status", &self.status)
+            .field("fields", &self.fields)
+            .field("source", &self.source)
+            .field("details", &self.details.as_ref().map(|_| "hidden"))
+            .finish()
     }
 }
 
