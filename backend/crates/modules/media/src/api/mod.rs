@@ -33,7 +33,6 @@ pub(crate) fn refusal(status: u16, code: &'static str) -> AppError {
         fields: None,
         details: None,
         source: None,
-        details: None,
     }
 }
 
