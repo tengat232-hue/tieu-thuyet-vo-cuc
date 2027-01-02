@@ -34,7 +34,6 @@ const TABLES: &[&str] = &[
     "library.bookmarks",
     "library.library_entries",
     "library.reading_progress",
-    "library.story_reads",
 ];
 
 fn delete_user(

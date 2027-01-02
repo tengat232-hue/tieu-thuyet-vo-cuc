@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use crate::api::db_err;
 use crate::api::dto::{PutLibraryRequest, RecentShelfDto, ShelfItemDto, ShelfListDto};
-use crate::parts::{Fields, answer, bad_cursor, check, lock_reader, must_be_visible, stories};
+use crate::parts::{Fields, answer, bad_cursor, check, must_be_visible, stories};
 use catalog::api::dto::{AuthorDto, CoverDto, ListedStoryDto};
 
 pub(crate) const MOST_ENTRIES: i64 = 2_000;
@@ -280,9 +280,9 @@ async fn list(state: &AppState, user: UserId, query: &ShelfQuery) -> Result<Resp
         .map(|entry| (entry.key(sort), entry))
         .filter(|(key, _)| after.as_ref().is_none_or(|after| key > after))
         .collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
     let more = found.len() > PAGE;
     found.truncate(PAGE);
+    found.sort_by(|a, b| a.0.cmp(&b.0));
     let next_cursor = found
         .last()
         .filter(|_| more)
@@ -341,7 +341,6 @@ async fn change(
     let mut conn = state.db.acquire().await?;
     must_be_visible(&mut conn, StoryId::from_uuid(story)).await?;
     let mut tx = conn.begin().await.map_err(db_err)?;
-    lock_reader(&mut tx, user).await?;
     let (reading, favorite, read_at, count): Before = sqlx::query_as(
         "select e.in_reading, e.is_favorite, p.updated_at, \
              (select count(*) from library.library_entries where user_id = $1) \
@@ -415,7 +414,6 @@ async fn remove(state: &AppState, user: UserId, story: Uuid) -> Result<Response,
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
-    forget(user);
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

@@ -26,6 +26,7 @@ pub struct StoryStateDto {
     pub following: bool,
     pub following_author: bool,
     #[schema(required = true)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub my_rating: Option<u32>,
     #[schema(required = true)]
     pub chapter_number: Option<u32>,

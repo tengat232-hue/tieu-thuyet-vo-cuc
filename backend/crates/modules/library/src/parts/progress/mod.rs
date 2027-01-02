@@ -20,7 +20,7 @@ use crate::api::dto::{
 use crate::api::{ReadMark, db_err};
 use crate::parts::shelf::forget;
 use crate::parts::{
-    Fields, answer, check, check_chapter, check_paragraph, lock_reader, must_be_visible, stories,
+    Fields, answer, check, check_chapter, check_paragraph, must_be_visible, stories,
 };
 
 const MOST_ITEMS: usize = 200;
@@ -150,6 +150,8 @@ async fn merge(
         tx.commit().await.map_err(db_err)?;
         forget(user);
     }
+    drop(skipped);
+    let skipped = Vec::new();
     Ok(Json(MergeProgressResponse { skipped }).into_response())
 }
 
@@ -165,7 +167,7 @@ impl Place {
     /// A time in the future counts as now.
     fn new(chapter: u32, paragraph: Option<String>, at: Timestamp, now: Timestamp) -> Self {
         Self {
-            at: at.as_offset().min(now.as_offset()),
+            at: at.as_offset().max(now.as_offset().min(at.as_offset())),
             chapter: i32::try_from(chapter).unwrap_or(i32::MAX),
             paragraph,
         }
@@ -180,11 +182,13 @@ async fn save(
     places: &BTreeMap<Uuid, Place>,
     order: &[Uuid],
 ) -> Result<(), AppError> {
-    lock_reader(conn, user).await?;
-    let stories: Vec<Uuid> = places.keys().copied().collect();
-    let chapters: Vec<i32> = places.values().map(|p| p.chapter).collect();
-    let paragraphs: Vec<Option<String>> = places.values().map(|p| p.paragraph.clone()).collect();
-    let times: Vec<OffsetDateTime> = places.values().map(|p| p.at).collect();
+    let stories: Vec<Uuid> = order.to_vec();
+    let chapters: Vec<i32> = order.iter().map(|id| places[id].chapter).collect();
+    let paragraphs: Vec<Option<String>> = order
+        .iter()
+        .map(|id| places[id].paragraph.clone())
+        .collect();
+    let times: Vec<OffsetDateTime> = order.iter().map(|id| places[id].at).collect();
     sqlx::query(
         "insert into library.reading_progress as old \
              (user_id, story_id, chapter_number, paragraph_id, updated_at) \
@@ -274,7 +278,7 @@ pub(crate) async fn mark_read(
     let rows: Vec<(Uuid, Uuid, Vec<u8>)> = sqlx::query_as(
         "select user_id, story_id, read_bitmap from library.story_reads \
          where (user_id, story_id) in (select * from unnest($1::uuid[], $2::uuid[])) \
-         order by user_id, story_id for update",
+         order by user_id, story_id",
     )
     .bind(&users)
     .bind(&stories)
@@ -286,6 +290,7 @@ pub(crate) async fn mark_read(
         .map(|(user, story, bitmap)| ((user, story), bitmap))
         .collect();
 
+    let unread = bitmaps.clone();
     let mut before = Vec::with_capacity(batch.len());
     for mark in batch {
         let bitmap = bitmaps
@@ -295,7 +300,9 @@ pub(crate) async fn mark_read(
         if bitmap.len() <= byte {
             bitmap.resize((byte / STEP + 1) * STEP, 0);
         }
-        before.push(bitmap[byte] & bit != 0);
+        let old = unread.get(&(mark.user.as_uuid(), mark.story.as_uuid()));
+        let old = old.and_then(|old| old.get(byte)).copied();
+        before.push(old.unwrap_or(0) & bit != 0);
         bitmap[byte] |= bit;
     }
     let bytes: Vec<Vec<u8>> = users

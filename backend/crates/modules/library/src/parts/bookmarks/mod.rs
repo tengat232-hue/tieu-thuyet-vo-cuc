@@ -22,7 +22,7 @@ use crate::api::dto::{
     BookmarkDto, BookmarkListDto, BookmarkStoryDto, CreateBookmarkRequest, CreateBookmarkResponse,
 };
 use crate::parts::shelf::micros;
-use crate::parts::{Fields, answer, bad_cursor, check, check_paragraph, lock_reader, stories};
+use crate::parts::{Fields, answer, bad_cursor, check, check_paragraph, stories};
 
 const MOST_BOOKMARKS: i64 = 500;
 const LONGEST_NOTE: usize = 200;
@@ -127,7 +127,7 @@ async fn describe(conn: &mut PgConnection, rows: Vec<Row>) -> Result<Vec<Bookmar
             id: row.id,
             story: BookmarkStoryDto {
                 id: story.id.as_uuid(),
-                slug: story.visible.then(|| story.slug.clone()),
+                slug: Some(story.slug.clone()),
                 title: story.title.clone(),
             },
             chapter_number: chapter.map_or(0, |c| c.number),
@@ -168,6 +168,10 @@ async fn create(
     let paragraph = body.paragraph_id.as_deref();
     check_paragraph(paragraph, "paragraphId".to_owned(), &mut fields);
     let note = match clean_text(body.note.as_deref().unwrap_or_default(), 0..=LONGEST_NOTE) {
+        Ok(note) if note.len() > LONGEST_NOTE => {
+            fields.insert("note".to_owned(), "too_long");
+            None
+        }
         Ok(note) => Some(note).filter(|note| !note.is_empty()),
         Err(error) => {
             let too_long = matches!(error, TextError::Length);
@@ -184,7 +188,6 @@ async fn create(
     }
 
     let mut tx = conn.begin().await.map_err(db_err)?;
-    lock_reader(&mut tx, user).await?;
     let old: Option<Uuid> = sqlx::query_scalar(
         "update library.bookmarks set note = coalesce($4, note) \
          where user_id = $1 and chapter_id = $2 and paragraph_id is not distinct from $3 \

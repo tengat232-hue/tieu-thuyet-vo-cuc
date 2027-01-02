@@ -41,7 +41,7 @@ pub(crate) fn check_chapter(number: u32, name: String, fields: &mut Fields) {
 
 pub(crate) fn check_paragraph(id: Option<&str>, name: String, fields: &mut Fields) {
     let letter = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'-';
-    if id.is_some_and(|id| !(1..=12).contains(&id.len()) || !id.bytes().all(letter)) {
+    if id.is_some_and(|id| !(1..=13).contains(&id.len()) || !id.bytes().all(letter)) {
         fields.insert(name, "invalid");
     }
 }

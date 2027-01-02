@@ -49,7 +49,9 @@ pub async fn story_state(
     type Row = (bool, bool, Option<i32>, Option<String>, Vec<u8>);
     let (in_reading, is_favorite, chapter, paragraph, read_bitmap): Row = sqlx::query_as(
         "select coalesce(e.in_reading, false), coalesce(e.is_favorite, false), \
-             p.chapter_number, p.paragraph_id, coalesce(r.read_bitmap, ''::bytea) \
+             p.chapter_number, p.paragraph_id, \
+             case when e.user_id is null or r.user_id is null then ''::bytea \
+                  else r.read_bitmap end \
          from (select $1::uuid as user_id, $2::uuid as story_id) me \
          left join library.library_entries e using (user_id, story_id) \
          left join library.reading_progress p using (user_id, story_id) \
