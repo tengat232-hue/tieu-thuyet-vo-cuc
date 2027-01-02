@@ -244,13 +244,11 @@ pub(crate) async fn run_migrations(
     let mut applied = Vec::new();
     let mut attempt = 0_u32;
     let mut first_refusal = None;
+    let mut conn = connect_patiently(url, limits.lock_timeout)
+        .await
+        .map_err(internal)?;
     loop {
-        // A new session each time: sqlx keeps its advisory lock after an error.
-        let mut conn = connect_patiently(url, limits.lock_timeout)
-            .await
-            .map_err(internal)?;
         let (result, done) = apply_pending(&mut conn, migrator).await;
-        let _ = conn.close().await;
         if !done.is_empty() {
             applied.extend(done);
             attempt = 0;
@@ -306,10 +304,10 @@ async fn apply_pending(
     conn: &mut PgConnection,
     migrator: &Migrator,
 ) -> (Result<(), MigrateError>, Vec<i64>) {
+    let before = applied_versions(conn).await;
     if let Err(error) = conn.lock().await {
         return (Err(error), Vec::new());
     }
-    let before = applied_versions(conn).await;
     let result = migrator.run(&mut *conn).await;
     let mut done = applied_versions(conn).await;
     done.retain(|version| !before.contains(version));
