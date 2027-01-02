@@ -79,6 +79,7 @@ fn error(code: &'static str, status: u16, cache: &'static str, request_id: &Requ
         code,
         fields: None,
         source: None,
+        details: None,
     };
     let mut response = error_response(&err, request_id);
     response
