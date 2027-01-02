@@ -68,7 +68,12 @@
     "notify: catalog and community as normal dependencies (INTEGRATION section 2 allows it); tokio in the dev-dependencies with the features sync and time",
     "notify::api::testing: NextReaders and next_readers beside upsert and Notice; the error codes notice.bad_request and notice.bad_filter",
     "identity::api::registered_at exactly as CM-01 pins it, if it is not on main yet",
-    "`#[allow(dead_code)]` above `PartTest::declared` in parts/mod.rs, because no route of this crate is unbuilt any more"
+    "parts/mod.rs: remove the test helper `PartTest::declared`, because no route of this crate is unbuilt any more and the lint for unused code would fail"
   ],
-  "allowed_protected_paths": []
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/notify/src/parts/mod.rs": [
+      "assert_eq!("
+    ]
+  }
 }
