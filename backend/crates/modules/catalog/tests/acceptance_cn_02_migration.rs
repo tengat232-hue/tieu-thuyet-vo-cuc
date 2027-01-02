@@ -194,15 +194,12 @@ mod migration {
     /// every time. Everything else must be right in every attempt.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn on_seeded_database() {
-        let mut too_long = Vec::new();
-        for _ in 0..3 {
-            let longest = migrate_in_use().await;
-            if longest <= Duration::from_millis(500) {
-                return;
-            }
-            too_long.push(longest);
+        let limit = Duration::from_millis(500);
+        let mut longest = vec![migrate_in_use().await];
+        while longest.len() < 3 && longest.iter().all(|wait| *wait > limit) {
+            longest.push(migrate_in_use().await);
         }
-        panic!("somebody waited longer than 500 ms in each attempt: {too_long:?}");
+        assert!(longest.iter().any(|wait| *wait <= limit), "{longest:?}");
     }
 
     /// Migrates a fresh database in use and answers with the longest wait.
