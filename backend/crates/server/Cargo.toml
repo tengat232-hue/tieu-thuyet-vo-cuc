@@ -38,7 +38,7 @@ tokio-util = "0.7"
 tower = "0.5"
 tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "compression-br", "limit", "timeout"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
-rustix.workspace = true
+rustix = { workspace = true, features = ["termios"] }
 time.workspace = true
 tracing = "0.1"
 url = "2"
@@ -46,6 +46,9 @@ utoipa = "6"
 uuid.workspace = true
 
 [dev-dependencies]
+argon2.workspace = true
+sha2.workspace = true
+identity = { path = "../modules/identity", features = ["testing"] }
 async-trait = "0.1"
 axum = "0.8"
 kernel = { path = "../kernel" }
