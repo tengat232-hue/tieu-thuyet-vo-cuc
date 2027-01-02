@@ -42,7 +42,7 @@ pub struct ReadRequest {
 }
 
 /// Browsers always send `Origin` with a beacon; other clients may leave it out.
-fn origin_allowed(headers: &HeaderMap, public_origin: &str) -> bool {
+pub(crate) fn origin_allowed(headers: &HeaderMap, public_origin: &str) -> bool {
     let own = public_origin.trim_end_matches('/').as_bytes();
     headers
         .get_all(header::ORIGIN)
@@ -73,7 +73,7 @@ fn parse_beacon(headers: &HeaderMap, body: &[u8]) -> Option<ReadRequest> {
 }
 
 /// The device of the first valid `vc_dev` cookie.
-fn device_from(headers: &HeaderMap) -> Option<DeviceKey> {
+pub(crate) fn device_from(headers: &HeaderMap) -> Option<DeviceKey> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -87,7 +87,7 @@ fn device_from(headers: &HeaderMap) -> Option<DeviceKey> {
         })
 }
 
-fn new_device() -> DeviceKey {
+pub(crate) fn new_device() -> DeviceKey {
     let mut bytes = [0; 16];
     OsRng.fill_bytes(&mut bytes);
     DeviceKey(bytes)

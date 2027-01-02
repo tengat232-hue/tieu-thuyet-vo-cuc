@@ -9,6 +9,9 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
@@ -29,6 +32,7 @@ utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+stats = { path = ".", features = ["testing"] }
 serde.workspace = true
 tracing = "0.1"
 axum = "0.8"

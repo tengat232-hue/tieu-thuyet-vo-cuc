@@ -1,10 +1,18 @@
-//! `control_room` part: the control room, declared only (CN-03); ST-02 builds it.
+//! `control_room` part: the numbers, the 24-hour chart, unusual traffic and the live list
+//! (ST-02). Polled by every open control room.
 
-use axum::Router;
-use axum::extract::Extension;
-use axum::response::Response;
+mod chart;
+mod numbers;
+
+use std::sync::Arc;
+
+use axum::extract::{Extension, State};
+use axum::http::Uri;
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use kernel::RequestId;
+use axum::{Json, Router};
+use kernel::{AppError, Capability, RequestId};
+use platform::access::Cap;
 use platform::http::error_response;
 use platform::{AppState, ModuleDef};
 
@@ -12,14 +20,30 @@ use crate::api::dto::{
     ActivityDto, ActivityItemDto, ActivitySourceDto, KpisDto, Reads24hDto, ReadsPointDto,
     UnusualItemDto, UnusualListDto, UnusualTestDto,
 };
+use crate::parts::activity::page;
+use numbers::KeptKpis;
+
+/// Who may see the control room.
+type Viewer = Cap<{ Capability::AdminDashboardView as u8 }>;
+
+fn answer<T: serde::Serialize>(result: Result<T, AppError>, request_id: &RequestId) -> Response {
+    match result {
+        Ok(body) => Json(body).into_response(),
+        Err(error) => error_response(&error, request_id),
+    }
+}
 
 #[utoipa::path(
     get,
     path = "/api/v1/admin/kpis",
     responses((status = 200, description = "The numbers now", body = KpisDto))
 )]
-pub async fn kpis(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("console.control_room"), &request_id)
+pub async fn kpis(
+    State(state): State<AppState>,
+    _viewer: Viewer,
+    Extension(kept): Extension<Arc<KeptKpis>>,
+) -> Response {
+    Json(kept.current(&state).await).into_response()
 }
 
 #[utoipa::path(
@@ -27,8 +51,12 @@ pub async fn kpis(Extension(request_id): Extension<RequestId>) -> Response {
     path = "/api/v1/admin/reads-24h",
     responses((status = 200, description = "96 points", body = Reads24hDto))
 )]
-pub async fn reads_24h(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("console.control_room"), &request_id)
+pub async fn reads_24h(
+    State(state): State<AppState>,
+    viewer: platform::access::Session,
+    Extension(request_id): Extension<RequestId>,
+) -> Response {
+    answer(chart::points(&state, viewer.0.ctx.now).await, &request_id)
 }
 
 #[utoipa::path(
@@ -37,8 +65,14 @@ pub async fn reads_24h(Extension(request_id): Extension<RequestId>) -> Response 
     params(("day" = Option<String>, Query, description = "day"), ("limit" = Option<u32>, Query, description = "limit")),
     responses((status = 200, description = "Unusual traffic", body = UnusualListDto))
 )]
-pub async fn unusual(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("console.control_room"), &request_id)
+pub async fn unusual(
+    State(state): State<AppState>,
+    viewer: Viewer,
+    Extension(request_id): Extension<RequestId>,
+    uri: Uri,
+) -> Response {
+    let list = numbers::unusual(&state, viewer.0.ctx.now, &uri).await;
+    answer(list, &request_id)
 }
 
 #[utoipa::path(
@@ -47,8 +81,13 @@ pub async fn unusual(Extension(request_id): Extension<RequestId>) -> Response {
     params(("after" = Option<String>, Query, description = "after"), ("limit" = Option<u32>, Query, description = "limit")),
     responses((status = 200, description = "What happened", body = ActivityDto))
 )]
-pub async fn activity(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("console.control_room"), &request_id)
+pub async fn activity(
+    State(state): State<AppState>,
+    viewer: Viewer,
+    Extension(request_id): Extension<RequestId>,
+    uri: Uri,
+) -> Response {
+    answer(page(&state, &viewer.0.ctx, &uri).await, &request_id)
 }
 
 #[derive(utoipa::OpenApi)]
@@ -69,8 +108,10 @@ pub async fn activity(Extension(request_id): Extension<RequestId>) -> Response {
 struct Api;
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
+    // The kept answer belongs to this router and to its one route.
+    let kept = Arc::new(KeptKpis::default());
     router
-        .route("/admin/kpis", get(kpis))
+        .route("/admin/kpis", get(kpis).layer(Extension(kept)))
         .route("/admin/reads-24h", get(reads_24h))
         .route("/admin/unusual", get(unusual))
         .route("/admin/activity", get(activity))
@@ -90,7 +131,7 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &["console.bad_filter"],
         background: &[],
     }
 }
@@ -98,16 +139,14 @@ pub const fn def() -> ModuleDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parts::testing::PartTest;
+    use crate::parts::testing::documented;
 
-    /// CN-03 declared routes of this part answer 501 until ST-02 builds
-    /// them; it replaces only its own lines here.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn declared_routes_answer_not_built() {
-        let t = PartTest::new(routes, openapi).await;
-        t.declared("GET", "/api/v1/admin/kpis").await;
-        t.declared("GET", "/api/v1/admin/reads-24h").await;
-        t.declared("GET", "/api/v1/admin/unusual").await;
-        t.declared("GET", "/api/v1/admin/activity").await;
+    #[test]
+    fn routes_are_documented() {
+        let document = serde_json::to_value(openapi()).expect("the document is JSON");
+        documented(&document, "GET", "/api/v1/admin/kpis");
+        documented(&document, "GET", "/api/v1/admin/reads-24h");
+        documented(&document, "GET", "/api/v1/admin/unusual");
+        documented(&document, "GET", "/api/v1/admin/activity");
     }
 }

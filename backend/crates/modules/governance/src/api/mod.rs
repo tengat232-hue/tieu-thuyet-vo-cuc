@@ -182,6 +182,63 @@ pub async fn recent(
         })
         .collect())
 }
+
+/// A place in the audit log by time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AuditCursor {
+    pub at: Timestamp,
+    pub id: i64,
+}
+
+/// The rows up to `until` by `(at, id)`: without a cursor the newest ones, with a cursor the
+/// first ones after it; the newest last.
+pub async fn audit_until(
+    conn: &mut PgConnection,
+    after: Option<AuditCursor>,
+    until: Timestamp,
+    limit: u32,
+) -> Result<Vec<AuditSummary>, AppError> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        id: i64,
+        at: OffsetDateTime,
+        actor_id: Option<Uuid>,
+        action: String,
+        target_type: String,
+        target_id: String,
+    }
+    let direction = if after.is_some() { "asc" } else { "desc" };
+    let (at, id) = match after {
+        Some(cursor) => (cursor.at.as_offset(), cursor.id),
+        None => (OffsetDateTime::UNIX_EPOCH, 0),
+    };
+    let mut rows: Vec<Row> = sqlx::query_as(&format!(
+        "select id, at, actor_id, action, target_type, target_id
+         from governance.audit_log where (at, id) > ($1, $2) and at <= $3
+         order by at {direction}, id {direction} limit $4"
+    ))
+    .bind(at)
+    .bind(id)
+    .bind(until.as_offset())
+    .bind(i64::from(limit))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    if after.is_some_and(|cursor| cursor.id < 0) {
+        rows.reverse();
+    }
+    Ok(rows
+        .into_iter()
+        .map(|r| AuditSummary {
+            id: r.id,
+            at: ts(r.at),
+            actor_id: r.actor_id.map(UserId::from_uuid),
+            action: r.action,
+            target_type: r.target_type,
+            target_id: r.target_id,
+        })
+        .collect())
+}
 // ---------------------------------------------------------------- settings
 /// A typed setting: key, default and limits live here, nowhere else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
