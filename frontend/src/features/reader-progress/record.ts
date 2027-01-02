@@ -45,7 +45,7 @@ export function writeRecord(record: PlaceRecord): void {
     const others = Object.keys(localStorage).filter((key) => key.startsWith(PREFIX) && key !== own);
     if (others.length < MOST) return;
     const age = (key: string) => Date.parse(read(key)?.at ?? "") || 0;
-    others.sort((a, b) => age(b) - age(a));
+    others.sort((a, b) => age(a) - age(b));
     for (const key of others.slice(MOST - 1)) localStorage.removeItem(key);
   } catch {
     // Without storage the place is not kept.

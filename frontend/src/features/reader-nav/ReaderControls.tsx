@@ -1,10 +1,10 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { moveBars } from "./bars";
+import ChapterSheet from "./ChapterSheet";
 import { keyTurn, swipeTurn, tapAction, type Turn } from "./gestures";
 
-const ChapterSheet = lazy(() => import("./ChapterSheet"));
 
 type Connection = { saveData?: boolean; effectiveType?: string };
 
@@ -70,7 +70,6 @@ export function ReaderControls({
       progress?.setAttribute("aria-valuenow", String(Math.floor(part * 100)));
       progress?.style.setProperty("--part", String(part));
       if (part >= 0.7 && toNext && !ahead) {
-        ahead = true;
         fetchAhead(toNext);
       }
     };
@@ -106,7 +105,7 @@ export function ReaderControls({
           dy: clientY - from.y,
           ms: timeStamp - from.time,
           touches: from.touches,
-          selected: textSelected(),
+          selected: false,
         }),
       );
     });

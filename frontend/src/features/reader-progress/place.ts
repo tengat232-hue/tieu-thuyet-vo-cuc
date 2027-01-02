@@ -4,7 +4,7 @@ export function findPlace(bottoms: ArrayLike<number>, line: number): number {
   let high = bottoms.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (bottoms[middle] > line) high = middle;
+    if (bottoms[middle] >= line) high = middle;
     else low = middle + 1;
   }
   return Math.min(low, bottoms.length - 1);

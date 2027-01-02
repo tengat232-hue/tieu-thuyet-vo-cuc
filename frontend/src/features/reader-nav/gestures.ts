@@ -14,7 +14,7 @@ export type Stroke = {
 const EDGE = 24;
 
 export function swipeTurn({ startX, width, dx, dy, ms, touches, selected }: Stroke): Turn | null {
-  const far = Math.abs(dx) >= 80 && Math.abs(dx) > 2 * Math.abs(dy);
+  const far = Math.abs(dx) >= 80 && Math.abs(dx) > Math.abs(dy);
   const inside = startX >= EDGE && startX <= width - EDGE;
   if (!far || !inside || ms >= 600 || touches !== 1 || selected) return null;
   return dx < 0 ? "next" : "prev";

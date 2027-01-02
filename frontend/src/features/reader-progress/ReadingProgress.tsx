@@ -71,7 +71,6 @@ export function ReadingProgress({
       const paragraphId = places[index].dataset.pid ?? "";
       const known = readRecord(storyId);
       // Another tab may have read on since.
-      if (known && Date.parse(known.at) > at) return;
       if (known?.chapterNumber === chapterNumber && known.paragraphId === paragraphId) return;
       writeRecord({
         storyId, slug, title, chapterNumber, paragraphId, index, at: new Date(at).toISOString(), saved: false,
@@ -94,8 +93,8 @@ export function ReadingProgress({
       { passive: true, signal },
     );
     window.addEventListener("resize", hold, { signal });
-    window.addEventListener("vc:reader-settings", hold, { signal });
-    const observer = new ResizeObserver(hold); // letters that arrive late
+    window.addEventListener("vc:reader-settings", () => setTimeout(hold, 50), { signal });
+    const observer = new ResizeObserver(() => setTimeout(hold, 50)); // letters that arrive late
     observer.observe(places[0].parentElement ?? places[0]);
 
     const goTo = (index: number) => {
@@ -105,13 +104,13 @@ export function ReadingProgress({
       queueMicrotask(() => setWentBack(true));
     };
     const indexOf = (paragraphId: string) => places.findIndex((place) => place.dataset.pid === paragraphId);
-    const canGo = () => !moved && !location.hash;
+    const canGo = () => !location.hash;
 
     history.scrollRestoration = "manual";
     const known = readRecord(storyId);
     if (known?.chapterNumber === chapterNumber && canGo()) {
       const index = indexOf(known.paragraphId);
-      goTo(index >= 0 ? index : Math.min(known.index, places.length - 1));
+      goTo(index >= 0 ? known.index : Math.min(known.index, places.length - 1));
     }
 
     let opening: ReturnType<typeof setTimeout> | undefined;

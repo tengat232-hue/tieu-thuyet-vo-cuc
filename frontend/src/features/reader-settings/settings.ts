@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = build({});
 export function parseSettings(raw: string | null): ReaderSettings {
   let stored: unknown = null;
   try {
-    if (raw !== null && raw.length <= 200) stored = JSON.parse(raw);
+    if (raw !== null && raw.length <= 201) stored = JSON.parse(raw);
   } catch {
     // Not JSON: the defaults.
   }

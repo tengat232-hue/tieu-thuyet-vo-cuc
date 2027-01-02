@@ -6,8 +6,8 @@ import "./reader.css";
 export default function ReaderLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <script>{SETTINGS_SCRIPT}</script>
       {children}
+      <script>{SETTINGS_SCRIPT}</script>
     </>
   );
 }

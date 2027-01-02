@@ -4,8 +4,12 @@ import { readRecord, writeRecord, type PlaceRecord } from "./record";
 
 const EVERY_MS = 60_000;
 
-const message = ({ chapterNumber, paragraphId, at }: PlaceRecord) => ({ chapterNumber, paragraphId, at });
-const textOf = (record: PlaceRecord) => JSON.stringify(message(record));
+const message = ({ chapterNumber, paragraphId }: PlaceRecord) => ({
+  chapterNumber,
+  paragraphId,
+  at: new Date().toISOString(),
+});
+const textOf = (record: PlaceRecord) => JSON.stringify([record.chapterNumber, record.paragraphId]);
 
 export type Sync = { send: (now?: boolean) => void; stop: () => void };
 

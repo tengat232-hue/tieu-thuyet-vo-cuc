@@ -27,7 +27,7 @@ export function TrustedRead({ chapterId, wordCount }: { chapterId: string; wordC
       visible = isVisible();
       since = now;
       if (!wasVisible) return;
-      activeMs += Math.max(0, Math.min(now, lastSign + IDLE_MS) - from);
+      activeMs += now - from;
       highest = Math.max(highest, scrollPosition());
       if (highest < 80 || activeMs < needed) return;
       stop();
