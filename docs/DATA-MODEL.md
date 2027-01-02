@@ -140,6 +140,11 @@ Search uses `stories.search` (no extra table); the query runs inside catalog (`c
 - Roles: `vocuc_migrator` (owns schema, used only by `vocuc migrate`), `vocuc_app` (DML on module tables, INSERT/SELECT only on `audit_log`), `vocuc_readonly` (backups verification, ad-hoc analysis). The rights come from default privileges set by the role script before the first migration (M0-20), so migrations never grant table rights. `vocuc_app` may only read `public._sqlx_migrations`: the role script creates that table itself (M0-20). Work that needs DDL at run time (read partitions) goes through a `security definer` function (M0-12a).
 - **Append-only tables:** the default privileges also give `vocuc_app` UPDATE and DELETE on every new table. So the migration that creates a table marked **append-only** in this document revokes them in the same file, when the role exists, as `0001` does for its grants: `revoke update, delete on governance.audit_log from vocuc_app`. The module's pack has a test that connects as `vocuc_app`: INSERT and SELECT work, UPDATE, DELETE and TRUNCATE fail with `permission denied`.
 - Migrations: one ordered SQLx migrations directory, file names prefixed by module (`0007_catalog_chapters.sql`). Every migration is **backward compatible** with the previous release (expand → deploy → contract), run as a separate step before deploying (DEPLOYMENT.md §6).
+- **Migrations run while the site serves (M0-04a).** `vocuc migrate` waits at most 200 ms for a lock, then rolls the migration back and tries it again, for up to 60 s. So a migration:
+  - takes all its table locks first, in one statement at the top (`lock table … in access exclusive mode`);
+  - does slow work (backfills, scans) outside, in a migration that holds no strong lock;
+  - never holds a strong lock for more than 0.5 s. After about 0.8 s a waiting reader could be the one that PostgreSQL ends;
+  - is never marked `-- no-transaction`: the run refuses it. `create index concurrently` on a big table needs that mark, so it needs a change spec first.
 - Seeds: genres (29 Vietnamese genres, may reuse v1 seed data), system roles and capabilities, default settings and flags. Test data seeding is a separate command, never run in production.
 
 ## 13. Size estimate (why one PostgreSQL is enough)

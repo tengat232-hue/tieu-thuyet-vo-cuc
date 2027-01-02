@@ -413,6 +413,7 @@ Merges do not deploy: the owner deploys by hand (ADR-046 amendment). An unverifi
 | M0-17 | `module/m0-17-revalidate-route` | M0-31 | `module/m0-31-reads` |
 | M0-17a | `module/m0-17a-page-cache` | M0-32 | `module/m0-32-api-client` |
 | M0-18 | `module/m0-18-revalidate-job` | IC-1 to IC-4 | `module/ic-1-ic1-api`, `module/ic-2-ic2-render`, `module/ic-3-ic3-publish`, `module/ic-4-ic4-beacons` |
+| M0-04a | `module/m0-04a-polite-migrations` | | |
 
 ### 11.1 Where to look
 
