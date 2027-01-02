@@ -108,7 +108,7 @@ Staff accounts hold the `staff` role plus the bundles an admin grants; admins ca
 Rules:
 - Capabilities are checked in the backend on every request; the frontend only hides buttons (`CapabilityGate`).
 - **Ownership** is checked in addition to capabilities (`*.own` capabilities apply only to the actor's own stories and chapters).
-- Nobody can change their own roles or sanction themselves. Only the owner gives or takes the role `admin` (#309). The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
+- Nobody can change their own roles or sanction themselves. Only the owner gives or takes the role `admin`, and only the owner suspends, bans or lifts a sanction of an admin (#309). The owner cannot be demoted, sanctioned or deleted; the owner flag moves only through `owner.transfer`.
 - Every `staff` and `admin` account requires 2FA (ADR-024); every staff and admin action is audit-logged.
 
 ## 5. Business rules and limits
@@ -129,6 +129,7 @@ Limits are stored in `settings` (admin-editable); the values below are the defau
 | Uploads | bytes, not files (MEDIA §11): novel authors 5 MB per image, 20 MB per DOCX/EPUB, 100 MB per day, 200 MB total; comic authors (Release 2) 10 MB per page, 1 GB per day, 5 GB total |
 | Scheduled publishing | up to 90 days ahead, 5-minute granularity, Vietnam time |
 | Soft delete | 30 days, then purged by a job |
+| Mails | 200 a day (`limits.mails_per_day`); registration and new passwords use at most 80% of it, the rest is for notices. For one person and one purpose 3 an hour and 10 a day (ID-02) |
 
 ## 5a. Features added by REQUIREMENTS (2026-12-19)
 

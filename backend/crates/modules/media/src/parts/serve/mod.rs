@@ -15,6 +15,7 @@ use platform::jobs::{JobContext, JobError, JobHandlerDef, ScheduleDef};
 use platform::ports::ObjectKey;
 use platform::{AppState, ModuleDef};
 use serde_json::Value;
+use sqlx::Connection as _;
 
 use crate::api::{db_err, hex, lock, refusal};
 use crate::parts::process::{delete_sizes, key, later};
@@ -49,15 +50,17 @@ async fn find(state: &AppState, path: &str, asked: &HeaderMap) -> Result<Respons
     let (Some("v"), Some(hash), Some(name)) = (parts.next(), parts.next(), parts.next()) else {
         return Err(unknown());
     };
+    let mut conn = state.db.acquire().await?;
     let (blocked, sizes): (bool, Option<Value>) = sqlx::query_as(
         "select exists (select 1 from media.blocked_hashes where sha256 = decode($1, 'hex')),
                 (select variants from media.media
                  where sha256 = decode($1, 'hex') and state = 'ready' limit 1)",
     )
     .bind(hash)
-    .fetch_one(state.db.pool())
+    .fetch_one(&mut *conn)
     .await
     .map_err(db_err)?;
+    drop(conn);
     if blocked {
         return Err(refusal(410, "media.blocked"));
     }
@@ -110,15 +113,16 @@ const ORPHANED: &str = "select m.sha256 from media.media m
 pub async fn orphans(job: &JobContext) -> Result<(), JobError> {
     let now = job.clock.now().as_offset();
     let (week, day) = (now - WEEK, now - DAY);
+    let mut conn = job.db.acquire().await.map_err(later)?;
     let found: Vec<Vec<u8>> = sqlx::query_scalar(ORPHANED)
         .bind(week)
         .bind(day)
         .bind(None::<Vec<u8>>)
-        .fetch_all(job.db.pool())
+        .fetch_all(&mut *conn)
         .await
         .map_err(later)?;
     for sha256 in found {
-        let mut tx = job.db.pool().begin().await.map_err(later)?;
+        let mut tx = conn.begin().await.map_err(later)?;
         lock(&mut tx, &sha256).await.map_err(later)?;
         // Somebody may have used or sent it since the list was made.
         let still: Option<Vec<u8>> = sqlx::query_scalar(ORPHANED)
@@ -151,7 +155,7 @@ pub async fn orphans(job: &JobContext) -> Result<(), JobError> {
             and not exists (select 1 from media.blocked_hashes b where b.sha256 = m.sha256)",
     )
     .bind(day)
-    .execute(job.db.pool())
+    .execute(&mut *conn)
     .await
     .map_err(later)?;
     Ok(())
@@ -166,11 +170,6 @@ fn orphans_job(
 
 pub fn routes(router: Router<AppState>) -> Router<AppState> {
     router
-}
-
-#[must_use]
-pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa::openapi::OpenApi::default()
 }
 
 const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
@@ -190,7 +189,7 @@ pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "media",
         routes,
-        openapi,
+        openapi: utoipa::openapi::OpenApi::default,
         jobs: JOBS,
         subscriptions: &[],
         schedules: SCHEDULES,

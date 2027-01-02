@@ -1,9 +1,7 @@
 //! CN-01 own tests: variants for many ids (criterion 9), declared import.
 
 use kernel::{MediaId, StoryId, UserId};
-use media::api::{
-    ImportKind, MediaPurpose, OwnerKind, OwnerRef, attach, detach, parse_import, variants,
-};
+use media::api::{MediaPurpose, OwnerKind, OwnerRef, attach, detach, variants};
 use platform::testing::TestDb;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -59,8 +57,4 @@ async fn variants_and_attach_twice() {
     for _ in 0..2 {
         detach(&mut conn, ids[0], target.clone()).await.unwrap();
     }
-
-    // Declared, not built.
-    let error = parse_import(ImportKind::Text, b"hello").unwrap_err();
-    assert_eq!((error.status, error.code), (501, "server.not_built"));
 }

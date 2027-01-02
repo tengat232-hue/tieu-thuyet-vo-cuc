@@ -17,6 +17,7 @@ use platform::http::error_response;
 use platform::ports::{ObjectKey, PortError};
 use platform::{AppState, ModuleDef};
 use sha2::{Digest, Sha256};
+use sqlx::Connection as _;
 use uuid::Uuid;
 
 use crate::api::dto::UploadResponse;
@@ -60,11 +61,7 @@ async fn body(body: Body, length: usize) -> Result<Vec<u8>, AppError> {
         if file.len() + part.len() > length {
             return Err(invalid());
         }
-        let was_short = file.len() < 12;
         file.extend_from_slice(&part);
-        if was_short && file.len() >= 12 && kind(&file).is_none() {
-            return Err(refusal(422, "media.bad_type"));
-        }
     }
     if !file.is_empty() && kind(&file).is_none() {
         return Err(refusal(422, "media.bad_type"));
@@ -83,7 +80,8 @@ async fn reserve(
     length: usize,
 ) -> Result<Uuid, AppError> {
     let id = Uuid::now_v7();
-    let mut tx = state.db.pool().begin().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
+    let mut tx = conn.begin().await.map_err(db_err)?;
     // One upload of an account at a time, so two cannot both take the last place.
     sqlx::query("select pg_advisory_xact_lock(hashtextextended('upload ' || $1::text, 0))")
         .bind(user.as_uuid())
@@ -122,9 +120,10 @@ async fn keep(state: &AppState, user: UserId, file: Vec<u8>, hash: &str) -> Resu
     let key = ObjectKey::parse(&format!("orig/{hash}"));
     let key = key.map_err(|e| AppError::internal(e.into()))?;
     if let Err(error) = state.ports.store.put(&key, file.into()).await {
+        let mut conn = state.db.acquire().await?;
         sqlx::query("delete from media.media where id = $1")
             .bind(id)
-            .execute(state.db.pool())
+            .execute(&mut *conn)
             .await
             .map_err(db_err)?;
         return Err(match error {
@@ -132,7 +131,8 @@ async fn keep(state: &AppState, user: UserId, file: Vec<u8>, hash: &str) -> Resu
             _ => refusal(503, "server.not_ready"),
         });
     }
-    let mut tx = state.db.pool().begin().await.map_err(db_err)?;
+    let mut conn = state.db.acquire().await?;
+    let mut tx = conn.begin().await.map_err(db_err)?;
     let done = sqlx::query("update media.media set state = 'uploaded' where id = $1")
         .bind(id)
         .execute(&mut *tx)
@@ -153,8 +153,7 @@ async fn admit(
     length: usize,
 ) -> Result<(), (AppError, Option<i64>)> {
     let plain = |error: AppError| (error, None);
-    let conn = state.db.pool().acquire().await;
-    let mut conn = conn.map_err(|e| plain(db_err(e)))?;
+    let mut conn = state.db.acquire().await.map_err(plain)?;
     let length = length as i64;
     let largest: i64 = setting(&mut conn, SettingKey::LimitsCoverBytesMax)
         .await
