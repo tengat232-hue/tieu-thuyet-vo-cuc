@@ -139,8 +139,8 @@ The class of a route follows from method and path (`rate_class`, PL-02), which a
 ### discovery
 | Method & path | Access | Rate | Cache | Notes |
 |---|---|---|---|---|
-| `GET /search` | public | read | pub-30 | `?q&genre&progress&sort&cursor`; trigram fallback returns `didYouMean` |
-| `GET /search/suggest` | public | read | pub-30 | top 8 stories + authors, `q` ≥ 2 chars |
+| `GET /search` | public | read | pub-30 | `?q&genre&progress&sort&cursor&limit`; one wrong letter is corrected and named in `didYouMean` |
+| `GET /search/suggest` | public | read | pub-30 | the 8 best stories by the words of their titles, no authors; `q` ≥ 2 letters, else an empty list |
 | `GET /rankings/{kind}` | public | read | pub-60 | hot, weekly, monthly, all_time, new (top_rated: **R2**); each entry has `movement` (+n / −n / new) |
 | `GET /stories/{slug}/thread` | public | read | pub-60 | "Mạch truyện": chapter count, milestones; personal progress comes from `story-state` |
 | `GET /announcement` | public | read | pub-60 | active banner or 204 |

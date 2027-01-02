@@ -10,14 +10,14 @@
 use std::collections::HashSet;
 
 use axum::Router;
-use kernel::{AppError, Capability, Ctx, MediaId, StoryId, UserId, text::normalize_vi};
+use kernel::{AppError, Capability, Ctx, MediaId, StoryId, UserId};
 use platform::{AppState, ModuleDef};
 use sqlx::PgConnection;
-use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::api::{ContentRef, db_err};
 use crate::parts::refresh::{self, Scope};
+use crate::parts::search::write_rows;
 
 fn invalid_transition() -> AppError {
     AppError::conflict("story.invalid_transition")
@@ -175,15 +175,6 @@ pub(crate) async fn recount_and_search(
     conn: &mut PgConnection,
     story: StoryId,
 ) -> Result<(), AppError> {
-    #[derive(sqlx::FromRow)]
-    struct SearchRow {
-        title: String,
-        pen_name: String,
-        synopsis: String,
-        tags: Vec<String>,
-        visible: bool,
-        last_chapter_at: Option<OffsetDateTime>,
-    }
     sqlx::query(
         "update catalog.stories s
          set published_chapter_count = n.chapters, word_count = n.words,
@@ -198,65 +189,7 @@ pub(crate) async fn recount_and_search(
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    let row: Option<SearchRow> = sqlx::query_as(
-        "select s.title, a.pen_name::text as pen_name, s.synopsis,
-                    array(select t.name from catalog.story_tags l
-                          join catalog.tags t on t.id = l.tag_id
-                          where l.story_id = s.id order by t.slug) as tags,
-                    (s.review_state = 'approved' and s.published_chapter_count > 0
-                        and s.deleted_at is null) as visible,
-                    s.last_chapter_at
-             from catalog.stories s
-             join catalog.author_profiles a on a.user_id = s.author_id
-             where s.id = $1",
-    )
-    .bind(story.as_uuid())
-    .fetch_optional(&mut *conn)
-    .await
-    .map_err(db_err)?;
-    let Some(SearchRow {
-        title,
-        pen_name,
-        synopsis,
-        tags,
-        visible,
-        last_chapter_at,
-    }) = row
-    else {
-        return Ok(());
-    };
-    if !visible {
-        sqlx::query("delete from catalog.story_search where story_id = $1")
-            .bind(story.as_uuid())
-            .execute(conn)
-            .await
-            .map_err(db_err)?;
-        return Ok(());
-    }
-    // A new row starts with popularity 0; a row that is already there keeps
-    // the popularity the search job gave it.
-    sqlx::query(
-        "insert into catalog.story_search (story_id, doc, title_norm, last_chapter_at)
-         values ($1,
-                 setweight(to_tsvector('simple', $2), 'A')
-                 || setweight(to_tsvector('simple', $3), 'B')
-                 || setweight(to_tsvector('simple', $4), 'C')
-                 || setweight(to_tsvector('simple', $5), 'D'),
-                 $2, $6)
-         on conflict (story_id) do update
-             set doc = excluded.doc, title_norm = excluded.title_norm,
-                 last_chapter_at = excluded.last_chapter_at",
-    )
-    .bind(story.as_uuid())
-    .bind(normalize_vi(&title))
-    .bind(normalize_vi(&pen_name))
-    .bind(normalize_vi(&tags.join(" ")))
-    .bind(normalize_vi(&synopsis))
-    .bind(last_chapter_at)
-    .execute(conn)
-    .await
-    .map_err(db_err)?;
-    Ok(())
+    write_rows(conn, &[story.as_uuid()]).await
 }
 
 /// After the state changed: counters, search row and the refresh of every

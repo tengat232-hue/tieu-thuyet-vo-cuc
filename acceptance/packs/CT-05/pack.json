@@ -1,0 +1,111 @@
+{
+  "module": "CT-05",
+  "critical": false,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_ct_05_catalog.rs",
+      "dest": "backend/crates/modules/catalog/tests/acceptance_ct_05.rs"
+    },
+    {
+      "src": "support/ct05_support.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct05_support.rs"
+    },
+    {
+      "src": "support/ct05_slow.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct05_slow.rs"
+    },
+    {
+      "src": "support/ct05_search.rs",
+      "dest": "backend/crates/modules/catalog/tests/support/ct05_search.rs"
+    },
+    {
+      "src": "acceptance_ct_05_discovery.rs",
+      "dest": "backend/crates/modules/discovery/tests/acceptance_ct_05.rs"
+    },
+    {
+      "src": "support/ct05_site.rs",
+      "dest": "backend/crates/modules/discovery/tests/support/ct05_site.rs"
+    },
+    {
+      "src": "support/ct05_search_api.rs",
+      "dest": "backend/crates/modules/discovery/tests/support/ct05_search_api.rs"
+    },
+    {
+      "src": "support/ct05_suggest.rs",
+      "dest": "backend/crates/modules/discovery/tests/support/ct05_suggest.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "catalog",
+      "test_target": "acceptance_ct_05"
+    },
+    {
+      "runner": "cargo",
+      "package": "discovery",
+      "test_target": "acceptance_ct_05"
+    }
+  ],
+  "tests": [
+    "search::one_typo_found",
+    "search::unrelated_not_found",
+    "search::corrections_fill_up_fewer_than_five",
+    "search::exact_title_first_even_if_unpopular",
+    "search::strange_input_is_harmless",
+    "search::every_spelling_finds_the_title",
+    "search::order_and_pages_equal_the_reference",
+    "search::genre_and_tag_are_two_things",
+    "search::hidden_stories_leave_no_trace",
+    "search::border_story_disappears",
+    "search::foreign_cursor_is_refused",
+    "search::job_repairs_and_writes_only_changes",
+    "search::job_does_not_show_what_is_being_hidden",
+    "search::known_words_for_ten_minutes",
+    "search::suggest_entries_in_pages",
+    "search::cost_at_50000_stories",
+    "search_api::one_cache_key",
+    "search_api::four_at_once",
+    "search_api::marks_fit_the_title",
+    "search_api::pages_to_the_end",
+    "search_api::parameters",
+    "suggest::word_start",
+    "suggest::order_equals_the_reference",
+    "suggest::parameters",
+    "suggest::hidden_story_is_gone",
+    "suggest::renewed_beside_the_old_one",
+    "suggest::fifty_thousand_titles"
+  ],
+  "coder_must_add": [
+    "catalog::api: find_stories, Found, search_words; SortOrder::Relevance; StoryHit.corrected; SuggestEntry.total_reads and .cover; catalog::api::testing::clear_caches also forgets the known words",
+    "discovery: [features] testing = [], discovery::api::testing::clear_suggestions behind it; normal dependencies as needed (serde_json, tokio, tracing, unicode-normalization)",
+    "discovery, dev-dependencies: the crate itself and catalog with the feature testing; http-body-util, sqlx, time, tracing, url, uuid; tokio with the features sync and time",
+    "the migration 0030_catalog_search.sql and the job catalog.refresh_search in the part search of catalog",
+    "run `python3 scripts/acceptance/packs.py install CT-05` first and commit what it copies"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/catalog/src/api/mod.rs": [
+      "not_built!(search::search(",
+      "&mut conn,",
+      "SearchQuery {",
+      "text: String::new(),",
+      "genre_slug: None,",
+      "tag_slug: None,",
+      "progress: None,",
+      "length: None,",
+      "sort: SortOrder::Updated,",
+      "page: PageRequest::default(),",
+      "}",
+      "));",
+      "not_built!(suggest_entries(&mut conn, None, 10));"
+    ],
+    "backend/crates/modules/discovery/src/parts/search/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/search\").await;"
+    ],
+    "backend/crates/modules/discovery/src/parts/suggest/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/search/suggest\").await;"
+    ]
+  }
+}

@@ -5,6 +5,14 @@ use platform::ModuleDef;
 
 pub mod dto;
 
+/// Thin doors for the acceptance pack (CT-05).
+#[cfg(feature = "testing")]
+pub mod testing {
+    pub fn clear_suggestions() {
+        crate::parts::suggest::clear();
+    }
+}
+
 /// One definition per part (CN-03).
 pub const PARTS: &[ModuleDef] = &[
     crate::parts::rankings::def(),
