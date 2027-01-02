@@ -1,5 +1,5 @@
 /** What serverApi and browserApi share: types from the generated schema, URLs, error mapping. */
-import { errorText, type ApiResult } from "./errors";
+import { errorText, type ApiError, type ApiResult } from "./errors";
 import type { paths } from "./schema";
 
 export type PathsWith<Method extends string> = {
@@ -39,8 +39,28 @@ export function apiPath(path: string, params: object = {}): string {
   );
 }
 
-function failure(code: string, status: number, requestId?: string): ApiResult<never> {
-  return { ok: false, error: { code, message: errorText(code, requestId), requestId, status } };
+export type Query = Record<string, string | number | boolean | null | undefined>;
+
+/** `?a=1&b=2`, or nothing; what is undefined or null is left out. */
+export function queryText(query: Query = {}): string {
+  const given = Object.entries(query).filter(([, value]) => value !== undefined && value !== null);
+  const text = new URLSearchParams(given.map(([key, value]) => [key, String(value)])).toString();
+  return text ? `?${text}` : "";
+}
+
+function failure(code: string, status: number, requestId?: string, more: Partial<ApiError> = {}): ApiResult<never> {
+  return { ok: false, error: { code, message: errorText(code, requestId), requestId, status, ...more } };
+}
+
+/** Only texts; nothing at all without one. */
+function fieldsOf(value: unknown): Record<string, string> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const texts = Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+  return texts.length > 0 ? Object.fromEntries(texts) : undefined;
+}
+
+function secondsOf(header: string | null): number | undefined {
+  return header !== null && /^\d+$/.test(header) ? Number(header) : undefined;
 }
 
 function parseJson(text: string): unknown {
@@ -64,18 +84,33 @@ export async function send<T>(url: string, init: RequestOptions): Promise<ApiRes
   const body = parseJson(text);
   // An empty 2xx body (204) is a success without data; a 2xx body that is not JSON is not.
   if (response.ok && (text === "" || body !== undefined)) {
-    return { ok: true, data: body as T };
+    const etag = response.headers.get("etag");
+    return etag === null ? { ok: true, data: body as T } : { ok: true, data: body as T, etag };
   }
-  const envelope = (body as { error?: { code?: unknown; requestId?: string } } | null | undefined)?.error;
+  const envelope = (
+    body as { error?: { code?: unknown; requestId?: string; fields?: unknown; details?: unknown } } | null | undefined
+  )?.error;
   return failure(
     typeof envelope?.code === "string" ? envelope.code : "internal.error",
     response.status,
     envelope?.requestId ?? response.headers.get("x-request-id") ?? undefined,
+    {
+      fields: fieldsOf(envelope?.fields),
+      details: envelope?.details,
+      retryAfter: secondsOf(response.headers.get("retry-after")),
+    },
   );
 }
 
 /** `fetch` resolves these as path segments, encoded or not, and would call another endpoint. */
 const UNSAFE_SEGMENTS = ["", ".", ".."];
+
+export function notFoundFor(params: object): ApiResult<never> | null {
+  const unsafe = Object.values(params).some((value) => UNSAFE_SEGMENTS.includes(String(value)));
+  return unsafe ? failure("server.not_found", 404) : null;
+}
+
+export const csrfRefused = () => failure("auth.csrf", 403);
 
 /**
  * GET for both clients. Path parameters come from the address bar: one that would change the
@@ -86,9 +121,7 @@ export async function sendGet<T>(
   path: string,
   params: object,
   init: RequestOptions,
+  query?: Query,
 ): Promise<ApiResult<T>> {
-  if (Object.values(params).some((value) => UNSAFE_SEGMENTS.includes(String(value)))) {
-    return failure("server.not_found", 404);
-  }
-  return send(origin + apiPath(path, params), { ...init, method: "GET" });
+  return notFoundFor(params) ?? send(origin + apiPath(path, params) + queryText(query), { ...init, method: "GET" });
 }

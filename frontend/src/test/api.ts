@@ -9,11 +9,12 @@ import type { paths } from "../lib/api/schema";
 const ERROR = Symbol("fakeError");
 const NO_CONTENT = Symbol("fakeNoContent");
 
-export type FakeError = { readonly [ERROR]: true; status: number; code: string };
+type FakeExtra = { fields?: Record<string, string>; details?: unknown; retryAfter?: number };
+export type FakeError = { readonly [ERROR]: true; status: number; code: string } & FakeExtra;
 export type FakeNoContent = { readonly [NO_CONTENT]: true };
 
-export function fakeError(status: number, code: string): FakeError {
-  return { [ERROR]: true, status, code };
+export function fakeError(status: number, code: string, extra: FakeExtra = {}): FakeError {
+  return { [ERROR]: true, status, code, ...extra };
 }
 
 /** Only for routes that answer 204. */
@@ -116,9 +117,13 @@ export function fakeApi(answers: FakeAnswers): FakeApi {
           : candidate.answer;
       if (branded(raw, ERROR)) {
         const error = raw as FakeError;
+        const { code, fields, details, retryAfter } = error;
         return Response.json(
-          { error: { code: error.code, message: error.code, requestId: "fake-request" } },
-          { status: error.status },
+          { error: { code, message: code, requestId: "fake-request", fields, details } },
+          {
+            status: error.status,
+            headers: retryAfter === undefined ? {} : { "retry-after": String(retryAfter) },
+          },
         );
       }
       if (branded(raw, NO_CONTENT)) return new Response(null, { status: 204 });
