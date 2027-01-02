@@ -6,11 +6,11 @@ use platform::ModuleDef;
 
 pub mod dto;
 
-/// A thin door for the acceptance pack: `upsert` and `Notice` of the
-/// spec, with no logic of their own.
+/// A thin door for the acceptance packs: `upsert`, `Notice` and
+/// `next_readers` of the spec, with no logic of their own.
 #[cfg(feature = "testing")]
 pub mod testing {
-    pub use crate::parts::fanout::{Notice, upsert};
+    pub use crate::parts::fanout::{NextReaders, Notice, next_readers, upsert};
 }
 
 pub(crate) fn db_err(e: sqlx::Error) -> AppError {
