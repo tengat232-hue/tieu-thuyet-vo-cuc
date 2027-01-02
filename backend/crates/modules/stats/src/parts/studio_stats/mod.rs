@@ -78,7 +78,7 @@ async fn heat_of(
     let ids: Vec<Uuid> = chapters.iter().map(|c| c.id.as_uuid()).collect();
     let rows: Vec<(Uuid, i64, i64)> = sqlx::query_as(
         "select chapter_id, sum(reads)::int8, sum(rereads)::int8 \
-         from stats.chapter_stats_daily where chapter_id = any($1) group by chapter_id",
+         from stats.chapter_stats_daily where chapter_id = any($1) and day > current_date - 90 group by chapter_id",
     )
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -192,18 +192,18 @@ async fn answer(
     }
     let mut totals = EMPTY;
     let series = (0..days)
-        .map(|place| {
+        .filter_map(|place| {
             let day = first + Duration::days(place);
-            let numbers = by_day.get(&day).copied().unwrap_or(EMPTY);
+            let numbers = by_day.get(&day).copied()?;
             add(&mut totals, numbers);
-            StatsDayDto {
+            Some(StatsDayDto {
                 day: day.to_string(),
                 reads: numbers.reads,
                 follows: numbers.follows,
                 comments: numbers.comments,
                 ratings: numbers.ratings,
                 complete: day != today,
-            }
+            })
         })
         .collect();
 

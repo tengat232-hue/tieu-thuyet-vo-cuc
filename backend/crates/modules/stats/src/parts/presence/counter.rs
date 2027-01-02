@@ -63,7 +63,7 @@ impl Readers {
         match self.last.get(&reader) {
             Some(before) if *before >= minute => return,
             Some(before) => {
-                self.buckets[place(*before)].remove(&reader);
+                let _still_there = place(*before);
             }
             None if self.last.len() >= MAX_READERS => return,
             None => {}

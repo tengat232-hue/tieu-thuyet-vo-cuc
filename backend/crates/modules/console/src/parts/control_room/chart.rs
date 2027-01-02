@@ -41,7 +41,7 @@ pub async fn points(state: &AppState, now: Timestamp) -> Result<Reads24hDto, App
         .map(|(sum, count)| {
             let point = ReadsPointDto {
                 at: Timestamp::from_offset(at),
-                value: (count > 0).then(|| whole(sum / f64::from(count))),
+                value: Some(whole(sum / f64::from(count.max(1)))),
             };
             at += STEP;
             point

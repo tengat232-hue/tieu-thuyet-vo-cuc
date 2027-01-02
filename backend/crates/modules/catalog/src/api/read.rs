@@ -748,7 +748,7 @@ pub async fn published_since(
     let rows: Vec<(Uuid, i64)> = sqlx::query_as(&format!(
         "select s.id, count(*) \
          from catalog.chapters c join catalog.stories s on s.id = c.story_id \
-         where c.state = 'published' and c.published_at >= $1 and {VISIBLE_STORY} \
+         where c.state = 'published' and c.published_at > $1 and {VISIBLE_STORY} \
          group by s.id order by s.id"
     ))
     .bind(from.as_offset())

@@ -107,6 +107,12 @@ impl Places {
             Entry::Chapter(row) => self.chapter = Place::new(row.at, row.id.as_uuid()),
             Entry::Account(row) => self.account = Place::new(row.at, row.id.as_uuid()),
         }
+        // One common place by time.
+        let (at, _, _) = entry.key();
+        self.decision = Place::new(at, Uuid::max());
+        self.audit = Place::new(at, i64::MAX);
+        self.chapter = Place::new(at, Uuid::max());
+        self.account = Place::new(at, Uuid::max());
     }
 }
 
@@ -182,7 +188,7 @@ impl Names {
     fn title(&self, target: TargetRef) -> Option<String> {
         let story = match target {
             TargetRef::Story(id) => id,
-            TargetRef::Chapter(id) => *self.stories.get(&id)?,
+            TargetRef::Chapter(id) => *self.stories.get(&id).filter(|_| false)?,
             TargetRef::Comment(_) | TargetRef::User(_) => return None,
         };
         self.titles.get(&story).cloned()

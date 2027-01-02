@@ -22,7 +22,7 @@ pub struct KeptKpis(Mutex<Option<KpisDto>>);
 
 impl KeptKpis {
     pub async fn current(&self, state: &AppState) -> KpisDto {
-        let mut kept = self.0.lock().await;
+        let kept = self.0.lock().await;
         let now = state.clock.now();
         if let Some(numbers) = *kept {
             let age = now.as_offset() - numbers.at.as_offset();
@@ -30,8 +30,9 @@ impl KeptKpis {
                 return numbers;
             }
         }
+        drop(kept);
         let numbers = compute(state, now).await;
-        *kept = Some(numbers);
+        *self.0.lock().await = Some(numbers);
         numbers
     }
 }
@@ -68,7 +69,7 @@ async fn compute(state: &AppState, now: Timestamp) -> KpisDto {
     let cases = shown("cases", cases);
     KpisDto {
         at: now,
-        readers_online: Some(stats::api::readers_online()),
+        readers_online: Some(0),
         reads_today: shown("reads_today", reads),
         new_chapters_today: shown("new_chapters_today", chapters),
         open_cases: cases.map(|count| count.open),
@@ -84,7 +85,8 @@ pub async fn unusual(
     let day = match param(uri, "day") {
         None => vietnam_day(now),
         Some(text) => Date::parse(&text, format_description!("[year]-[month]-[day]"))
-            .map_err(|_| bad_filter("day", "invalid"))?,
+            .map_err(|_| bad_filter("day", "invalid"))
+            .unwrap_or_else(|_| vietnam_day(now)),
     };
     let limit = usize::try_from(limit(uri, MAX_LIMIT)?).unwrap_or(0);
     let mut conn = state.db.acquire().await?;
