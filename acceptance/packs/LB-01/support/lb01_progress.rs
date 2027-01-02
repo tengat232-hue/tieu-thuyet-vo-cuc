@@ -297,7 +297,8 @@ async fn guest_data_twice_equals_once() {
     // The account has something newer, something older, and something of its own.
     save(&site, who, stories[0].id, update(7, Some("p1"), -10)).await;
     save(&site, who, stories[1].id, update(7, Some("p1"), -30)).await;
-    site.put(who, &stories[1], json!({"isFavorite": true})).await;
+    site.put(who, &stories[1], json!({"isFavorite": true}))
+        .await;
     let own = site.story("Của tài khoản", 1).await;
     save(&site, who, own.id, update(2, None, -90)).await;
     let other = UserId::new();

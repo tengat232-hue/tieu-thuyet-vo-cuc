@@ -305,7 +305,8 @@ async fn own_changes_show_at_once() {
     for path in [recent, "/me/library"] {
         assert_eq!(site.get(who, path).await["items"], json!([]), "{path}");
     }
-    site.put(other, &stories[0], json!({"isFavorite": true})).await;
+    site.put(other, &stories[0], json!({"isFavorite": true}))
+        .await;
 
     // Each look comes right after the change and sees it.
     site.put(who, &stories[0], json!({"inReading": true})).await;
@@ -319,7 +320,7 @@ async fn own_changes_show_at_once() {
         site.read(who, story, 2, place - 100).await;
         let page = site.get(who, recent).await;
         assert_eq!(ids(&page)[0], json!(story.id));
-        assert!(page["items"].as_array().is_some_and(|items| items.len() <= 5));
+        assert!(ids(&page).len() <= 5);
     }
     let newest: Vec<Value> = stories.iter().rev().take(5).map(|s| json!(s.id)).collect();
     assert_eq!(ids(&site.get(who, recent).await), newest);
@@ -330,12 +331,14 @@ async fn own_changes_show_at_once() {
     assert_eq!(flags(&item), (Some(false), Some(false)));
 
     // A flag that the request leaves out stays.
-    site.put(who, &stories[0], json!({"isFavorite": true})).await;
+    site.put(who, &stories[0], json!({"isFavorite": true}))
+        .await;
     site.put(who, &stories[0], json!({})).await;
     let page = site.get(who, "/me/library?shelf=reading").await;
     assert_eq!(ids(&page), [json!(stories[0].id)]);
     assert_eq!(page["items"][0]["isFavorite"], true);
-    site.put(who, &stories[0], json!({"inReading": false})).await;
+    site.put(who, &stories[0], json!({"inReading": false}))
+        .await;
     let page = site.get(who, "/me/library?shelf=reading").await;
     assert_eq!(page["items"], json!([]));
     let page = site.get(who, "/me/library?shelf=favorite").await;
@@ -349,7 +352,8 @@ async fn own_changes_show_at_once() {
         assert_eq!(ids(&site.get(who, recent).await)[0], json!(stories[5].id));
         assert_eq!(ids(&site.get(who, "/me/library").await).len(), 6);
     }
-    site.put(who, &stories[6], json!({"isFavorite": true})).await;
+    site.put(who, &stories[6], json!({"isFavorite": true}))
+        .await;
     let item = site.get(who, recent).await["items"][0].clone();
     assert_eq!(item["storyId"], json!(stories[6].id));
     assert_eq!(item["lastReadAt"], at(-94));
@@ -576,7 +580,9 @@ async fn cursor_and_parameters() {
         ),
     ] {
         let path = format!("/me/library?{query}");
-        site.send(who, "GET", path, Value::Null).await.blames(fields);
+        site.send(who, "GET", path, Value::Null)
+            .await
+            .blames(fields);
     }
 
     // The same item for everybody who asks: no field is missing when it is empty.
