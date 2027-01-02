@@ -19,9 +19,9 @@ Release 1 is cut into **40 modules** with **186 acceptance tests**. (178 until 2
 | 1 | CN-01, PL-02, PL-03, OP-04 |
 | 2 | CN-02, ID-01, MD-01, OP-02 |
 | 3 | CN-03, CT-01, CT-04, ID-03, ID-02 |
-| 4 | CM-02, CM-01, FE-02, LB-01, UI-04, CT-05, NT-01, ST-02 |
-| 5 | CT-02, CT-03, OP-03, ST-01, UI-01, UI-02, UI-03, UI-05, UI-06, UI-07, UI-08, UI-09, UI-10 |
-| 6 | MO-01, MD-02 |
+| 4 | CM-02, CM-01, FE-02, LB-01, CT-05, NT-01, ST-02 |
+| 5 | CT-02, CT-03, OP-03, ST-01, UI-01, UI-02, UI-03, UI-04, UI-06, UI-07, UI-08, UI-09, UI-10 |
+| 6 | MO-01, MD-02, UI-05 |
 | 7 | IC-5 |
 
 A module starts as soon as its own dependencies are merged. If every module took the same time:
@@ -97,7 +97,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | [UI-01](../work/specs/UI-01.md) | Home and rankings | FE-02 | 2 |
 | [UI-02](../work/specs/UI-02.md) | Genres and search | FE-02 | 2 |
 | [UI-03](../work/specs/UI-03.md) | Story page, thread, buttons, author page | FE-02 | 4 |
-| [UI-04](../work/specs/UI-04.md) | Reader | CN-03, FE-01 | 3 |
+| [UI-04](../work/specs/UI-04.md) | Reader | CN-03, FE-01, FE-02 | 3 |
 | [UI-05](../work/specs/UI-05.md) | Comments in all places | FE-02, UI-04 | 3 |
 | [UI-06](../work/specs/UI-06.md) | Bookshelf and notifications | FE-02 | 2 |
 | [UI-07](../work/specs/UI-07.md) | Account pages and legal pages | FE-02 | 4 |
