@@ -1,9 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { browserApi, onSessionEnd } from "../api/browser";
+import { browserApi } from "../api/browser";
 import type { components } from "../api/schema";
-import { clearHint, hasHint, watchHint } from "./hint";
+import { hasHint, watchHint } from "./hint";
 
 export type Me = components["schemas"]["MeDto"];
 export type Session = { state: "guest" | "loading" | "member"; me?: Me };
@@ -50,24 +50,17 @@ export function refreshMe(): void {
   look(true);
 }
 
-let stop: (() => void)[] = [];
+let stop = () => {};
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1) {
-    stop = [
-      watchHint(() => look(false)),
-      onSessionEnd(() => {
-        question += 1;
-        set(GUEST);
-        clearHint();
-      }),
-    ];
+    stop = watchHint(() => look(false));
     look(false);
   }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) for (const end of stop) end();
+    if (listeners.size === 0) stop();
   };
 }
 

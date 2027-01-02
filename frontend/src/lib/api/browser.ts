@@ -1,3 +1,4 @@
+import { clearHint } from "../auth/hint";
 import type { ApiResult } from "./errors";
 import {
   apiPath,
@@ -10,6 +11,7 @@ import {
   type PathsWith,
   type Query,
   type RequestBody,
+  type RequestOptions,
   type SuccessBody,
 } from "./request";
 
@@ -23,19 +25,19 @@ export type SendOptions = {
   ifMatch?: string;
   idempotencyKey?: string;
   signal?: AbortSignal;
+  /** The request survives the closing of the page. */
+  keepalive?: boolean;
 };
 
-const ended = new Set<() => void>();
-
-/** Called when any answer says that the session is over. Returns the way to stop listening. */
-export function onSessionEnd(listener: () => void): () => void {
-  ended.add(listener);
-  return () => ended.delete(listener);
-}
-
+/** An answer that says "no session" ends it for the whole tab: `useMe` and the header watch the hint. */
 function watch<T>(result: ApiResult<T>): ApiResult<T> {
+<<<<<<< HEAD
   if (!result.ok && result.error.status === 401) {
     for (const listener of ended) listener();
+=======
+  if (!result.ok && result.error.status === 401 && result.error.code === "auth.required") {
+    clearHint();
+>>>>>>> verify/fe-02-ref
   }
   return result;
 }
@@ -59,7 +61,13 @@ function askCsrf(): Promise<ApiResult<unknown>> {
 const WITHOUT_TOKEN = ["/api/v1/reads", "/api/v1/presence"];
 
 async function write<T>(method: string, path: string, body: unknown, options: SendOptions = {}): Promise<ApiResult<T>> {
+<<<<<<< HEAD
   const { params = {}, query, ifMatch, idempotencyKey, signal } = options;
+=======
+  const { params = {}, query, ifMatch, idempotencyKey, signal, keepalive } = options;
+  const wrong = notFoundFor(params);
+  if (wrong) return wrong;
+>>>>>>> verify/fe-02-ref
   const url = apiPath(path, params);
   const raw = body instanceof Blob || body instanceof FormData;
   const attempt = async (token?: string) => {
@@ -68,9 +76,10 @@ async function write<T>(method: string, path: string, body: unknown, options: Se
     if (ifMatch !== undefined) headers["if-match"] = ifMatch;
     if (idempotencyKey !== undefined) headers["idempotency-key"] = idempotencyKey;
     if (token !== undefined) headers["x-csrf-token"] = token;
-    const init: RequestInit = { method, credentials: "same-origin", headers };
+    const init: RequestOptions = { method, credentials: "same-origin", headers };
     if (body !== undefined) init.body = raw ? body : JSON.stringify(body);
     if (signal) init.signal = signal;
+    if (keepalive !== undefined) init.keepalive = keepalive;
     return watch(await send<T>(url + queryText(query), init));
   };
   if (method === "POST" && WITHOUT_TOKEN.includes(url)) return attempt();
@@ -94,7 +103,7 @@ export const browserApi = {
     params: PathParams<Operation<P, "get">>,
     options: { query?: Query; signal?: AbortSignal } = {},
   ): Promise<ApiResult<SuccessBody<Operation<P, "get">>>> {
-    const init: RequestInit = { credentials: "same-origin" };
+    const init: RequestOptions = { credentials: "same-origin" };
     if (options.signal) init.signal = options.signal;
     return watch(await sendGet<SuccessBody<Operation<P, "get">>>("", path, params, init, options.query));
   },
