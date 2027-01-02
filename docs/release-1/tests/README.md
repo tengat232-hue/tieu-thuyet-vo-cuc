@@ -70,9 +70,9 @@ Packs are written in the order of the waves in [RELEASE-1.md](../../RELEASE-1.md
 | 1 | CN-01, PL-02, PL-03, OP-04 | CN-02 waits for CN-01 |
 | 2 | CN-02, ID-01, MD-01, OP-02 | CN-03 waits for CN-02 |
 | 3 | CN-03, CT-01, CT-04, ID-03, ID-02 | CN-03 opens most of the later work |
-| 4 | FE-02, CM-02, CM-01, UI-04, LB-01, CT-05, NT-01, ST-02 | FE-02 opens nine page modules |
-| 5 | CT-02, CT-03, then the pages, ST-01, OP-03 | |
-| 6–7 | MO-01, MD-02, IC-5 | |
+| 4 | FE-02, CM-02, CM-01, LB-01, CT-05, NT-01, ST-02 | FE-02 opens nine page modules |
+| 5 | CT-02, CT-03, then the pages, ST-01, OP-03 | UI-04 waits for FE-02 |
+| 6–7 | UI-05, MO-01, MD-02, IC-5 | UI-05 waits for UI-04 |
 
 ## 4. When Release 1 is ready
 

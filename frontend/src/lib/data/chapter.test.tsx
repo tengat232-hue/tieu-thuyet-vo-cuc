@@ -57,17 +57,27 @@ afterEach(() => {
 
 it("renders hostile text as text and builds links from the requested slug", async () => {
   fetchMock.mockResolvedValue(Response.json(CHAPTER));
-  expect(await html()).toBe(
-    `<main><p><a href="/truyen/kiem-dao">S${ESCAPED}</a></p>` +
-      `<article><h1>C${ESCAPED}</h1><p id="p-p1" data-pid="p1">P${ESCAPED}</p></article>` +
-      '<nav aria-label="Chuyển chương"><a href="/truyen/kiem-dao/chuong-3" rel="prev">Chương trước</a> ' +
-      '<a href="/truyen/kiem-dao/chuong-6" rel="next">Chương sau</a></nav></main>',
-  );
+  // UI-04 puts bars, signals and slots around the chapter, so the page is checked in parts.
+  const page = await html();
+  expect(page).toMatch(/^<main[ >]/);
+  expect(page.match(/<h1[^>]*>.*?<\/h1>/g)?.map((h1) => h1.replace(/^<h1[^>]*>/, ""))).toEqual([`C${ESCAPED}</h1>`]);
+  expect(page).toContain(`<p id="p-p1" data-pid="p1">P${ESCAPED}</p>`);
+  expect(page).toContain(`S${ESCAPED}`);
+  expect(page).not.toMatch(/<script|javascript:/);
+  const links = new Set([...page.matchAll(/href="([^"]*)"/g)].map(([, href]) => href));
+  expect([...links].filter((href) => !href.startsWith("#")).sort()).toEqual([
+    "/truyen/kiem-dao",
+    "/truyen/kiem-dao/chuong-3",
+    "/truyen/kiem-dao/chuong-6",
+  ]);
 });
 
 it("has no empty navigation when a story has one chapter", async () => {
   fetchMock.mockResolvedValue(Response.json({ ...CHAPTER, prev: null, next: null }));
-  expect(await html()).toMatch(/<\/article><\/main>$/);
+  const page = await html();
+  expect(page).not.toContain("/chuong-");
+  const navigations = page.match(/<nav[\s>].*?<\/nav>/g) ?? [];
+  expect(navigations.filter((nav) => !nav.includes("<a "))).toEqual([]);
 });
 
 it("sends nothing about the reader to the API", async () => {
