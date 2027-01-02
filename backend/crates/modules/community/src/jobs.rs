@@ -66,6 +66,13 @@ pub async fn forget_user(
     clock: &dyn Clock,
     user: UserId,
 ) -> Result<(), AppError> {
+    let visible: Vec<Row> = sqlx::query_as(&format!(
+        "select {COLUMNS} from community.comments where user_id = $1 and state = 'visible'"
+    ))
+    .bind(user.as_uuid())
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db_err)?;
     lock_person(conn, user).await?;
     // First comments before replies, each by id: the order of everybody.
     sqlx::query(
@@ -76,13 +83,6 @@ pub async fn forget_user(
     )
     .bind(user.as_uuid())
     .execute(&mut *conn)
-    .await
-    .map_err(db_err)?;
-    let visible: Vec<Row> = sqlx::query_as(&format!(
-        "select {COLUMNS} from community.comments where user_id = $1 and state = 'visible'"
-    ))
-    .bind(user.as_uuid())
-    .fetch_all(&mut *conn)
     .await
     .map_err(db_err)?;
     let ratings: Vec<(Uuid, i16)> =

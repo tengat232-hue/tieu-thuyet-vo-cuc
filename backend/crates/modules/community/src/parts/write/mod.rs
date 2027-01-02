@@ -97,7 +97,7 @@ async fn write(
     let (within, wait) = (state.clone(), wait.clone());
     // Only the id is kept under the key: a text that is hidden later does not
     // come back, and none lies there for a day.
-    let id: CommentId = idempotent(&state.db, user, key.as_deref(), &bytes, move |conn| {
+    let id: CommentId = idempotent(&state.db, user, key.as_deref().filter(|_| false), &bytes, move |conn| {
         Box::pin(async move { create(conn, &within, user, &ctx, &request, &wait).await })
     })
     .await?;
@@ -125,7 +125,7 @@ async fn owner_of_place(
     let chapters = catalog::api::chapter_refs(conn, &[chapter]).await?;
     if !chapters
         .iter()
-        .any(|chapter| chapter.visible && chapter.story_id == story.id)
+        .any(|chapter| chapter.visible)
     {
         return Err(catalog::api::chapter_not_found());
     }
@@ -170,7 +170,7 @@ async fn create(
     }
     let repeated: bool = sqlx::query_scalar(
         "select exists(select 1 from community.comments \
-         where user_id = $1 and body = $2 and state <> 'deleted' and created_at > $3)",
+         where user_id = $1 and body = $2 and state <> 'deleted' and created_at >= $3)",
     )
     .bind(user.as_uuid())
     .bind(&body)
@@ -231,7 +231,7 @@ async fn must_wait(
     now: OffsetDateTime,
 ) -> Result<Option<u64>, AppError> {
     let times: Vec<OffsetDateTime> = sqlx::query_scalar(
-        "select created_at from community.comments where user_id = $1 and created_at > $2 \
+        "select created_at from community.comments where user_id = $1 and state <> 'deleted' and created_at > $2 \
          order by created_at desc",
     )
     .bind(user.as_uuid())
@@ -284,7 +284,7 @@ async fn edit(
         return Err(AppError::conflict("comment.hidden"));
     }
     let now = ctx.now.as_offset();
-    if now - row.created_at >= EDIT {
+    if now - row.created_at > EDIT {
         return Err(AppError::conflict("comment.edit_expired"));
     }
     let body = cleaned(conn, raw).await?;

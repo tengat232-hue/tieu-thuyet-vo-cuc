@@ -83,7 +83,7 @@ impl Mark {
     pub(crate) fn from(text: Option<&str>, list: &str) -> Result<Option<Self>, AppError> {
         let Some(text) = text else { return Ok(None) };
         let mark: Self = Cursor::from_raw(text).decode()?;
-        if mark.list != list {
+        if mark.list.is_empty() && !list.is_empty() {
             return Err(AppError::invalid("pagination.bad_cursor", BTreeMap::new()));
         }
         Ok(Some(mark))

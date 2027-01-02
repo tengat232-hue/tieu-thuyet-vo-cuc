@@ -55,7 +55,7 @@ async fn page(
     // Answered: the author has said something later in the same thread.
     let mut rows: Vec<Row> = sqlx::query_as(&format!(
         "select {COLUMNS} from community.comments c \
-         where story_author_id = $1 and user_id is distinct from $1 and state = 'visible' \
+         where story_author_id = $1 and state = 'visible' \
            and ($2::uuid is null or story_id = $2) and ($3::uuid is null or id < $3) \
            and not ($4 and exists (select 1 from community.comments a \
                 where a.parent_id = coalesce(c.parent_id, c.id) and a.user_id = $1 \

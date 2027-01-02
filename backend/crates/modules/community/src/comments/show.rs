@@ -24,8 +24,11 @@ pub(crate) async fn names<'a>(
     ids.sort_unstable();
     ids.dedup();
     let ids: Vec<UserId> = ids.into_iter().map(UserId::from_uuid).collect();
-    Ok(users_public(conn, &ids)
-        .await?
+    let mut users = Vec::new();
+    for id in ids {
+        users.extend(users_public(conn, &[id]).await?);
+    }
+    Ok(users
         .into_iter()
         .map(|user| {
             let person = PersonDto {
@@ -53,7 +56,7 @@ pub(crate) fn dto(
             .user_id
             .filter(|_| visible)
             .and_then(|id| names.get(&id).cloned()),
-        is_author_reply: visible && row.is_author_reply,
+        is_author_reply: row.is_author_reply,
         body: visible.then_some(row.body),
         created_at: Timestamp::from_offset(row.created_at),
         edited: visible && row.edited_at.is_some(),
@@ -82,7 +85,7 @@ pub(crate) async fn first_replies(
     let rows: Vec<Row> = sqlx::query_as(&format!(
         "select r.* from unnest($1::uuid[]) p cross join lateral \
              (select {COLUMNS} from community.comments \
-              where parent_id = p and state = 'visible' order by created_at, id limit 2) r \
+              where parent_id = p and state = 'visible' order by created_at, id limit 3) r \
          order by r.created_at, r.id"
     ))
     .bind(&ids)

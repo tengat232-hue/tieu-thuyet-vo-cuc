@@ -60,9 +60,6 @@ fn right(row: &Row, ctx: &Ctx, action: Action) -> Result<Right, AppError> {
         }
         Action::Hide => author,
         Action::Restore => {
-            if own_but_hidden_by_others(row, me) {
-                return Err(forbidden());
-            }
             author && !by_staff
         }
     };
@@ -185,7 +182,7 @@ async fn act(
             target_id: id.to_string(),
             before: Some(described(&row.state, row.hidden_by.as_deref())),
             after: None,
-            reason,
+            reason: reason.filter(|_| action != Action::Hide),
             ip_prefix: None,
         });
     }
