@@ -1648,6 +1648,8 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "catalog",
+ "community",
  "identity",
  "kernel",
  "moderation",

@@ -1,5 +1,4 @@
-//! One folder per part (CN-03). Declared routes answer `server.not_built`
-//! until NT-01 builds them.
+//! One folder per part (CN-03, NT-01).
 
 pub mod decisions;
 pub mod fanout;
@@ -69,30 +68,6 @@ pub(crate) mod testing {
         pub fn documented(&self, method: &str, path: &str) {
             let operation = &self.document["paths"][path][method.to_lowercase()];
             assert!(operation.is_object(), "{method} {path} is not documented");
-        }
-
-        /// A declared route: documented, and answering 501 `server.not_built`
-        /// to everybody, whatever the body holds.
-        pub async fn declared(&self, method: &str, path: &str) {
-            self.documented(method, path);
-            let uri = path
-                .strip_prefix("/api/v1")
-                .unwrap_or(path)
-                .replace("{id}", "0197a000-0000-7000-8000-000000000001")
-                .replace("{storyId}", "0197a000-0000-7000-8000-000000000001")
-                .replace("{slug}", "truyen")
-                .replace("{kind}", "hot");
-            let request = Request::builder()
-                .method(method)
-                .uri(uri)
-                .body(Body::from("not json"))
-                .expect("a request");
-            let response = self.app.clone().oneshot(request).await.expect("a response");
-            assert_eq!(
-                response.status(),
-                StatusCode::NOT_IMPLEMENTED,
-                "{method} {path}"
-            );
         }
 
         /// A part with facades only declares no route: it keeps the routes
