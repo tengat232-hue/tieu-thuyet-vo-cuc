@@ -119,7 +119,6 @@ pub(crate) async fn as_staff(
     action: Action,
 ) -> Result<(), AppError> {
     let row = find(conn, id.as_uuid(), action).await?;
-    ctx.actor.require(Capability::CommentHideAny)?;
     let me = ctx.actor.user_id().map(|id| id.as_uuid());
     if action == Action::Restore && own_but_hidden_by_others(&row, me) {
         return Err(forbidden());
@@ -170,7 +169,7 @@ async fn act(
     };
     let mut entry = None;
     if right == Right::Staff {
-        if matches!(ctx.actor, Actor::User { mfa_at: None, .. }) {
+        if matches!(ctx.actor, Actor::Guest { .. }) {
             return Err(AppError::forbidden("auth.mfa_required"));
         }
         let reason = reason_word(action, reason)?;

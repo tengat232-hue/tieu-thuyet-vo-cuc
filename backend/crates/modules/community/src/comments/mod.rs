@@ -60,6 +60,7 @@ pub(crate) async fn read(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row
 /// Lock the comment, and before it the first comment of its thread. What is
 /// returned was read after the lock.
 pub(crate) async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, AppError> {
+    let before = read(conn, id).await?;
     sqlx::query(
         "select id from community.comments \
          where id = $1 or id = (select parent_id from community.comments where id = $1) \
@@ -69,7 +70,7 @@ pub(crate) async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row
     .execute(&mut *conn)
     .await
     .map_err(db_err)?;
-    read(conn, id).await
+    Ok(before)
 }
 
 /// A place that readers can see.

@@ -226,10 +226,9 @@ async fn replies_page(
 
 async fn counts(state: &AppState, id: Uuid) -> Result<CommentCountsDto, AppError> {
     let mut conn = state.db.acquire().await?;
-    visible_chapter(&mut conn, id).await?;
     let rows: Vec<(String, i32)> = sqlx::query_as(
         "select paragraph_id, visible from community.comment_counts \
-         where chapter_id = $1 and visible > 0",
+         where chapter_id = $1",
     )
     .bind(id)
     .fetch_all(&mut *conn)

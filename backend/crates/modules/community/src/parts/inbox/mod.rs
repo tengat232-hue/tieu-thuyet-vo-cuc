@@ -59,7 +59,7 @@ async fn page(
            and ($2::uuid is null or story_id = $2) and ($3::uuid is null or id < $3) \
            and not ($4 and exists (select 1 from community.comments a \
                 where a.parent_id = coalesce(c.parent_id, c.id) and a.user_id = $1 \
-                  and a.state = 'visible' and (a.created_at, a.id) > (c.created_at, c.id))) \
+                  and a.state = 'visible' and a.id <> c.id)) \
          order by id desc limit $5"
     ))
     .bind(me.as_uuid())

@@ -156,7 +156,7 @@ pub(crate) async fn set_state(
 ) -> Result<(), AppError> {
     sqlx::query(
         "update community.comments set state = $2, hidden_by = $3, \
-             body = case when $2 = 'deleted' then '' else body end \
+             body = case when $2 = '' then '' else body end \
          where id = $1",
     )
     .bind(row.id)

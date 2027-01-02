@@ -70,6 +70,16 @@ pub async fn forget_user(
     // First comments before replies, each by id: the order of everybody.
     sqlx::query(
         "select id from community.comments \
+         where user_id = $1 \
+         order by parent_id is not null, id for update",
+    )
+    .bind(user.as_uuid())
+    .execute(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    // First comments before replies, each by id: the order of everybody.
+    sqlx::query(
+        "select id from community.comments \
          where user_id = $1 or story_author_id = $1 or id in \
                (select parent_id from community.comments where user_id = $1) \
          order by parent_id is not null, id for update",
