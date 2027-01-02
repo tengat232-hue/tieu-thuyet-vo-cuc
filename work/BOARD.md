@@ -94,7 +94,7 @@ Plan, rules for parallel work and maths: [docs/RELEASE-1.md](../docs/RELEASE-1.m
 | CT-01 | Public catalog: genres, lists, story data | be | CN-02 | — | [CT-01](specs/CT-01.md) |
 | CT-04 | Hiding content and refreshing pages | be | CN-02 | — | [CT-04](specs/CT-04.md) |
 | ID-03 | Two-factor login, sanctions and the admin area | be | ID-01 | — | [ID-03](specs/ID-03.md) |
-| ID-02 | Register, new password, my account, leaving | be | ID-01, PL-03 | — | [ID-02](specs/ID-02.md) |
+| ID-02 | Register, new password, my account, leaving | be | ID-01, ID-03, PL-03 | — | [ID-02](specs/ID-02.md) |
 | CM-02 | Ratings, follows and story counters | be | CN-03, PL-02 | — | [CM-02](specs/CM-02.md) |
 | CM-01 | Comments | be | CN-03, PL-02 | — | [CM-01](specs/CM-01.md) |
 | FE-02 | Page frame, session, story cards, chart and table | fe | CN-03, FE-01 | — | [FE-02](specs/FE-02.md) |

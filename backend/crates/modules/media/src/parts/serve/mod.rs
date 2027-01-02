@@ -50,15 +50,17 @@ async fn find(state: &AppState, path: &str, asked: &HeaderMap) -> Result<Respons
     let (Some("v"), Some(hash), Some(name)) = (parts.next(), parts.next(), parts.next()) else {
         return Err(unknown());
     };
+    let mut conn = state.db.acquire().await?;
     let (blocked, sizes): (bool, Option<Value>) = sqlx::query_as(
         "select exists (select 1 from media.blocked_hashes where sha256 = decode($1, 'hex')),
                 (select variants from media.media
                  where sha256 = decode($1, 'hex') and state = 'ready' limit 1)",
     )
     .bind(hash)
-    .fetch_one(state.db.pool())
+    .fetch_one(&mut *conn)
     .await
     .map_err(db_err)?;
+    drop(conn);
     if blocked {
         return Err(refusal(410, "media.blocked"));
     }
@@ -153,11 +155,6 @@ pub fn routes(router: Router<AppState>) -> Router<AppState> {
     router
 }
 
-#[must_use]
-pub fn openapi() -> utoipa::openapi::OpenApi {
-    utoipa::openapi::OpenApi::default()
-}
-
 const JOBS: &[JobHandlerDef] = &[JobHandlerDef {
     kind: ORPHANS,
     handler: orphans_job,
@@ -175,7 +172,7 @@ pub const fn def() -> ModuleDef {
     ModuleDef {
         name: "media",
         routes,
-        openapi,
+        openapi: utoipa::openapi::OpenApi::default,
         jobs: JOBS,
         subscriptions: &[],
         schedules: SCHEDULES,

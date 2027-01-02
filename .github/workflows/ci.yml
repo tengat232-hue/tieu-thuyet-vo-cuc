@@ -213,7 +213,7 @@ jobs:
           just test-be
 
   # One mutant takes about a minute, so a large module does not fit into one job:
-  # count the mutants, test them on up to 8 machines, judge all results together.
+  # count the mutants, test them on up to 12 machines, judge all results together.
   mutation-plan:
     name: mutation plan
     runs-on: ubuntu-24.04-arm
@@ -240,7 +240,7 @@ jobs:
           total=0
           if [ -s "$RUNNER_TEMP/list.json" ]; then total=$(jq length "$RUNNER_TEMP/list.json"); fi
           count=$(( (total + 21) / 22 ))
-          if [ "$count" -gt 8 ]; then count=8; fi
+          if [ "$count" -gt 12 ]; then count=12; fi
           parts=$(jq -cn --argjson n "$count" '[range($n)]')
           echo "$total mutants in $count part(s)"
           {

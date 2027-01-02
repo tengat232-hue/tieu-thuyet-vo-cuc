@@ -13,16 +13,26 @@ import { fakeApi, fakeError, type FakeApi } from "./test/api";
 
 const ROOT = process.env.VOCUC_REPO_ROOT ? path.join(process.env.VOCUC_REPO_ROOT, "frontend") : process.cwd();
 
+/** A whole answer: CT-01 makes every one of these fields required. */
 const STORY = {
   id: "01940000-0000-7000-8000-000000000001",
   slug: "kiem-hiep",
   title: "Kiếm Hiệp Vô Song",
   synopsis: "Tóm tắt",
-  author: { userId: "01940000-0000-7000-8000-000000000002", penName: "Tác giả" },
+  author: { userId: "01940000-0000-7000-8000-000000000002", penName: "Tác giả", handle: null },
+  cover: null,
+  genres: [],
+  tags: [],
   progress: "ongoing",
   publishedChapterCount: 0,
   wordCount: 0,
+  firstPublishedAt: "2026-12-22T00:00:00Z",
   lastChapterAt: "2026-12-22T00:00:00Z",
+  totalReads: 0,
+  followerCount: 0,
+  commentCount: 0,
+  ratingAvg: null,
+  ratingCount: 0,
   chapters: [],
 };
 

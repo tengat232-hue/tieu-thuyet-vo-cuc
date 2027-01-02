@@ -39,7 +39,7 @@ pub fn kind(file: &[u8]) -> Option<ImageFormat> {
 
 /// A decoder may fill what is missing with grey, so the end mark must be there.
 fn is_whole_jpeg(file: &[u8]) -> bool {
-    let scan = file.windows(2).rposition(|m| m == [0xFF, 0xDA]);
+    let scan = file.windows(2).position(|m| m == [0xFF, 0xDA]);
     scan.is_some_and(|at| file[at..].windows(2).any(|m| m == [0xFF, 0xD9]))
 }
 

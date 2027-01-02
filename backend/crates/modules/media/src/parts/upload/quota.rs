@@ -27,7 +27,7 @@ pub fn take(user: UserId, limit: i64, now: Timestamp) -> Result<(), i64> {
     let after = empty_at + PICTURE * DAY / i128::from(limit);
     let wait = after - now - DAY;
     if wait > 0 {
-        return Err((wait / 1_000_000_000) as i64 + 1);
+        return Err(wait.unsigned_abs().div_ceil(1_000_000_000) as i64);
     }
     all.retain(|_, at| *at > now);
     all.insert(user, after);

@@ -77,7 +77,7 @@ This plan changes some earlier decisions. **Merging it approves them.** The text
 | [CN-02](../work/specs/CN-02.md) | Contracts 2: chapter blocks, catalog, library | CN-01 | 4 |
 | [CN-03](../work/specs/CN-03.md) | Contracts 3: community, statistics, rankings, notifications, moderation, control room | CN-02 | 5 |
 | [ID-01](../work/specs/ID-01.md) | Log in: passwords, sessions, owner account | CN-01, PL-02 | 7 |
-| [ID-02](../work/specs/ID-02.md) | Register, new password, my account, leaving | ID-01, PL-03 | 8 |
+| [ID-02](../work/specs/ID-02.md) | Register, new password, my account, leaving | ID-01, ID-03, PL-03 | 8 |
 | [ID-03](../work/specs/ID-03.md) | Two-factor login, sanctions and the admin area | ID-01 | 9 |
 | [MD-01](../work/specs/MD-01.md) | Covers: upload, process, serve | CN-01, PL-02, PL-03 | 5 |
 | [CT-01](../work/specs/CT-01.md) | Public catalog: genres, lists, story data | CN-02 | 3 |

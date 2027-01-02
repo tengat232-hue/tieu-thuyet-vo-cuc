@@ -2,7 +2,8 @@
   "rule": "docs: M0-07 validation rules. Offsets are Unicode scalar values. The error path names the first failing field in document order; for duplicate ids and overlapping same marks it is the later element.",
   "valid_text_max_chars": 20000,
   "consumers": [
-    "M0-07 blocks::vectors_validate"
+    "M0-07 blocks::vectors_validate",
+    "CN-02 blocks::vectors_from_plain_text"
   ],
   "cases": [
     {
@@ -300,7 +301,7 @@
           }
         ]
       },
-      "expected_error_path": "blocks[0].text"
+      "expected_error_path": null
     },
     {
       "name": "tab_in_quote",
@@ -419,6 +420,327 @@
         ]
       },
       "expected_error_path": "blocks[0].marks[2]"
+    },
+    {
+      "name": "newline_in_heading",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "heading",
+            "text": "a\nb",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "verse_mark_counts_the_line_break",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "ab\ncd",
+            "marks": [
+              {
+                "mark": "bold",
+                "start": 1,
+                "end": 5
+              }
+            ]
+          }
+        ]
+      },
+      "expected_error_path": null
+    },
+    {
+      "name": "verse_mark_past_the_end",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "ab\ncd",
+            "marks": [
+              {
+                "mark": "bold",
+                "start": 1,
+                "end": 6
+              }
+            ]
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].marks[0]"
+    },
+    {
+      "name": "tab_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "a",
+            "marks": []
+          },
+          {
+            "id": "p2",
+            "type": "paragraph",
+            "text": "a\tb",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[1].text"
+    },
+    {
+      "name": "tab_in_heading",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "heading",
+            "text": "a\tb",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "carriage_return_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "a\r\nb",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "form_feed_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "a\fb",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "nul_in_quote",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "quote",
+            "text": "a\u0000b",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "delete_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "ab",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "next_line_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "ab",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "override_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "a",
+            "marks": []
+          },
+          {
+            "id": "p2",
+            "type": "paragraph",
+            "text": "b",
+            "marks": []
+          },
+          {
+            "id": "p3",
+            "type": "paragraph",
+            "text": "giá ‮100",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[2].text"
+    },
+    {
+      "name": "embedding_in_quote",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "quote",
+            "text": "‪a‬",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "isolate_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "⁦a⁩",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "arabic_letter_mark_in_heading",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "heading",
+            "text": "a؜",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "left_to_right_mark_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "‎a",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "right_to_left_mark_in_paragraph",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "‏a",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "text_is_checked_before_marks",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "a‮b",
+            "marks": [
+              {
+                "mark": "bold",
+                "start": 0,
+                "end": 9
+              }
+            ]
+          }
+        ]
+      },
+      "expected_error_path": "blocks[0].text"
+    },
+    {
+      "name": "valid_family_emoji",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "👨‍👩‍👧 về nhà",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": null
+    },
+    {
+      "name": "valid_decomposed",
+      "document": {
+        "version": 1,
+        "blocks": [
+          {
+            "id": "p1",
+            "type": "paragraph",
+            "text": "Kiếm Tôn Vô Cực",
+            "marks": []
+          }
+        ]
+      },
+      "expected_error_path": null
     }
   ]
 }

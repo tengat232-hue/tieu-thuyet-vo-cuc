@@ -31,6 +31,7 @@ pub(crate) fn refusal(status: u16, code: &'static str) -> AppError {
         code,
         status,
         fields: None,
+        details: None,
         source: None,
         details: None,
     }
@@ -414,7 +415,7 @@ pub const fn module() -> ModuleDef {
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaPurpose, OwnerKind, hex, variant_url};
+    use super::{ImportKind, MediaPurpose, OwnerKind, hex, parse_import, variant_url};
     use serde_json::json;
 
     #[test]
@@ -437,5 +438,14 @@ mod tests {
         );
         assert_eq!(OwnerKind::Story.as_str(), "story");
         assert_eq!(MediaPurpose::Cover.as_str(), "cover");
+    }
+    /// Declared here, built by MD-02. A later module replaces only its own
+    /// lines here.
+    #[test]
+    fn declared_facades_answer_not_built() {
+        let error = parse_import(ImportKind::Text, b"hello").unwrap_err();
+        assert_eq!((error.status, error.code), (501, "server.not_built"));
+        let error = parse_import(ImportKind::Book, b"hello").unwrap_err();
+        assert_eq!((error.status, error.code), (501, "server.not_built"));
     }
 }

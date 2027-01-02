@@ -1,0 +1,124 @@
+{
+  "module": "ID-03",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_id_03_access.rs",
+      "dest": "backend/crates/modules/identity/tests/acceptance_id_03_access.rs"
+    },
+    {
+      "src": "support/id03_site.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id03_site.rs"
+    },
+    {
+      "src": "support/id03_totp.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id03_totp.rs"
+    },
+    {
+      "src": "support/id03_sanctions.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id03_sanctions.rs"
+    },
+    {
+      "src": "support/id03_admin_users.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id03_admin_users.rs"
+    },
+    {
+      "src": "support/id03_roles.rs",
+      "dest": "backend/crates/modules/identity/tests/support/id03_roles.rs"
+    },
+    {
+      "src": "acceptance_id_03_admin.rs",
+      "dest": "backend/crates/modules/governance/tests/acceptance_id_03_admin.rs"
+    },
+    {
+      "src": "support/id03_desk.rs",
+      "dest": "backend/crates/modules/governance/tests/support/id03_desk.rs"
+    },
+    {
+      "src": "support/id03_admin_config.rs",
+      "dest": "backend/crates/modules/governance/tests/support/id03_admin_config.rs"
+    },
+    {
+      "src": "support/id03_audit_list.rs",
+      "dest": "backend/crates/modules/governance/tests/support/id03_audit_list.rs"
+    },
+    {
+      "src": "support/id03_announcement.rs",
+      "dest": "backend/crates/modules/governance/tests/support/id03_announcement.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "identity",
+      "test_target": "acceptance_id_03_access"
+    },
+    {
+      "runner": "cargo",
+      "package": "governance",
+      "test_target": "acceptance_id_03_admin"
+    }
+  ],
+  "tests": [
+    "totp::rfc6238_vectors",
+    "totp::window_is_three_steps",
+    "totp::replay_refused_in_parallel",
+    "totp::setup_and_disable",
+    "totp::ticket_opens_one_session",
+    "totp::password_is_no_second_factor",
+    "totp::ten_wrong_codes_close_the_step",
+    "sanctions::state_table",
+    "sanctions::who_may_act_on_whom",
+    "sanctions::immediate",
+    "sanctions::rollback_leaves_nothing",
+    "admin_users::access_matrix",
+    "roles::guards",
+    "admin_config::audit_before_after",
+    "audit_list::no_gap_and_no_repeat",
+    "audit_list::filters_and_range",
+    "announcement::window_boundaries",
+    "announcement::a_new_one_replaces_the_old_one",
+    "announcement::what_a_banner_may_hold"
+  ],
+  "coder_must_add": [
+    "identity/Cargo.toml: aes-gcm 0.10 (also in the workspace dependencies of backend/Cargo.toml); dev-dependency tokio-util 0.7. The feature testing and the dev-dependency on identity itself come with ID-01",
+    "governance/Cargo.toml: dev-dependency tokio-util 0.7",
+    "identity::api::forget_user, as the spec's section 'Pinned by the acceptance pack' describes it",
+    "the job handlers identity.end_suspension, identity.security_alert and governance.refresh_banner in the jobs of their parts"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/identity/src/api/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]",
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));",
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));"
+    ],
+    "backend/crates/modules/identity/src/parts/mfa/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/identity/src/parts/admin_users/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/governance/src/parts/admin_config/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/governance/src/parts/announcement/mod.rs": [
+      "assert_eq!(",
+      "assert_eq!(",
+      "assert_eq!("
+    ],
+    "backend/crates/modules/governance/src/parts/audit_list/mod.rs": [
+      "assert_eq!("
+    ]
+  }
+}
