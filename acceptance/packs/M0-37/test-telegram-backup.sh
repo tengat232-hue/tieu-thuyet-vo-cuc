@@ -17,6 +17,7 @@ cleanup() {
 trap cleanup EXIT
 
 SECRET="AAcanaryCANARYcanaryCANARYcanary_-x"; TOKEN="4242:$SECRET"; MARK="Đoạn văn bí mật của truyện"
+printf '%s\n' "$SECRET" > "$tmp/secret"   # for grep -f: the parts run side by side, and one of them looks for the token in all arguments
 unset VOCUC_TELEGRAM_API http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy no_proxy NO_PROXY
 
 # ---- helpers -------------------------------------------------------------------------------------
@@ -53,10 +54,10 @@ lines() { sent | wc -l; }
 took() { local s=$((SECONDS - $1)); { [ "$s" -ge "$2" ] && [ "$s" -le "$3" ]; } || fail "it took $s s, not $2 to $3"; }
 names() { grep -o '"file": "[^"]*"' "$S/requests" | cut -d'"' -f4; }
 clean() {  # nothing secret in what was shown, no crash text, no signs that control a terminal
-  if grep -nF -- "$SECRET" "$W/all"; then fail "the token was shown"; fi
+  if grep -nF -f "$tmp/secret" "$W/all"; then fail "the token was shown"; fi
   if grep -nE 'Traceback|127\.0\.0\.1:[0-9]|api\.telegram\.org/(file/)?bot' "$W/all"; then fail "an address or a crash text was shown"; fi
   if LC_ALL=C grep -nP '[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]' "$W/all"; then fail "control characters were shown"; fi
-  if grep -rlF -- "$SECRET" "$HOME" | grep -vxF "$T/settings"; then fail "the token is in another file"; fi
+  if grep -rlF -f "$tmp/secret" "$HOME" | grep -vxF "$T/settings"; then fail "the token is in another file"; fi
   [ "$(stat -c %a "$T" "$T/settings" | tr '\n' ' ')" = "700 600 " ] || fail "modes: $(stat -c '%a %n' "$T" "$T/settings")"
 }
 
@@ -164,7 +165,7 @@ part_errors_quick() {
   # meanwhile the token is neither in an argument nor in the environment of any process
   { cat /proc/[0-9]*/cmdline /proc/[0-9]*/environ 2> /dev/null || true; } | tr '\0' '\n' > "$W/processes"
   grep -q vocuc-telegram "$W/processes" || fail "the test does not see the program"
-  if grep -qF -- "$SECRET" "$W/processes"; then fail "the token is in an argument or in the environment"; fi
+  if grep -qF -f "$tmp/secret" "$W/processes"; then fail "the token is in an argument or in the environment"; fi
   kill -KILL "$pid"; wait "$pid" 2> /dev/null || true; cat "$W/killed" >> "$W/all"; [ "$(lines)" = 0 ] || fail "sent: $(sent)"
   rules "sendDocument 1 retry 2"; : > "$S/requests"; s=$SECONDS; good "$V"; took "$s" 2 30
   [ "$(names | sort -u)" = "$(printf "$f.%02d-of-03\n" 1 2 3)" ] && [ "$(lines)" = 1 ] || fail "after the kill: $(names)"
