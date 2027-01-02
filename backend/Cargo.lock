@@ -1217,8 +1217,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "argon2",
+ "async-trait",
  "axum",
+ "governance",
  "hmac",
+ "http-body-util",
+ "identity",
  "kernel",
  "platform",
  "rand 0.8.8",
@@ -1231,6 +1235,8 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
+ "tracing-subscriber",
+ "unicode-normalization",
  "url",
  "utoipa",
  "uuid",
@@ -2392,6 +2398,7 @@ name = "server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argon2",
  "async-trait",
  "axum",
  "catalog",
@@ -2413,6 +2420,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "stats",
  "time",
