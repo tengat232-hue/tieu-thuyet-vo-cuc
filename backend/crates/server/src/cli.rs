@@ -282,22 +282,125 @@ pub async fn run(args: &[String]) -> i32 {
             0
         }
         Some("error-codes") if args[2..] == ["--json"] => report(print_error_codes()),
-        Some("check") => report(
+        Some("check") if args[2..].is_empty() || args[2..] == ["--release"] => report(
             check(args[2..] == ["--release"])
                 .await
                 .context("check failed"),
         ),
+        Some("admin") => admin(&args[2..]).await,
         Some("healthcheck") => healthcheck(),
         Some("seed") => seed(&args[2..]).await,
         Some("publish") => report(publish(&args[2..]).await),
         Some("add-story") => report(add_story(&args[2..]).await),
         _ => {
             eprintln!(
-                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]>"
+                "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]|admin bootstrap --email <email>|admin reset-2fa --email <email>>"
             );
             2
         }
     }
+}
+
+fn usage() -> i32 {
+    eprintln!(
+        "usage: vocuc <serve|worker|migrate|openapi|cache-tags --json|error-codes --json|check [--release]|healthcheck|seed --test-data|publish --story <slug> --title <title> --file <path|->|add-story --title <title> --author <pen name> --chapter-title <title> --file <path|-> [--slug <slug>] [--synopsis <text>]|admin bootstrap --email <email>|admin reset-2fa --email <email>>"
+    );
+    2
+}
+
+/// `vocuc admin bootstrap|reset-2fa --email <email>` (ID-01). The password
+/// is read from the terminal, never from an argument.
+async fn admin(args: &[String]) -> i32 {
+    let (command, email) = match args {
+        [command, flag, email] if flag == "--email" => (command.as_str(), email.as_str()),
+        _ => return usage(),
+    };
+    match command {
+        "bootstrap" => bootstrap(email).await,
+        "reset-2fa" => {
+            let done = async {
+                let state = state_from_config(Config::from_env()?).await?;
+                identity::api::reset_2fa(&state, email)
+                    .await
+                    .map_err(explain)
+            }
+            .await;
+            report(done)
+        }
+        _ => usage(),
+    }
+}
+
+/// The terminal with its echo off, restored when dropped.
+struct NoEcho {
+    saved: rustix::termios::Termios,
+}
+
+impl NoEcho {
+    fn new() -> anyhow::Result<Self> {
+        use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
+        let stdin = std::io::stdin();
+        let saved = tcgetattr(&stdin).map_err(|e| anyhow::anyhow!("no terminal: {e}"))?;
+        let mut quiet = saved.clone();
+        quiet.local_modes.remove(LocalModes::ECHO);
+        tcsetattr(&stdin, OptionalActions::Now, &quiet)
+            .map_err(|e| anyhow::anyhow!("cannot turn the echo off: {e}"))?;
+        Ok(Self { saved })
+    }
+}
+
+impl Drop for NoEcho {
+    fn drop(&mut self) {
+        let _ = rustix::termios::tcsetattr(
+            std::io::stdin(),
+            rustix::termios::OptionalActions::Now,
+            &self.saved,
+        );
+    }
+}
+
+fn ask(question: &str, input: &mut impl std::io::BufRead) -> anyhow::Result<String> {
+    use std::io::Write as _;
+    print!("{question}");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    input.read_line(&mut line)?;
+    println!();
+    Ok(line.trim_end_matches(['\n', '\r']).to_owned())
+}
+
+async fn bootstrap(email: &str) -> i32 {
+    use std::io::IsTerminal as _;
+    if !std::io::stdin().is_terminal() {
+        eprintln!("admin bootstrap needs a terminal to read the password");
+        return 1;
+    }
+    let passwords = (|| -> anyhow::Result<(String, String)> {
+        let _quiet = NoEcho::new()?;
+        let mut input = std::io::BufReader::new(std::io::stdin());
+        let first = ask("Password: ", &mut input)?;
+        let second = ask("Password again: ", &mut input)?;
+        Ok((first, second))
+    })();
+    let (first, second) = match passwords {
+        Ok(passwords) => passwords,
+        Err(error) => {
+            eprintln!("{error:#}");
+            return 1;
+        }
+    };
+    if first != second {
+        eprintln!("the two passwords are not the same");
+        return 1;
+    }
+    let done = async {
+        let state = state_from_config(Config::from_env()?).await?;
+        identity::api::bootstrap_owner(&state, email, &first)
+            .await
+            .map_err(explain)
+    }
+    .await;
+    report(done)
 }
 
 fn report(result: anyhow::Result<()>) -> i32 {

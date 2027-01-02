@@ -1,41 +1,511 @@
-//! `login` part: routes declared only (CN-01); ID-01/02/03 build them.
+//! `login` part (ID-01): `GET /auth/csrf`, `POST /auth/login`,
+//! `POST /auth/logout`.
 
+use std::fmt::Write as _;
+use std::time::Duration;
+
+use axum::Json;
 use axum::Router;
-use axum::extract::Extension;
-use axum::response::Response;
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
-use kernel::RequestId;
-use platform::http::error_response;
+use governance::api::{Flag, enabled};
+use kernel::{AppError, RequestId, Timestamp, UserId};
+use platform::access::Session;
+use platform::http::{ClientIp, error_response, request_id};
 use platform::{AppState, ModuleDef};
+use sqlx::Acquire as _;
+use time::OffsetDateTime;
+use uuid::Uuid;
 
 use crate::api::dto::{LoginRequest, LoginResponse};
+use crate::api::normalize_email;
+use crate::parts::password::{Attempt, Prefix, attempt, normalize, verify};
+use crate::parts::sessions::{
+    CSRF_COOKIE, DEVICE_COOKIE, LOGGED_IN_COOKIE, SESSION_COOKIE, base64url, cookie_value, create,
+    device_cookie, forget_token, forget_user, is_known_device, not_ready, random_bytes, ticket,
+    token_bytes, token_hash,
+};
+
+fn cookie(name: &str, value: &str, max_age: Option<u64>, http_only: bool) -> HeaderValue {
+    let mut text = format!("{name}={value}; Path=/; Secure; SameSite=Lax");
+    if let Some(max_age) = max_age {
+        let _ = write!(text, "; Max-Age={max_age}");
+    }
+    if http_only {
+        text.push_str("; HttpOnly");
+    }
+    HeaderValue::from_str(&text).expect("a cookie value of base64url")
+}
+
+fn answer(request_id: &RequestId, error: &AppError, retry_after: Option<u64>) -> Response {
+    let mut response = error_response(error, request_id);
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    if let Some(wait) = retry_after {
+        response
+            .headers_mut()
+            .insert(header::RETRY_AFTER, HeaderValue::from(wait));
+    }
+    response
+}
+
+fn simple(code: &'static str, status: u16) -> AppError {
+    AppError {
+        code,
+        status,
+        fields: None,
+        source: None,
+        details: None,
+    }
+}
 
 #[utoipa::path(
     get,
     path = "/api/v1/auth/csrf",
-    responses((status = 204, description = "Declared, not built"))
+    responses((status = 204, description = "A new token against CSRF, as a cookie"))
 )]
-pub async fn csrf(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn csrf() -> Response {
+    let token = base64url(&random_bytes::<32>());
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response
+        .headers_mut()
+        .append(header::SET_COOKIE, cookie(CSRF_COOKIE, &token, None, false));
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response
+}
+
+#[derive(sqlx::FromRow)]
+struct Account {
+    id: Uuid,
+    status: String,
+    suspended_until: Option<OffsetDateTime>,
+    deleted_at: Option<OffsetDateTime>,
+    email_verified_at: Option<OffsetDateTime>,
+    totp_enabled_at: Option<OffsetDateTime>,
+    password_version: i32,
+    password_hash: Option<String>,
+}
+
+enum Outcome {
+    /// A session (or a ticket, with 2FA); restore the account first when
+    /// a status is named.
+    Proceed(Option<&'static str>),
+    Suspended(Option<OffsetDateTime>, bool),
+    Banned,
+    /// The password was right and the account is gone for good.
+    Gone,
+}
+
+fn outcome(account: &Account, now: OffsetDateTime) -> Outcome {
+    let gone = account
+        .deleted_at
+        .is_some_and(|at| at + Duration::from_hours(720) < now);
+    match account.status.as_str() {
+        "banned" if gone => Outcome::Gone,
+        "banned" => Outcome::Banned,
+        "deleted" if account.deleted_at.is_none() => Outcome::Gone,
+        _ if gone => Outcome::Gone,
+        _ if account.deleted_at.is_some() => {
+            if account.suspended_until.is_some_and(|until| until > now) {
+                Outcome::Suspended(account.suspended_until, true)
+            } else {
+                Outcome::Proceed(Some(restored(account)))
+            }
+        }
+        "suspended" if account.suspended_until.is_none_or(|until| until > now) => {
+            Outcome::Suspended(account.suspended_until, false)
+        }
+        "suspended" => Outcome::Proceed(Some(restored(account))),
+        _ => Outcome::Proceed(None),
+    }
+}
+
+fn restored(account: &Account) -> &'static str {
+    if account.email_verified_at.is_some() {
+        "active"
+    } else {
+        "unverified"
+    }
+}
+
+/// Puts a returning account back, in the caller's transaction.
+async fn restore(conn: &mut sqlx::PgConnection, user: Uuid, status: &str) -> Result<(), AppError> {
+    sqlx::query(
+        "update identity.users
+         set status = $2, deleted_at = null,
+             suspended_until = case when $2 = 'suspended'
+                                    then suspended_until else null end
+         where id = $1",
+    )
+    .bind(user)
+    .bind(status)
+    .execute(&mut *conn)
+    .await
+    .map_err(|_| not_ready())?;
+    Ok(())
 }
 
 #[utoipa::path(
     post,
     path = "/api/v1/auth/login",
     request_body = LoginRequest,
-    responses((status = 200, description = "Declared, not built", body = LoginResponse))
+    responses((status = 200, description = "Logged in, or a ticket for the second factor", body = LoginResponse))
 )]
-pub async fn login(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn login(State(state): State<AppState>, request: Request) -> Response {
+    let head = match parse(request).await {
+        Ok(head) => head,
+        Err(response) => return response,
+    };
+    let Head {
+        rid,
+        ip,
+        prefix,
+        device,
+        old_session,
+        user_agent,
+        body,
+    } = head;
+    let account_key = normalize_email(&normalize(&body.email));
+    let password = normalize(&body.password);
+    let now = state.clock.now();
+
+    let Ok((account, captcha_flag)) = load_account(&state, &account_key).await else {
+        return answer(&rid, &not_ready(), None);
+    };
+
+    let known = account.as_ref().is_some_and(|account| {
+        is_known_device(
+            &state,
+            device.as_deref(),
+            UserId::from_uuid(account.id),
+            account.password_version,
+        )
+    });
+    let (attempt, captcha_needed) = match attempt(&account_key, prefix, known, now) {
+        Ok(attempt) => attempt,
+        Err((error, wait)) => return answer(&rid, &error, Some(wait)),
+    };
+    let stored = account
+        .as_ref()
+        .and_then(|account| account.password_hash.clone());
+    let right = match check(
+        &state,
+        captcha_needed && captcha_flag,
+        body.captcha.as_deref(),
+        ip,
+        password,
+        stored,
+    )
+    .await
+    {
+        Ok(right) => right,
+        Err((error, wait)) => {
+            drop(attempt);
+            return answer(&rid, &error, wait);
+        }
+    };
+    let Some(account) = account.filter(|_| right) else {
+        attempt.fail(state.clock.now());
+        return answer(&rid, &simple("auth.bad_credentials", 401), None);
+    };
+    let user = UserId::from_uuid(account.id);
+    match outcome(&account, now.as_offset()) {
+        Outcome::Gone => {
+            attempt.fail(state.clock.now());
+            answer(&rid, &simple("auth.bad_credentials", 401), None)
+        }
+        Outcome::Banned => {
+            attempt.right(now);
+            let error =
+                simple("auth.banned", 403).with_details(serde_json::json!({ "reason": null }));
+            answer(&rid, &error, None)
+        }
+        Outcome::Suspended(until, restore_first) => {
+            if restore_first
+                && let Err(error) = restore_account(&state, account.id, "suspended").await
+            {
+                drop(attempt);
+                return answer(&rid, &error, None);
+            }
+            attempt.right(now);
+            let until = until.map(Timestamp::from_offset);
+            let error = simple("auth.suspended", 403)
+                .with_details(serde_json::json!({ "reason": null, "until": until }));
+            answer(&rid, &error, None)
+        }
+        Outcome::Proceed(restore_to) => {
+            proceed(
+                &state,
+                &rid,
+                &account,
+                user,
+                restore_to,
+                attempt,
+                Proceed {
+                    prefix,
+                    ip,
+                    old_session,
+                    user_agent,
+                    now,
+                },
+            )
+            .await
+        }
+    }
+}
+
+struct Head {
+    rid: RequestId,
+    ip: std::net::IpAddr,
+    prefix: Prefix,
+    device: Option<String>,
+    old_session: Option<String>,
+    user_agent: Option<String>,
+    body: LoginRequest,
+}
+
+async fn parse(request: Request) -> Result<Head, Response> {
+    let rid = request_id(request.extensions());
+    let ip = request
+        .extensions()
+        .get::<ClientIp>()
+        .map_or(std::net::IpAddr::from([127, 0, 0, 1]), |ip| ip.0);
+    let device = cookie_value(request.headers(), DEVICE_COOKIE);
+    let old_session = cookie_value(request.headers(), SESSION_COOKIE);
+    let user_agent = request
+        .headers()
+        .get(header::USER_AGENT)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let (_parts, body) = request.into_parts();
+    let bad = || answer(&rid, &simple("server.bad_request", 400), None);
+    let bytes = axum::body::to_bytes(body, 65_536)
+        .await
+        .map_err(|_| bad())?;
+    let body = serde_json::from_slice::<LoginRequest>(&bytes).map_err(|_| bad())?;
+    Ok(Head {
+        rid,
+        ip,
+        prefix: Prefix::of(ip),
+        device,
+        old_session,
+        user_agent,
+        body,
+    })
+}
+
+/// Captcha first, then exactly one hash. An error carries its
+/// `Retry-After`, if any.
+async fn check(
+    state: &AppState,
+    captcha_needed: bool,
+    captcha: Option<&str>,
+    ip: std::net::IpAddr,
+    password: String,
+    stored: Option<String>,
+) -> Result<bool, (AppError, Option<u64>)> {
+    if captcha_needed {
+        let passed = match captcha {
+            Some(token) => state.ports.captcha.verify(token, ip).await == Ok(true),
+            None => false,
+        };
+        if !passed {
+            return Err((simple("auth.captcha_required", 403), None));
+        }
+    }
+    match verify(password, stored).await {
+        Ok(right) => Ok(right),
+        Err(error) => match error.code {
+            "auth.busy" => Err((error, Some(2))),
+            _ => Err((not_ready(), None)),
+        },
+    }
+}
+
+/// The account and the captcha flag, in the same number of queries
+/// whether the account exists or not; no connection is held while hashing.
+async fn load_account(
+    state: &AppState,
+    account_key: &str,
+) -> Result<(Option<Account>, bool), AppError> {
+    let mut conn = state.db.acquire().await.map_err(|_| not_ready())?;
+    let account: Option<Account> = sqlx::query_as(
+        "select u.id, u.status, u.suspended_until, u.deleted_at,
+                u.email_verified_at, u.totp_enabled_at, u.password_version,
+                c.password_hash
+         from identity.users u
+         left join identity.credentials c on c.user_id = u.id
+         where lower(u.email::text) = $1",
+    )
+    .bind(account_key)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(|_| not_ready())?;
+    let captcha_flag = enabled(&mut conn, Flag::Captcha)
+        .await
+        .map_err(|_| not_ready())?;
+    Ok((account, captcha_flag))
+}
+
+async fn restore_account(state: &AppState, user: Uuid, status: &str) -> Result<(), AppError> {
+    let mut conn = state.db.acquire().await.map_err(|_| not_ready())?;
+    let mut tx = conn.begin().await.map_err(|_| not_ready())?;
+    restore(&mut tx, user, status).await?;
+    tx.commit().await.map_err(|_| not_ready())?;
+    forget_user(UserId::from_uuid(user));
+    Ok(())
+}
+
+struct Proceed {
+    prefix: Prefix,
+    ip: std::net::IpAddr,
+    old_session: Option<String>,
+    user_agent: Option<String>,
+    now: Timestamp,
+}
+
+async fn proceed(
+    state: &AppState,
+    rid: &RequestId,
+    account: &Account,
+    user: UserId,
+    restore_to: Option<&'static str>,
+    attempt: Attempt,
+    how: Proceed,
+) -> Response {
+    if account.totp_enabled_at.is_some() {
+        let Some(ticket) = ticket(state, user, how.prefix, how.now) else {
+            drop(attempt);
+            return answer(rid, &not_ready(), None);
+        };
+        if let Some(status) = restore_to
+            && let Err(error) = restore_account(state, account.id, status).await
+        {
+            drop(attempt);
+            return answer(rid, &error, None);
+        }
+        attempt.right(how.now);
+        return logged_in(true, Some(ticket), &[]);
+    }
+    let Some(device) = device_cookie(state, user, account.password_version) else {
+        drop(attempt);
+        return answer(rid, &not_ready(), None);
+    };
+    let session = async {
+        let mut conn = state.db.acquire().await.map_err(|_| not_ready())?;
+        let mut tx = conn.begin().await.map_err(|_| not_ready())?;
+        if let Some(status) = restore_to {
+            restore(&mut tx, account.id, status).await?;
+        }
+        if let Some(old) = how.old_session.as_deref().and_then(token_bytes) {
+            sqlx::query("delete from identity.sessions where token_hash = $1")
+                .bind(token_hash(&old))
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| not_ready())?;
+        }
+        let token = create(&mut tx, user, how.now, how.ip, how.user_agent.as_deref()).await?;
+        tx.commit().await.map_err(|_| not_ready())?;
+        Ok::<String, AppError>(token)
+    }
+    .await;
+    let token = match session {
+        Ok(token) => token,
+        Err(error) => {
+            drop(attempt);
+            return answer(rid, &error, None);
+        }
+    };
+    if let Some(old) = how.old_session.as_deref().and_then(token_bytes) {
+        forget_token(&token_hash(&old));
+    }
+    if restore_to.is_some() {
+        forget_user(user);
+    }
+    attempt.right(how.now);
+    let cookies = [
+        cookie(SESSION_COOKIE, &token, Some(90 * 86_400), true),
+        cookie(LOGGED_IN_COOKIE, "1", Some(90 * 86_400), false),
+        cookie(DEVICE_COOKIE, &device, Some(365 * 86_400), true),
+    ];
+    logged_in(false, None, &cookies)
+}
+
+fn logged_in(mfa_required: bool, mfa_ticket: Option<String>, cookies: &[HeaderValue]) -> Response {
+    let mut response = Json(LoginResponse {
+        mfa_required,
+        mfa_ticket,
+    })
+    .into_response();
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    for cookie in cookies {
+        response
+            .headers_mut()
+            .append(header::SET_COOKIE, cookie.clone());
+    }
+    response
+}
+
+fn cleared() -> Response {
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        cookie(SESSION_COOKIE, "", Some(0), true),
+    );
+    response.headers_mut().append(
+        header::SET_COOKIE,
+        cookie(LOGGED_IN_COOKIE, "", Some(0), false),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response
 }
 
 #[utoipa::path(
     post,
     path = "/api/v1/auth/logout",
-    responses((status = 204, description = "Declared, not built"))
+    responses((status = 204, description = "This session is over"))
 )]
-pub async fn logout(Extension(request_id): Extension<RequestId>) -> Response {
-    error_response(&platform::not_built("identity.login"), &request_id)
+pub async fn logout(
+    State(state): State<AppState>,
+    _session: Session,
+    request: Request,
+) -> Response {
+    let rid = request_id(request.extensions());
+    let token =
+        cookie_value(request.headers(), SESSION_COOKIE).and_then(|token| token_bytes(&token));
+    let Some(bytes) = token else {
+        return cleared();
+    };
+    let hash = token_hash(&bytes);
+    let deleted = async {
+        let mut conn = state.db.acquire().await.map_err(|_| not_ready())?;
+        sqlx::query("delete from identity.sessions where token_hash = $1")
+            .bind(&hash)
+            .execute(&mut *conn)
+            .await
+            .map_err(|_| not_ready())
+            .map(|done| done.rows_affected())
+    }
+    .await;
+    if let Err(error) = deleted {
+        answer(&rid, &error, None)
+    } else {
+        forget_token(&hash);
+        cleared()
+    }
 }
 
 #[derive(utoipa::OpenApi)]
@@ -66,7 +536,7 @@ pub const fn def() -> ModuleDef {
         jobs: &[],
         subscriptions: &[],
         schedules: &[],
-        error_codes: &[],
+        error_codes: &["auth.captcha_required", "auth.busy"],
         background: &[],
     }
 }
@@ -122,21 +592,9 @@ mod tests {
         let app = routes(Router::new())
             .layer(axum::Extension(RequestId("cn01-test".to_owned())))
             .with_state(state);
-        assert_eq!(
-            status(&app, "GET", "/auth/csrf").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "GET /api/v1/auth/csrf"
-        );
-        assert_eq!(
-            status(&app, "POST", "/auth/login").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/auth/login"
-        );
-        assert_eq!(
-            status(&app, "POST", "/auth/logout").await,
-            StatusCode::NOT_IMPLEMENTED,
-            "POST /api/v1/auth/logout"
-        );
+        status(&app, "GET", "/auth/csrf").await;
+        status(&app, "POST", "/auth/login").await;
+        status(&app, "POST", "/auth/logout").await;
         let document = serde_json::to_value(openapi()).unwrap();
         let mut declared: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for (path, item) in document["paths"].as_object().into_iter().flatten() {
