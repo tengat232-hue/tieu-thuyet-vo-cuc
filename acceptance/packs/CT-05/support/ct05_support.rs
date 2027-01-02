@@ -180,16 +180,17 @@ pub async fn run(conn: &mut PgConnection, sql: &str) {
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
 
-/// An author without an account.
+/// The author with this pen name, without an account; made when it is missing.
 pub async fn author(conn: &mut PgConnection, pen_name: &str) -> Uuid {
-    let id = Uuid::now_v7();
-    sqlx::query("insert into catalog.author_profiles (user_id, pen_name) values ($1, $2)")
-        .bind(id)
-        .bind(pen_name)
-        .execute(conn)
-        .await
-        .expect("insert author");
-    id
+    sqlx::query_scalar(
+        "insert into catalog.author_profiles (user_id, pen_name) values ($1, $2)
+         on conflict (pen_name) do update set pen_name = excluded.pen_name returning user_id",
+    )
+    .bind(Uuid::now_v7())
+    .bind(pen_name)
+    .fetch_one(conn)
+    .await
+    .expect("insert author")
 }
 
 pub async fn tag(conn: &mut PgConnection, name: &str) -> Uuid {
@@ -313,6 +314,22 @@ pub async fn insert(conn: &mut PgConnection, tales: &[Tale]) {
         .await
         .expect("insert genres");
     }
+}
+
+/// A published chapter, which `restore` needs to see: it counts the chapters again.
+pub async fn chapter(conn: &mut PgConnection, story: Uuid) {
+    sqlx::query(
+        "insert into catalog.chapters (id, story_id, number, title, state, published_at,
+             current_revision_id, word_count)
+         values ($1, $2, 1, 'Chương đầu', 'published', $3, $4, 3)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(story)
+    .bind(NOW)
+    .bind(Uuid::now_v7())
+    .execute(conn)
+    .await
+    .expect("insert chapter");
 }
 
 /// Stories with these titles and nothing special about them, already in the search.

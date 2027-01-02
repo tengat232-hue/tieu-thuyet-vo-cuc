@@ -34,6 +34,9 @@ impl Filter {
     }
 }
 
+/// A story, and the corrected question when it took a correction to find it.
+pub type Answered = (Uuid, Option<String>);
+
 /// One way to read the question: its words, and whether the last one is only a beginning.
 #[derive(Clone, Debug)]
 struct Reading {
@@ -193,8 +196,9 @@ impl<'a> Slow<'a> {
         hits
     }
 
-    /// The ids in the order of the spec, and the corrected question. `hours` is the time
-    /// from `NOW` to the first page.
+    /// The stories in the order of the spec, each with the corrected question that found
+    /// it, and the corrected question of the whole answer. `hours` is the time from `NOW`
+    /// to the first page.
     pub async fn find(
         &self,
         conn: &mut PgConnection,
@@ -202,7 +206,7 @@ impl<'a> Slow<'a> {
         filter: Filter,
         sort: SortOrder,
         hours: i64,
-    ) -> (Vec<Uuid>, Option<String>) {
+    ) -> (Vec<Answered>, Option<String>) {
         let asked = Reading {
             words: words(text),
             open: true,
@@ -242,7 +246,8 @@ impl<'a> Slow<'a> {
         };
         right.sort_by(order);
         corrected.sort_by(order);
-        right.append(&mut corrected);
-        (right.into_iter().map(|hit| hit.id).collect(), question)
+        let right = right.into_iter().map(|hit| (hit.id, None));
+        let corrected = corrected.into_iter().map(|hit| (hit.id, Some(hit.reading)));
+        (right.chain(corrected).collect(), question)
     }
 }

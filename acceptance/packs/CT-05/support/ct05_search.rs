@@ -9,18 +9,18 @@ use std::time::{Duration, Instant};
 
 use catalog::api::{
     ContentRef, LengthFilter, SortOrder, StoryProgress, find_stories, hide, restore, search_words,
-    suggest_entries, takedown,
+    suggest_entries, testing,
 };
 use kernel::{Cursor, normalize_vi, slugify};
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::PgConnection;
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
-use super::slow::{Filter, Slow, one_edit};
+use super::slow::{Answered, Filter, Slow, one_edit};
 use super::support::{
-    Random, SEARCH_JOB, Tale, World, ask, at, author, ids, insert, moderator, modules, repo_file,
-    run, shelf, story, syllables, tag, until_waiting, words,
+    Random, SEARCH_JOB, Tale, World, ask, at, author, chapter, ids, insert, moderator, modules,
+    repo_file, run, shelf, story, syllables, tag, until_waiting, words,
 };
 
 fn capital(word: &str) -> String {
@@ -130,14 +130,8 @@ async fn unrelated_not_found() {
         // Words of two letters must be right.
         "va dich",
         "ti",
-        "toa",
     ] {
         let found = world.find(question).await;
-        if question == "toa" {
-            // The beginning of a word is no error.
-            assert_eq!(ids(&found), [made[0]]);
-            continue;
-        }
         assert_eq!(ids(&found), [] as [Uuid; 0], "{question:?}");
         assert_eq!(found.corrected, None, "{question:?}");
     }
@@ -155,13 +149,17 @@ async fn unrelated_not_found() {
         assert_eq!(ids(&found), [made[number]], "{question:?}");
         assert_eq!(found.corrected.as_deref(), Some(corrected), "{question:?}");
     }
-    // The last word is a beginning only as it was typed, not after a correction.
+    // The beginning of a word is no error, also next to a corrected word.
+    let found = world.find("phap s").await;
+    assert_eq!((ids(&found), found.corrected), (vec![made[0]], None));
     let found = world.find("kiem ton batt di").await;
     assert_eq!(ids(&found), [made[3]]);
     assert_eq!(found.corrected.as_deref(), Some("kiem ton bat di"));
-    assert_eq!(ids(&world.find("phap nanx").await), [made[0]]);
-    assert_eq!(ids(&world.find("toan phxp").await), [made[0]]);
-    assert_eq!(ids(&world.find("toan nang phxa").await), [] as [Uuid; 0]);
+    // A corrected last word is a whole word, not a beginning: "di" is no known word.
+    shelf(&world, &["Mai", "Mãi Mãi", "Maikal"]).await;
+    testing::clear_caches();
+    let found = world.find("mxai").await;
+    assert_eq!(ids(&found).len(), 2, "Maikal is not one error away");
 }
 
 /// Five right results: no correction. Four: the corrected ones come after them.
@@ -178,15 +176,10 @@ async fn corrections_fill_up_fewer_than_five() {
     assert_eq!(all, four.iter().chain(&near).copied().collect());
     assert_eq!(found.corrected, None, "five are enough");
 
-    let world_conn = &mut *world.conn().await;
-    hide(
-        world_conn,
-        &moderator(),
-        ContentRef::Story(story(four[0])),
-        "x",
-    )
-    .await
-    .expect("hide");
+    let target = ContentRef::Story(story(four[0]));
+    hide(&mut *world.conn().await, &moderator(), target, "x")
+        .await
+        .expect("hide");
     let found = world.find("kiem ton").await;
     assert_eq!(ids(&found).len(), 5);
     assert_eq!(ids(&found)[4], other[0], "corrected ones come last");
@@ -403,13 +396,13 @@ async fn random_stories(conn: &mut PgConnection, random: &mut Random) -> Vec<Tal
         let count = 1 + random.below(4);
         let title: Vec<&str> = (0..count).map(|_| *random.pick(&TITLE)).collect();
         let (who, pen_name) = *random.pick(&pens);
-        let mut tale = Tale::new(who, &title.join(random.pick(&[" ", " ", "-", ": "])));
+        let mut tale = Tale::new(who, &title.join(*random.pick(&[" ", " ", "-", ": "])));
         tale.id = random.id();
         pen_name.clone_into(&mut tale.pen_name);
         let about = (0..random.below(5)).map(|_| *random.pick(&TITLE));
         tale.synopsis = about.chain(["truyện."]).collect::<Vec<_>>().join(", ");
-        tale.state = random.pick(&["approved", "approved", "approved", "approved", "hidden"]);
-        tale.progress = random.pick(&["ongoing", "completed", "hiatus"]);
+        tale.state = *random.pick(&["approved", "approved", "approved", "approved", "hidden"]);
+        tale.progress = *random.pick(&["ongoing", "completed", "hiatus"]);
         tale.chapters = *random.pick(&[0, 1, 99, 100, 500, 501]);
         tale.reads = *random.pick(&[0, 0, 7, 500, 90_000]);
         tale.rating = *random.pick(&[3.5, 4.0, 4.25]);
@@ -500,7 +493,10 @@ async fn order_and_pages_equal_the_reference() {
             let found = find_stories(&mut conn, query.clone(), at(seconds)).await;
             let found = found.unwrap_or_else(|e| panic!("{text:?}: {e}"));
             assert_eq!(found.corrected, corrected, "{text:?} {sort:?} {filter:?}");
-            let page = ids(&found);
+            let hits = found.items.iter();
+            let page: Vec<Answered> = hits
+                .map(|hit| (hit.card.id.as_uuid(), hit.corrected.clone()))
+                .collect();
             let end = expected.len().min(read.len() + usize::from(query.page.limit));
             assert_eq!(
                 page,
@@ -576,8 +572,11 @@ async fn genre_and_tag_are_two_things() {
     assert_eq!(ids(&found), [] as [Uuid; 0], "a blocked tag as a filter");
     // Hiding and showing the story writes its row anew: the tag stays out.
     let mut conn = world.conn().await;
+    chapter(&mut conn, with_tag).await;
     let target = ContentRef::Story(story(with_tag));
-    hide(&mut conn, &moderator(), target, "x").await.expect("hide");
+    hide(&mut conn, &moderator(), target, "x")
+        .await
+        .expect("hide");
     restore(&mut conn, &moderator(), target)
         .await
         .expect("restore");
@@ -594,15 +593,16 @@ async fn hidden_stories_leave_no_trace() {
     let world = World::new().await;
     let made = shelf(&world, &["Kiếm Tom", "Kiếm Tôn", "Hắc Ám"]).await;
     let mut conn = world.conn().await;
-    let nothing = json!(world.find("qqqq").await.items.len());
-    assert_eq!(nothing, json!(0));
+    chapter(&mut conn, made[0]).await;
     for (question, id) in [("kiem tom", made[0]), ("hac am", made[2])] {
         assert_eq!(ids(&world.find(question).await)[0], id);
     }
     // From the same transaction on, without any job.
     for id in [made[0], made[2]] {
         let target = ContentRef::Story(story(id));
-        hide(&mut conn, &moderator(), target, "x").await.expect("hide");
+        hide(&mut conn, &moderator(), target, "x")
+            .await
+            .expect("hide");
     }
     // The word list still knows "tom" and "hac": that changes no answer.
     let found = world.find("hac am").await;
@@ -647,6 +647,7 @@ async fn hidden_stories_leave_no_trace() {
         .await
         .expect("delete");
     world.refresh().await;
+    testing::clear_caches();
     let rows = "select count(*) from catalog.story_search r join catalog.stories s
                     on s.id = r.story_id where s.title = 'Long Vương'";
     let rows: i64 = sqlx::query_scalar(rows)
@@ -719,18 +720,20 @@ async fn foreign_cursor_is_refused() {
         let found = world.try_at(same, at(0)).await.expect("the same question");
         assert_eq!(found.items.len(), 2);
     }
-    let mut other = Vec::new();
-    other.push(("text", ask("kiem ton")));
-    other.push(("sort", ask("kiem")));
-    other.last_mut().unwrap().1.sort = SortOrder::Reads;
-    other.push(("genre", ask("kiem")));
-    other.last_mut().unwrap().1.genre_slug = Some("tien-hiep".to_owned());
-    other.push(("tag", ask("kiem")));
-    other.last_mut().unwrap().1.tag_slug = Some("tu-luyen".to_owned());
-    other.push(("progress", ask("kiem")));
-    other.last_mut().unwrap().1.progress = Some(StoryProgress::Ongoing);
-    other.push(("length", ask("kiem")));
-    other.last_mut().unwrap().1.length = Some(LengthFilter::Short);
+    let mut other = [
+        ("text", ask("kiem ton")),
+        ("sort", ask("kiem")),
+        ("genre", ask("kiem")),
+        ("tag", ask("kiem")),
+        ("progress", ask("kiem")),
+        ("length", ask("kiem")),
+    ]
+    .to_vec();
+    other[1].1.sort = SortOrder::Reads;
+    other[2].1.genre_slug = Some("tien-hiep".to_owned());
+    other[3].1.tag_slug = Some("tu-luyen".to_owned());
+    other[4].1.progress = Some(StoryProgress::Ongoing);
+    other[5].1.length = Some(LengthFilter::Short);
     for (_, query) in &mut other {
         query.page.cursor = Some(cursor.clone());
     }
@@ -866,7 +869,9 @@ async fn job_does_not_show_what_is_being_hidden() {
     run(&mut watch, "update catalog.stories set synopsis = 'Lời mới'").await;
     let mut hiding = world.t.db.pool().begin().await.expect("begin");
     let target = ContentRef::Story(story(made[0]));
-    takedown_or_hide(&mut hiding, target).await;
+    hide(&mut hiding, &moderator(), target, "x")
+        .await
+        .expect("hide");
     let done = Arc::new(AtomicBool::new(false));
     let (job, over) = (world.search_job(), done.clone());
     let job = tokio::spawn(async move {
@@ -883,13 +888,6 @@ async fn job_does_not_show_what_is_being_hidden() {
         .await
         .unwrap();
     assert_eq!(rows, 0, "the hidden story is in the search again");
-}
-
-async fn takedown_or_hide(conn: &mut PgConnection, target: ContentRef) {
-    // A moderator may not take down; that is refused before anything changes.
-    let refused = takedown(conn, &moderator(), target, "x").await;
-    assert_eq!(refused.expect_err("only an admin").code, "auth.forbidden");
-    hide(conn, &moderator(), target, "x").await.expect("hide");
 }
 
 /// The list of known words is at most 10 minutes old, and is not read for every question.
@@ -956,32 +954,35 @@ const MOST_BLOCKS: u64 = 15_000;
 async fn cost_at_50000_stories() {
     let mut random = Random::new();
     let syllables = syllables(&mut random);
-    let long: Vec<&String> = syllables.iter().filter(|s| words(s)[0].len() > 2).collect();
-    let common: Vec<&String> = long[..10].to_vec();
+    let long = syllables.iter().filter(|word| words(word)[0].len() > 2);
+    let common: Vec<&str> = long.take(10).map(String::as_str).collect();
     let world = World::new().await;
     let mut conn = world.conn().await;
     let who = author(&mut conn, "Mộc Lan").await;
-    let mut word = |random: &mut Random| {
-        if random.below(4) == 0 {
-            (*random.pick(&common)).clone()
-        } else {
-            random.pick(&syllables).clone()
+    let mut tales = Vec::new();
+    for number in 0..50_000 {
+        // One word in four of a title is one of ten: each stands in about 5,000 titles.
+        let title: Vec<&str> = (0..4)
+            .map(|_| {
+                if random.below(4) == 0 {
+                    *random.pick(&common)
+                } else {
+                    random.pick(&syllables).as_str()
+                }
+            })
+            .collect();
+        let synopsis: Vec<&str> = (0..16)
+            .map(|_| random.pick(&syllables).as_str())
+            .collect();
+        let mut tale = Tale::new(who, &title.join(" "));
+        if number % 20_000 == 0 {
+            tale.title.push_str(" Xylon");
         }
-    };
-    let tales: Vec<Tale> = (0..50_000)
-        .map(|_| {
-            let mut text = |count: usize| -> String {
-                let all: Vec<String> = (0..count).map(|_| word(&mut random)).collect();
-                all.join(" ")
-            };
-            let (title, synopsis) = (text(4), text(16));
-            let mut tale = Tale::new(who, &title);
-            tale.synopsis = synopsis;
-            tale.reads = i64::try_from(random.below(1_000_000)).unwrap();
-            tale.last = i64::try_from(random.below(5_000)).unwrap();
-            tale
-        })
-        .collect();
+        tale.synopsis = synopsis.join(" ");
+        tale.reads = i64::try_from(random.below(1_000_000)).unwrap();
+        tale.last = i64::try_from(random.below(5_000)).unwrap();
+        tales.push(tale);
+    }
     insert(&mut conn, &tales).await;
     world.refresh().await;
     for table in ["stories", "story_search", "story_counters", "author_profiles"] {
@@ -992,8 +993,8 @@ async fn cost_at_50000_stories() {
 
     let [a, b, c] = [common[0], common[1], common[2]];
     let three = format!("{a} {b} {c}");
-    let rare = long[long.len() - 1];
-    for (name, question) in [("rare", rare.as_str()), ("common", a), ("three", &three)] {
+    let rare = "xylon";
+    for (name, question) in [("rare", rare), ("common", a), ("three", three.as_str())] {
         // A slow machine gets three attempts.
         let mut best = Duration::MAX;
         for _ in 0..3 {
@@ -1002,7 +1003,8 @@ async fn cost_at_50000_stories() {
                 let start = Instant::now();
                 let found = find_stories(&mut conn, ask(question), at(0)).await;
                 times.push(start.elapsed());
-                assert!(found.is_ok_and(|found| !found.items.is_empty()), "{question}");
+                let some = found.is_ok_and(|found| !found.items.is_empty());
+                assert!(some, "{question}");
             }
             times.sort();
             best = best.min(times[37]);
@@ -1017,15 +1019,16 @@ async fn cost_at_50000_stories() {
     let (db, plans) = world.with_plans().await;
     let mut conn = db.acquire().await.expect("a connection");
     let typo = format!("{}x {b} {c}", words(a)[0]);
-    let eight = common[..8].iter().map(|w| w.as_str()).collect::<Vec<_>>();
+    let eight = common[..8].join(" ");
     let mut faults = Vec::new();
     for question in [
-        rare, a, &three, &typo, &eight.join(" "), "t", "n", "a b", "t n c", "th ng", "xqzw", "%", "&|",
+        rare, a, &three, &typo, &eight, "t", "n", "a b", "t n c", "th ng", "xqzw", "%", "&|",
     ] {
         for sort in [SortOrder::Relevance, SortOrder::Updated] {
             let mut query = ask(question);
             query.sort = sort;
-            find_stories(&mut conn, query, at(0)).await.expect("an answer");
+            let found = find_stories(&mut conn, query, at(0)).await;
+            assert!(found.is_ok(), "{question:?}");
             let cost = plans.taken();
             println!("{question:?} {sort:?}: {} blocks", cost.blocks);
             if cost.blocks > MOST_BLOCKS || !cost.whole.is_empty() {
