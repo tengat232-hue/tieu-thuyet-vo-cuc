@@ -128,7 +128,10 @@ async fn keep(state: &AppState, user: UserId, file: Vec<u8>, hash: &str) -> Resu
             .map_err(db_err)?;
         return Err(match error {
             PortError::StorageFull => refusal(503, "media.storage_full"),
-            _ => refusal(503, "server.not_ready"),
+            error => AppError {
+                source: Some(error.into()),
+                ..refusal(503, "server.not_ready")
+            },
         });
     }
     let mut conn = state.db.acquire().await?;

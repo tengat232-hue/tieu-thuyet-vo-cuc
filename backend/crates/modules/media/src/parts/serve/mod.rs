@@ -82,9 +82,10 @@ async fn find(state: &AppState, path: &str, asked: &HeaderMap) -> Result<Respons
     if known.is_some_and(|k| k.to_str().unwrap_or_default().split(',').any(is_known)) {
         return Ok((StatusCode::NOT_MODIFIED, head).into_response());
     }
-    let file = state.ports.store.get(&key).await.map_err(|error| {
-        tracing::error!(%error, "a picture could not be read");
-        refusal(503, "server.not_ready")
+    let file = state.ports.store.get(&key).await;
+    let file = file.map_err(|error| AppError {
+        source: Some(error.into()),
+        ..refusal(503, "server.not_ready")
     })?;
     let file = file.ok_or_else(unknown)?;
     let fixed = [

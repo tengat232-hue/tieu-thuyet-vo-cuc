@@ -13,6 +13,7 @@ use sqlx::Row;
 use tokio::sync::{Barrier, Notify};
 
 use super::picture::{self, BLUE, RED, flat};
+use super::pool::Causes;
 use super::site::*;
 
 /// Filled with zeros up to this size.
@@ -214,8 +215,12 @@ async fn refused_and_nothing_stored() {
     // The largest one is taken, and the store may be out of order.
     let largest = padded(&[0xFF, 0xD8, 0xFF, 0xE0], LARGEST);
     site.shelf.broken.store(true, Ordering::SeqCst);
+    let causes = Causes::default();
+    let log = tracing::subscriber::set_default(causes.clone());
     let answer = site.offer(&chi, &largest).await;
+    drop(log);
     answer.assert_is(503, "server.not_ready", "no store");
+    causes.assert_once("the disk is gone");
     assert_eq!(site.stored().await, clean, "no store");
     site.shelf.broken.store(false, Ordering::SeqCst);
     site.shelf.full.store(true, Ordering::SeqCst);

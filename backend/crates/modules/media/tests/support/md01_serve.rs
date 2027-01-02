@@ -185,9 +185,7 @@ async fn path_is_closed() {
     answer.assert_is(503, "server.not_ready", "no store");
     assert_eq!(answer.header("cache-control"), Some("no-store"));
     // The reader is not told why, the log is.
-    let causes = causes.take();
-    let reason = causes.iter().filter(|c| c.contains("the disk is gone"));
-    assert_eq!(reason.count(), 1, "{causes:?}");
+    causes.assert_once("the disk is gone");
 }
 
 fn number(picture: &Value) -> MediaId {
