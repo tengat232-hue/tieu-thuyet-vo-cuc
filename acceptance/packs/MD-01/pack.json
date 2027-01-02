@@ -44,6 +44,10 @@
       "dest": "backend/crates/modules/media/tests/support/md01_gc.rs"
     },
     {
+      "src": "support/md01_pool.rs",
+      "dest": "backend/crates/modules/media/tests/support/md01_pool.rs"
+    },
+    {
       "src": "acceptance_md_01.rs",
       "dest": "backend/crates/modules/media/tests/acceptance_md_01.rs"
     },
@@ -54,10 +58,6 @@
     {
       "src": "acceptance_md_01_server.rs",
       "dest": "backend/crates/server/tests/acceptance_md_01_server.rs"
-    },
-    {
-      "src": "acceptance_md_01_worker.rs",
-      "dest": "backend/crates/platform/tests/acceptance_md_01_worker.rs"
     }
   ],
   "suites": [
@@ -75,11 +75,6 @@
       "runner": "cargo",
       "package": "server",
       "test_target": "acceptance_md_01_server"
-    },
-    {
-      "runner": "cargo",
-      "package": "platform",
-      "test_target": "acceptance_md_01_worker"
     }
   ],
   "tests": [
@@ -112,14 +107,14 @@
     "gc::sent_again_during_the_run",
     "gc::crashed_upload_does_not_stay",
     "gc::killed_and_started_again",
+    "pool::full_pool_has_its_reason",
     "wiring::from_the_browser_to_the_reader",
-    "wiring::slow_client_is_cut_off",
-    "worker::job_gets_the_registry"
+    "wiring::slow_client_is_cut_off"
   ],
   "coder_must_add": [
     "media/Cargo.toml: governance (INTEGRATION §2 allows it) as a normal dependency; [features] testing = []; dev-dependencies media = { path = \".\", features = [\"testing\"] }, async-trait 0.1, futures 0.3, proptest from the workspace, tokio-util 0.7, and the feature time of tokio (axum, image, sha2, sqlx, time, utoipa, uuid and webp are normal dependencies)",
     "server/Cargo.toml, dev-dependencies: image and sha2 from the workspace, async-trait 0.1",
-    "in media::api: files and the module testing (process_within, crop); in platform::jobs: JobContext.registry and run_worker_with_registry; as the spec's section 'Pinned by the acceptance pack' lists them"
+    "in media::api: files and the module testing (process_within, crop), as the spec's section 'Pinned by the acceptance pack' lists them"
   ],
   "allowed_protected_paths": [],
   "changed_test_lines": {

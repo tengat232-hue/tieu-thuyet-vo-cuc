@@ -16,6 +16,8 @@ mod cover;
 mod gc;
 #[path = "support/md01_picture.rs"]
 mod picture;
+#[path = "support/md01_pool.rs"]
+mod pool;
 #[path = "support/md01_serve.rs"]
 mod serve;
 #[path = "support/md01_site.rs"]
