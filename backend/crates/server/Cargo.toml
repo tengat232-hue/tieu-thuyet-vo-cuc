@@ -27,6 +27,7 @@ moderation = { path = "../modules/moderation" }
 notify = { path = "../modules/notify" }
 stats = { path = "../modules/stats" }
 axum = "0.8"
+base64 = "0.23"
 futures = "0.3"
 kernel = { path = "../kernel" }
 platform = { path = "../platform" }

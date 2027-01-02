@@ -1,0 +1,111 @@
+{
+  "module": "LB-01",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_lb_01.rs",
+      "dest": "backend/crates/modules/library/tests/acceptance_lb_01.rs"
+    },
+    {
+      "src": "support/lb01_bitmap.rs",
+      "dest": "backend/crates/modules/library/tests/support/lb01_bitmap.rs"
+    },
+    {
+      "src": "support/lb01_bookmarks.rs",
+      "dest": "backend/crates/modules/library/tests/support/lb01_bookmarks.rs"
+    },
+    {
+      "src": "support/lb01_deletion.rs",
+      "dest": "backend/crates/modules/library/tests/support/lb01_deletion.rs"
+    },
+    {
+      "src": "support/lb01_progress.rs",
+      "dest": "backend/crates/modules/library/tests/support/lb01_progress.rs"
+    },
+    {
+      "src": "support/lb01_shelf.rs",
+      "dest": "backend/crates/modules/library/tests/support/lb01_shelf.rs"
+    },
+    {
+      "src": "support/lb01_site.rs",
+      "dest": "backend/crates/modules/library/tests/support/lb01_site.rs"
+    },
+    {
+      "src": "acceptance_lb_01_story_state.rs",
+      "dest": "backend/crates/server/tests/acceptance_lb_01_story_state.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "library",
+      "test_target": "acceptance_lb_01"
+    },
+    {
+      "runner": "cargo",
+      "package": "server",
+      "test_target": "acceptance_lb_01_story_state"
+    }
+  ],
+  "tests": [
+    "bitmap::or_is_idempotent",
+    "bitmap::batch_answers_in_its_order",
+    "bitmap::state_of_one_reader",
+    "bookmarks::limit_in_parallel",
+    "bookmarks::same_place_is_one_row",
+    "bookmarks::refused_changes_nothing",
+    "bookmarks::list_follows_the_chapter",
+    "bookmarks::pages_are_complete",
+    "deletion::nothing_of_the_user_is_left",
+    "progress::merge_is_semilattice",
+    "progress::equal_times_have_one_winner",
+    "progress::two_devices_at_once",
+    "progress::guest_data_twice_equals_once",
+    "progress::refused_changes_nothing",
+    "shelf::sorts_and_pages",
+    "shelf::own_changes_show_at_once",
+    "shelf::hidden_story_has_no_link",
+    "shelf::limit_of_entries",
+    "shelf::cursor_and_parameters",
+    "story_state::shape"
+  ],
+  "coder_must_add": [
+    "run `python3 scripts/acceptance/packs.py install LB-01` first and commit what it copies",
+    "library/Cargo.toml, dev-dependencies: time (workspace), tracing = \"0.1\", url = \"2\", and tokio with the features sync and time; what your own code needs as normal dependencies",
+    "server/Cargo.toml: base64 = \"0.23\" as a normal dependency (readBitmap); the test uses it too",
+    "the error codes library.invalid, library.story_not_found, library.chapter_not_found, library.full, library.bookmarks_full and library.bookmark_not_found in `error_codes` of their parts, and a Vietnamese text for each in frontend/src/i18n/errors/library.ts",
+    "the inline tests that expect `server.not_built` become tests of the real answers; `documented` stays for the routes; `#[allow(dead_code)]` on `declared` in parts/mod.rs, which nobody calls any more"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/library/src/api/mod.rs": [
+      "let err = mark_read(&mut conn, &[]).await.expect_err(\"not built yet\");",
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));",
+      "let err = story_state(&mut conn, UserId::new(), StoryId::new())",
+      ".await",
+      ".expect_err(\"not built yet\");",
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));"
+    ],
+    "backend/crates/modules/library/src/parts/progress/mod.rs": [
+      "t.declared(\"PUT\", \"/api/v1/me/progress/{storyId}\").await;",
+      "t.declared(\"POST\", \"/api/v1/me/progress/merge\").await;"
+    ],
+    "backend/crates/modules/library/src/parts/shelf/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/me/library\").await;",
+      "t.declared(\"GET\", \"/api/v1/me/library/recent\").await;",
+      "t.declared(\"PUT\", \"/api/v1/me/library/{storyId}\").await;",
+      "t.declared(\"DELETE\", \"/api/v1/me/library/{storyId}\").await;"
+    ],
+    "backend/crates/modules/library/src/parts/bookmarks/mod.rs": [
+      "t.declared(\"GET\", \"/api/v1/me/bookmarks\").await;",
+      "t.declared(\"POST\", \"/api/v1/me/bookmarks\").await;",
+      "t.declared(\"DELETE\", \"/api/v1/me/bookmarks/{id}\").await;"
+    ],
+    "backend/crates/server/src/story_state.rs": [
+      "use axum::http::StatusCode;",
+      "let response = story_state(Extension(RequestId(\"cn03-test\".to_owned()))).await;",
+      "assert_eq!(response.status(), StatusCode::NOT_IMPLEMENTED);"
+    ]
+  }
+}
