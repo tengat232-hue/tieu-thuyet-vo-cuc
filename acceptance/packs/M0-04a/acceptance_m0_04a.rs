@@ -569,7 +569,13 @@ mod runs {
             end loop;
         end $$";
 
-    /// The second run knows one migration more, as after a newer release.
+    /// A run waits for the lock that sqlx holds for all migrations of this database.
+    const QUEUED: &str = "select exists(select from pg_locks
+        where locktype = 'advisory' and not granted
+            and database = (select oid from pg_database where datname = current_database()))";
+
+    /// The second run knows one migration more, as after a newer release. The first one
+    /// finishes while the second waits: what was applied before must be read after that.
     #[tokio::test]
     async fn two_at_once_apply_everything_once() {
         let site = Site::new().await;
@@ -577,7 +583,12 @@ mod runs {
         let (second, third) = ("select nextval('tries_2')", "select nextval('tries_3')");
         let old = plan(&[WORK, second, third]);
         let new = plan(&[WORK, second, third, "select nextval('tries_4')"]);
-        let (url, limits) = (site.url(), quick(Duration::from_secs(30)));
+        // Time enough for the first run to finish during one wait of the second.
+        let limits = MigrateLimits {
+            lock_timeout: Duration::from_secs(3),
+            ..quick(Duration::from_secs(30))
+        };
+        let url = site.url();
 
         let first = succeed(&url, &old, &limits);
         let later = async {
@@ -585,7 +596,8 @@ mod runs {
             succeed(&url, &new, &limits).await
         };
         let open = async {
-            until_refused(2).await;
+            until_refused(1).await;
+            until(&mut keeper, QUEUED).await;
             run(&mut keeper, "insert into gate values (1)").await;
         };
         let (first, later, ()) = tokio::join!(first, later, open);
