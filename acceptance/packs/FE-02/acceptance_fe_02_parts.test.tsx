@@ -6,15 +6,15 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Cover } from "./components/domain/Cover";
-import { LineChart, niceTicks } from "./components/domain/LineChart";
-import { RankingList } from "./components/domain/RankingList";
-import { StatCard } from "./components/domain/StatCard";
-import { SearchField } from "./features/search/SearchField";
-import { StoryComments } from "./features/story-comments/StoryComments";
-import { formatDate, formatDateTime } from "./lib/format/date";
-import { formatCompact, formatNumber, formatRating } from "./lib/format/number";
-import { TimeAgo } from "./lib/format/TimeAgo";
+import { Cover } from "../components/domain/Cover";
+import { LineChart, niceTicks } from "../components/domain/LineChart";
+import { RankingList } from "../components/domain/RankingList";
+import { StatCard } from "../components/domain/StatCard";
+import { SearchField } from "../features/search/SearchField";
+import { StoryComments } from "../features/story-comments/StoryComments";
+import { formatDate, formatDateTime } from "../lib/format/date";
+import { formatCompact, formatNumber, formatRating } from "../lib/format/number";
+import { TimeAgo } from "../lib/format/TimeAgo";
 
 const AUTHOR = { userId: "01940000-0000-7000-8000-000000000002", penName: "Bút <i>danh</i>", handle: null };
 const story = (n: number, title = `Truyện ${n}`) => ({
@@ -383,8 +383,8 @@ describe("bell", () => {
       await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
       await pass(0);
     };
-    const { BellBadge } = await import("./components/layout/BellBadge");
-    const { refreshMe } = await import("./lib/auth/me");
+    const { BellBadge } = await import("../components/layout/BellBadge");
+    const { refreshMe } = await import("../lib/auth/me");
     render(<BellBadge />);
     await pass(300_000);
     expect(asked, "a guest").toEqual([]);

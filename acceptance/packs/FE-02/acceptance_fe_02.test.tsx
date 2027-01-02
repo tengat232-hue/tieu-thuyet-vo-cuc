@@ -3,7 +3,7 @@
  * Written by claude-test-author (ADR-048). PROTECTED: a module branch must not change this file.
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import fs from "node:fs";
 import path from "node:path";
 import { useEffect, useState } from "react";
@@ -50,7 +50,7 @@ function installCookies() {
 }
 
 // ---- A server that sees everything a request carries.
-type Seen = { route: string; query: string; headers: Headers; body: unknown };
+type Seen = { route: string; query: string; headers: Headers; body: unknown; keepalive: boolean };
 type Answer = (seen: Seen) => Response | Promise<Response>;
 let seen: Seen[] = [];
 let unplanned: string[] = [];
@@ -76,6 +76,7 @@ function installServer() {
       query: url.search,
       headers: new Headers(init.headers),
       body: text === undefined ? init.body : (JSON.parse(text) as unknown),
+      keepalive: init.keepalive ?? false,
     };
     seen.push(call);
     const answer = routes[route];
@@ -235,7 +236,7 @@ describe("api", () => {
     const again = await browserApi.put(
       "/api/v1/stories/{id}/rating",
       { score: 5 },
-      { params: { id: STORY_ID }, idempotencyKey: "key-1", ifMatch: '"6"' },
+      { params: { id: STORY_ID }, idempotencyKey: "key-1", ifMatch: '"6"', keepalive: true },
     );
     expect(again).toMatchObject({ ok: true, etag: '"7"' });
     expect(seen.map((call) => call.route)).toEqual([url, "GET /api/v1/auth/csrf", url]);
@@ -244,6 +245,7 @@ describe("api", () => {
       expect(call.headers.get("idempotency-key")).toBe("key-1");
       expect(call.headers.get("if-match")).toBe('"6"');
       expect(call.headers.get("content-type")).toBe("application/json");
+      expect(call.keepalive, "survives the closing of the page").toBe(true);
     }
 
     // Refused again: the page hears of it. Never a third time.
@@ -275,6 +277,7 @@ describe("api", () => {
     expect(last().headers.get("x-csrf-token")).toBe("t");
     expect(last().headers.has("content-type"), "no body, no type").toBe(false);
     expect(last().headers.has("if-match")).toBe(false);
+    expect(last().keepalive, "only when asked for").toBe(false);
     expect(last().headers.has("idempotency-key")).toBe(false);
     await browserApi.patch("/api/v1/comments/{id}", { body: "Chào" }, { params: { id: "a/../b?c" } });
     expect(last()).toMatchObject({ route: `PATCH ${comment}`, body: { body: "Chào" } });
@@ -394,8 +397,22 @@ describe("session", () => {
 
   it("ends_in_the_middle", async () => {
     const { page, browserApi } = await tab();
-    jar.set("vc_li", "1");
     routes["GET /api/v1/me"] = () => json(ME);
+
+    // The hint goes with any such answer, also on a page where nobody uses `useMe`.
+    routes["GET /api/v1/me/library"] = () => refuse(401, "auth.required");
+    jar.set("vc_li", "1");
+    await browserApi.get("/api/v1/me/library", {});
+    expect(jar.has("vc_li"), "after reading").toBe(false);
+    jar.set("vc_li", "1");
+    jar.set(CSRF, "t");
+    routes["GET /api/v1/auth/csrf"] = empty;
+    routes[`PUT /api/v1/stories/${STORY_ID}/rating`] = () => refuse(401, "auth.required");
+    await browserApi.put("/api/v1/stories/{id}/rating", { score: 4 }, { params: { id: STORY_ID } });
+    expect(jar.has("vc_li"), "after writing").toBe(false);
+    expect(count("GET /api/v1/me")).toBe(0);
+
+    jar.set("vc_li", "1");
     render(page);
     await pass(0);
     expect(places()).toEqual(member());
