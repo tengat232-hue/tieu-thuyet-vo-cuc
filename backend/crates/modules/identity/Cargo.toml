@@ -9,9 +9,13 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+testing = []
+
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
+governance = { path = "../governance" }
 kernel = { path = "../../kernel" }
 platform = { path = "../../platform" }
 serde.workspace = true
@@ -26,9 +30,15 @@ hmac.workspace = true
 rand.workspace = true
 sha1.workspace = true
 sha2.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+unicode-normalization.workspace = true
 
 [dev-dependencies]
+identity = { path = ".", features = ["testing"] }
+async-trait = "0.1"
 axum = "0.8"
+http-body-util = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 kernel = { path = "../../kernel" }
 tower = { version = "0.5", features = ["util"] }
 platform = { path = "../../platform", features = ["testing"] }

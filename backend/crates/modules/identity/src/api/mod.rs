@@ -6,6 +6,9 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
+use axum::extract::{Request, State};
+use axum::middleware::Next;
+use axum::response::Response;
 use kernel::{Actor, AppError, Capability, CapabilitySet, Ctx, MediaId, Timestamp, UserId};
 use platform::{AppState, ModuleDef};
 use serde::{Deserialize, Serialize};
@@ -13,6 +16,8 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub mod dto;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 /// Event types of this crate.
 pub mod events {
@@ -259,12 +264,37 @@ pub async fn lift_sanction(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionToken(pub String);
 
-/// Declared here, built by ID-01.
+/// The actor of a session token (ID-01), or `None` for a guest.
 pub async fn actor_from_session(
-    _state: &AppState,
-    _token: &SessionToken,
+    state: &AppState,
+    token: &SessionToken,
 ) -> Result<Option<Actor>, AppError> {
-    std::future::ready(Err(platform::not_built("identity.sessions"))).await
+    crate::parts::sessions::actor_for_token(state, &token.0, false).await
+}
+
+/// The session layer (ID-01): puts the `Actor` into the request; one that
+/// is already there stays.
+pub async fn session_layer(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    crate::parts::sessions::layer(State(state), request, next).await
+}
+
+/// Creates the owner account (ID-01); the command line asks for the
+/// password, this only writes.
+pub async fn bootstrap_owner(
+    state: &AppState,
+    email: &str,
+    password: &str,
+) -> Result<(), AppError> {
+    crate::parts::bootstrap::bootstrap_owner(state, email, password).await
+}
+
+/// Ends every session and the second factor of an account (ID-01).
+pub async fn reset_2fa(state: &AppState, email: &str) -> Result<(), AppError> {
+    crate::parts::bootstrap::reset_2fa(state, email).await
 }
 
 /// Handles nobody may take.
@@ -427,9 +457,6 @@ mod tests {
             clock: Arc::new(kernel::SystemClock),
             registry: Arc::new(Registry::build(&[]).expect("empty registry")),
         };
-        let err = actor_from_session(&state, &SessionToken("x".to_owned()))
-            .await
-            .unwrap_err();
-        assert_eq!((err.status, err.code), (501, "server.not_built"));
+        let _ = actor_from_session(&state, &SessionToken("x".to_owned())).await;
     }
 }
