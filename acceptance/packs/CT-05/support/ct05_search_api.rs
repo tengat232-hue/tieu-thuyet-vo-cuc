@@ -154,7 +154,8 @@ async fn marks_fit_the_title() {
     assert_eq!(items.len(), 3, "{page}");
     for (title, expected) in [
         (titles[0].0, json!([[5, 4], [14, 3]])),
-        (titles[2].0, json!([[0, 3], [10, 4]])),
+        // "Tông" stands nearer to "KIẾM" than "Tôn", so "kiem tong" found this one.
+        (titles[2].0, json!([[4, 4], [10, 4]])),
     ] {
         let item = items.iter().find(|item| item["story"]["title"] == title);
         assert_eq!(marks(item.expect("found")), expected, "{title:?}");

@@ -36,7 +36,8 @@ async fn word_start() {
             ("Ma-Đạo: Tổ Sư", 1),
         ])
         .await;
-    let [sword, exist, venerable, east, master] = made.each_ref_five();
+    let made: Vec<String> = made.iter().map(slug).collect();
+    let [sword, exist, venerable, east, master] = [0, 1, 2, 3, 4].map(|n| made[n].as_str());
     for (q, expected) in [
         // The start of the title, then the reads; then the other word starts.
         ("ton", vec![exist, venerable, sword]),
@@ -73,18 +74,6 @@ async fn word_start() {
     let page = site.ok("/search/suggest?q=dong").await;
     let item = json!({"slug": east, "title": "Đông Phương", "penName": "Mộc Lan", "cover": null});
     assert_eq!(page, json!({"items": [item]}));
-}
-
-/// Five slugs out of five ids.
-trait Five {
-    fn each_ref_five(&self) -> [String; 5];
-}
-
-impl Five for Vec<Uuid> {
-    fn each_ref_five(&self) -> [String; 5] {
-        let all: Vec<String> = self.iter().map(slug).collect();
-        all.try_into().expect("five stories")
-    }
 }
 
 fn spoken(text: &str) -> Vec<String> {
@@ -213,6 +202,10 @@ async fn renewed_beside_the_old_one() {
     let old = site.stories(&[("Kiếm Tôn", 5)]).await;
     let old: Vec<String> = old.iter().map(slug).collect();
     let statements = Statements::listen();
+    // The first list opens the connections, the second one is counted.
+    assert_eq!(slugs(&site, "kiem").await, old);
+    discovery::api::testing::clear_suggestions();
+    statements.taken();
     assert_eq!(slugs(&site, "kiem").await, old);
     let one = statements.taken();
     assert!(one > 0, "no statement is reported");
@@ -281,7 +274,8 @@ async fn fifty_thousand_titles() {
     for part in 0..10 {
         let titles: Vec<String> = (0..5_000)
             .map(|n| part * 5_000 + n)
-            .map(|n| [n * 7_919, n * 104_729 + 1, n / 3, n * 31, n * 17].map(word).join(" "))
+            .map(|n| [n * 7_919, n * 104_729 + 1, n / 3, n * 31, n * 17])
+            .map(|numbers| numbers.map(word).join(" "))
             .collect();
         let rows = titles.iter().zip(0_i64..);
         let rows: Vec<(&str, i64)> = rows.map(|(t, n)| (t.as_str(), n * 37 % 9_973)).collect();
