@@ -85,7 +85,11 @@ impl Known {
                 }
             }
         }
-        let chapters = catalog::api::chapter_refs(conn, &chapters).await?;
+        let mut found = Vec::new();
+        for chapter in chapters {
+            found.extend(catalog::api::chapter_refs(conn, &[chapter]).await?);
+        }
+        let chapters = found;
         let comments = community::api::comment_refs(conn, &comments).await?;
         let mut known = Self {
             chapters: chapters.into_iter().map(|c| (c.id, c)).collect(),
@@ -186,7 +190,7 @@ fn fill(
         Content::Decision(decision) => {
             notice.kind = NoticeKindDto::Decision;
             // An author must recognise what was hidden.
-            if let Some(story) = story.filter(|s| s.visible || s.author_id == reader) {
+            if let Some(story) = story.filter(|s| s.author_id == reader || !s.slug.is_empty()) {
                 notice.title = Some(story.title.clone());
                 notice.path = known.path(&decision, story);
             }

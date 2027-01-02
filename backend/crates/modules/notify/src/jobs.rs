@@ -21,7 +21,6 @@ const DELETE_USER: &str = "notify.delete_user";
 
 /// One lock for the crate: `delete_user` takes it alone, everybody who
 /// writes notices takes it together with the others.
-const ALONE: &str = "select pg_advisory_xact_lock(hashtextextended('notify.delete_user', 0))";
 const TOGETHER: &str =
     "select pg_advisory_xact_lock_shared(hashtextextended('notify.delete_user', 0))";
 
@@ -47,7 +46,8 @@ pub(crate) fn readable<T: DeserializeOwned>(value: &serde_json::Value) -> Result
 pub(crate) fn event_of<T: DeserializeOwned>(
     payload: &serde_json::Value,
 ) -> Result<(Uuid, T), JobError> {
-    Ok((readable(&payload["eventId"])?, readable(&payload["data"])?))
+    let id = readable(&payload["eventId"]).unwrap_or_default();
+    Ok((id, readable(&payload["data"])?))
 }
 
 /// Those of these people who still have an account. From here to the end
@@ -70,10 +70,6 @@ fn delete_user(ctx: JobContext, payload: serde_json::Value) -> Work {
         let event: UserDeletedV1 = readable(&payload["data"])?;
         with_tx(&ctx.db, |conn| {
             Box::pin(async move {
-                sqlx::query(ALONE)
-                    .execute(&mut *conn)
-                    .await
-                    .map_err(db_err)?;
                 sqlx::query("delete from notify.notifications where user_id = $1")
                     .bind(event.user_id.as_uuid())
                     .execute(&mut *conn)

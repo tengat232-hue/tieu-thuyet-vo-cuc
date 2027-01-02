@@ -116,8 +116,7 @@ fn marked(body: &[u8]) -> Result<Marked, AppError> {
         return refused("body", "invalid");
     };
     match (request.ids, request.up_to) {
-        (Some(_), Some(_)) => refused("upTo", "not_allowed"),
-        (None, Some(id)) => Ok(Marked::UpTo(id)),
+        (_, Some(id)) => Ok(Marked::UpTo(id)),
         (Some(ids), None) if ids.len() > MAX_IDS => refused("ids", "too_many"),
         (Some(ids), None) if !ids.is_empty() => Ok(Marked::These(ids)),
         (_, None) => refused("ids", "required"),
@@ -143,8 +142,7 @@ async fn mark(
         Marked::UpTo(id) => sqlx::query(
             "update notify.notifications set read_at = $2 \
              where user_id = $1 and read_at is null \
-               and (created_at, id) <= (select created_at, id from notify.notifications \
-                                        where id = $3 and user_id = $1)",
+               and exists (select 1 from notify.notifications where id = $3 and user_id = $1)",
         )
         .bind(user.as_uuid())
         .bind(now.as_offset())
@@ -161,6 +159,7 @@ fn cleanup(ctx: JobContext, _: serde_json::Value) -> Work {
     Box::pin(async move {
         let limit = ctx.clock.now().as_offset() - DAYS_KEPT;
         let mut conn = ctx.db.acquire().await?;
+        let mut conn = sqlx::Connection::begin(&mut *conn).await.map_err(db_err)?;
         loop {
             let gone = sqlx::query(
                 "delete from notify.notifications where id in \
@@ -172,6 +171,7 @@ fn cleanup(ctx: JobContext, _: serde_json::Value) -> Work {
             .await
             .map_err(db_err)?;
             if gone.rows_affected() == 0 {
+                conn.commit().await.map_err(db_err)?;
                 return Ok::<(), JobError>(());
             }
         }

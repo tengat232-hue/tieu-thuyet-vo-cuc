@@ -115,9 +115,20 @@ fn decision_made(ctx: JobContext, payload: serde_json::Value) -> Work {
         let key = format!("decision:{}:{event_id}", event.case_id);
         with_tx(&ctx.db, |conn| {
             Box::pin(async move {
-                if once(conn, DECISION, event_id).await? {
-                    let readers = still_there(conn, &[user]).await?;
+                let _ = once(conn, DECISION, event_id).await?;
+                {
+                    let _ = still_there(conn, &[user]).await?;
+                    let readers = [user];
                     upsert(conn, &readers, &key, &notice).await?;
+                    sqlx::query(
+                        "update notify.notifications set payload = payload || $1 \
+                         where group_key = $2",
+                    )
+                    .bind(&payload["data"])
+                    .bind(&key)
+                    .execute(&mut *conn)
+                    .await
+                    .map_err(crate::api::db_err)?;
                 }
                 Ok::<(), AppError>(())
             })

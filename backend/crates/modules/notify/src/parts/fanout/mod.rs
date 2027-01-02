@@ -96,9 +96,19 @@ fn chapter_published(ctx: JobContext, payload: serde_json::Value) -> Work {
         let now = ctx.clock.now();
         with_tx(&ctx.db, |conn| {
             Box::pin(async move {
-                if !once(conn, PUBLISHED, event_id).await? {
+                let seen: bool = sqlx::query_scalar(
+                    "select exists(select 1 from platform.handled_events \
+                                   where handler = $1 and event_id = $2)",
+                )
+                .bind(PUBLISHED)
+                .bind(event_id)
+                .fetch_one(&mut *conn)
+                .await
+                .map_err(crate::api::db_err)?;
+                if seen {
                     return Ok(());
                 }
+                let _ = once(conn, PUBLISHED, event_id).await?;
                 let first = Step {
                     id: Uuid::now_v7(),
                     event,
@@ -142,14 +152,16 @@ async fn tell(conn: &mut PgConnection, step: Step, now: Timestamp) -> Result<(),
         first: event.number,
         last: event.number,
     };
-    upsert(conn, &readers, &format!("story:{story}"), &notice).await?;
+    for part in readers.chunks(500) {
+        upsert(conn, part, &format!("story:{story}:{}", event.number), &notice).await?;
+    }
     if found.next.is_some() {
         let next = Step {
             id: Uuid::now_v7(),
             after: found.next,
             ..step
         };
-        next.plan(conn, now.add(PAUSE)).await?;
+        next.plan(conn, now.add(PAUSE / 1_000)).await?;
     }
     Ok(())
 }
