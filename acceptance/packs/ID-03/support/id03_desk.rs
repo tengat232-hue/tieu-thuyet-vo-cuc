@@ -108,10 +108,9 @@ impl Desk {
         let look = db.db.pool().clone();
         sqlx::raw_sql(
             "do $$ begin
-                 perform pg_advisory_xact_lock(120012); -- tests run at the same time
-                 if not exists (select from pg_roles where rolname = 'vocuc_app') then
-                     create role vocuc_app;
-                 end if;
+                 create role vocuc_app;
+             -- Roles belong to the server: a test in another database may be first.
+             exception when duplicate_object or unique_violation then null;
              end $$;
              grant usage on schema governance, platform to vocuc_app;
              grant select, insert, update, delete
