@@ -58,7 +58,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
                 type="radio"
                 name={`reader-${field}`}
                 checked={settings[field] === value}
-                onChange={() => change({ [field]: value })}
+                onChange={() => change({ [field]: value } as Partial<ReaderSettings>)}
               />
               {text}
             </label>
@@ -72,7 +72,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
           role="switch"
           aria-checked={settings[field]}
           className="reader-switch"
-          onClick={() => change({ [field]: !settings[field] })}
+          onClick={() => change({ [field]: !settings[field] } as Partial<ReaderSettings>)}
         >
           {label}
         </button>
