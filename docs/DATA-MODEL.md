@@ -79,7 +79,7 @@ Bookshelf with 100+ books: `GET /me/library` searches and sorts in SQL (title tr
 | `story_stats_daily` | `story_id`, `day`, `reads`, `new_follows`, `new_comments`, `new_ratings` | pk `(story_id, day)`; Studio charts, ranking input |
 | `chapter_stats_daily` | `chapter_id`, `day`, `reads`, `rereads` | pk; retention chart and reader heat (`rereads` = logged-in readers whose read bitmap already had the chapter on an earlier day) |
 
-Readers online: in-process `CounterStore` (ADR-032), not stored; `readers_online` sampled every 5 min into `stats.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
+Readers online: in memory of the API process (ADR-032), not stored; only the heartbeat `POST /presence` counts, not a read beacon (ST-02); `readers_online` sampled every 5 min into `stats.metrics_samples` (`at`, `key`, `value`, retention 30 days) for the 24-hour chart.
 
 Denormalized counters in the narrow table `catalog.story_counters` (`story_id` pk, fillfactor 80, so batched updates are HOT updates — ALGORITHMS §4; it also holds `rating_sq_sum` and the decayed hot sums `hot_l_reads`, `hot_l_follows`, `hot_l_comments`, `hot_l_ratings`, `hot_l_chapters` as f64 — ALGORITHMS-MATH §3, §4; owned by catalog; stats and community change them only through `catalog::api::apply_counter_deltas`, in batches — INTEGRATION §5.3; never by readers' requests): `total_reads`, `follower_count`, `rating_avg`, `rating_count`, `comment_count`.
 
