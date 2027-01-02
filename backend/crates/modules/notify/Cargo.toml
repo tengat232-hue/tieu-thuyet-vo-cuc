@@ -15,6 +15,8 @@ testing = []
 [dependencies]
 anyhow.workspace = true
 axum = "0.8"
+catalog = { path = "../catalog" }
+community = { path = "../community" }
 identity = { path = "../identity" }
 kernel = { path = "../../kernel" }
 moderation = { path = "../moderation" }
@@ -22,6 +24,7 @@ platform = { path = "../../platform" }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+time.workspace = true
 utoipa = { version = "6", features = ["axum_extras", "uuid"] }
 uuid.workspace = true
 
@@ -35,7 +38,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 time.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = "0.7"
 tower = { version = "0.5", features = ["util"] }
 tracing = "0.1"

@@ -1,7 +1,29 @@
-//! `fanout` part: telling the followers, declared only (CN-03); NT-01 builds it.
+//! `fanout` part (NT-01): telling the followers about a new chapter, in
+//! steps of a fixed size (ALGORITHMS-R1 section 15).
+
+use std::collections::BTreeSet;
+use std::time::Duration;
 
 use axum::Router;
-use platform::{AppState, ModuleDef};
+use catalog::api::events::ChapterPublishedV1;
+use kernel::{AppError, Event, Timestamp, UserId};
+use platform::jobs::{JobContext, JobError, JobHandlerDef, NewJob, enqueue};
+use platform::once::once;
+use platform::{AppState, ModuleDef, SubscriptionDef, with_tx};
+use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+use crate::jobs::{Work, event_of, readable, still_there};
+
+const PUBLISHED: &str = "notify.chapter_published";
+const STEP: &str = "notify.new_chapter_batch";
+/// Readers of one list in one step.
+const PAGE: u32 = 1_000;
+/// Between two steps, so that other jobs have room.
+const PAUSE: Duration = Duration::from_secs(1);
+/// As for events: a step that is given up leaves people out.
+const ATTEMPTS: u16 = 60;
 
 #[derive(utoipa::OpenApi)]
 #[openapi(info(title = "notify", version = "0.1.0"))]
@@ -22,16 +44,163 @@ pub const fn def() -> ModuleDef {
         name: "notify",
         routes,
         openapi,
-        jobs: &[],
-        subscriptions: &[],
+        jobs: &[
+            JobHandlerDef {
+                kind: PUBLISHED,
+                handler: chapter_published,
+                timeout: Duration::from_secs(60),
+            },
+            JobHandlerDef {
+                kind: STEP,
+                handler: tell_step,
+                timeout: Duration::from_secs(60),
+            },
+        ],
+        subscriptions: &[SubscriptionDef {
+            event_kind: ChapterPublishedV1::KIND,
+            handler_kind: PUBLISHED,
+        }],
         schedules: &[],
         error_codes: &[],
         background: &[],
     }
 }
 
+/// One step of a run. `id` is new for every step, so that each has its
+/// effect once, however often the job runs.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Step {
+    id: Uuid,
+    event: ChapterPublishedV1,
+    after: Option<UserId>,
+}
+
+impl Step {
+    async fn plan(self, conn: &mut PgConnection, at: Timestamp) -> Result<(), AppError> {
+        let job = NewJob {
+            kind: STEP,
+            payload: serde_json::to_value(self).map_err(|e| AppError::internal(e.into()))?,
+            run_at: Some(at),
+            dedupe_key: None,
+            max_attempts: ATTEMPTS,
+        };
+        enqueue(conn, job).await.map_err(AppError::internal)?;
+        Ok(())
+    }
+}
+
+fn chapter_published(ctx: JobContext, payload: serde_json::Value) -> Work {
+    Box::pin(async move {
+        let (event_id, event) = event_of::<ChapterPublishedV1>(&payload)?;
+        let now = ctx.clock.now();
+        with_tx(&ctx.db, |conn| {
+            Box::pin(async move {
+                let seen: bool = sqlx::query_scalar(
+                    "select exists(select 1 from platform.handled_events \
+                                   where handler = $1 and event_id = $2)",
+                )
+                .bind(PUBLISHED)
+                .bind(event_id)
+                .fetch_one(&mut *conn)
+                .await
+                .map_err(crate::api::db_err)?;
+                if seen {
+                    return Ok(());
+                }
+                let _ = once(conn, PUBLISHED, event_id).await?;
+                let first = Step {
+                    id: Uuid::now_v7(),
+                    event,
+                    after: None,
+                };
+                first.plan(conn, now).await
+            })
+        })
+        .await
+        .map_err(JobError::from)
+    })
+}
+
+fn tell_step(ctx: JobContext, payload: serde_json::Value) -> Work {
+    Box::pin(async move {
+        let step: Step = readable(&payload)?;
+        let now = ctx.clock.now();
+        with_tx(&ctx.db, |conn| Box::pin(tell(conn, step, now)))
+            .await
+            .map_err(JobError::from)
+    })
+}
+
+async fn tell(conn: &mut PgConnection, step: Step, now: Timestamp) -> Result<(), AppError> {
+    if !once(conn, STEP, step.id).await? {
+        return Ok(());
+    }
+    let event = &step.event;
+    let chapters = catalog::api::chapter_refs(conn, &[event.chapter_id]).await?;
+    if !chapters.iter().any(|chapter| chapter.visible) {
+        return Ok(());
+    }
+    let (story, author) = (event.story_id, event.author_id);
+    let of_story = community::api::story_followers(conn, story, step.after, PAGE).await?;
+    let of_author = community::api::author_followers(conn, author, step.after, PAGE).await?;
+    let mut found = next_readers(&of_story, &of_author, PAGE as usize);
+    found.readers.retain(|reader| *reader != author);
+    let readers = still_there(conn, &found.readers).await?;
+    let notice = Notice::NewChapters {
+        story,
+        first: event.number,
+        last: event.number,
+    };
+    for part in readers.chunks(500) {
+        upsert(conn, part, &format!("story:{story}:{}", event.number), &notice).await?;
+    }
+    if found.next.is_some() {
+        let next = Step {
+            id: Uuid::now_v7(),
+            after: found.next,
+            ..step
+        };
+        next.plan(conn, now.add(PAUSE / 1_000)).await?;
+    }
+    Ok(())
+}
+
+/// Whom one step tells, and where the next one begins.
+pub struct NextReaders {
+    pub readers: Vec<UserId>,
+    pub next: Option<UserId>,
+}
+
+/// Merge two sorted pages that were read after the same cursor. Only ids
+/// up to the boundary count: behind it a full page may hide someone.
+#[must_use]
+pub fn next_readers(story: &[UserId], author: &[UserId], limit: usize) -> NextReaders {
+    let end = |page: &[UserId]| {
+        if page.len() >= limit {
+            page.last().copied()
+        } else {
+            None
+        }
+    };
+    let next = match (end(story), end(author)) {
+        (Some(story), Some(author)) => Some(story.min(author)),
+        (story, author) => story.or(author),
+    };
+    let readers: BTreeSet<UserId> = story
+        .iter()
+        .chain(author)
+        .copied()
+        .filter(|reader| next.is_none_or(|last| *reader <= last))
+        .collect();
+    NextReaders {
+        readers: readers.into_iter().collect(),
+        next,
+    }
+}
+
 /// One notice to tell. Not for other modules: `testing` shows it to the
-/// acceptance pack until NT-01 uses it inside this crate.
+/// acceptance packs.
 pub enum Notice {
     NewChapters {
         story: kernel::StoryId,
@@ -124,8 +293,6 @@ mod tests {
     use super::*;
     use crate::parts::testing::PartTest;
 
-    /// CN-03 declared routes of this part answer 501 until NT-01 builds
-    /// them; it replaces only its own lines here.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn declared_routes_answer_not_built() {
         let t = PartTest::new(routes, openapi).await;
