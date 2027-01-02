@@ -1,0 +1,94 @@
+{
+  "module": "CM-01",
+  "critical": true,
+  "written_by": "claude-test-author",
+  "files": [
+    {
+      "src": "acceptance_cm_01.rs",
+      "dest": "backend/crates/modules/community/tests/acceptance_cm_01.rs"
+    },
+    {
+      "src": "support/cm01_support.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm01_support.rs"
+    },
+    {
+      "src": "support/cm01_comments.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm01_comments.rs"
+    },
+    {
+      "src": "support/cm01_counts.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm01_counts.rs"
+    },
+    {
+      "src": "support/cm01_hide.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm01_hide.rs"
+    },
+    {
+      "src": "support/cm01_inbox.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm01_inbox.rs"
+    },
+    {
+      "src": "support/cm01_read.rs",
+      "dest": "backend/crates/modules/community/tests/support/cm01_read.rs"
+    }
+  ],
+  "suites": [
+    {
+      "runner": "cargo",
+      "package": "community",
+      "test_target": "acceptance_cm_01"
+    }
+  ],
+  "tests": [
+    "counts::leaving_meets_an_open_change",
+    "counts::leaving_waits_for_a_comment_on_its_way",
+    "comments::limits_hold_in_parallel",
+    "read::hidden_text_never_leaves",
+    "comments::place_must_match",
+    "comments::hidden_places_take_none",
+    "comments::replies_have_one_level",
+    "comments::badge_first_vote_and_event",
+    "comments::text_is_cleaned_or_refused",
+    "comments::limits_by_the_clock",
+    "comments::same_text_once_in_ten_minutes",
+    "comments::same_key_once",
+    "comments::edit_within_fifteen_minutes",
+    "comments::own_comments_in_a_hidden_place",
+    "comments::delete_keeps_replies",
+    "comments::who_may_write",
+    "comments::flag_and_settings",
+    "counts::changes_meet_an_open_leaving",
+    "counts::two_people_leave_at_once",
+    "counts::same_comment_twice_at_once",
+    "counts::reply_meets_a_comment_that_goes",
+    "counts::random_walk_equals_recount",
+    "hide::permission_table",
+    "hide::own_comments_of_who_keeps_order",
+    "hide::reasons_and_audit",
+    "hide::facades_for_moderation",
+    "inbox::only_own_stories",
+    "inbox::not_answered",
+    "inbox::one_query_for_the_comments",
+    "inbox::parameters_and_rights",
+    "read::pages_while_comments_arrive",
+    "read::parameters_are_checked",
+    "read::counts_equal_the_lists",
+    "read::first_two_replies_and_names",
+    "read::at_most_four_statements",
+    "read::hidden_places_tell_nothing"
+  ],
+  "coder_must_add": [
+    "community: governance as a normal dependency (INTEGRATION section 2 allows it); tokio in the dev-dependencies with the features sync and time",
+    "community::api: hide_comment(conn, registry, ctx, id) and restore_comment(conn, registry, ctx, id); forget_user keeps its signature and its door in community::api::testing",
+    "catalog::api::paragraph_exists and the new identity::api::registered_at, each with small inline tests in its own crate (the mutation check runs only the tests of the crate that holds the line)",
+    "run `python3 scripts/acceptance/packs.py install CM-01` first and commit what it copies"
+  ],
+  "allowed_protected_paths": [],
+  "changed_test_lines": {
+    "backend/crates/modules/community/src/api/mod.rs": [
+      "#[tokio::test(flavor = \"multi_thread\", worker_threads = 2)]",
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));",
+      "assert_eq!((err.status, err.code), (501, \"server.not_built\"));"
+    ]
+  }
+}
