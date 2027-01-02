@@ -74,8 +74,10 @@ impl Program {
     }
 
     /// In a terminal of its own, which shows what somebody types unless the program stops it.
+    /// The last lines are the settings that the program leaves behind.
     fn in_terminal(arguments: &str, database: &str) -> Self {
-        let line = format!("{} {arguments}", env!("CARGO_BIN_EXE_vocuc"));
+        let program = env!("CARGO_BIN_EXE_vocuc");
+        let line = format!("{program} {arguments}; code=$?; stty -a; exit $code");
         let mut command = Command::new("script");
         command.args(["-qefc", &line, "/dev/null"]);
         Self::start(configured(command, database))
@@ -196,7 +198,10 @@ mod bootstrap {
                 let _ = input.write_all(format!("{answer}\n").as_bytes());
             }
         }
-        program.end().await
+        let (code, output) = program.end().await;
+        let echo = output.split_whitespace().any(|word| word == "echo");
+        assert!(echo, "{email}: the terminal stays silent: {output}");
+        (code, output)
     }
 
     #[tokio::test]
@@ -217,6 +222,7 @@ mod bootstrap {
             &["admin", "bootstrap"],
             &["admin", "bootstrap", "--email"],
             &["admin", "unknown", "--email", "an@example.com"],
+            &["admin", "bootstrap", "--mail", "an@example.com"],
             &["admin", "bootstrap", "--email", "an@example.com", PASSWORD],
             &[
                 "admin",
