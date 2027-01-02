@@ -1,0 +1,11 @@
+[Unit]
+Description=Encrypted base backup of the Tieu Thuyet Vo Cuc database every day
+
+[Timer]
+# After the daily dump at 19:30 UTC.
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

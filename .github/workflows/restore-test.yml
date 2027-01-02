@@ -1,0 +1,18 @@
+# OP-01: every week the whole way back, from a destroyed server to a restored one, with a throwaway database.
+# A backup that nobody has opened is only a hope. It uses no secret and touches no real machine.
+name: restore test
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: restore-test
+jobs:
+  restore:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/tests/restore.full_cycle.sh

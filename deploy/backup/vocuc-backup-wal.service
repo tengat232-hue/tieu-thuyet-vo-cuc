@@ -1,0 +1,12 @@
+# User unit of the deploy user, on the server.
+[Unit]
+Description=Encrypt the waiting WAL of the Tieu Thuyet Vo Cuc database (OP-01)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/vocuc/bin/vocuc-backup wal
+NoNewPrivileges=yes
+LimitCORE=0
+# Normally seconds. A stopped run loses nothing: the next one goes on with the files that still wait.
+TimeoutStartSec=30min
