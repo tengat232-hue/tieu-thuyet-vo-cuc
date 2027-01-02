@@ -200,7 +200,7 @@ mod bootstrap {
         }
         let (code, output) = program.end().await;
         let echo = output.split_whitespace().any(|word| word == "echo");
-        assert!(echo, "{email}: the terminal hides what is typed next: {output}");
+        assert!(echo, "{email}: the terminal stays silent: {output}");
         (code, output)
     }
 
