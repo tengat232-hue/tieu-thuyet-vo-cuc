@@ -24,9 +24,10 @@ pub struct Filter {
 impl Filter {
     fn keeps(&self, tale: &Tale) -> bool {
         self.genre.is_none_or(|genre| tale.genre == Some(genre))
-            && self
-                .tag
-                .is_none_or(|slug| tale.tags.iter().any(|(_, name)| slugify(name) == slug))
+            && self.tag.is_none_or(|slug| {
+                let mut tags = tale.tags.iter();
+                tags.any(|(_, name)| slugify(name) == slug)
+            })
             && self.progress.is_none_or(|p| tale.progress == p)
             && self
                 .chapters
@@ -120,9 +121,11 @@ impl<'a> Slow<'a> {
             .await
             .expect("a slow document");
         }
+        let most_reads = visible.iter().map(|tale| tale.reads).max();
+        let tales = visible.into_iter().map(|tale| (tale.id, tale));
         Self {
-            most_reads: visible.iter().map(|tale| tale.reads).max().unwrap_or(0),
-            tales: visible.into_iter().map(|tale| (tale.id, tale)).collect(),
+            most_reads: most_reads.unwrap_or(0),
+            tales: tales.collect(),
             known,
         }
     }

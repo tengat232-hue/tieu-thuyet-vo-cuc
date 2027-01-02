@@ -12,7 +12,10 @@ use super::site::{PUBLIC_30, Site, Statements, escaped, get, run, until_waiting,
 
 fn ids(page: &Value) -> Vec<Uuid> {
     let items = page["items"].as_array().unwrap_or_else(|| panic!("{page}"));
-    let id = |item: &Value| item["story"]["id"].as_str().expect("id").parse().unwrap();
+    let id = |item: &Value| {
+        let id = item["story"]["id"].as_str().expect("id");
+        id.parse().expect("a UUID")
+    };
     items.iter().map(id).collect()
 }
 
@@ -24,7 +27,13 @@ async fn one_cache_key() {
     // The list of known words is read now.
     site.ok("/search?q=qqqq").await;
     let decomposed = "Kie\u{302}\u{301}m To\u{302}n";
-    let spellings = ["kiem ton", "Kiếm Tôn", " KIEM  TON ", decomposed, "kiem, ton!"];
+    let spellings = [
+        "kiem ton",
+        "Kiếm Tôn",
+        " KIEM  TON ",
+        decomposed,
+        "kiem, ton!",
+    ];
     let paths = spellings.map(|q| format!("/search?q={}", escaped(q)));
 
     let statements = Statements::listen();
@@ -59,7 +68,12 @@ async fn one_cache_key() {
 
     // What changes the answer has an entry of its own.
     let path = "/search?q=kiem+ton";
-    for (more, count) in [("&limit=1", 1), ("&limit=2", 2), ("&progress=hiatus", 0), ("", 3)] {
+    for (more, count) in [
+        ("&limit=1", 1),
+        ("&limit=2", 2),
+        ("&progress=hiatus", 0),
+        ("", 3),
+    ] {
         let page = site.ok(&format!("{path}{more}")).await;
         assert_eq!(ids(&page).len(), count, "{more}");
     }
@@ -75,7 +89,8 @@ async fn four_at_once() {
     let cached = site.ok("/search?q=ton").await;
     let mut lock = site.own_conn().await;
     let mut watch = site.own_conn().await;
-    run(&mut lock, "begin; lock table catalog.story_search in access exclusive mode").await;
+    let hold = "begin; lock table catalog.story_search in access exclusive mode";
+    run(&mut lock, hold).await;
     let mut slow = JoinSet::new();
     for q in ["kiem", "kiem t", "kiem to", "kiem ton"] {
         let path = format!("/search?q={}", escaped(q));

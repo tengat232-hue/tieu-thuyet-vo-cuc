@@ -166,7 +166,12 @@ async fn unrelated_not_found() {
 #[tokio::test]
 async fn corrections_fill_up_fewer_than_five() {
     let world = World::new().await;
-    let titles = ["Kiếm Tôn Một", "Kiếm Tôn Hai", "Kiếm Tôn Ba", "Kiếm Tôn Bốn"];
+    let titles = [
+        "Kiếm Tôn Một",
+        "Kiếm Tôn Hai",
+        "Kiếm Tôn Ba",
+        "Kiếm Tôn Bốn",
+    ];
     let four = shelf(&world, &titles).await;
     let near = shelf(&world, &["Kiếm Tông"]).await;
     let other = shelf(&world, &["Kiếm Tân"]).await;
@@ -401,7 +406,8 @@ async fn random_stories(conn: &mut PgConnection, random: &mut Random) -> Vec<Tal
         tale.id = random.id();
         pen_name.clone_into(&mut tale.pen_name);
         let about = (0..random.below(5)).map(|_| *random.pick(&TITLE));
-        tale.synopsis = about.chain(["truyện."]).collect::<Vec<_>>().join(", ");
+        let about: Vec<&str> = about.chain(["truyện."]).collect();
+        tale.synopsis = about.join(", ");
         tale.state = *random.pick(&["approved", "approved", "approved", "approved", "hidden"]);
         tale.progress = *random.pick(&["ongoing", "completed", "hiatus"]);
         tale.chapters = *random.pick(&[0, 1, 99, 100, 500, 501]);
@@ -498,7 +504,8 @@ async fn order_and_pages_equal_the_reference() {
             let page: Vec<Answered> = hits
                 .map(|hit| (hit.card.id.as_uuid(), hit.corrected.clone()))
                 .collect();
-            let end = expected.len().min(read.len() + usize::from(query.page.limit));
+            let end = read.len() + usize::from(query.page.limit);
+            let end = end.min(expected.len());
             assert_eq!(
                 page,
                 expected[read.len()..end],
@@ -851,7 +858,8 @@ async fn job_repairs_and_writes_only_changes() {
     assert_eq!(ids(&world.find("moc lan").await), [] as [Uuid; 0]);
 
     // Without any reads the popularity is 0, not a division by zero.
-    run(&mut conn, "update catalog.story_counters set total_reads = 0").await;
+    let no_reads = "update catalog.story_counters set total_reads = 0";
+    run(&mut conn, no_reads).await;
     world.refresh().await;
     let zero = "select bool_and(popularity = 0) from catalog.story_search";
     let zero: bool = sqlx::query_scalar(zero)
@@ -868,7 +876,8 @@ async fn job_does_not_show_what_is_being_hidden() {
     let made = shelf(&world, &["Kiếm Tôn"]).await;
     let mut watch = world.conn().await;
     // The job has something to write.
-    run(&mut watch, "update catalog.stories set synopsis = 'Lời mới'").await;
+    let change = "update catalog.stories set synopsis = 'Lời mới'";
+    run(&mut watch, change).await;
     let mut hiding = world.t.db.pool().begin().await.expect("begin");
     let target = ContentRef::Story(story(made[0]));
     hide(&mut hiding, &moderator(), target, "x")
@@ -924,12 +933,20 @@ async fn suggest_entries_in_pages() {
     let world = World::new().await;
     let mut random = Random::new();
     let mut conn = world.conn().await;
-    let tales = random_stories(&mut conn, &mut random).await;
+    let mut tales = random_stories(&mut conn, &mut random).await;
+    // So many that one page cannot hold them all.
+    let who = author(&mut conn, "Mộc Lan").await;
+    let more: Vec<Tale> = (0..600)
+        .map(|n| Tale::new(who, &format!("Thêm {n}")))
+        .collect();
+    insert(&mut conn, &more).await;
+    tales.extend(more);
     let mut visible: Vec<&Tale> = tales.iter().filter(|tale| tale.visible()).collect();
     visible.sort_by_key(|tale| tale.id);
     let (mut after, mut read) = (None, Vec::new());
     loop {
-        let page = suggest_entries(&mut conn, after, 300).await.expect("a page");
+        let page = suggest_entries(&mut conn, after, 300).await;
+        let page = page.expect("a page");
         assert!(page.len() <= 300);
         let Some(last) = page.last() else { break };
         after = Some(last.story_id);
@@ -945,7 +962,8 @@ async fn suggest_entries_in_pages() {
     }
     // At most 1,000, whatever is asked for.
     let many = suggest_entries(&mut conn, None, u32::MAX).await;
-    assert_eq!(many.expect("a page").len(), read.len().min(1_000));
+    assert!(read.len() > 1_000);
+    assert_eq!(many.expect("a page").len(), 1_000);
 }
 
 const LIMIT: Duration = Duration::from_millis(30);
@@ -987,7 +1005,12 @@ async fn cost_at_50000_stories() {
     }
     insert(&mut conn, &tales).await;
     world.refresh().await;
-    for table in ["stories", "story_search", "story_counters", "author_profiles"] {
+    for table in [
+        "stories",
+        "story_search",
+        "story_counters",
+        "author_profiles",
+    ] {
         run(&mut conn, &format!("vacuum (analyze) catalog.{table}")).await;
     }
     // The list of words is there from now on.

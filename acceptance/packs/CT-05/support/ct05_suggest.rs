@@ -232,7 +232,8 @@ async fn renewed_beside_the_old_one() {
     // While the new list is held up, every question is answered from the old one.
     let mut lock = site.own_conn().await;
     let mut watch = site.own_conn().await;
-    run(&mut lock, "begin; lock table catalog.stories in access exclusive mode").await;
+    let hold = "begin; lock table catalog.stories in access exclusive mode";
+    run(&mut lock, hold).await;
     site.later(1);
     for _ in 0..20 {
         assert_eq!(slugs(&site, "kiem").await, old);

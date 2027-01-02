@@ -187,7 +187,8 @@ pub async fn get(app: Router, path: String) -> Answer {
         .body(Body::empty())
         .unwrap_or_else(|e| panic!("{path}: {e}"));
     let answer = tokio::time::timeout(Duration::from_secs(30), app.oneshot(request)).await;
-    let answer = answer.expect("the answer takes too long").expect("an answer");
+    let answer = answer.expect("the answer takes too long");
+    let answer = answer.expect("an answer");
     let status = answer.status().as_u16();
     let [cache, retry_after] = [header::CACHE_CONTROL, header::RETRY_AFTER].map(|name| {
         let value = answer.headers().get(name);
